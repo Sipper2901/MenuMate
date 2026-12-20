@@ -437,3 +437,18 @@ async def test_progress_is_shown_while_the_menu_is_made(
     )
     assert any(p and "Spørger AI" in p for p in seen)
     assert manager.progress is None
+
+
+async def test_card_is_served_and_added_to_the_frontend(
+    hass: HomeAssistant, hass_client_no_auth, entry
+) -> None:
+    from homeassistant.setup import async_setup_component
+
+    assert await async_setup_component(hass, "http", {})
+    assert await async_setup_component(hass, DOMAIN, {})
+    await hass.async_block_till_done()
+    client = await hass_client_no_auth()
+    response = await client.get("/menumate_static/menumate-card.js")
+    assert response.status == 200
+    body = await response.text()
+    assert 'customElements.define("menumate-card"' in body

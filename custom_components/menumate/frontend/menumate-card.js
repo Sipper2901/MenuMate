@@ -1,0 +1,645 @@
+/* MenuMate-kort til Home Assistant. Ingen afhængigheder, og ingen opsætning er nødvendig:
+ *   type: custom:menumate-card
+ * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_steps (true). */
+
+const CARD_VERSION = "0.2.0";
+
+const TEXT = {
+  da: {
+    title: "MenuMate",
+    week: "Uge",
+    dinners: "Retter",
+    price: "Ca. pris",
+    deals: "På tilbud",
+    today: "I dag",
+    makeMenu: "Lav menu",
+    newMenu: "Ny menu",
+    confirmNew: "Tryk igen for at erstatte menuen",
+    empty: "Der er ingen menu endnu. Tryk på knappen for at lave den første.",
+    making: "Laver menu",
+    open: "Vis opskrift",
+    minutes: "min",
+    ingredients: "Det skal du bruge",
+    steps: "Sådan gør du",
+    rate: "Hvad synes I?",
+    hit: "Et hit",
+    fine: "Ganske fin",
+    dislike: "Ikke for mig",
+    who: "Hvem kunne ikke lide den? (ingen valgt = alle)",
+    save: "Gem",
+    swapOne: "Byt ret",
+    wishPlaceholder: "Ønske til den nye ret (valgfrit)",
+    swapMany: "Vælg flere",
+    cancel: "Annullér",
+    swapSelected: "Skift valgte",
+    shopping: "Indkøb",
+    openList: "Åbn indkøbslisten",
+    noPrice: "uden pris",
+    stores: "Butikker",
+    estimated: "Skønnet pris",
+    onOffer: "Tilbud",
+    cost: "ca.",
+    adults: "voksne",
+    adult: "voksen",
+    children: "børn",
+    child: "barn",
+    saving: "Sparemodus",
+    spice: { none: "Ikke krydret", mild: "Mild", medium: "Middel krydret", hot: "Stærk", very_hot: "Meget stærk" },
+    diet: {
+      kid_friendly: "Børnevenlig", low_fat: "Fedtfattig", high_protein: "Højt protein",
+      low_carb: "Få kulhydrater", vegetarian: "Vegetarisk", vegan: "Vegansk", gluten_free: "Glutenfri",
+      lactose_free: "Laktosefri", no_pork: "Uden svinekød", one_pot: "Én gryde", extra_veg: "Ekstra grønt",
+    },
+    missing: "Kortet kan ikke finde MenuMate. Er integrationen sat op?",
+    failed: "Det lykkedes ikke",
+    swapped: "Retterne er skiftet",
+    rated: "Tak, det er noteret",
+    started: "Menuen laves nu",
+  },
+  en: {
+    title: "MenuMate",
+    week: "Week",
+    dinners: "Dinners",
+    price: "Est. price",
+    deals: "On offer",
+    today: "Today",
+    makeMenu: "Make menu",
+    newMenu: "New menu",
+    confirmNew: "Tap again to replace the menu",
+    empty: "There is no menu yet. Press the button to make the first one.",
+    making: "Making the menu",
+    open: "Show recipe",
+    minutes: "min",
+    ingredients: "You will need",
+    steps: "How to make it",
+    rate: "What did you think?",
+    hit: "A hit",
+    fine: "Pretty good",
+    dislike: "Not for me",
+    who: "Who did not like it? (none selected = everyone)",
+    save: "Save",
+    swapOne: "Swap dish",
+    wishPlaceholder: "Request for the new dish (optional)",
+    swapMany: "Pick several",
+    cancel: "Cancel",
+    swapSelected: "Swap selected",
+    shopping: "Shopping",
+    openList: "Open the shopping list",
+    noPrice: "without a price",
+    stores: "Stores",
+    estimated: "Estimated price",
+    onOffer: "Offers",
+    cost: "approx.",
+    adults: "adults",
+    adult: "adult",
+    children: "children",
+    child: "child",
+    saving: "Saving mode",
+    spice: { none: "Not spicy", mild: "Mild", medium: "Medium", hot: "Hot", very_hot: "Very hot" },
+    diet: {
+      kid_friendly: "Kid-friendly", low_fat: "Low fat", high_protein: "High protein",
+      low_carb: "Low carb", vegetarian: "Vegetarian", vegan: "Vegan", gluten_free: "Gluten free",
+      lactose_free: "Lactose free", no_pork: "No pork", one_pot: "One pot", extra_veg: "Extra veg",
+    },
+    missing: "The card cannot find MenuMate. Is the integration set up?",
+    failed: "That did not work",
+    swapped: "The dishes were swapped",
+    rated: "Thanks, noted",
+    started: "Making the menu now",
+  },
+};
+
+const STORE_COLORS = ["#1fae6a", "#ff8a1f", "#3b82f6", "#a855f7", "#ef4444", "#14b8a6", "#eab308"];
+
+const esc = (value) =>
+  String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+const LOGO = `<svg viewBox="0 0 512 512" width="44" height="44" aria-hidden="true">
+  <defs>
+    <linearGradient id="mmbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2fbf71"/><stop offset="1" stop-color="#0f8f6a"/></linearGradient>
+    <linearGradient id="mmtag" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb52e"/><stop offset="1" stop-color="#ff7a1a"/></linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#mmbg)"/>
+  <circle cx="246" cy="262" r="150" fill="#fff"/><circle cx="246" cy="262" r="112" fill="#e9f7ef"/>
+  <g fill="#0f6e52"><rect x="150" y="196" width="14" height="70" rx="7"/><rect x="176" y="196" width="14" height="70" rx="7"/><rect x="202" y="196" width="14" height="70" rx="7"/>
+  <path d="M150 258h66v14a33 33 0 0 1-22 31v36a11 11 0 0 1-22 0v-36a33 33 0 0 1-22-31z"/>
+  <path d="M290 192c34 6 52 40 52 96v52a11 11 0 0 1-22 0v-52h-30z"/></g>
+  <g transform="rotate(14 380 140)"><path d="M316 92h96a22 22 0 0 1 22 22v52a22 22 0 0 1-22 22h-96l-34-48z" fill="url(#mmtag)"/>
+  <circle cx="306" cy="140" r="9" fill="#fff"/><text x="372" y="156" font-family="Arial, sans-serif" font-weight="800" font-size="52" fill="#fff" text-anchor="middle">%</text></g>
+</svg>`;
+
+const STYLE = `
+:host { display: block; }
+ha-card { overflow: hidden; color: var(--primary-text-color); --mm-green: #1fae6a; --mm-green-dark: #0f6e52; --mm-orange: #ff8a1f;
+  --mm-soft: color-mix(in srgb, var(--primary-text-color) 6%, transparent); --mm-line: color-mix(in srgb, var(--primary-text-color) 12%, transparent);
+  --mm-green-text: color-mix(in srgb, var(--mm-green) 62%, var(--primary-text-color)); --mm-orange-text: color-mix(in srgb, var(--mm-orange) 58%, var(--primary-text-color)); --mm-blue-text: color-mix(in srgb, #3b82f6 55%, var(--primary-text-color)); }
+* { box-sizing: border-box; }
+button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
+.hero { background: linear-gradient(135deg, #1fae6a 0%, #0f8f6a 60%, #0c6e53 100%); color: #fff; padding: 16px 16px 14px; position: relative; }
+.hero::after { content: ""; position: absolute; right: -30px; top: -40px; width: 160px; height: 160px; border-radius: 50%; background: rgba(255,255,255,.08); }
+.top { display: flex; align-items: center; gap: 12px; position: relative; z-index: 1; }
+.top .name { flex: 1; min-width: 0; }
+.top h2 { margin: 0; font-size: 1.25rem; font-weight: 700; letter-spacing: .2px; }
+.top .sub { opacity: .88; font-size: .85rem; margin-top: 2px; }
+.make { background: #fff; color: var(--mm-green-dark); font-weight: 700; padding: 9px 14px; border-radius: 999px; display: inline-flex; gap: 6px; align-items: center; box-shadow: 0 2px 8px rgba(0,0,0,.18); white-space: nowrap; }
+.make.arm { background: var(--mm-orange); color: #fff; }
+.make[disabled] { opacity: .65; cursor: default; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; position: relative; z-index: 1; }
+.stat { background: rgba(255,255,255,.15); border-radius: 12px; padding: 8px 10px; backdrop-filter: blur(2px); }
+.stat b { display: block; font-size: 1.15rem; line-height: 1.2; }
+.stat span { font-size: .72rem; opacity: .9; text-transform: uppercase; letter-spacing: .5px; }
+.progress { height: 4px; background: rgba(255,255,255,.3); border-radius: 4px; overflow: hidden; margin-top: 12px; position: relative; z-index: 1; }
+.progress i { display: block; height: 100%; width: 40%; background: #fff; border-radius: 4px; animation: slide 1.4s ease-in-out infinite; }
+@keyframes slide { 0% { margin-left: -40%; } 100% { margin-left: 100%; } }
+.progress-text { font-size: .8rem; margin-top: 6px; opacity: .95; position: relative; z-index: 1; }
+.body { padding: 12px 12px 14px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 12px; }
+.chip { font-size: .74rem; padding: 3px 9px; border-radius: 999px; background: var(--mm-soft); color: var(--secondary-text-color); border: 1px solid var(--mm-line); }
+.chip.green { background: color-mix(in srgb, var(--mm-green) 14%, transparent); color: var(--mm-green-text); border-color: color-mix(in srgb, var(--mm-green) 35%, transparent); }
+.chip.orange { background: color-mix(in srgb, var(--mm-orange) 16%, transparent); color: var(--mm-orange-text); border-color: color-mix(in srgb, var(--mm-orange) 40%, transparent); }
+.note, .error { border-radius: 12px; padding: 9px 12px; font-size: .84rem; margin-bottom: 10px; line-height: 1.35; }
+.note { background: color-mix(in srgb, var(--mm-green) 10%, transparent); border: 1px solid color-mix(in srgb, var(--mm-green) 28%, transparent); }
+.error { background: color-mix(in srgb, #e53935 12%, transparent); border: 1px solid color-mix(in srgb, #e53935 35%, transparent); }
+.empty { text-align: center; padding: 26px 14px; color: var(--secondary-text-color); }
+.tools { display: flex; justify-content: space-between; align-items: center; margin: 0 2px 8px; font-size: .8rem; color: var(--secondary-text-color); }
+.link { color: var(--mm-green-text); font-weight: 600; padding: 4px 6px; border-radius: 8px; }
+.link:hover { background: var(--mm-soft); }
+.day { border: 1px solid var(--mm-line); border-radius: 16px; margin-bottom: 10px; background: var(--card-background-color, #fff); overflow: hidden; transition: box-shadow .15s; }
+.day.today { border-color: var(--mm-green); box-shadow: 0 0 0 2px color-mix(in srgb, var(--mm-green) 22%, transparent); }
+.day.picked { border-color: var(--mm-orange); box-shadow: 0 0 0 2px color-mix(in srgb, var(--mm-orange) 25%, transparent); }
+.row { display: flex; gap: 12px; align-items: center; padding: 10px 12px; width: 100%; text-align: left; }
+.date { flex: 0 0 52px; height: 56px; border-radius: 12px; background: var(--mm-soft); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
+.today .date { background: linear-gradient(160deg, #2fbf71, #0f8f6a); color: #fff; }
+.date b { font-size: .78rem; text-transform: uppercase; letter-spacing: .6px; }
+.date span { font-size: 1.1rem; font-weight: 700; }
+.main { flex: 1; min-width: 0; }
+.dish { font-weight: 650; font-size: 1rem; line-height: 1.25; overflow-wrap: anywhere; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; align-items: center; font-size: .78rem; color: var(--secondary-text-color); }
+.pill { display: inline-flex; gap: 3px; align-items: center; padding: 2px 8px; border-radius: 999px; background: var(--mm-soft); }
+.pill.price { background: color-mix(in srgb, var(--mm-orange) 16%, transparent); color: var(--mm-orange-text); font-weight: 650; }
+.pill.deal { background: color-mix(in srgb, var(--mm-green) 14%, transparent); color: var(--mm-green-text); font-weight: 650; }
+.pill.today { background: var(--mm-green); color: #fff; font-weight: 650; }
+.pill.verdict { background: color-mix(in srgb, #3b82f6 14%, transparent); color: var(--mm-blue-text); }
+.check { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--mm-line); flex: 0 0 auto; display: grid; place-items: center; color: #fff; }
+.picked .check { background: var(--mm-orange); border-color: var(--mm-orange); }
+.chev { flex: 0 0 auto; color: var(--secondary-text-color); transition: transform .15s; }
+.open .chev { transform: rotate(180deg); }
+.detail { padding: 2px 14px 14px; border-top: 1px dashed var(--mm-line); }
+.detail p { margin: 10px 0 6px; color: var(--secondary-text-color); font-size: .88rem; }
+.detail h4 { margin: 12px 0 6px; font-size: .8rem; text-transform: uppercase; letter-spacing: .6px; color: var(--secondary-text-color); }
+.ing { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px 12px; margin: 0; padding: 0; list-style: none; font-size: .88rem; }
+.ing li { padding: 3px 0; border-bottom: 1px solid var(--mm-line); }
+.ing li.deal { color: var(--mm-green-text); font-weight: 600; }
+ol.steps { margin: 0; padding-left: 20px; font-size: .9rem; line-height: 1.45; }
+ol.steps li { margin-bottom: 5px; }
+.acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.btn { display: inline-flex; gap: 5px; align-items: center; padding: 7px 12px; border-radius: 999px; border: 1px solid var(--mm-line); background: var(--mm-soft); font-size: .84rem; font-weight: 600; }
+.btn:hover { border-color: var(--mm-green); }
+.btn.on { background: var(--mm-green); border-color: var(--mm-green); color: #fff; }
+.btn.warn.on { background: #e53935; border-color: #e53935; }
+.btn.primary { background: var(--mm-green); color: #fff; border-color: var(--mm-green); }
+.btn.orange { background: var(--mm-orange); color: #fff; border-color: var(--mm-orange); }
+.btn[disabled] { opacity: .55; cursor: default; }
+.swap { display: flex; gap: 6px; margin-top: 12px; }
+.swap input, .bar input { flex: 1; min-width: 0; padding: 8px 12px; border-radius: 999px; border: 1px solid var(--mm-line); background: var(--card-background-color, #fff); color: var(--primary-text-color); font: inherit; font-size: .86rem; }
+.who { margin-top: 8px; font-size: .82rem; color: var(--secondary-text-color); }
+.bar { position: sticky; bottom: 8px; display: flex; gap: 6px; padding: 8px; margin-top: 4px; border-radius: 18px; background: var(--card-background-color, #fff); border: 1px solid var(--mm-orange); box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+.shop { margin-top: 6px; border: 1px solid var(--mm-line); border-radius: 16px; padding: 12px; }
+.shop h3 { margin: 0 0 8px; font-size: .95rem; display: flex; justify-content: space-between; align-items: baseline; }
+.shop h3 b { font-size: 1.25rem; color: var(--mm-orange-text); }
+.split { display: flex; height: 10px; border-radius: 6px; overflow: hidden; background: var(--mm-soft); }
+.split i { display: block; height: 100%; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: .8rem; color: var(--secondary-text-color); }
+.legend span::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--c); margin-right: 5px; }
+.toast { position: sticky; bottom: 8px; margin: 8px auto 0; width: fit-content; max-width: 100%; padding: 8px 14px; border-radius: 999px; background: #263238; color: #fff; font-size: .84rem; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
+.toast.bad { background: #c62828; }
+.spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: turn .8s linear infinite; display: inline-block; }
+@keyframes turn { to { transform: rotate(360deg); } }
+.icon { --mdc-icon-size: 18px; width: 18px; height: 18px; display: inline-block; }
+`;
+
+class MenuMateCard extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._open = new Set();
+    this._selecting = false;
+    this._picked = new Set();
+    this._whoFor = null;
+    this._whoPicked = new Set();
+    this._arm = false;
+    this._busy = false;
+    this._toast = null;
+    this._sig = "";
+    this._pendingRender = false;
+    this._wish = {};
+    this.shadowRoot.addEventListener("focusout", () => {
+      if (this._pendingRender) setTimeout(() => this._render(), 0);
+    });
+  }
+
+  setConfig(config) {
+    this._config = { show_shopping: true, show_steps: true, ...(config || {}) };
+    this._sig = "";
+    if (this._hass) this._render();
+  }
+
+  static getStubConfig() {
+    return {};
+  }
+
+  getCardSize() {
+    return 8;
+  }
+
+  getGridOptions() {
+    return { columns: 12, min_columns: 6, rows: "auto" };
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    const ids = this._ids();
+    const states = [ids.menu, ids.price, ids.todo].map((id) => (id && hass.states[id]) || null);
+    const sig = JSON.stringify([states.map((s) => s && [s.state, s.attributes]), this._lang()]);
+    if (sig !== this._sig) {
+      this._sig = sig;
+      this._render();
+    }
+  }
+
+  _lang() {
+    const code = (this._hass && (this._hass.locale?.language || this._hass.language)) || "en";
+    return code.toLowerCase().startsWith("da") ? "da" : "en";
+  }
+
+  get t() {
+    return TEXT[this._lang()];
+  }
+
+  _ids() {
+    const h = this._hass;
+    if (!h) return {};
+    if (this._found && h.states[this._found.menu]) return this._found;
+    const registry = h.entities || {};
+    const all = Object.keys(h.states);
+    const mine = (id, key) => {
+      const e = registry[id];
+      return e && e.platform === "menumate" && e.translation_key === key;
+    };
+    const pick = (domain, key, test) =>
+      all.find((id) => id.startsWith(domain + ".") && mine(id, key)) ||
+      all.find((id) => id.startsWith(domain + ".") && test && test(h.states[id]));
+    const menu =
+      (this._config && this._config.entity) ||
+      pick("sensor", "menu", (s) => Array.isArray(s.attributes.dinners) && "preferences" in s.attributes);
+    if (!menu) return {};
+    const device = registry[menu] && registry[menu].device_id;
+    const sibling = (domain, key, test) =>
+      all.find((id) => id.startsWith(domain + ".") && mine(id, key)) ||
+      all.find((id) => id.startsWith(domain + ".") && device && registry[id] && registry[id].device_id === device) ||
+      (test && all.find((id) => id.startsWith(domain + ".") && test(h.states[id])));
+    const found = {
+      menu,
+      price: pick("sensor", "shopping_total", (s) => "by_store" in s.attributes),
+      todo: sibling("todo", "shopping", () => false),
+      generate: pick("button", "generate", null),
+    };
+    if (Object.keys(h.states).includes(menu)) this._found = found;
+    return found;
+  }
+
+  _fmtPrice(value) {
+    if (value === null || value === undefined || Number.isNaN(Number(value))) return "–";
+    return `${Math.round(Number(value)).toLocaleString(this._lang() === "da" ? "da-DK" : "en-GB")} kr.`;
+  }
+
+  _fmtDate(iso) {
+    const d = new Date(`${iso}T12:00:00`);
+    return {
+      day: d.getDate(),
+      weekday: d.toLocaleDateString(this._lang() === "da" ? "da-DK" : "en-GB", { weekday: "short" }).replace(".", ""),
+      month: d.toLocaleDateString(this._lang() === "da" ? "da-DK" : "en-GB", { month: "short" }).replace(".", ""),
+    };
+  }
+
+  _weekNumber(iso) {
+    const d = new Date(`${iso}T12:00:00Z`);
+    const day = (d.getUTCDay() + 6) % 7;
+    d.setUTCDate(d.getUTCDate() - day + 3);
+    const first = new Date(Date.UTC(d.getUTCFullYear(), 0, 4));
+    return 1 + Math.round(((d - first) / 86400000 - 3 + ((first.getUTCDay() + 6) % 7)) / 7);
+  }
+
+  _todayIso() {
+    const n = new Date();
+    const p = (v) => String(v).padStart(2, "0");
+    return `${n.getFullYear()}-${p(n.getMonth() + 1)}-${p(n.getDate())}`;
+  }
+
+  _icon(name) {
+    return `<ha-icon class="icon" icon="mdi:${name}"></ha-icon>`;
+  }
+
+  async _call(domain, service, data, okText) {
+    this._busy = true;
+    this._render();
+    try {
+      await this._hass.callService(domain, service, data);
+      if (okText) this._say(okText);
+    } catch (err) {
+      this._say(`${this.t.failed}: ${(err && err.message) || err}`, true);
+    } finally {
+      this._busy = false;
+      this._render();
+    }
+  }
+
+  _say(text, bad = false) {
+    this._toast = { text, bad };
+    clearTimeout(this._toastTimer);
+    this._toastTimer = setTimeout(() => {
+      this._toast = null;
+      this._render();
+    }, 4000);
+  }
+
+  _render() {
+    if (!this._hass || !this._config) return;
+    const active = this.shadowRoot.activeElement;
+    if (active && active.tagName === "INPUT") {
+      this._pendingRender = true;
+      return;
+    }
+    this._pendingRender = false;
+    const t = this.t;
+    const ids = this._ids();
+    const menu = ids.menu && this._hass.states[ids.menu];
+    if (!menu) {
+      this.shadowRoot.innerHTML = `<style>${STYLE}</style><ha-card><div class="body"><div class="error">${esc(t.missing)}</div></div></ha-card>`;
+      return;
+    }
+    const a = menu.attributes;
+    const dinners = a.dinners || [];
+    const price = ids.price && this._hass.states[ids.price];
+    const todo = ids.todo && this._hass.states[ids.todo];
+    const generating = !!a.generating;
+    const dealCount = dinners.reduce((sum, d) => sum + (d.on_offer || []).length, 0);
+    const total = price ? Number(price.state) : null;
+    const first = dinners[0];
+    const sub = generating
+      ? `${t.making}…`
+      : first
+        ? `${t.week} ${this._weekNumber(first.date)} · ${dinners.length} ${t.dinners.toLowerCase()}`
+        : t.empty.split(".")[0];
+    const prefs = a.preferences || {};
+
+    const chips = [];
+    const people = a.household || [];
+    const adults = people.filter((p) => p.adult).length;
+    const kids = people.length - adults;
+    if (people.length) {
+      const parts = [];
+      if (adults) parts.push(`${adults} ${adults === 1 ? t.adult : t.adults}`);
+      if (kids) parts.push(`${kids} ${kids === 1 ? t.child : t.children}`);
+      chips.push(`<span class="chip">${esc(parts.join(" · "))}</span>`);
+    }
+    for (const diet of prefs.diets || []) chips.push(`<span class="chip green">${esc(t.diet[diet] || diet)}</span>`);
+    if (prefs.spice && prefs.spice !== "none") chips.push(`<span class="chip orange">${esc(t.spice[prefs.spice] || prefs.spice)}</span>`);
+    if (prefs.saving) chips.push(`<span class="chip orange">${esc(t.saving)}${prefs.pool_factor > 2 ? " ×" + prefs.pool_factor : ""}</span>`);
+
+    const notes = (a.notes || []).map((n) => `<div class="note">${esc(n)}</div>`).join("");
+    const error = a.last_error ? `<div class="error">${esc(a.last_error)}</div>` : "";
+    const today = this._todayIso();
+
+    const days = dinners.map((d) => this._day(d, today)).join("");
+    const empty = dinners.length || generating ? "" : `<div class="empty">${esc(t.empty)}</div>`;
+    const tools = dinners.length
+      ? `<div class="tools"><span>${esc(t.dinners)}</span>
+           <button class="link" data-act="select">${esc(this._selecting ? t.cancel : t.swapMany)}</button></div>`
+      : "";
+    const bar = this._selecting
+      ? `<div class="bar"><input data-wish="__many" placeholder="${esc(t.wishPlaceholder)}" value="${esc(this._wish.__many || "")}">
+           <button class="btn orange" data-act="swap-selected" ${this._picked.size && !this._busy ? "" : "disabled"}>${esc(t.swapSelected)} (${this._picked.size})</button></div>`
+      : "";
+
+    const makeLabel = generating ? t.making : dinners.length ? (this._arm ? t.confirmNew : t.newMenu) : t.makeMenu;
+    const makeIcon = generating ? `<span class="spin"></span>` : this._icon("auto-fix");
+    const progress = generating
+      ? `<div class="progress"><i></i></div><div class="progress-text">${esc(a.progress || t.making)}…</div>`
+      : "";
+
+    const shop = this._config.show_shopping !== false && (dinners.length || total) ? this._shop(price, todo) : "";
+    const toast = this._toast ? `<div class="toast ${this._toast.bad ? "bad" : ""}">${esc(this._toast.text)}</div>` : "";
+
+    this.shadowRoot.innerHTML = `<style>${STYLE}</style>
+      <ha-card>
+        <div class="hero">
+          <div class="top">
+            ${LOGO}
+            <div class="name"><h2>${esc(this._config.title || t.title)}</h2><div class="sub">${esc(sub)}</div></div>
+            <button class="make ${this._arm ? "arm" : ""}" data-act="make" ${generating ? "disabled" : ""}>${makeIcon}${esc(makeLabel)}</button>
+          </div>
+          <div class="stats">
+            <div class="stat"><b>${dinners.length}</b><span>${esc(t.dinners)}</span></div>
+            <div class="stat"><b>${esc(this._fmtPrice(total))}</b><span>${esc(t.price)}</span></div>
+            <div class="stat"><b>${dealCount}</b><span>${esc(t.deals)}</span></div>
+          </div>
+          ${progress}
+        </div>
+        <div class="body">
+          ${chips.length ? `<div class="chips">${chips.join("")}</div>` : ""}
+          ${error}${notes}${empty}${tools}${days}${bar}${shop}${toast}
+        </div>
+      </ha-card>`;
+    this._bind();
+  }
+
+  _day(d, today) {
+    const t = this.t;
+    const date = this._fmtDate(d.date);
+    const isOpen = this._open.has(d.date);
+    const picked = this._picked.has(d.date);
+    const isToday = d.date === today;
+    const deals = d.on_offer || [];
+    const meta = [
+      isToday ? `<span class="pill today">${esc(t.today)}</span>` : "",
+      `<span class="pill">${this._icon("clock-outline")}${d.minutes} ${esc(t.minutes)}</span>`,
+      d.estimated_cost !== null && d.estimated_cost !== undefined
+        ? `<span class="pill price">${esc(t.cost)} ${esc(this._fmtPrice(d.estimated_cost))}</span>`
+        : "",
+      deals.length ? `<span class="pill deal">${this._icon("tag-outline")}${deals.length} ${esc(t.onOffer.toLowerCase())}</span>` : "",
+      d.verdict ? `<span class="pill verdict">${esc(t[d.verdict] || d.verdict)}</span>` : "",
+    ].join("");
+    const lead = this._selecting
+      ? `<span class="check">${picked ? this._icon("check") : ""}</span>`
+      : `<span class="chev">${this._icon("chevron-down")}</span>`;
+    const row = `<button class="row" data-act="${this._selecting ? "pick" : "toggle"}" data-date="${esc(d.date)}">
+        <span class="date"><b>${esc(date.weekday)}</b><span>${date.day}</span></span>
+        <span class="main"><span class="dish">${esc(d.dish)}</span><span class="meta">${meta}</span></span>${lead}</button>`;
+    const detail = isOpen && !this._selecting ? this._detail(d) : "";
+    return `<div class="day ${isToday ? "today" : ""} ${picked ? "picked" : ""} ${isOpen && !this._selecting ? "open" : ""}">${row}${detail}</div>`;
+  }
+
+  _detail(d) {
+    const t = this.t;
+    const deals = (d.on_offer || []).map((n) => n.toLowerCase());
+    const ingredients = (d.ingredients || [])
+      .map((line) => `<li class="${deals.some((n) => line.toLowerCase().includes(n)) ? "deal" : ""}">${esc(line)}</li>`)
+      .join("");
+    const steps = this._config.show_steps !== false && (d.steps || []).length
+      ? `<h4>${esc(t.steps)}</h4><ol class="steps">${d.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>`
+      : "";
+    const verdictBtn = (key, icon, cls = "") =>
+      `<button class="btn ${cls} ${d.verdict === key ? "on" : ""}" data-act="rate" data-date="${esc(d.date)}" data-verdict="${key}">${this._icon(icon)}${esc(t[key])}</button>`;
+    let who = "";
+    if (this._whoFor === d.date) {
+      const names = (this._hass.states[this._ids().menu].attributes.household || []).map((p) => p.name);
+      who = `<div class="who">${esc(t.who)}<div class="acts" style="margin-top:6px">
+        ${names.map((n) => `<button class="btn ${this._whoPicked.has(n) ? "on warn" : ""}" data-act="who" data-name="${esc(n)}">${esc(n)}</button>`).join("")}
+        <button class="btn primary" data-act="dislike-save" data-date="${esc(d.date)}">${esc(t.save)}</button></div></div>`;
+    }
+    return `<div class="detail">
+        ${d.description ? `<p>${esc(d.description)}</p>` : ""}
+        <h4>${esc(t.ingredients)}</h4><ul class="ing">${ingredients}</ul>${steps}
+        <h4>${esc(t.rate)}</h4>
+        <div class="acts">${verdictBtn("hit", "thumb-up-outline")}${verdictBtn("fine", "emoticon-neutral-outline")}${verdictBtn("dislike", "thumb-down-outline", "warn")}</div>${who}
+        <div class="swap"><input data-wish="${esc(d.date)}" placeholder="${esc(t.wishPlaceholder)}" value="${esc(this._wish[d.date] || "")}">
+          <button class="btn orange" data-act="swap" data-date="${esc(d.date)}" ${this._busy ? "disabled" : ""}>${this._icon("swap-horizontal")}${esc(t.swapOne)}</button></div>
+      </div>`;
+  }
+
+  _shop(price, todo) {
+    const t = this.t;
+    const byStore = (price && price.attributes.by_store) || {};
+    const entries = Object.entries(byStore).filter(([, v]) => v > 0);
+    const sum = entries.reduce((s, [, v]) => s + v, 0) || 1;
+    const bar = entries.map(([, v], i) => `<i style="width:${(v / sum) * 100}%;background:${STORE_COLORS[i % STORE_COLORS.length]}"></i>`).join("");
+    const legend = entries
+      .map(([name, v], i) => `<span style="--c:${STORE_COLORS[i % STORE_COLORS.length]}">${esc(name)} ${esc(this._fmtPrice(v))}</span>`)
+      .join("");
+    const missing = price && price.attributes.items_without_price;
+    const open = todo ? Number(todo.state) : null;
+    return `<div class="shop">
+        <h3><span>${esc(t.shopping)}${open !== null && !Number.isNaN(open) ? ` · ${open}` : ""}</span><b>${esc(this._fmtPrice(price ? price.state : null))}</b></h3>
+        ${entries.length ? `<div class="split">${bar}</div><div class="legend">${legend}</div>` : ""}
+        ${missing ? `<div class="legend"><span style="--c:#9e9e9e">${missing} ${esc(t.noPrice)}</span></div>` : ""}
+        ${todo ? `<div class="acts" style="margin-top:10px"><button class="btn" data-act="list">${this._icon("cart-outline")}${esc(t.openList)}</button></div>` : ""}
+      </div>`;
+  }
+
+  _bind() {
+    const root = this.shadowRoot;
+    root.querySelectorAll("[data-wish]").forEach((input) => {
+      input.addEventListener("input", () => (this._wish[input.dataset.wish] = input.value));
+      input.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter") {
+          const key = input.dataset.wish;
+          this._swap(key === "__many" ? [...this._picked] : [key], this._wish[key]);
+        }
+      });
+    });
+    root.querySelectorAll("[data-act]").forEach((el) => el.addEventListener("click", () => this._act(el)));
+  }
+
+  _act(el) {
+    const { act, date, verdict, name } = el.dataset;
+    const ids = this._ids();
+    switch (act) {
+      case "toggle":
+        if (this._open.has(date)) this._open.delete(date);
+        else this._open.add(date);
+        this._render();
+        break;
+      case "select":
+        this._selecting = !this._selecting;
+        this._picked.clear();
+        this._render();
+        break;
+      case "pick":
+        if (this._picked.has(date)) this._picked.delete(date);
+        else this._picked.add(date);
+        this._render();
+        break;
+      case "make":
+        if ((this._hass.states[ids.menu].attributes.dinners || []).length && !this._arm) {
+          this._arm = true;
+          clearTimeout(this._armTimer);
+          this._armTimer = setTimeout(() => {
+            this._arm = false;
+            this._render();
+          }, 4000);
+          this._render();
+          return;
+        }
+        this._arm = false;
+        this._say(this.t.started);
+        this._hass.callService("menumate", "generate_plan", {}).catch((err) => this._say(`${this.t.failed}: ${err.message || err}`, true));
+        this._render();
+        break;
+      case "rate": {
+        if (verdict === "dislike") {
+          this._whoFor = this._whoFor === date ? null : date;
+          this._whoPicked.clear();
+          this._render();
+          return;
+        }
+        this._rate(date, verdict, null);
+        break;
+      }
+      case "who":
+        if (this._whoPicked.has(name)) this._whoPicked.delete(name);
+        else this._whoPicked.add(name);
+        this._render();
+        break;
+      case "dislike-save":
+        this._rate(date, "dislike", [...this._whoPicked]);
+        this._whoFor = null;
+        break;
+      case "swap":
+        this._swap([date], this._wish[date]);
+        break;
+      case "swap-selected":
+        this._swap([...this._picked], this._wish.__many);
+        break;
+      case "list":
+        this.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: ids.todo } }));
+        break;
+    }
+  }
+
+  _dishOn(date) {
+    const ids = this._ids();
+    const dinner = (this._hass.states[ids.menu].attributes.dinners || []).find((d) => d.date === date);
+    return dinner && dinner.dish;
+  }
+
+  _rate(date, verdict, names) {
+    const data = { dish: this._dishOn(date), verdict };
+    if (names && names.length) data.disliked_by = names;
+    this._call("menumate", "rate_dish", data, this.t.rated);
+  }
+
+  _swap(dates, wish) {
+    if (!dates.length) return;
+    const data = { dates };
+    if (wish && wish.trim()) data.wishes = wish.trim();
+    this._selecting = false;
+    this._picked.clear();
+    dates.forEach((d) => delete this._wish[d]);
+    delete this._wish.__many;
+    this._call("menumate", "replace_dish", data, this.t.swapped);
+  }
+}
+
+if (!customElements.get("menumate-card")) customElements.define("menumate-card", MenuMateCard);
+window.customCards = window.customCards || [];
+if (!window.customCards.some((c) => c.type === "menumate-card")) {
+  window.customCards.push({
+    type: "menumate-card",
+    name: "MenuMate",
+    description: "Ugens menu med priser, tilbud, opskrifter og indkøb",
+    preview: true,
+    documentationURL: "https://github.com/Sipper2901/MenuMate",
+  });
+}
+console.info(`%c MENUMATE %c ${CARD_VERSION} `, "color:#fff;background:#1fae6a;font-weight:700", "color:#1fae6a;background:#fff");
