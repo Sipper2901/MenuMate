@@ -1,4 +1,4 @@
-# MenuMate
+<p align="center"><img src="docs/logo-wide.svg" alt="MenuMate – madplan med tilbud" width="420"></p>
 
 *[English version](README.en.md)*
 
@@ -6,13 +6,28 @@ MenuMate laver ugens aftensmad til jeres husstand i Home Assistant, regner porti
 for hver enkelt i familien og sætter varerne på en indkøbsliste – gerne dem, der er på
 tilbud i butikkerne i nærheden.
 
-> **Status: tidlig version (0.1).** Virker i testmiljø, men er endnu ikke prøvet i hverdagen.
+> **Status: tidlig version (0.2).** Virker i testmiljø, men er endnu ikke prøvet i hverdagen.
 > Se [Begrænsninger](#begrænsninger).
 
 ## Hvad den kan
 
-- **Hele husstanden:** navn, køn og alder på alle. Portionerne regnes ud fra det – et
-  barn på 7 spiser mindre end en voksen mand. Børns alder tæller automatisk op hvert år.
+- **Hele husstanden:** navn, køn og alder på alle, og for hver person om vedkommende spiser som
+  **voksen eller barn**. Portionerne regnes ud fra det – et barn på 7 spiser mindre end en
+  voksen mand, og en teenager, du vælger som voksen, får mindst en voksenportion. Alderen
+  tæller automatisk op hvert år.
+- **Sparemodus (standard):** MenuMate bruger tilbuddene til at spare penge. AI'en laver
+  dobbelt så mange retter, som der skal bruges, hver ret får en pris ud fra ugens tilbud, og de
+  billigste vælges – dog ikke så mange af samme slags, at ugen bliver ensformig. Hver ret viser
+  sin skønnede pris og hvilke varer, der er på tilbud. Sparemodus kan slås fra eller sættes til
+  tre gange så mange retter (langsommere).
+- **Kost og smag:** børnevenlig, fedtfattig, højt proteinindhold, kulhydratfattig, vegetarisk,
+  vegansk, glutenfri, laktosefri, uden svinekød, én gryde og ekstra grønt. Hvor krydret maden må
+  være: ikke krydret, mild, middel, stærk eller meget stærk. *Vegetarisk*, *vegansk* og
+  *uden svinekød* kontrolleres også af MenuMate selv, så en ret med kød bliver afvist, selv om
+  AI'en glemmer det.
+- **Ret menuen til:** byt en eller flere retter ud med nye – med et ønske, hvis du vil
+  (*"noget uden fisk"*). De øvrige dage rører vi ikke, de gamle retter foreslås ikke igen, og
+  priser og indkøbsliste regnes om.
 - **Menu til en uge:** vælg hvor mange aftensmåltider, og hvor lang tid en ret højst må tage
   (fx 15, 30 eller 45 minutter). Hver ret har opskrift og tid.
 - **Tilbud i nærheden:** angiv en by eller et postnummer og hvor langt væk (i km) der skal
@@ -23,32 +38,47 @@ tilbud i butikkerne i nærheden.
 - **Lager:** skriv, hvad I har, så bruges det først og står ikke på indkøbslisten.
 - **Indkøbsliste** som almindelig Home Assistant-todoliste med kæde, skønnet pris og
   hvor længe tilbuddet gælder. Den kan krydses af og udvides med egne varer.
+- **Eget kort** til dashboardet med ugens retter, priser, tilbud, opskrifter, bedømmelser og
+  indkøb. Se [MenuMate-kortet](#menumate-kortet).
 - **Hver søndag** laves en ny menu automatisk (tid og ugedag kan ændres eller slås fra).
 - Alt kører i Home Assistant. AI-delen bruger Home Assistants **AI-opgave**, så den kan
   være en lokal model (fx Ollama) – ingen sky nødvendig.
 
 ## Sådan virker det
 
-1. Home Assistants AI-opgave foreslår retter og skriver opskrifter (på dansk).
-2. Selve regnearbejdet laves af almindelig kode, ikke af AI'en: portioner, tidsgrænse,
-   gentagelsesregler, matchning af varer mod tilbud, lager og indkøbsliste.
-3. Tilbudsdata kommer fra eTilbudsavis' officielle, åbne MCP-tjeneste
+1. MenuMate henter ugens billige varer hos kæderne i nærheden og giver AI'en et udvalg som
+   inspiration.
+2. Home Assistants AI-opgave foreslår retter og skriver opskrifter (på dansk).
+3. Selve regnearbejdet laves af almindelig kode, ikke af AI'en: portioner, tidsgrænse,
+   kostkontrol, gentagelsesregler, matchning af varer mod tilbud, pris pr. ret, valg af de
+   billigste retter, lager og indkøbsliste.
+4. Tilbudsdata kommer fra eTilbudsavis' officielle, åbne MCP-tjeneste
    (`https://etilbudsavis.dk/mcp`, ingen login). MenuMate regner selv kilopris eller literpris
    ud for hvert tilbud og kontrollerer den mod kildens egen.
 
 ## Installation
 
-Via [HACS](https://hacs.xyz/):
+**Via Home Assistants Marketplace** (Home Assistant 2026.11 eller nyere):
 
-1. HACS → ⋮ → *Brugerdefinerede repositories* → indsæt adressen på dette repo, kategori *Integration*.
+1. *Indstillinger → Marketplace* → tilføj et brugerdefineret repository med adressen
+   `https://github.com/Sipper2901/MenuMate`. Første gang beder Home Assistant dig forbinde en
+   GitHub-konto.
 2. Hent **MenuMate** og genstart Home Assistant.
 3. *Indstillinger → Enheder & tjenester → Tilføj integration → MenuMate*.
-4. Du skal have en AI-opgave (*AI Task*) sat op i Home Assistant, fx med Ollama. Under
-   *Konfigurér → AI og basisvarer* kan du vælge, hvilken en MenuMate skal bruge.
+4. Du skal have en AI-opgave (*AI Task*) sat op i Home Assistant, fx med Ollama. Findes der kun
+   én, bruger MenuMate den selv. Ellers vælger du den under *Konfigurér → AI og basisvarer*.
 
-Under opsætningen angiver du den første person samt by/postnummer og radius. Resten (flere
-personer, antal retter, tidsgrænse, gentagelser, butiksindstillinger, ugentlig tid) finder du
-under *Konfigurér* på integrationen. Lageret ændrer du med handlingerne herunder. Skriver du ingen by, bruges Home Assistants hjemmeposition.
+Med ældre Home Assistant kan det samme gøres med [HACS](https://hacs.xyz/): ⋮ →
+*Brugerdefinerede repositories* → samme adresse, kategori *Integration*.
+
+**Opdatering:** når der kommer en ny version her på GitHub, dukker en opdatering op under
+*Indstillinger → Opdateringer*. Tryk *Installér* og genstart Home Assistant.
+
+Under opsætningen angiver du den første person (også om vedkommende er voksen eller barn) samt
+by/postnummer og radius. **Alt det øvrige står på én side** under *Konfigurér* på
+integrationen, og det gemmes, når du trykker *Send*: personer, kost, krydderi, antal retter,
+tidsgrænse, sparemodus, butikker, gentagelser, AI og ugentlig tid. Lageret ændrer du med
+handlingerne herunder. Skriver du ingen by, bruges Home Assistants hjemmeposition.
 
 ## Brug
 
@@ -61,6 +91,22 @@ under *Konfigurér* på integrationen. Lageret ændrer du med handlingerne herun
 | `todo` Indkøbsliste | Varer, kæde, skønnet pris og tilbudsperiode |
 | `button` Lav ugens menu | Laver en ny menu med det samme |
 
+### MenuMate-kortet
+
+Kortet følger med integrationen og kan vælges på dashboardet under *Tilføj kort → MenuMate*,
+eller skrives i YAML. Der er ingen opsætning:
+
+```yaml
+type: custom:menumate-card
+```
+
+Kortet viser ugens retter som dagskort med tilberedningstid, skønnet pris og tilbud. Tryk på
+en ret for opskrift, bedømmelse (*Et hit*, *Ganske fin*, *Ikke for mig* – og hvem der ikke
+kunne lide den) og **Byt ret**. *Vælg flere* skifter flere retter på én gang. Nederst ses den
+samlede pris fordelt på butikker, og *Lav menu* laver en ny menu med en statuslinje, mens AI'en
+arbejder. Valgfrit: `title`, `entity` (ugens menu-sensor), `show_shopping: false`,
+`show_steps: false`.
+
 Et færdigt dashboard med to faner (madplan og test) ligger i
 [`docs/dashboard.yaml`](docs/dashboard.yaml). Se [`docs/dashboard.md`](docs/dashboard.md) for
 opsætning, entitets-id'er og en testguide.
@@ -69,10 +115,24 @@ opsætning, entitets-id'er og en testguide.
 
 | Handling | Bruges til |
 | --- | --- |
-| `menumate.generate_plan` | Lav en ny menu. Valgfrit: `dinners`, `max_minutes`, `wishes`, `start_date` |
+| `menumate.generate_plan` | Lav en ny menu. Valgfrit, kun for denne gang: `dinners`, `max_minutes`, `wishes`, `start_date`, `diets` (liste), `spice`, `saving` (sparemodus til/fra) |
+| `menumate.replace_dish` | Skift retter på menuen. `dishes` (navne) og/eller `dates`, valgfrit `wishes` til de nye retter |
 | `menumate.rate_dish` | `verdict`: `hit`, `fine` eller `dislike`. Valgfrit `dish` (standard: dagens ret) og `disliked_by` (navne; tom = hele husstanden) |
 | `menumate.add_pantry_item` | Læg noget på lageret (`name`, valgfrit `amount`, `unit`, `use_first`, `expires`) |
 | `menumate.remove_pantry_item` | Fjern fra lageret |
+
+Kostvalg er `kid_friendly`, `low_fat`, `high_protein`, `low_carb`, `vegetarian`, `vegan`,
+`gluten_free`, `lactose_free`, `no_pork`, `one_pot` og `extra_veg`. Krydderi er `none`, `mild`,
+`medium`, `hot` eller `very_hot`.
+
+Eksempel – skift tirsdagens ret ud med noget uden fisk:
+
+```yaml
+action: menumate.replace_dish
+data:
+  dates: ["2026-12-22"]
+  wishes: noget uden fisk
+```
 
 Eksempel – Emil kunne ikke lide aftensmaden:
 
@@ -86,8 +146,9 @@ data:
 
 ## Hvad bliver sendt hvorhen
 
-- **Til AI'en:** antal voksne og børn, børnenes alder, tidsgrænse, ønsker og hvilke retter der
-  ikke må foreslås. **Aldrig** navne eller køn.
+- **Til AI'en:** antal voksne og børn, børnenes alder, tidsgrænse, kostvalg, krydderi, ønsker,
+  nogle billige varer fra ugens tilbud og hvilke retter der ikke må foreslås. **Aldrig** navne
+  eller køn.
 - **Til eTilbudsavis:** din by/postnummer (eller Home Assistants koordinater), radius og
   navne på de varer, der søges tilbud på.
 - Menu, lager, bedømmelser og afkrydsninger gemmes lokalt i Home Assistant.
@@ -102,6 +163,12 @@ data:
 - Aldi indgår ikke i kilden. Kun dagligvarekæder med tilbud i eTilbudsavis.
 - Der vælges den billigste vare pr. ingrediens, men der optimeres ikke for færrest mulige
   butikker.
+- **Sparemodus tager længere tid**, fordi AI'en laver flere retter. På en lokal model uden
+  grafikkort kan en menu tage nogle minutter. Sæt *Spar penge på tilbud* til *Fra* under
+  *Konfigurér*, hvis det er for langsomt. En ret uden fundne priser tæller med et skøn, så den
+  ikke ser billig ud blot fordi varerne ikke blev fundet.
+- Kostkontrollen i koden bygger på ord i retnavn og ingredienser. Den fanger de almindelige
+  tilfælde, men er ikke en garanti. **Brug ikke MenuMate som eneste sikring ved allergi.**
 - Opskrifterne er skrevet af en AI-model. Små lokale modeller kan lave fejl eller svare på
   det forkerte sprog. Kontrollér især tilberedningstider og kødets gennemstegning.
 - MenuMate bruger eTilbudsavis' åbne MCP automatisk. Tjek vilkårene, før du bruger det
