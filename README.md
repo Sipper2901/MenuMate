@@ -6,7 +6,7 @@ MenuMate laver ugens aftensmad til jeres husstand i Home Assistant, regner porti
 for hver enkelt i familien og sætter varerne på en indkøbsliste – gerne dem, der er på
 tilbud i butikkerne i nærheden.
 
-> **Status: tidlig version (0.4).** Virker i testmiljø, men er endnu ikke prøvet i hverdagen.
+> **Status: tidlig version (0.5).** Virker i testmiljø, men er endnu ikke prøvet i hverdagen.
 > Se [Begrænsninger](#begrænsninger).
 
 ## Hvad den kan
@@ -61,8 +61,15 @@ tilbud i butikkerne i nærheden.
   hører til den butik, der alligevel har flest af ugens varer (eller din faste butik).
 - **Din almindelige indkøbsliste:** vælg en eksisterende todoliste (fx `todo.shopping_list`)
   under *Lister*. Varerne derfra kommer med på MenuMates lister, sorteret i butikkens
-  rækkefølge, og sætter du flueben i MenuMate, sættes det også på din egen liste. MenuMate
-  skriver aldrig nye ting på din liste.
+  rækkefølge, og sætter du flueben i MenuMate, sættes det også på din egen liste.
+- **Menuens varer på din egen liste (valgfrit):** slå *Skriv også menuens varer på din liste*
+  til under *Lister*, så står menuens varer også på din almindelige liste, fx så de virker i
+  appen og med de notifikationer, du har bygget på listen. Hver vare står med butikken i
+  parentes, fx *500 g hakket oksekød (REMA 1000)*. Flueben og sletninger går begge veje: krydser
+  du af i appen, er det krydset af i MenuMate, og sletter du en vare dér, fjernes den også fra
+  MenuMates lister. Når der laves en ny menu, fjerner MenuMate sine gamle varer og skriver de
+  nye. Dine egne varer rører MenuMate ikke. Slår du det fra eller vælger en anden liste, tager
+  MenuMate sine varer af den gamle liste igen.
 - **Tilbud, der kan ses:** under hver ret står det pr. vare, om den er *på tilbud* (grøn,
   med butikkens navn), *normalpris* eller *på lager*.
 - **Kokken kokkerer:** mens menuen laves, kan du følge med på kortet og se, hvor lang tid den

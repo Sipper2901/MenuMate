@@ -246,10 +246,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: MenuMateConfigEntry) -> 
     entry.async_on_unload(entry.add_update_listener(_async_reload))
 
     # Den almindelige indkøbsliste (hvis der er valgt en) læses nu og hver gang den ændrer sig.
+    # Er det slået til, skrives menuens varer også over på den liste.
     unsubscribe = manager.async_listen_external()
     if unsubscribe is not None:
         entry.async_on_unload(unsubscribe)
-        hass.async_create_task(manager.async_refresh_external(), name="menumate read list")
+    entry.async_on_unload(manager.async_stop_sync)
+    manager.schedule_sync(force=True)
     return True
 
 

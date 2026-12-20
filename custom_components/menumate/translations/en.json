@@ -89,11 +89,13 @@
             "description": "One list is made per store, and the items are in the order you walk past them in the store: the first item is at the start of the store and the last is closest to the checkout.",
             "data": {
               "store_order": "The route through the store (entrance to checkout)",
-              "external_list": "Your regular shopping list"
+              "external_list": "Your regular shopping list",
+              "external_write": "Also write the menu's items to your list"
             },
             "data_description": {
               "store_order": "The departments from the entrance to the checkout, separated by commas. Stores are laid out differently, so change it to fit yours. Departments you leave out come last.",
-              "external_list": "Pick a to-do list, for example your regular shopping list. MenuMate puts its items on the store lists, and when you tick them off here they are ticked off on your list too. MenuMate writes nothing new to your list."
+              "external_list": "Pick a to-do list, for example your regular shopping list. MenuMate puts its items on the store lists, and when you tick them off here they are ticked off on your list too.",
+              "external_write": "Turn on to put the menu's items on your regular list too, for example so it works in the app and with your notifications. Each item shows its store in brackets. Ticks and deletions go both ways, and when a new menu is made MenuMate removes its old items again. Your own items are left alone. If you turn it off, MenuMate takes its items off the list."
             }
           },
           "rules": {

@@ -6,7 +6,7 @@ MenuMate plans the week's dinners for your household in Home Assistant, works ou
 for each person, and puts the groceries on a shopping list – preferably the ones on offer in
 nearby stores. The offers come from Danish supermarkets, so the app is for Denmark.
 
-> **Status: early version (0.4).** It works in a test environment but has not been
+> **Status: early version (0.5).** It works in a test environment but has not been
 > used day to day yet. See [Limitations](#limitations).
 
 ## Features
@@ -63,8 +63,15 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
   favourite store).
 - **Your regular shopping list:** pick an existing to-do list (e.g. `todo.shopping_list`)
   under *Lists*. Its items are added to MenuMate's lists, sorted in the store's order, and when
-  you tick something in MenuMate it is ticked on your own list too. MenuMate never writes new
-  things on your list.
+  you tick something in MenuMate it is ticked on your own list too.
+- **The menu's items on your own list (optional):** turn on *Also write the menu's items to your
+  list* under *Lists* to have the menu's items on your regular list too, for example so they
+  work in the app and with notifications you have built on that list. Each item shows its store
+  in brackets, e.g. *500 g minced beef (REMA 1000)*. Ticks and deletions go both ways: tick an
+  item in the app and it is ticked in MenuMate, delete it there and it leaves MenuMate's lists
+  too. When a new menu is made, MenuMate removes its old items and writes the new ones. Your own
+  items are left alone. If you turn it off or pick another list, MenuMate takes its items off
+  the old list again.
 - **Offers you can see:** under every dish each item is marked *on offer* (green, with the
   store name), *regular price* or *in the pantry*.
 - **The chef is cooking:** while the menu is being made the card shows how long it has taken,
