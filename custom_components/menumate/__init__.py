@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime
+from pathlib import Path
 
 import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry
@@ -13,6 +14,7 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.typing import ConfigType
+from homeassistant.loader import async_get_integration
 
 from .const import (
     CONF_AUTO,
@@ -76,6 +78,28 @@ ADD_PANTRY_SCHEMA = vol.Schema(
 REMOVE_PANTRY_SCHEMA = vol.Schema({vol.Required("name"): cv.string})
 
 
+CARD_URL = "/menumate_static/menumate-card.js"
+CARD_FILE = Path(__file__).parent / "frontend" / "menumate-card.js"
+
+
+async def _register_card(hass: HomeAssistant) -> None:
+    """Gør MenuMate-kortet tilgængeligt i alle dashboards, uden at man skal tilføje en ressource."""
+    http = getattr(hass, "http", None)
+    if http is None:
+        return  # ingen webserver (fx i tests)
+    try:
+        from homeassistant.components.http import StaticPathConfig
+
+        await http.async_register_static_paths([StaticPathConfig(CARD_URL, str(CARD_FILE), False)])
+        if "frontend" in hass.config.components:
+            from homeassistant.components.frontend import add_extra_js_url
+
+            version = (await async_get_integration(hass, DOMAIN)).version
+            add_extra_js_url(hass, f"{CARD_URL}?v={version}")
+    except (ImportError, RuntimeError, ValueError) as err:
+        _LOGGER.warning("Kortet kunne ikke registreres, men resten virker: %s", err)
+
+
 def _manager(hass: HomeAssistant) -> MenuMateManager:
     entries = hass.config_entries.async_loaded_entries(DOMAIN)
     if not entries:
@@ -128,6 +152,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         if not await _manager(hass).async_remove_pantry(call.data["name"]):
             raise ServiceValidationError(f"'{call.data['name']}' findes ikke på lageret")
 
+    await _register_card(hass)
     hass.services.async_register(DOMAIN, SERVICE_GENERATE, generate, schema=GENERATE_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_RATE, rate, schema=RATE_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_REPLACE, replace, schema=REPLACE_SCHEMA)

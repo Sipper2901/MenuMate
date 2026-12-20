@@ -1,8 +1,14 @@
 {
   "domain": "menumate",
   "name": "MenuMate",
-  "after_dependencies": ["ai_task"],
-  "codeowners": ["@Sipper2901"],
+  "after_dependencies": [
+    "ai_task",
+    "http",
+    "frontend"
+  ],
+  "codeowners": [
+    "@Sipper2901"
+  ],
   "config_flow": true,
   "documentation": "https://github.com/Sipper2901/menumate",
   "integration_type": "service",
