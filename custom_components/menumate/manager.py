@@ -210,6 +210,12 @@ class MenuMateManager:
         """Send en opgave til Home Assistants AI-opgave og returnér svaret som tekst."""
         data: dict[str, Any] = {"task_name": "MenuMate madplan", "instructions": prompt}
         entity = self.options.get(CONF_AI_ENTITY)
+        if not entity:
+            # Ingen valgt: findes der kun én AI-opgave, bruger vi den. Ellers overlader vi det
+            # til Home Assistants foretrukne AI-opgave.
+            candidates = self.hass.states.async_entity_ids("ai_task")
+            if len(candidates) == 1:
+                entity = candidates[0]
         if entity:
             data["entity_id"] = entity
         try:
@@ -217,6 +223,12 @@ class MenuMateManager:
                 "ai_task", "generate_data", data, blocking=True, return_response=True
             )
         except HomeAssistantError as err:
+            if not entity:
+                raise PlanError(
+                    "Der er ingen AI-opgave at bruge. Vælg en under Indstillinger → Enheder & "
+                    "tjenester → MenuMate → Konfigurér → AI og basisvarer "
+                    f"({err})"
+                ) from err
             raise PlanError(f"AI-opgaven fejlede: {err}") from err
         if not result or "data" not in result:
             raise PlanError("AI-opgaven gav intet svar")

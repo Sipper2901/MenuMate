@@ -226,6 +226,45 @@ async def test_ai_failure_is_reported_not_crashing(
     assert menu.attributes["generating"] is False
 
 
+async def test_single_ai_task_entity_is_used_automatically(
+    hass: HomeAssistant, setup: MockConfigEntry, ai_calls: list
+) -> None:
+    hass.states.async_set("ai_task.ollama_ai_task", "unknown")
+    await hass.services.async_call(DOMAIN, "generate_plan", {}, blocking=True)
+    assert ai_calls[0].data["entity_id"] == "ai_task.ollama_ai_task"
+
+
+async def test_chosen_ai_task_entity_wins(
+    hass: HomeAssistant, setup: MockConfigEntry, ai_calls: list
+) -> None:
+    hass.states.async_set("ai_task.ollama_ai_task", "unknown")
+    hass.states.async_set("ai_task.andet", "unknown")
+    hass.config_entries.async_update_entry(
+        setup, options={**setup.options, "ai_task_entity": "ai_task.andet"}
+    )
+    await hass.async_block_till_done()
+    await hass.services.async_call(DOMAIN, "generate_plan", {}, blocking=True)
+    assert ai_calls[0].data["entity_id"] == "ai_task.andet"
+
+
+async def test_missing_ai_task_gives_a_clear_message(
+    hass: HomeAssistant, setup: MockConfigEntry
+) -> None:
+    from homeassistant.core import SupportsResponse
+    from homeassistant.exceptions import HomeAssistantError
+
+    async def no_preferred_entity(call):
+        raise HomeAssistantError("No entity_id provided and no preferred entity set")
+
+    hass.services.async_register(
+        "ai_task", "generate_data", no_preferred_entity, supports_response=SupportsResponse.ONLY
+    )
+    with pytest.raises(ServiceValidationError, match="AI og basisvarer"):
+        await hass.services.async_call(DOMAIN, "generate_plan", {}, blocking=True)
+    error = hass.states.get(entity_id(hass, setup, "menu")).attributes["last_error"]
+    assert "AI og basisvarer" in error
+
+
 async def test_state_survives_reload(hass: HomeAssistant, setup: MockConfigEntry) -> None:
     await hass.services.async_call(DOMAIN, "generate_plan", {}, blocking=True)
     await hass.services.async_call(DOMAIN, "add_pantry_item", {"name": "ris"}, blocking=True)
