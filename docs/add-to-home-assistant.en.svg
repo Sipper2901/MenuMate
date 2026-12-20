@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="340" height="56" viewBox="0 0 340 56" role="img" aria-label="Add MenuMate to Home Assistant">
+  <title>Add MenuMate to Home Assistant</title>
+  <rect x="1" y="1" width="338" height="54" rx="10" fill="#0b7fb0"/>
+  <g transform="translate(18 14)" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M14 2 V20 M5 11 H23"/>
+  </g>
+  <text x="62" y="35" font-family="-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#ffffff">Add to Home Assistant</text>
+</svg>

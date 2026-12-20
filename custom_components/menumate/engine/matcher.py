@@ -205,6 +205,14 @@ def name_matches(
     return not wanted or bool(wanted & _cuts(candidate))
 
 
+_ORGANIC = re.compile(r"(?<!\w)(økolog\w*|øko(?!\w)|organic|bio(?!\w)|ø-mærk\w*)", re.IGNORECASE)
+
+
+def is_organic(offer: Offer) -> bool:
+    """Er varen økologisk? Kilden har intet felt for det, så vi læser navn og beskrivelse."""
+    return bool(_ORGANIC.search(f"{offer.name} {offer.description or ''}"))
+
+
 def offer_matches(ingredient: str, offer: Offer) -> bool:
     return name_matches(ingredient, offer.name)
 

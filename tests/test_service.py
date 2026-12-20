@@ -4,8 +4,10 @@ import pytest
 
 from engine.geo import Location
 from engine.history import History, RepeatRules
+from engine.ingredients import normalise_name
 from engine.models import Verdict
 from engine.pantry import Pantry, PantryItem
+from engine.savings import DishCost
 from engine.service import PlanError, PlanSettings, make_plan
 
 from .fakes import FakeAI, FakeProvider, dish_json
@@ -186,3 +188,86 @@ async def test_repeat_rules_are_respected(family):
     settings = PlanSettings(dinners=2, radius_km=2, rules=RepeatRules(repeat_weeks=2))
     outcome = await run(persons=family, history=history, settings=settings)
     assert "Kartoffelsuppe" not in [d.dish.name for d in outcome.dinners]
+
+
+async def test_refresh_menu_scales_one_day_without_the_ai(family):
+    from dataclasses import replace
+
+    from engine.service import refresh_menu
+
+    ai = FakeAI(dishes_for_test())
+    outcome = await run(persons=family, ask=ai)
+    prompts = len(ai.prompts)
+    before = {i.name: i for i in outcome.shopping.items}
+
+    meatballs = next(d for d in outcome.dinners if d.dish.name.startswith("Frikadeller"))
+    dinners = [
+        replace(d, extra_adults=2, extra_children=1) if d is meatballs else d
+        for d in outcome.dinners
+    ]
+    refreshed = await refresh_menu(
+        provider=FakeProvider(),
+        location=HOME,
+        persons=family,
+        pantry=Pantry(),
+        settings=PlanSettings(dinners=3, radius_km=2),
+        today=TODAY,
+        current=dinners,
+    )
+    assert len(ai.prompts) == prompts  # ingen nye kald til AI'en
+    assert [d.dish.name for d in refreshed.dinners] == [d.dish.name for d in outcome.dinners]
+    assert sum(d.extra_adults for d in refreshed.dinners) == 2
+    after = {i.name: i for i in refreshed.shopping.items}
+
+    # Kødet bruges kun i den første ret, så det skal ikke være lidt mere, men meget mere
+    assert after["hakket oksekød"].amount > before["hakket oksekød"].amount * 1.4
+    # Frikadelleretten bliver ikke billigere (en pakke kartofler kan dække begge mængder), og
+    # retter uden ændring koster det samme som før
+    name = meatballs.dish.name
+    assert refreshed.dish_costs[name].estimated >= outcome.dish_costs[name].estimated
+    other = next(d.dish.name for d in outcome.dinners if d.dish.name == "Kyllingegryde")
+    assert refreshed.dish_costs[other].estimated == outcome.dish_costs[other].estimated
+
+
+async def test_refresh_menu_with_someone_away_buys_less(family):
+    from dataclasses import replace
+
+    from engine.service import refresh_menu
+
+    outcome = await run(persons=family)
+    before = {i.name: i for i in outcome.shopping.items}
+    away = tuple(p.id for p in family if p.name in {"Simon", "Simone"})
+    dinners = [
+        replace(d, absent=away) if d.dish.name.startswith("Frikadeller") else d
+        for d in outcome.dinners
+    ]
+    refreshed = await refresh_menu(
+        provider=FakeProvider(),
+        location=HOME,
+        persons=family,
+        pantry=Pantry(),
+        settings=PlanSettings(dinners=3, radius_km=2),
+        today=TODAY,
+        current=dinners,
+    )
+    after = {i.name: i for i in refreshed.shopping.items}
+    assert after["hakket oksekød"].amount < before["hakket oksekød"].amount * 0.6
+
+
+async def test_dishes_know_which_ingredients_are_on_offer(family):
+    outcome = await run(persons=family)
+    # Retten med kartofler: REMA har dem på tilbud, og det er den vare, der står på listen
+    first = next(c for n, c in outcome.dish_costs.items() if n.startswith("Frikadeller"))
+    status, store = first.status_of("kartofler")
+    assert (status, store) == ("offer", "REMA 1000")
+    # Kødet uden brugbart tilbud er ikke markeret
+    assert first.status_of("hakket oksekød")[0] == "none"
+    assert "kartofler" in {normalise_name(n) for n in first.on_offer}
+    # Oplysningerne overlever at blive gemt og indlæst
+    again = DishCost.from_dict(first.to_dict())
+    assert again.status_of("kartofler") == ("offer", "REMA 1000")
+
+
+async def test_a_new_menu_has_no_guests(family):
+    outcome = await run(persons=family)
+    assert all(not d.has_changes for d in outcome.dinners)

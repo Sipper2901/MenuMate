@@ -88,6 +88,32 @@ replace_dish:
         text:
           multiline: true
 
+set_day_guests:
+  fields:
+    date:
+      required: true
+      selector:
+        date:
+    extra_adults:
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 20
+          mode: box
+    extra_children:
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 20
+          mode: box
+    absent:
+      required: false
+      selector:
+        text:
+          multiple: true
+
 rate_dish:
   fields:
     dish:

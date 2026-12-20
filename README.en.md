@@ -64,21 +64,34 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
 
 ## Installation
 
-**With Home Assistant's Marketplace** (Home Assistant 2026.11 or newer):
+<p align="center"><a href="https://my.home-assistant.io/redirect/marketplace_repository/?owner=Sipper2901&repository=MenuMate&category=integration"><img src="docs/add-to-home-assistant.en.svg" alt="Add MenuMate to Home Assistant" width="340"></a></p>
 
-1. *Settings → Marketplace* → add a custom repository with the address
-   `https://github.com/Sipper2901/MenuMate`. The first time, Home Assistant asks you to connect
-   a GitHub account.
-2. Download **MenuMate** and restart Home Assistant.
-3. *Settings → Devices & services → Add integration → MenuMate*.
-4. You need an AI Task set up in Home Assistant, for example with Ollama. If there is only one,
+Press the button above and everything is set up in your own Home Assistant. It needs Home
+Assistant 2026.11 or newer, which has the **Marketplace** built in. You do not have to type any
+address.
+
+1. Press the button. The first time, *My Home Assistant* asks for the address of your Home
+   Assistant (for example `http://homeassistant.local:8123`) and remembers it.
+2. The Marketplace opens and offers to add **MenuMate**. Confirm. The first time, Home
+   Assistant wants to connect a GitHub account: you get a code to enter on github.com. Your
+   password never goes to Home Assistant.
+3. Press **Download**, then **Restart Home Assistant**.
+4. *Settings → Devices & services → Add integration → MenuMate*. It only asks for the first
+   person, your town or postcode and how far away to look for offers.
+5. You need an **AI Task** in Home Assistant, for example with Ollama. If there is only one,
    MenuMate uses it by itself. Otherwise choose it under *Configure → AI and staples*.
+6. Add the card to a dashboard: *Add card → MenuMate*, and press *Make menu*. The card comes
+   with the integration, so there is no resource to add.
 
-On older Home Assistant versions the same works with [HACS](https://hacs.xyz/): ⋮ →
-*Custom repositories* → the same address, category *Integration*.
+**Button does not work?** Open *Settings → Marketplace → Add from link*, enter
+`https://github.com/Sipper2901/MenuMate`, choose the type *Integration* and press *Add*. The
+rest is as above. On a Home Assistant older than 2026.11 the button opens
+[HACS](https://hacs.xyz/) instead (if you have it), which can do the same.
 
-**Updating:** when a new version appears here on GitHub, an update shows up under
-*Settings → Updates*. Press *Install* and restart Home Assistant.
+**Updating:** the Marketplace checks for new versions of MenuMate by itself (for a repository
+added from a link about every 48 hours, and only with the GitHub connection). An update then
+shows up under *Settings → Updates*. Press *Install* and restart Home Assistant. Your people,
+pantry, ratings and settings stay where they are.
 
 During setup you enter the first person (including adult or child), a town or postcode and the
 radius. **Everything else is on one page** under *Configure* on the integration, and it is

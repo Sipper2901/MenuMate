@@ -8,7 +8,7 @@ from datetime import date
 
 from .geo import Location
 from .ingredients import normalise_name
-from .matcher import guess_department, name_matches
+from .matcher import guess_department, is_organic, name_matches
 from .models import Offer, PricedOffer
 from .providers.base import OfferProvider
 from .units import is_usable_on, price_offer
@@ -30,6 +30,8 @@ FEATURED_QUERIES: tuple[tuple[str, str], ...] = (
     ("ris", "colonial"),
     ("æg", "dairy-and-cold"),
 )
+
+ORGANIC_WORD = "økologisk"
 
 _UNIT_LABEL = {"kg": "kg", "l": "l", "stk": "stk"}
 
@@ -60,7 +62,9 @@ class OfferBook:
         per_query_limit: int = 24,
         keep: int = 8,
         favorite_ids: tuple[str, ...] = (),
+        organic: str = "off",
     ) -> None:
+        self._organic = organic if organic in ("prefer", "only") else "off"
         self._provider = provider
         self._location = location
         self._business_ids = business_ids
@@ -84,6 +88,7 @@ class OfferBook:
             per_query_limit=self._limit,
             keep=self._keep,
             favorite_ids=favorite_ids,
+            organic=self._organic,
         )
         if self._featured_all is not None:
             allowed = set(business_ids)
@@ -113,6 +118,11 @@ class OfferBook:
             priced = price_offer(offer, use_app_price=self._use_app_price, department=department)
             if priced.rankable:
                 good.append(priced)
+        if self._organic != "off":
+            # "Helst": økologiske tilbud, hvis der er nogen. "Kun": ingen andre end økologiske.
+            organic = [p for p in good if is_organic(p.offer)]
+            if self._organic == "only" or organic:
+                good = organic
         good.sort(key=lambda p: (p.unit_price or 0.0, p.offer.name))
         kept = good[: keep or self._keep]
         # De faste butikkers bedste tilbud skal med, også selvom andre butikker er billigere.
@@ -122,6 +132,17 @@ class OfferBook:
                 if best is not None:
                     kept.append(best)
         return kept
+
+    def _variants(self, names: list[str]) -> list[str]:
+        """Søgeord. Med økologi søges der også på "økologisk <vare>", så de økologiske tilbud ikke
+        drukner i alle de almindelige."""
+        if self._organic == "off":
+            return list(names)
+        return [*names, *(f"{ORGANIC_WORD} {n}" for n in names)]
+
+    @property
+    def organic(self) -> str:
+        return self._organic
 
     async def lookup(self, ingredients: list[str]) -> dict[str, list[PricedOffer]]:
         """Tilbud for hver ingrediens, billigste enhedspris først. Nøgle: normaliseret navn."""
@@ -135,10 +156,11 @@ class OfferBook:
         for department, names in by_department.items():
             unique = list(dict.fromkeys(names))
             found = await self._provider.search_offers(
-                self._location, self._business_ids, unique, department, self._limit
+                self._location, self._business_ids, self._variants(unique), department, self._limit
             )
             for name in unique:
-                result[normalise_name(name)] = self._evaluate(name, found.get(name, []), department)
+                offers = found.get(name, []) + found.get(f"{ORGANIC_WORD} {name}", [])
+                result[normalise_name(name)] = self._evaluate(name, offers, department)
         return result
 
     async def featured_all(self) -> list[FeaturedOffer]:
@@ -153,13 +175,16 @@ class OfferBook:
             order = {query: i for i, (query, _) in enumerate(FEATURED_QUERIES)}
             for department, queries in by_department.items():
                 found = await self._provider.search_offers(
-                    self._location, self._business_ids, queries, department, self._limit
+                    self._location,
+                    self._business_ids,
+                    self._variants(queries),
+                    department,
+                    self._limit,
                 )
                 for query in queries:
                     best_per_chain: dict[str, PricedOffer] = {}
-                    for priced in self._evaluate(
-                        query, found.get(query, []), department, keep=self._limit
-                    ):
+                    offers = found.get(query, []) + found.get(f"{ORGANIC_WORD} {query}", [])
+                    for priced in self._evaluate(query, offers, department, keep=self._limit):
                         best_per_chain.setdefault(priced.offer.business_id, priced)
                     featured.extend(FeaturedOffer(query, p) for p in best_per_chain.values())
             featured.sort(key=lambda f: (order[f.query], f.priced.unit_price or 0.0))

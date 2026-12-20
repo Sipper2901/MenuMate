@@ -25,6 +25,7 @@ from .const import (
     DOMAIN,
     SERVICE_ADD_PANTRY,
     SERVICE_GENERATE,
+    SERVICE_GUESTS,
     SERVICE_RATE,
     SERVICE_REMOVE_PANTRY,
     SERVICE_REPLACE,
@@ -56,6 +57,14 @@ GENERATE_SCHEMA = vol.Schema(
         vol.Optional("favorite_stores"): vol.All(
             cv.ensure_list, [cv.string], vol.Length(max=MAX_FAVORITES)
         ),
+    }
+)
+GUESTS_SCHEMA = vol.Schema(
+    {
+        vol.Required("date"): cv.date,
+        vol.Optional("extra_adults"): vol.All(vol.Coerce(int), vol.Range(min=0, max=20)),
+        vol.Optional("extra_children"): vol.All(vol.Coerce(int), vol.Range(min=0, max=20)),
+        vol.Optional("absent"): vol.All(cv.ensure_list, [cv.string]),
     }
 )
 REPLACE_SCHEMA = vol.Schema(
@@ -135,6 +144,14 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             wishes=call.data.get("wishes"),
         )
 
+    async def guests(call: ServiceCall) -> None:
+        await _manager(hass).async_set_guests(
+            call.data["date"],
+            extra_adults=call.data.get("extra_adults"),
+            extra_children=call.data.get("extra_children"),
+            absent=call.data.get("absent"),
+        )
+
     async def rate(call: ServiceCall) -> None:
         await _manager(hass).async_rate(
             call.data.get("dish"),
@@ -167,6 +184,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     hass.services.async_register(DOMAIN, SERVICE_GENERATE, generate, schema=GENERATE_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_RATE, rate, schema=RATE_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_REPLACE, replace, schema=REPLACE_SCHEMA)
+    hass.services.async_register(DOMAIN, SERVICE_GUESTS, guests, schema=GUESTS_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_ADD_PANTRY, add_pantry, schema=ADD_PANTRY_SCHEMA)
     hass.services.async_register(
         DOMAIN, SERVICE_REMOVE_PANTRY, remove_pantry, schema=REMOVE_PANTRY_SCHEMA

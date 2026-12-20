@@ -67,3 +67,33 @@ def test_person_validation():
 def test_person_roundtrip():
     person = Person("a", "Åse", Sex.FEMALE, 41, date(2026, 5, 1))
     assert Person.from_dict(person.to_dict()) == person
+
+
+def test_guest_counts_as_an_average_adult_or_child():
+    from engine.portions import guest_factor
+
+    assert guest_factor(child=False) == pytest.approx(1.0, abs=0.1)
+    assert 0.4 < guest_factor(child=True) < 0.9
+
+
+def test_day_units_with_guests_and_absent(family, today):
+    from engine.portions import day_units, guest_factor
+
+    household = household_portions(family, today)
+    assert day_units(household) == pytest.approx(household.total_units)
+
+    plus = day_units(household, extra_adults=2, extra_children=1)
+    assert plus == pytest.approx(
+        household.total_units + 2 * guest_factor(child=False) + guest_factor(child=True), abs=0.02
+    )
+
+    by_name = {p.name: p for p in household.people}
+    minus = day_units(household, absent=(by_name["Simon"].person_id,))
+    assert minus == pytest.approx(household.total_units - by_name["Simon"].factor, abs=0.02)
+
+    # Ukendte id'er og negative tal gør ingenting; hele husstanden kan ikke blive til under 0.
+    assert day_units(household, absent=("findes-ikke",), extra_adults=-3) == pytest.approx(
+        household.total_units
+    )
+    everyone = tuple(p.person_id for p in household.people)
+    assert day_units(household, absent=everyone) == 0

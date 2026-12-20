@@ -40,13 +40,32 @@ class PlanRequest:
 class PlannedDinner:
     day: date
     dish: Dish
+    # Ændringer til netop denne dag, når der kommer gæster, eller nogen ikke er med
+    extra_adults: int = 0
+    extra_children: int = 0
+    absent: tuple[str, ...] = ()  # id'er på personer i husstanden, der ikke spiser med
+
+    @property
+    def has_changes(self) -> bool:
+        return bool(self.extra_adults or self.extra_children or self.absent)
 
     def to_dict(self) -> dict[str, Any]:
-        return {"day": self.day.isoformat(), "dish": self.dish.to_dict()}
+        data: dict[str, Any] = {"day": self.day.isoformat(), "dish": self.dish.to_dict()}
+        if self.has_changes:
+            data["extra_adults"] = self.extra_adults
+            data["extra_children"] = self.extra_children
+            data["absent"] = list(self.absent)
+        return data
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> PlannedDinner:
-        return cls(date.fromisoformat(data["day"]), Dish.from_dict(data["dish"]))
+        return cls(
+            date.fromisoformat(data["day"]),
+            Dish.from_dict(data["dish"]),
+            int(data.get("extra_adults", 0)),
+            int(data.get("extra_children", 0)),
+            tuple(str(a) for a in data.get("absent", ())),
+        )
 
 
 @dataclass(slots=True)

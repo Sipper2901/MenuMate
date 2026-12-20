@@ -123,3 +123,30 @@ def household_portions(
         adults=sum(1 for p in eating if p.is_adult),
         children=sum(1 for p in eating if not p.is_adult),
     )
+
+
+# En gæst regnes som en gennemsnitlig voksen (30 år) eller et barn på 8 år.
+MAX_GUESTS = 20  # flere gæster end det på én dag er ikke et middagsselskab
+GUEST_ADULT_AGE = 30
+GUEST_CHILD_AGE = 8
+
+
+def guest_factor(*, child: bool) -> float:
+    """Voksenportioner for én ekstra gæst."""
+    age = GUEST_CHILD_AGE if child else GUEST_ADULT_AGE
+    return round(daily_kcal(Sex.OTHER, age) / REFERENCE_KCAL, 2)
+
+
+def day_units(
+    household: HouseholdPortions,
+    *,
+    extra_adults: int = 0,
+    extra_children: int = 0,
+    absent: tuple[str, ...] = (),
+) -> float:
+    """Voksenportioner til en bestemt dag: husstanden, minus dem der ikke er med, plus gæster."""
+    away = set(absent)
+    units = sum(p.factor for p in household.people if p.person_id not in away)
+    units += max(0, extra_adults) * guest_factor(child=False)
+    units += max(0, extra_children) * guest_factor(child=True)
+    return round(max(0.0, units), 2)
