@@ -224,6 +224,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: MenuMateConfigEntry) -> 
             async_track_time_change(hass, _scheduled, hour=hour, minute=0, second=0)
         )
 
+    @callback
+    def _new_day(now: datetime) -> None:
+        # "Dagens ret" og bedømmelser følger datoen, så sensorerne skal opdateres ved midnat.
+        manager.notify()
+
+    entry.async_on_unload(async_track_time_change(hass, _new_day, hour=0, minute=0, second=1))
+
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_reload))
 
@@ -240,6 +247,8 @@ async def _auto_generate(manager: MenuMateManager) -> None:
         await manager.async_generate()
     except (ServiceValidationError, PlanError) as err:
         _LOGGER.warning("Den automatiske menu kunne ikke laves: %s", err)
+    except Exception:
+        _LOGGER.exception("Uventet fejl, da den automatiske menu skulle laves")
 
 
 async def _async_reload(hass: HomeAssistant, entry: MenuMateConfigEntry) -> None:

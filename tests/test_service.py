@@ -284,3 +284,40 @@ async def test_pantry_notes_tell_what_was_not_used(family):
     assert "rødkål" in notes[0] and "ris" in notes[0] and "kartofler" not in notes[0]
     assert pantry_notes(Pantry([PantryItem("kartofler")]), dishes, TODAY) == []
     assert pantry_notes(pantry, dishes, TODAY, "en")[0].startswith("Not used in the menu")
+
+
+async def test_failed_menu_keeps_the_history(family):
+    history = History()
+    first = await run(persons=family, history=history)
+    before = [(e.dish, e.served_on) for e in history.entries]
+
+    async def useless(prompt: str) -> str:
+        return "Jeg ved det ikke."
+
+    with pytest.raises(PlanError):
+        await run(persons=family, history=history, previous=first.dinners, ask=useless)
+    assert [(e.dish, e.served_on) for e in history.entries] == before
+
+
+async def test_replace_with_too_few_new_dishes_keeps_the_old_in_history(family):
+    from engine.service import replace_dishes
+
+    history = History()
+    first = await run(persons=family, history=history)
+    days = [d.day for d in first.dinners[:2]]
+    outcome = await replace_dishes(
+        ask=FakeAI([dish_json("Kun én ny ret AAAA")]),
+        provider=FakeProvider(),
+        location=HOME,
+        persons=family,
+        pantry=Pantry(),
+        history=history,
+        settings=PlanSettings(dinners=3, radius_km=2, max_attempts=1),
+        today=TODAY,
+        current=first.dinners,
+        days=days,
+    )
+    on_menu = {(d.dish.name, d.day) for d in outcome.dinners}
+    in_history = {(e.dish, e.served_on) for e in history.entries}
+    assert on_menu <= in_history
+    assert len(history.entries) == len(outcome.dinners)

@@ -74,6 +74,15 @@ KIND_SELECTOR = selector.SelectSelector(
         mode=selector.SelectSelectorMode.DROPDOWN,
     )
 )
+# Til nye personer: "Efter alder" er standard, så et barn ikke ved en fejl regnes som voksen.
+KIND_AUTO = "auto"
+NEW_KIND_SELECTOR = selector.SelectSelector(
+    selector.SelectSelectorConfig(
+        options=[KIND_AUTO, *(k.value for k in Kind)],
+        translation_key="kind",
+        mode=selector.SelectSelectorMode.DROPDOWN,
+    )
+)
 DIET_SELECTOR = selector.SelectSelector(
     selector.SelectSelectorConfig(
         options=[d.value for d in Diet],
@@ -138,7 +147,7 @@ def _person_fields(defaults: dict[str, Any] | None = None) -> dict[Any, Any]:
     defaults = defaults or {}
     return {
         vol.Required("name", default=defaults.get("name", "")): selector.TextSelector(),
-        vol.Required("kind", default=defaults.get("kind", Kind.ADULT.value)): KIND_SELECTOR,
+        vol.Required("kind", default=defaults.get("kind", KIND_AUTO)): NEW_KIND_SELECTOR,
         vol.Required("sex", default=defaults.get("sex", Sex.OTHER.value)): SEX_SELECTOR,
         vol.Required("age", default=defaults.get("age", 30)): AGE_SELECTOR,
     }
@@ -151,7 +160,9 @@ def _make_person(user_input: dict[str, Any]) -> dict[str, Any]:
         sex=Sex(user_input.get("sex", Sex.OTHER.value)),
         age=int(user_input["age"]),
         age_as_of=date.today(),
-        kind=Kind(user_input["kind"]) if user_input.get("kind") else None,
+        kind=Kind(user_input["kind"])
+        if user_input.get("kind") in (Kind.ADULT.value, Kind.CHILD.value)
+        else None,
     ).to_dict()
 
 
@@ -201,9 +212,30 @@ class MenuMateConfigFlow(ConfigFlow, domain=DOMAIN):
 SECTION_KEYS = ("people", "change", "food", "menu", "shop", "lists", "rules", "ai", "schedule")
 
 
-def _label(person: Person, today: date) -> str:
-    kind = "voksen" if person.is_adult_on(today) else "barn"
-    return f"{person.name} ({kind}, {person.age_on(today)} år)"
+_UNITS = {
+    "da": {
+        "adult": "voksen",
+        "child": "barn",
+        "years": "år",
+        "dishes": "retter",
+        "weeks": "uger",
+        "hour": "kl.",
+    },
+    "en": {
+        "adult": "adult",
+        "child": "child",
+        "years": "years",
+        "dishes": "dishes",
+        "weeks": "weeks",
+        "hour": "h",
+    },
+}
+
+
+def _label(person: Person, today: date, lang: str = "da") -> str:
+    words = _UNITS.get(lang, _UNITS["en"])
+    kind = words["adult"] if person.is_adult_on(today) else words["child"]
+    return f"{person.name} ({kind}, {person.age_on(today)} {words['years']})"
 
 
 class MenuMateOptionsFlow(OptionsFlow):
@@ -274,7 +306,7 @@ class MenuMateOptionsFlow(OptionsFlow):
                 _make_person(
                     {
                         "name": new_name,
-                        "kind": change.get("new_kind") or Kind.ADULT.value,
+                        "kind": change.get("new_kind") or KIND_AUTO,
                         "sex": change.get("new_sex") or Sex.OTHER.value,
                         "age": change["new_age"],
                     }
@@ -336,6 +368,7 @@ class MenuMateOptionsFlow(OptionsFlow):
         today = date.today()
         o = self.config_entry.options
         persons = self._persons()
+        words = _UNITS.get(self._lang, _UNITS["en"])
 
         def val(group: str, key: str, default: Any) -> Any:
             """Det, brugeren lige har skrevet, ellers det gemte, ellers standard."""
@@ -356,7 +389,7 @@ class MenuMateOptionsFlow(OptionsFlow):
             vol.Optional("remove", default=[]): selector.SelectSelector(
                 selector.SelectSelectorConfig(
                     options=[
-                        selector.SelectOptionDict(value=p.id, label=_label(p, today))
+                        selector.SelectOptionDict(value=p.id, label=_label(p, today, self._lang))
                         for p in persons
                     ],
                     multiple=True,
@@ -364,7 +397,7 @@ class MenuMateOptionsFlow(OptionsFlow):
                 )
             ),
             vol.Optional("new_name"): selector.TextSelector(),
-            vol.Optional("new_kind", default=Kind.ADULT.value): KIND_SELECTOR,
+            vol.Optional("new_kind", default=KIND_AUTO): NEW_KIND_SELECTOR,
             vol.Optional("new_sex", default=Sex.OTHER.value): SEX_SELECTOR,
             vol.Optional("new_age"): AGE_SELECTOR,
             vol.Optional("add_more", default=False): selector.BooleanSelector(),
@@ -382,7 +415,7 @@ class MenuMateOptionsFlow(OptionsFlow):
         }
         menu_fields: dict[Any, Any] = {
             vol.Required(CONF_DINNERS, default=val("menu", CONF_DINNERS, DEFAULT_DINNERS)): (
-                _number(1, 14, "retter")
+                _number(1, 14, words["dishes"])
             ),
             vol.Required(
                 CONF_MAX_MINUTES, default=val("menu", CONF_MAX_MINUTES, DEFAULT_MAX_MINUTES)
@@ -439,11 +472,11 @@ class MenuMateOptionsFlow(OptionsFlow):
         rules_fields: dict[Any, Any] = {
             vol.Required(
                 CONF_REPEAT_WEEKS, default=val("rules", CONF_REPEAT_WEEKS, DEFAULT_REPEAT_WEEKS)
-            ): _number(0, 26, "uger"),
+            ): _number(0, 26, words["weeks"]),
             vol.Required(
                 CONF_DISLIKE_WEEKS,
                 default=val("rules", CONF_DISLIKE_WEEKS, DEFAULT_DISLIKE_WEEKS),
-            ): _number(0, 104, "uger"),
+            ): _number(0, 104, words["weeks"]),
             vol.Required(
                 CONF_DISLIKE_FOREVER, default=val("rules", CONF_DISLIKE_FOREVER, False)
             ): selector.BooleanSelector(),
@@ -476,7 +509,7 @@ class MenuMateOptionsFlow(OptionsFlow):
             ),
             vol.Required(
                 CONF_AUTO_HOUR, default=val("schedule", CONF_AUTO_HOUR, DEFAULT_AUTO_HOUR)
-            ): _number(0, 23, "kl."),
+            ): _number(0, 23, words["hour"]),
         }
 
         schema = vol.Schema(
@@ -496,7 +529,9 @@ class MenuMateOptionsFlow(OptionsFlow):
             step_id="init",
             data_schema=schema,
             errors=errors or {},
-            description_placeholders={"persons": ", ".join(_label(p, today) for p in persons)},
+            description_placeholders={
+                "persons": ", ".join(_label(p, today, self._lang) for p in persons)
+            },
         )
 
 
