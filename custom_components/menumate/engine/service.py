@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 
 from .ai_output import Dish
@@ -176,18 +176,32 @@ async def _favorite_hints(
     return hints
 
 
-def _units(dinners: list[PlannedDinner], portions: HouseholdPortions) -> dict[str, float]:
-    """Voksenportioner for de dage, hvor der er gæster, eller nogen ikke spiser med."""
-    return {
-        d.dish.name: day_units(
-            portions,
-            extra_adults=d.extra_adults,
-            extra_children=d.extra_children,
-            absent=d.absent,
-        )
-        for d in dinners
-        if d.has_changes
+def _day(portions: HouseholdPortions, d: PlannedDinner) -> float:
+    return day_units(
+        portions, extra_adults=d.extra_adults, extra_children=d.extra_children, absent=d.absent
+    )
+
+
+def cooking_units(dinners: list[PlannedDinner], portions: HouseholdPortions) -> dict[date, float]:
+    """Voksenportioner, der skal laves pr. madlavningsdag. Restedage lægges oven i den dag, retten
+    blev lavet, og har selv 0."""
+    units = {d.day: (0.0 if d.is_leftovers else _day(portions, d)) for d in dinners}
+    for d in dinners:
+        if d.leftovers_from is not None and d.leftovers_from in units:
+            units[d.leftovers_from] = round(units[d.leftovers_from] + _day(portions, d), 2)
+    return units
+
+
+def _cooking(
+    dinners: list[PlannedDinner], portions: HouseholdPortions
+) -> tuple[list[Dish], dict[str, float]]:
+    """Retterne, der skal laves (ikke restedage), og portioner for dem, der afviger fra normalen."""
+    units = cooking_units(dinners, portions)
+    cooked = [d for d in dinners if not d.is_leftovers]
+    special = {
+        d.dish.name: units[d.day] for d in cooked if abs(units[d.day] - portions.total_units) > 1e-9
     }
+    return [d.dish for d in cooked], special
 
 
 def _wanted(dishes: list[Dish], staples: tuple[str, ...]) -> list[str]:
@@ -509,20 +523,18 @@ async def replace_dishes(
         extra_wishes=wishes,
     )
 
-    # Nye retter overtager de gamle retters dage, i samme rækkefølge.
+    # Nye retter overtager de gamle retters dage, i samme rækkefølge. En restedag, der skiftes,
+    # bliver en almindelig dag. Rester af en ret, der skiftes, bliver rester af den nye ret.
     replacements = {p.day: dish for p, dish in zip(removed, new_dishes, strict=False)}
-    planned = [
-        PlannedDinner(
-            p.day,
-            replacements.get(p.day, p.dish),
-            p.extra_adults,
-            p.extra_children,
-            p.absent,
-        )
-        for p in sorted(current, key=lambda x: x.day)
-    ]
-    all_dishes = [p.dish for p in planned]
-    units = _units(planned, portions)
+    planned = []
+    for p in sorted(current, key=lambda x: x.day):
+        if p.day in replacements:
+            planned.append(replace(p, dish=replacements[p.day], leftovers_from=None))
+        elif p.leftovers_from in replacements:
+            planned.append(replace(p, dish=replacements[p.leftovers_from]))
+        else:
+            planned.append(p)
+    all_dishes, units = _cooking(planned, portions)
 
     # Tilbud til de beholdte retter, hvis de ikke allerede er slået op.
     if market.chains:
@@ -609,8 +621,7 @@ async def refresh_menu(
         raise PlanError(msg(lang, "nobody_eats"))
 
     planned = sorted(current, key=lambda x: x.day)
-    dishes = [p.dish for p in planned]
-    units = _units(planned, portions)
+    dishes, units = _cooking(planned, portions)
 
     market = await _open_market(provider, location, settings, today, notes, light=True)
     offers: dict[str, list[PricedOffer]] = {}

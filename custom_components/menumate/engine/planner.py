@@ -44,10 +44,17 @@ class PlannedDinner:
     extra_adults: int = 0
     extra_children: int = 0
     absent: tuple[str, ...] = ()  # id'er på personer i husstanden, der ikke spiser med
+    # Rester: dagen, retten blev lavet. Så laves der ikke mad, og der købes ikke ind til dagen,
+    # men der laves mere den dag, retten blev lavet.
+    leftovers_from: date | None = None
 
     @property
     def has_changes(self) -> bool:
         return bool(self.extra_adults or self.extra_children or self.absent)
+
+    @property
+    def is_leftovers(self) -> bool:
+        return self.leftovers_from is not None
 
     def to_dict(self) -> dict[str, Any]:
         data: dict[str, Any] = {"day": self.day.isoformat(), "dish": self.dish.to_dict()}
@@ -55,6 +62,8 @@ class PlannedDinner:
             data["extra_adults"] = self.extra_adults
             data["extra_children"] = self.extra_children
             data["absent"] = list(self.absent)
+        if self.leftovers_from is not None:
+            data["leftovers_from"] = self.leftovers_from.isoformat()
         return data
 
     @classmethod
@@ -65,6 +74,7 @@ class PlannedDinner:
             int(data.get("extra_adults", 0)),
             int(data.get("extra_children", 0)),
             tuple(str(a) for a in data.get("absent", ())),
+            date.fromisoformat(data["leftovers_from"]) if data.get("leftovers_from") else None,
         )
 
 

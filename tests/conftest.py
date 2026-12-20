@@ -10,7 +10,8 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "custom_components" / "menumate"))
+# Bagerst, så fx integrationens calendar.py ikke skygger for Pythons egen calendar.
+sys.path.append(str(ROOT / "custom_components" / "menumate"))
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
