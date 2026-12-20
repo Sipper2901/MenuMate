@@ -1,0 +1,27 @@
+[project]
+name = "menumate"
+version = "0.1.0"
+description = "Ugentlig madplan og indkøbsliste til Home Assistant"
+requires-python = ">=3.13"
+license = { text = "MIT" }
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+pythonpath = ["custom_components/menumate", "."]
+
+[tool.ruff]
+target-version = "py313"
+line-length = 100
+src = ["custom_components/menumate", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+ignore = [
+  "RUF001",  # danske tegn i tekst er ønsket
+  "RUF002",
+  "RUF003",
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["engine", "custom_components"]

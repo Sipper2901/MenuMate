@@ -1,0 +1,21 @@
+# Prøve af AI-opgaven med præcis den prompt, MenuMate sender.
+#
+# Indsæt i Udviklerværktøjer -> Handlinger -> "Gå til YAML-tilstand" og tryk
+# "Udfør handling". Svaret vises til højre efter 2-3 minutter.
+# Tjek: er det gyldig JSON, på dansk, og med retter under 45 minutter?
+# Ret "entity_id", hvis din AI-opgave hedder noget andet.
+action: ai_task.generate_data
+data:
+  entity_id: ai_task.ollama_ai_task
+  task_name: MenuMate prøve
+  instructions: |-
+    Du er en dansk madplanlægger. Svar altid på dansk.
+    Foreslå 3 forskellige aftensmadsretter til en husstand med 2 voksne og 1 barn i alderen 7 år.
+    Hver ret må højst tage 45 minutter fra start til servering.
+    Retterne skal være almindelig dansk hverdagsmad, som børn også kan lide, og må gerne variere i kød, fisk og grønt.
+    Skriv alle mængder til 4 voksenportioner. Brug kun enhederne g, kg, ml, dl, l, stk, tsk, spsk, fed.
+    Disse varer er billige denne uge. Brug gerne nogle af dem:
+    - Kartofler 3,50 kr/kg (REMA 1000)
+    - Kyllingebrystfilet 89,29 kr/kg (REMA 1000)
+    Svar KUN med gyldig JSON, uden forklaring og uden kodeblokke, i dette format:
+    {"dishes":[{"name":"Retnavn","minutes":30,"description":"Én sætning","ingredients":[{"name":"hakket oksekød","amount":500,"unit":"g"}],"steps":["Første trin","Andet trin"]}]}

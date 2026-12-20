@@ -1,0 +1,55 @@
+{
+ "stores": [
+  {
+   "id": "09f59Z8",
+   "name": "Viby J., Stautrup",
+   "streetAddress": "Ormslevvej 230-234",
+   "postalCode": "8260",
+   "city": "Viby J",
+   "coordinates": {
+    "latitude": 56.1287366,
+    "longitude": 10.1167026
+   },
+   "openingHours": [],
+   "website": "https://rema1000.dk/",
+   "business": {
+    "id": "11deC",
+    "name": "REMA 1000"
+   }
+  },
+  {
+   "id": "kW4ngeQ3yNnJgQS5naBzV",
+   "name": "365discount Stavtrup",
+   "streetAddress": "Ormslevvej 269",
+   "postalCode": "8260",
+   "city": "Viby J",
+   "coordinates": {
+    "latitude": 56.1281967,
+    "longitude": 10.1169701
+   },
+   "openingHours": [],
+   "website": "https://365discount.coop.dk",
+   "business": {
+    "id": "DWZE1w",
+    "name": "365discount"
+   }
+  },
+  {
+   "id": "x-stark",
+   "name": "STARK Viby",
+   "streetAddress": "Skanderborgvej 1",
+   "postalCode": "8260",
+   "city": "Viby J",
+   "coordinates": {
+    "latitude": 56.12,
+    "longitude": 10.15
+   },
+   "openingHours": [],
+   "website": null,
+   "business": {
+    "id": "stark1",
+    "name": "STARK"
+   }
+  }
+ ]
+}

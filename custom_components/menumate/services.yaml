@@ -1,0 +1,89 @@
+generate_plan:
+  fields:
+    dinners:
+      required: false
+      selector:
+        number:
+          min: 1
+          max: 14
+          mode: box
+    max_minutes:
+      required: false
+      selector:
+        number:
+          min: 5
+          max: 240
+          step: 5
+          unit_of_measurement: min
+          mode: box
+    wishes:
+      required: false
+      selector:
+        text:
+          multiline: true
+    start_date:
+      required: false
+      selector:
+        date:
+
+rate_dish:
+  fields:
+    dish:
+      required: false
+      selector:
+        text:
+    verdict:
+      required: true
+      selector:
+        select:
+          translation_key: verdict
+          options:
+            - hit
+            - fine
+            - dislike
+    disliked_by:
+      required: false
+      selector:
+        text:
+          multiple: true
+
+add_pantry_item:
+  fields:
+    name:
+      required: true
+      selector:
+        text:
+    amount:
+      required: false
+      selector:
+        number:
+          min: 0
+          step: any
+          mode: box
+    unit:
+      required: false
+      selector:
+        select:
+          custom_value: true
+          options:
+            - kg
+            - g
+            - l
+            - dl
+            - stk
+    use_first:
+      required: false
+      default: true
+      selector:
+        boolean:
+    expires:
+      required: false
+      selector:
+        date:
+
+remove_pantry_item:
+  fields:
+    name:
+      required: true
+      selector:
+        text:

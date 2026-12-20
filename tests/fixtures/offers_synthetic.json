@@ -1,0 +1,114 @@
+{
+ "queries": [
+  {
+   "query": "syntetisk",
+   "offers": [
+    {
+     "id": "syn-flaeske",
+     "name": "Flæskesteg",
+     "description": "Pr. ½ kg",
+     "priceLabel": "8.95 kr.",
+     "price": 8.95,
+     "appPrice": null,
+     "fromPrice": null,
+     "relativeSavings": null,
+     "currency": "DKK",
+     "unitPrice": 8.95,
+     "baseUnit": "piece",
+     "validFrom": "2026-12-16T23:00:00+0000",
+     "validUntil": "2026-12-23T22:59:59+0000",
+     "source": "publication",
+     "business": {
+      "id": "11deC",
+      "name": "REMA 1000"
+     },
+     "link": "https://etilbudsavis.dk/offer/syn-flaeske"
+    },
+    {
+     "id": "syn-svinebryst",
+     "name": "Svinebryst i skiver",
+     "description": "8 skiver",
+     "priceLabel": "29.99 kr.",
+     "price": 29.99,
+     "appPrice": null,
+     "fromPrice": null,
+     "relativeSavings": null,
+     "currency": "DKK",
+     "unitPrice": 3.75,
+     "baseUnit": "piece",
+     "validFrom": "2026-12-16T23:00:00+0000",
+     "validUntil": "2026-12-23T22:59:59+0000",
+     "source": "publication",
+     "business": {
+      "id": "65caN",
+      "name": "Løvbjerg"
+     },
+     "link": "https://etilbudsavis.dk/offer/syn-svinebryst"
+    },
+    {
+     "id": "syn-aeg",
+     "name": "Æg",
+     "description": "30 stk",
+     "priceLabel": "1.62 kr.",
+     "price": 1.62,
+     "appPrice": null,
+     "fromPrice": null,
+     "relativeSavings": null,
+     "currency": "DKK",
+     "unitPrice": 0.0539,
+     "baseUnit": "piece",
+     "validFrom": "2026-12-16T23:00:00+0000",
+     "validUntil": "2026-12-23T22:59:59+0000",
+     "source": "publication",
+     "business": {
+      "id": "6e09Z",
+      "name": "Fleggaard"
+     },
+     "link": "https://etilbudsavis.dk/offer/syn-aeg"
+    },
+    {
+     "id": "syn-frit",
+     "name": "Slagterens udvalgte, frit valg",
+     "description": "",
+     "priceLabel": "49.95 kr.",
+     "price": 49.95,
+     "appPrice": null,
+     "fromPrice": null,
+     "relativeSavings": null,
+     "currency": "DKK",
+     "unitPrice": 49.95,
+     "baseUnit": "kilogram",
+     "validFrom": "2026-12-16T23:00:00+0000",
+     "validUntil": "2026-12-23T22:59:59+0000",
+     "source": "publication",
+     "business": {
+      "id": "0b1e8",
+      "name": "SuperBrugsen"
+     },
+     "link": "https://etilbudsavis.dk/offer/syn-frit"
+    },
+    {
+     "id": "syn-uden-pris",
+     "name": "Mystisk vare",
+     "description": "",
+     "priceLabel": "",
+     "price": null,
+     "appPrice": null,
+     "fromPrice": null,
+     "relativeSavings": null,
+     "currency": "DKK",
+     "unitPrice": null,
+     "baseUnit": null,
+     "validFrom": "2026-12-16T23:00:00+0000",
+     "validUntil": "2026-12-23T22:59:59+0000",
+     "source": "publication",
+     "business": {
+      "id": "0b1e8",
+      "name": "SuperBrugsen"
+     },
+     "link": "https://etilbudsavis.dk/offer/syn-uden-pris"
+    }
+   ]
+  }
+ ]
+}

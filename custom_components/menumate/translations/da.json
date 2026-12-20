@@ -1,0 +1,162 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Opsæt MenuMate",
+        "description": "Tilføj den første person i husstanden og hvor der skal kigges efter tilbud. Du kan tilføje flere personer og ændre alt senere under Konfigurér.",
+        "data": {
+          "name": "Navn",
+          "sex": "Køn (bruges kun til at regne portionsstørrelse)",
+          "age": "Alder",
+          "town": "By eller postnummer (tom = Home Assistants hjemmeplacering)",
+          "radius_km": "Hvor langt væk må butikkerne ligge"
+        }
+      }
+    },
+    "error": {
+      "name_required": "Skriv et navn",
+      "name_exists": "Der er allerede en med det navn i husstanden"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Indstillinger for MenuMate",
+        "menu_options": {
+          "add_person": "Tilføj person",
+          "remove_person": "Fjern person",
+          "plan": "Menu og gentagelsesregler",
+          "stores": "Butikker og afstand",
+          "ai": "AI og basisvarer",
+          "schedule": "Automatisk menumate",
+          "finish": "Gem og luk"
+        }
+      },
+      "add_person": {
+        "title": "Tilføj person",
+        "data": {
+          "name": "Navn",
+          "sex": "Køn (bruges kun til at regne portionsstørrelse)",
+          "age": "Alder"
+        }
+      },
+      "remove_person": {
+        "title": "Fjern person",
+        "data": { "persons": "Personer, der skal fjernes" }
+      },
+      "plan": {
+        "title": "Menu og gentagelsesregler",
+        "data": {
+          "dinners": "Antal aftensmåltider",
+          "max_minutes": "Længste tilberedningstid",
+          "repeat_weeks": "Uger, før en ret må komme igen",
+          "dislike_block_weeks": "Uger, før en ret, man ikke kan lide, må komme igen",
+          "dislike_forever": "Servér aldrig en ret igen, hvis ingen kan lide den",
+          "wishes": "Ønsker til AI'en (fx: ingen svampe)"
+        }
+      },
+      "stores": {
+        "title": "Butikker og afstand",
+        "data": {
+          "town": "By eller postnummer (tom = Home Assistants hjemmeplacering)",
+          "radius_km": "Hvor langt væk må butikkerne ligge",
+          "include_online": "Tag netbutikker med (nemlig, Motatos)",
+          "use_app_price": "Brug priser, der kræver butikkens app"
+        }
+      },
+      "ai": {
+        "title": "AI og basisvarer",
+        "description": "Lad AI-opgaven stå tom for at bruge den, der er valgt som standard i Home Assistant. Basisvarer er ting, du altid har hjemme, og som aldrig kommer på indkøbslisten.",
+        "data": {
+          "ai_task_entity": "AI-opgave",
+          "staples": "Basisvarer (adskilt med komma)"
+        }
+      },
+      "schedule": {
+        "title": "Automatisk menumate",
+        "data": {
+          "auto_generate": "Lav menuen automatisk",
+          "auto_weekday": "Ugedag",
+          "auto_hour": "Klokkeslæt (hel time)"
+        }
+      }
+    },
+    "error": {
+      "name_required": "Skriv et navn",
+      "name_exists": "Der er allerede en med det navn i husstanden",
+      "last_person": "Der skal mindst være én person i husstanden"
+    }
+  },
+  "selector": {
+    "sex": {
+      "options": { "male": "Mand / dreng", "female": "Kvinde / pige", "other": "Andet / oplyses ikke" }
+    },
+    "weekday": {
+      "options": {
+        "0": "Mandag",
+        "1": "Tirsdag",
+        "2": "Onsdag",
+        "3": "Torsdag",
+        "4": "Fredag",
+        "5": "Lørdag",
+        "6": "Søndag"
+      }
+    },
+    "verdict": {
+      "options": { "hit": "Et hit", "fine": "Ganske fin", "dislike": "Kan ikke lide den" }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "menu": { "name": "Ugens menu" },
+      "today": { "name": "Dagens ret" },
+      "shopping_total": { "name": "Skønnet pris for indkøb" },
+      "pantry": { "name": "Lager" }
+    },
+    "button": {
+      "generate": { "name": "Lav ugens menu" }
+    },
+    "todo": {
+      "shopping": { "name": "Indkøbsliste" }
+    }
+  },
+  "services": {
+    "generate_plan": {
+      "name": "Lav menu",
+      "description": "Laver en ny menumate og indkøbsliste.",
+      "fields": {
+        "dinners": { "name": "Antal aftensmåltider", "description": "Overstyrer indstillingen for denne gang." },
+        "max_minutes": { "name": "Længste tilberedningstid", "description": "Minutter. Overstyrer indstillingen for denne gang." },
+        "wishes": { "name": "Ønsker", "description": "Fri tekst til AI'en, kun for denne gang." },
+        "start_date": { "name": "Startdato", "description": "Menuens første dag. Standard: i dag, eller næste mandag, hvis det er weekend." }
+      }
+    },
+    "rate_dish": {
+      "name": "Bedøm ret",
+      "description": "Fortæl, hvad I synes om en ret, når I har spist den.",
+      "fields": {
+        "dish": { "name": "Ret", "description": "Lad den stå tom for dagens ret." },
+        "verdict": { "name": "Dom", "description": "Et hit, ganske fin, eller kan ikke lide den." },
+        "disliked_by": { "name": "Kan ikke lides af", "description": "Navne på dem, der ikke kunne lide den. Tom betyder hele husstanden." }
+      }
+    },
+    "add_pantry_item": {
+      "name": "Læg på lager",
+      "description": "Fortæl MenuMate, hvad I har hjemme, så det bruges først og ikke kommer på indkøbslisten.",
+      "fields": {
+        "name": { "name": "Vare", "description": "Fx kartofler." },
+        "amount": { "name": "Mængde", "description": "Lad den stå tom, hvis I bare har noget." },
+        "unit": { "name": "Enhed", "description": "kg, g, l, dl eller stk. Skal angives sammen med en mængde." },
+        "use_first": { "name": "Brug først", "description": "Bed AI'en om at bruge den i menuen." },
+        "expires": { "name": "Holdbar til", "description": "Det, der udløber først, bruges først." }
+      }
+    },
+    "remove_pantry_item": {
+      "name": "Fjern fra lager",
+      "description": "Fjerner en vare fra lageret.",
+      "fields": {
+        "name": { "name": "Vare", "description": "Varens navn." }
+      }
+    }
+  }
+}

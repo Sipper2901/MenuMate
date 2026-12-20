@@ -1,0 +1,105 @@
+"""Falske kilder og AI til tests."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from engine.geo import Location
+from engine.matcher import name_matches
+from engine.models import Business, Offer, Store
+from engine.providers.base import ProviderError
+from engine.providers.tjek_mcp import parse_groceries, parse_offer, parse_store
+
+from .conftest import load_json
+
+
+class FakeProvider:
+    """Svarer ud fra de optagede data i tests/fixtures."""
+
+    def __init__(self, *, fail: str | None = None) -> None:
+        self.fail = fail
+        self.offer_calls: list[dict[str, Any]] = []
+        self._offers: list[Offer] = []
+        for entry in load_json("offers_real.json")["queries"]:
+            self._offers.extend(parse_offer(o) for o in entry["offers"])
+        self._stores = [parse_store(s) for s in load_json("stores.json")["stores"]]
+        self._groceries = parse_groceries(load_json("publications.json"))
+
+    async def list_groceries(self, location: Location) -> list[Business]:
+        if self.fail == "groceries":
+            raise ProviderError("nede")
+        return list(self._groceries)
+
+    async def find_stores(
+        self, location: Location, radius_km: float, business_ids: list[str]
+    ) -> list[Store]:
+        if self.fail == "stores":
+            raise ProviderError("nede")
+        return [s for s in self._stores if s.business_id in business_ids]
+
+    async def search_offers(
+        self,
+        location: Location,
+        business_ids: list[str],
+        queries: list[str],
+        department: str | None,
+        limit: int = 24,
+    ) -> dict[str, list[Offer]]:
+        if self.fail == "offers":
+            raise ProviderError("nede")
+        self.offer_calls.append(
+            {"queries": list(queries), "department": department, "business_ids": list(business_ids)}
+        )
+        seen: dict[str, Offer] = {}
+        result: dict[str, list[Offer]] = {}
+        for query in queries:
+            found = [
+                o
+                for o in self._offers
+                if o.business_id in business_ids and name_matches(query, o.name)
+            ]
+            for o in found:
+                seen[o.id] = o
+            result[query] = found
+        return result
+
+
+def dish_json(
+    name: str,
+    minutes: int = 30,
+    ingredients: list[dict] | None = None,
+    steps: list[str] | None = None,
+) -> dict:
+    return {
+        "name": name,
+        "minutes": minutes,
+        "description": f"{name} til hverdag",
+        "ingredients": ingredients
+        or [
+            {"name": "kartofler", "amount": 800, "unit": "g"},
+            {"name": "løg", "amount": 2, "unit": "stk"},
+            {"name": "salt", "amount": 1, "unit": "tsk"},
+        ],
+        "steps": steps or ["Skræl kartoflerne", "Kog dem", "Server"],
+    }
+
+
+class FakeAI:
+    """Giver retter i rækkefølge. Hvert kald returnerer de næste ``per_call`` retter."""
+
+    def __init__(self, dishes: list[dict], per_call: int = 100, wrap: str = "json") -> None:
+        self.dishes = dishes
+        self.per_call = per_call
+        self.wrap = wrap
+        self.prompts: list[str] = []
+        self._index = 0
+
+    async def __call__(self, prompt: str) -> str:
+        self.prompts.append(prompt)
+        chunk = self.dishes[self._index : self._index + self.per_call]
+        self._index += self.per_call
+        body = json.dumps({"dishes": chunk}, ensure_ascii=False)
+        if self.wrap == "fenced":
+            return f"Her er forslagene:\n```json\n{body}\n```\nGod fornøjelse!"
+        return body
