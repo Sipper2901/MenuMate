@@ -62,8 +62,9 @@ If you leave the town empty, Home Assistant's home location is used.
 | `todo` Shopping list | Items, store, estimated price and offer period |
 | `button` Make this week's menu | Makes a new menu right away |
 
-A ready-made dashboard example is in [`docs/dashboard.yaml`](docs/dashboard.yaml) (Danish
-labels).
+A ready-made two-tab dashboard (meal plan and test) is in
+[`docs/dashboard.yaml`](docs/dashboard.yaml) (Danish labels). Setup, entity IDs and a test
+walkthrough are in [`docs/dashboard.md`](docs/dashboard.md) (Danish).
 
 ### Actions
 

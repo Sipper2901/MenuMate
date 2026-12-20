@@ -1,119 +1,215 @@
-# Eksempel på et dashboard til MenuMate.
+# MenuMate-dashboard (to faner: "Madplan" og "Test og status").
 #
-# Sådan bruger du det: åbn et dashboard -> redigér -> tre prikker -> "Redigér i YAML",
-# og indsæt indholdet nedenfor under "views:" (eller brug det som en ny visning).
+# Sådan bruger du det: Indstillinger -> Dashboards -> Tilføj dashboard (fra bunden),
+# åbn det, tre prikker -> "Rediger" -> tre prikker -> "Rå konfigurationseditor", og
+# indsæt hele denne fil. Se docs/dashboard.md for en trin-for-trin-guide.
 #
-# Entitets-id'erne afhænger af sproget i Home Assistant. Tjek de rigtige under
-# Indstillinger -> Enheder & tjenester -> MenuMate, og ret dem herunder:
-#   sensor.menumate_ugens_menu   sensor.menumate_dagens_ret   sensor.menumate_skonnet_pris_for_indkob
-#   todo.menumate_indkobsliste   button.menumate_lav_ugens_menu
-# Navnene i "disliked_by" skal være de samme, som du har lagt ind i MenuMate.
+# VIGTIGT: Entitets-id'erne herunder er standardnavnene. Din HA kan have et præfiks,
+# fx hvis enheden ligger i et område ("sensor.kokken_menumate_ugens_menu"). Tjek de
+# rigtige under Indstillinger -> Enheder & tjenester -> MenuMate, og brug søg-og-erstat.
+# Der er fem entiteter, og de optræder flere gange:
+#   sensor.menumate_ugens_menu    sensor.menumate_dagens_ret   sensor.menumate_lager
+#   sensor.menumate_skonnet_pris_for_indkob   todo.menumate_indkobsliste
+#   button.menumate_lav_ugens_menu
+# Kræver Home Assistant 2026.5 eller nyere (kortet "shortcut").
 
-title: Madplan
-path: madplan
-cards:
-  - type: vertical-stack
-    cards:
-      - type: markdown
-        title: Ugens menu
-        content: >
-          {% set s = 'sensor.menumate_ugens_menu' %}
-          {% for d in state_attr(s, 'dinners') or [] %}
-          **{{ d.weekday }}** – {{ d.dish }} ({{ d.minutes }} min)
-
-          {% else %}
-          Der er ingen menu endnu. Tryk på knappen herunder.
-          {% endfor %}
-
-          {% if state_attr(s, 'last_error') %}
-          ⚠️ {{ state_attr(s, 'last_error') }}
-          {% endif %}
-      - type: button
-        entity: button.menumate_lav_ugens_menu
-        name: Lav ugens menu
-        show_state: false
-        tap_action:
-          action: toggle
-
-  - type: markdown
-    title: Dagens ret
-    content: >
-      {% set s = 'sensor.menumate_dagens_ret' %}
-      {% if states(s) not in ['unknown', 'unavailable', 'None'] %}
-      ## {{ states(s) }}
-      {{ state_attr(s, 'minutes') }} min
-
-      **Mængder til jer**
-      {% for line in state_attr(s, 'ingredients') or [] %}
-      - {{ line }}
-      {% endfor %}
-
-      **Sådan gør du**
-      {% for step in state_attr(s, 'steps') or [] %}
-      {{ loop.index }}. {{ step }}
-      {% endfor %}
-      {% else %}
-      Ingen ret planlagt i dag.
-      {% endif %}
-
-  # Hvad syntes I om dagens ret? "dish" udelades, så gælder bedømmelsen dagens ret.
-  - type: vertical-stack
-    title: Hvordan var maden?
-    cards:
-      - type: horizontal-stack
+views:
+  - title: Madplan
+    path: madplan
+    type: sections
+    icon: mdi:silverware-fork-knife
+    max_columns: 3
+    sections:
+      # --- Ugens menu --------------------------------------------------------
+      - type: grid
         cards:
-          - type: button
-            name: Hit
+          - type: heading
+            heading: Ugens menu
+            icon: mdi:calendar-week
+          - type: markdown
+            grid_options: {columns: full}
+            content: "{% set s = 'sensor.menumate_ugens_menu' %}{% set dinners = state_attr(s, 'dinners') or [] %}{% if state_attr(s, 'generating') %}⏳ **MenuMate laver menuen …** Med en lokal model kan det tage et par minutter.\n\n{% elif state_attr(s, 'last_error') %}⚠️ {{ state_attr(s, 'last_error') }}\n\n{% endif %}{% for d in dinners %}- **{{ d.weekday }} {{ d.date[8:10] }}/{{ d.date[5:7] }}** · {{ d.dish }} ({{ d.minutes }} min)\n{% else %}Der er ingen menu endnu. Tryk på knappen herunder.{% endfor %}{% if state_attr(s, 'generated_at') %}\n\n_Lavet {{ as_timestamp(state_attr(s, 'generated_at')) | timestamp_custom('%d/%m kl. %H:%M') }}_{% endif %}{% for n in state_attr(s, 'notes') or [] %}\n\nℹ️ {{ n }}{% endfor %}"
+          - type: shortcut
+            label: Lav ugens menu
+            description: Standard-indstillingerne
+            icon: mdi:playlist-star
+            grid_options: {columns: 6}
+            tap_action:
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.menumate_lav_ugens_menu
+              confirmation:
+                text: Lave en ny menu og indkøbsliste nu? Det erstatter den nuværende.
+          - type: shortcut
+            label: Prøv med 3 retter
+            description: Hurtig test
+            icon: mdi:flask-outline
+            color: amber
+            grid_options: {columns: 6}
+            tap_action:
+              action: perform-action
+              perform_action: menumate.generate_plan
+              data:
+                dinners: 3
+              confirmation:
+                text: Lave en test-menu med 3 retter? Det erstatter den nuværende.
+
+      # --- Dagens ret og bedømmelse -----------------------------------------
+      - type: grid
+        cards:
+          - type: heading
+            heading: Dagens ret
+            icon: mdi:chef-hat
+          - type: markdown
+            grid_options: {columns: full}
+            content: "{% set s = 'sensor.menumate_dagens_ret' %}{% if states(s) not in ['unknown', 'unavailable', 'None'] %}## {{ states(s) }}\n{{ state_attr(s, 'minutes') }} min\n\n{{ state_attr(s, 'description') }}\n\n**Mængder til jer**\n{% for line in state_attr(s, 'ingredients') or [] %}- {{ line }}\n{% endfor %}\n**Sådan gør du**\n{% for step in state_attr(s, 'steps') or [] %}{{ loop.index }}. {{ step }}\n{% endfor %}{% else %}Ingen ret planlagt i dag.{% if state_attr(s, 'next_dish') %}\n\nNæste ret: **{{ state_attr(s, 'next_dish') }}** ({{ state_attr(s, 'next_date') }}){% endif %}{% endif %}"
+          # Bedømmelsesknapperne vises kun, når der er en ret i dag. "dish" udelades,
+          # så gælder bedømmelsen dagens ret.
+          - type: heading
+            heading: Hvordan var maden?
+            heading_style: subtitle
+            visibility:
+              - condition: state
+                entity: sensor.menumate_dagens_ret
+                state_not: unknown
+          - type: shortcut
+            label: Hit
             icon: mdi:thumb-up
+            color: green
+            grid_options: {columns: 4}
+            visibility:
+              - condition: state
+                entity: sensor.menumate_dagens_ret
+                state_not: unknown
             tap_action:
               action: perform-action
               perform_action: menumate.rate_dish
               data:
                 verdict: hit
-          - type: button
-            name: Ganske fin
+          - type: shortcut
+            label: Ganske fin
             icon: mdi:emoticon-neutral-outline
+            color: amber
+            grid_options: {columns: 4}
+            visibility:
+              - condition: state
+                entity: sensor.menumate_dagens_ret
+                state_not: unknown
             tap_action:
               action: perform-action
               perform_action: menumate.rate_dish
               data:
                 verdict: fine
-          - type: button
-            name: Kan ikke lide
+          - type: shortcut
+            label: Kan ikke li
             icon: mdi:thumb-down
+            color: red
+            grid_options: {columns: 4}
+            visibility:
+              - condition: state
+                entity: sensor.menumate_dagens_ret
+                state_not: unknown
             tap_action:
               action: perform-action
               perform_action: menumate.rate_dish
               data:
                 verdict: dislike
-      # Hvis det kun er nogle, der ikke kunne lide retten: én knap pr. person.
-      - type: horizontal-stack
+              confirmation:
+                text: Hele husstanden kunne ikke lide retten? Så kommer den ikke igen.
+
+      # --- Indkøb ------------------------------------------------------------
+      - type: grid
         cards:
-          - type: button
-            name: Kun Emil
-            icon: mdi:account-child
+          - type: heading
+            heading: Indkøb
+            icon: mdi:cart
+          - type: todo-list
+            entity: todo.menumate_indkobsliste
+            title: Indkøbsliste
+            grid_options: {columns: full}
+          - type: tile
+            entity: sensor.menumate_skonnet_pris_for_indkob
+            name: Skønnet pris
+            grid_options: {columns: full}
+
+      # --- Lager -------------------------------------------------------------
+      - type: grid
+        cards:
+          - type: heading
+            heading: Lager
+            icon: mdi:fridge-outline
+          - type: markdown
+            grid_options: {columns: full}
+            content: "{% set items = state_attr('sensor.menumate_lager', 'items') or [] %}{% for i in items %}- {{ i.name }}{% if i.amount is not none %} – {{ i.amount }} {{ i.unit or '' }}{% endif %}{% if i.expires %} (holdbar til {{ i.expires }}){% endif %}{% if i.use_first %} · bruges først{% endif %}\n{% else %}Lageret er tomt. Læg varer på med handlingen **MenuMate: Læg på lager**, eller prøv testknappen på fanen *Test og status*.{% endfor %}"
+
+  - title: Test og status
+    path: test
+    type: sections
+    icon: mdi:clipboard-check-outline
+    max_columns: 2
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Status
+            icon: mdi:information-outline
+          - type: markdown
+            grid_options: {columns: full}
+            content: "{% set s = 'sensor.menumate_ugens_menu' %}**Husstand**\n{% for p in state_attr(s, 'household') or [] %}- {{ p.name }}, {{ p.age }} år – portion {{ p.portion }} ({{ p.share_percent }} %)\n{% endfor %}\n**Butikker i radius**\n\n{% set st = state_attr(s, 'stores') or [] %}{% if st %}{{ st | join(', ') }}{% else %}Ingen endnu. De hentes, første gang der laves en menu.{% endif %}\n\n**Laver menu nu:** {{ 'ja' if state_attr(s, 'generating') else 'nej' }}\n\n**Seneste fejl:** {{ state_attr(s, 'last_error') or 'ingen' }}"
+          # Hvis du ikke har installeret MenuMate via Marketplace, findes denne
+          # entitet ikke. Slet så kortet.
+          - type: tile
+            entity: update.menumate
+            name: MenuMate-version
+            grid_options: {columns: full}
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Prøv det af
+            icon: mdi:flask-outline
+          - type: markdown
+            grid_options: {columns: full}
+            content: "1. Tryk **Prøv med 3 retter** på fanen *Madplan*. Med en lokal model tager det et par minutter.\n2. Tjek menu, indkøbsliste og skønnet pris.\n3. Hit-knapperne vises kun, når der er en ret i dag. Starter menuen først i morgen, kan du bedømme en ret nu med handlingen **MenuMate: Bedøm ret** (felterne *Ret* og *Dom*).\n4. Læg kartofler på lager herunder, og lav en ny menu. Kartoflerne skal bruges først og stå som \"har hjemme\" på listen.\n5. Fjern dem igen bagefter."
+          - type: shortcut
+            label: Læg kartofler på lager
+            description: "Test: 2 kg, bruges først"
+            icon: mdi:fridge-outline
+            color: green
+            grid_options: {columns: 6}
             tap_action:
               action: perform-action
-              perform_action: menumate.rate_dish
+              perform_action: menumate.add_pantry_item
               data:
-                verdict: dislike
-                disliked_by:
-                  - Emil
-          - type: button
-            name: Kun Simone
-            icon: mdi:account
+                name: kartofler
+                amount: 2
+                unit: kg
+                use_first: true
+          - type: shortcut
+            label: Fjern kartofler
+            description: Rydder testen op
+            icon: mdi:fridge-off-outline
+            color: red
+            grid_options: {columns: 6}
             tap_action:
               action: perform-action
-              perform_action: menumate.rate_dish
+              perform_action: menumate.remove_pantry_item
               data:
-                verdict: dislike
-                disliked_by:
-                  - Simone
-
-  - type: todo-list
-    entity: todo.menumate_indkobsliste
-    title: Indkøbsliste
-
-  - type: entity
-    entity: sensor.menumate_skonnet_pris_for_indkob
-    name: Skønnet pris for varer på tilbud
+                name: kartofler
+          - type: shortcut
+            label: Åbn handlinger
+            description: Udviklerværktøjer
+            icon: mdi:wrench
+            grid_options: {columns: 6}
+            tap_action:
+              action: navigate
+              navigation_path: /developer-tools/action
+          - type: shortcut
+            label: MenuMate-indstillinger
+            description: Personer, radius, AI
+            icon: mdi:cog
+            grid_options: {columns: 6}
+            tap_action:
+              action: navigate
+              navigation_path: /config/integrations/integration/menumate
