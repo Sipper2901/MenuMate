@@ -1,4 +1,4 @@
-"""Hele forløbet: fra husstand og indstillinger til en menumate med indkøbsliste."""
+"""Hele forløbet: fra husstand og indstillinger til en menu med indkøbsliste."""
 
 from __future__ import annotations
 

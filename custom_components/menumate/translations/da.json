@@ -28,7 +28,7 @@
           "plan": "Menu og gentagelsesregler",
           "stores": "Butikker og afstand",
           "ai": "AI og basisvarer",
-          "schedule": "Automatisk menumate",
+          "schedule": "Automatisk menu",
           "finish": "Gem og luk"
         }
       },
@@ -73,7 +73,7 @@
         }
       },
       "schedule": {
-        "title": "Automatisk menumate",
+        "title": "Automatisk menu",
         "data": {
           "auto_generate": "Lav menuen automatisk",
           "auto_weekday": "Ugedag",
@@ -123,7 +123,7 @@
   "services": {
     "generate_plan": {
       "name": "Lav menu",
-      "description": "Laver en ny menumate og indkøbsliste.",
+      "description": "Laver en ny menu og indkøbsliste.",
       "fields": {
         "dinners": { "name": "Antal aftensmåltider", "description": "Overstyrer indstillingen for denne gang." },
         "max_minutes": { "name": "Længste tilberedningstid", "description": "Minutter. Overstyrer indstillingen for denne gang." },
