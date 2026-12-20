@@ -1,4 +1,4 @@
-# MenuMate
+<p align="center"><img src="docs/logo-wide.svg" alt="MenuMate – meal plans with offers" width="420"></p>
 
 *[Dansk version](README.md)*
 
@@ -6,13 +6,27 @@ MenuMate plans the week's dinners for your household in Home Assistant, works ou
 for each person, and puts the groceries on a shopping list – preferably the ones on offer in
 nearby stores. The offers come from Danish supermarkets, so the app is for Denmark.
 
-> **Status: early version (0.1).** It works in a test environment but has not been
+> **Status: early version (0.2).** It works in a test environment but has not been
 > used day to day yet. See [Limitations](#limitations).
 
 ## Features
 
-- **Everyone in the household:** name, sex and age. Portions are calculated from them – a
-  7-year-old eats less than an adult man. Children's ages count up every year.
+- **Everyone in the household:** name, sex and age, and for each person whether they eat as an
+  **adult or a child**. Portions are calculated from that – a 7-year-old eats less than an
+  adult man, and a teenager you mark as an adult gets at least an adult portion. Ages count up
+  every year.
+- **Saving mode (default):** MenuMate uses the offers to save money. The AI makes twice as many
+  dishes as needed, each dish is priced from this week's offers, and the cheapest are chosen –
+  but not so many of one kind that the week gets dull. Every dish shows its estimated price and
+  which items are on offer. Saving mode can be turned off or set to three times as many dishes
+  (slower).
+- **Diet and taste:** kid-friendly, low fat, high protein, low carb, vegetarian, vegan, gluten
+  free, lactose free, no pork, one pot and extra vegetables. How spicy the food may be: not
+  spicy, mild, medium, hot or very hot. *Vegetarian*, *vegan* and *no pork* are also checked by
+  MenuMate itself, so a dish with meat is rejected even if the AI forgets.
+- **Adjust the menu:** swap one or more dishes for new ones – with a request if you like
+  (*"something without fish"*). The other days are left alone, the old dishes are not suggested
+  again, and prices and the shopping list are recalculated.
 - **A weekly menu:** choose how many dinners and the maximum cooking time (for example 15,
   30 or 45 minutes). Every dish has a recipe and a time.
 - **Nearby offers:** enter a town or postcode and how far away (km) to look. Offers come from
@@ -23,32 +37,46 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
 - **Pantry:** tell it what you have, so it is used first and kept off the shopping list.
 - **Shopping list** as a normal Home Assistant to-do list with store, estimated price and how
   long the offer lasts. Items can be checked off, and you can add your own.
+- **Its own dashboard card** with the week's dishes, prices, offers, recipes, ratings and
+  shopping. See [The MenuMate card](#the-menumate-card).
 - **Every Sunday** a new menu is made automatically (day and time can be changed or turned off).
 - Everything runs in Home Assistant. The AI part uses Home Assistant's **AI Task**, so it can be
   a local model such as Ollama.
 
 ## How it works
 
-1. Home Assistant's AI Task suggests dishes and writes the recipes (in Danish).
-2. The calculations are done by ordinary code, not the AI: portions, time limit, repeat
-   rules, matching ingredients with offers, pantry and shopping list.
-3. Offers come from eTilbudsavis' official open MCP service (`https://etilbudsavis.dk/mcp`,
+1. MenuMate fetches this week's cheap items from the chains nearby and gives the AI a selection
+   as inspiration.
+2. Home Assistant's AI Task suggests dishes and writes the recipes (in Danish).
+3. The calculations are done by ordinary code, not the AI: portions, time limit, diet checks,
+   repeat rules, matching ingredients with offers, price per dish, choosing the cheapest
+   dishes, pantry and shopping list.
+4. Offers come from eTilbudsavis' official open MCP service (`https://etilbudsavis.dk/mcp`,
    no login). MenuMate computes the price per kilo or litre itself and checks it against the
    source's own figure.
 
 ## Installation
 
-With [HACS](https://hacs.xyz/):
+**With Home Assistant's Marketplace** (Home Assistant 2026.11 or newer):
 
-1. HACS → ⋮ → *Custom repositories* → add this repository, category *Integration*.
+1. *Settings → Marketplace* → add a custom repository with the address
+   `https://github.com/Sipper2901/MenuMate`. The first time, Home Assistant asks you to connect
+   a GitHub account.
 2. Download **MenuMate** and restart Home Assistant.
 3. *Settings → Devices & services → Add integration → MenuMate*.
-4. You need an AI Task set up in Home Assistant, for example with Ollama. Under
-   *Configure → AI and staples* you can choose which one MenuMate uses.
+4. You need an AI Task set up in Home Assistant, for example with Ollama. If there is only one,
+   MenuMate uses it by itself. Otherwise choose it under *Configure → AI and staples*.
 
-During setup you enter the first person, a town or postcode and the radius. The rest (more
-people, number of dinners, time limit, repeats, store settings, weekly schedule) is under
-*Configure*. The pantry is changed with the actions below.
+On older Home Assistant versions the same works with [HACS](https://hacs.xyz/): ⋮ →
+*Custom repositories* → the same address, category *Integration*.
+
+**Updating:** when a new version appears here on GitHub, an update shows up under
+*Settings → Updates*. Press *Install* and restart Home Assistant.
+
+During setup you enter the first person (including adult or child), a town or postcode and the
+radius. **Everything else is on one page** under *Configure* on the integration, and it is
+saved when you press *Submit*: people, diet, spice, number of dinners, time limit, saving mode,
+stores, repeats, AI and the weekly schedule. The pantry is changed with the actions below.
 If you leave the town empty, Home Assistant's home location is used.
 
 ## Usage
@@ -62,6 +90,22 @@ If you leave the town empty, Home Assistant's home location is used.
 | `todo` Shopping list | Items, store, estimated price and offer period |
 | `button` Make this week's menu | Makes a new menu right away |
 
+### The MenuMate card
+
+The card comes with the integration. Pick it on a dashboard under *Add card → MenuMate*, or
+write it in YAML. It needs no setup:
+
+```yaml
+type: custom:menumate-card
+```
+
+The card shows the week's dishes as day cards with cooking time, estimated price and offers.
+Tap a dish for the recipe, a rating (*A hit*, *Pretty good*, *Not for me* – and who disliked it)
+and **Swap dish**. *Pick several* swaps more dishes at once. At the bottom you see the total
+price split by store, and *Make menu* makes a new menu with a status line while the AI works.
+Optional: `title`, `entity` (the weekly menu sensor), `show_shopping: false`,
+`show_steps: false`.
+
 A ready-made two-tab dashboard (meal plan and test) is in
 [`docs/dashboard.yaml`](docs/dashboard.yaml) (Danish labels). Setup, entity IDs and a test
 walkthrough are in [`docs/dashboard.md`](docs/dashboard.md) (Danish).
@@ -70,15 +114,30 @@ walkthrough are in [`docs/dashboard.md`](docs/dashboard.md) (Danish).
 
 | Action | Purpose |
 | --- | --- |
-| `menumate.generate_plan` | Make a new menu. Optional: `dinners`, `max_minutes`, `wishes`, `start_date` |
+| `menumate.generate_plan` | Make a new menu. Optional, for this time only: `dinners`, `max_minutes`, `wishes`, `start_date`, `diets` (list), `spice`, `saving` (saving mode on/off) |
+| `menumate.replace_dish` | Swap dishes on the menu. `dishes` (names) and/or `dates`, optional `wishes` for the new dishes |
 | `menumate.rate_dish` | `verdict`: `hit`, `fine` or `dislike`. Optional `dish` (default: today's dish) and `disliked_by` (names; empty = everyone) |
 | `menumate.add_pantry_item` | Add to the pantry (`name`, optional `amount`, `unit`, `use_first`, `expires`) |
 | `menumate.remove_pantry_item` | Remove from the pantry |
 
+Diets are `kid_friendly`, `low_fat`, `high_protein`, `low_carb`, `vegetarian`, `vegan`,
+`gluten_free`, `lactose_free`, `no_pork`, `one_pot` and `extra_veg`. Spice is `none`, `mild`,
+`medium`, `hot` or `very_hot`.
+
+Example – swap Tuesday's dish for something without fish:
+
+```yaml
+action: menumate.replace_dish
+data:
+  dates: ["2026-12-22"]
+  wishes: something without fish
+```
+
 ## What is sent where
 
-- **To the AI:** number of adults and children, the children's ages, the time limit, wishes and
-  which dishes must not be suggested. **Never** names or sex.
+- **To the AI:** number of adults and children, the children's ages, the time limit, diet,
+  spice, wishes, a few cheap items from this week's offers and which dishes must not be
+  suggested. **Never** names or sex.
 - **To eTilbudsavis:** your town or postcode (or Home Assistant's coordinates), the radius and
   the names of the ingredients being searched.
 - The menu, pantry, ratings and check-offs are stored locally in Home Assistant.
@@ -92,6 +151,12 @@ walkthrough are in [`docs/dashboard.md`](docs/dashboard.md) (Danish).
   amounts are skipped or flagged.
 - Aldi is not in the source. Only grocery chains with offers in eTilbudsavis are covered.
 - It picks the cheapest item per ingredient but does not minimise the number of stores.
+- **Saving mode takes longer**, because the AI makes more dishes. On a local model without a
+  graphics card a menu can take a few minutes. Set *Save money on offers* to *Off* under
+  *Configure* if that is too slow. A dish with no prices found is counted with an estimate, so
+  it does not look cheap just because its items were not found.
+- The diet check in the code is based on words in dish names and ingredients. It catches the
+  common cases but is not a guarantee. **Do not rely on MenuMate alone for allergies.**
 - Recipes are written by an AI model. Small local models can make mistakes or answer in the
   wrong language. Check cooking times and that meat is cooked through.
 - MenuMate calls the open eTilbudsavis MCP automatically. Check the terms before using it

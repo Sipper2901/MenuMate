@@ -27,7 +27,7 @@ _LOGGER = logging.getLogger(__name__)
 MCP_URL = "https://etilbudsavis.dk/mcp"
 PROTOCOL_VERSION = "2025-06-18"
 CLIENT_NAME = "menumate"
-CLIENT_VERSION = "0.1.0"
+CLIENT_VERSION = "0.2.0"
 _ID_BATCH = 20  # værktøjerne tager højst 20 butiks-id'er ad gangen
 _QUERY_BATCH = 10  # og højst 10 søgeord
 
