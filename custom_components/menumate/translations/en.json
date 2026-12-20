@@ -117,7 +117,12 @@
             "data": {
               "auto_generate": "Make the menu automatically",
               "auto_weekday": "Weekday",
-              "auto_hour": "Time (whole hour)"
+              "auto_hour": "Time (whole hour)",
+              "notify": "Notify when the automatic menu is ready or failed",
+              "notify_target": "Send the message to (optional)"
+            },
+            "data_description": {
+              "notify_target": "E.g. notify.mobile_app_simons_iphone. Empty = a notification in Home Assistant."
             }
           }
         }
@@ -256,6 +261,11 @@
       },
       "pantry_list": {
         "name": "Pantry (write here)"
+      }
+    },
+    "calendar": {
+      "menu_calendar": {
+        "name": "Menu"
       }
     }
   },
@@ -400,6 +410,20 @@
       "name": "Recalculate the shopping list",
       "description": "Recalculates the shopping list and prices for the current menu, for example after the pantry changed. The AI is not used.",
       "fields": {}
+    },
+    "set_leftovers": {
+      "name": "Leftovers for the next day",
+      "description": "Cook enough on one day to eat leftovers the next day. The next day gets the same dish, shopping covers both days, and the AI is not used. Turning leftovers off again gives the next day a new dish from the AI.",
+      "fields": {
+        "date": {
+          "name": "Day",
+          "description": "The day the dish is cooked."
+        },
+        "leftovers": {
+          "name": "Leftovers",
+          "description": "On: leftovers the next day. Off: the next day gets a new dish."
+        }
+      }
     }
   }
 }

@@ -6,7 +6,7 @@ MenuMate laver ugens aftensmad til jeres husstand i Home Assistant, regner porti
 for hver enkelt i familien og sætter varerne på en indkøbsliste – gerne dem, der er på
 tilbud i butikkerne i nærheden.
 
-> **Status: tidlig version (0.3).** Virker i testmiljø, men er endnu ikke prøvet i hverdagen.
+> **Status: tidlig version (0.4).** Virker i testmiljø, men er endnu ikke prøvet i hverdagen.
 > Se [Begrænsninger](#begrænsninger).
 
 ## Hvad den kan
@@ -71,7 +71,14 @@ tilbud i butikkerne i nærheden.
   hvor længe tilbuddet gælder. Den kan krydses af og udvides med egne varer.
 - **Eget kort** til dashboardet med ugens retter, priser, tilbud, opskrifter, bedømmelser,
   gæster, indkøbslister pr. butik og lager. Se [MenuMate-kortet](#menumate-kortet).
-- **Hver søndag** laves en ny menu automatisk (tid og ugedag kan ændres eller slås fra).
+- **Hver søndag** laves en ny menu automatisk (tid og ugedag kan ændres eller slås fra). Når
+  den er klar – eller hvis den fejlede – får du besked: som notifikation i Home Assistant, eller
+  på telefonen, hvis du skriver fx `notify.mobile_app_din_telefon` under *Automatisk menu*.
+- **Rester:** tryk *Lav nok til i morgen* på en ret, så laves der dobbelt, og dagen efter står
+  der *Rester*. Der købes ind til begge dage, og retten, der stod der før, udgår. AI'en bruges
+  ikke. Ombestemmer du dig, får dagen en ny ret.
+- **Kalender:** menuen ligger også som kalender (`calendar.menumate_menu`), med én
+  heldagsbegivenhed pr. ret med ingredienser og fremgangsmåde – til fx et vægkalender-kort.
 - Alt kører i Home Assistant. AI-delen bruger Home Assistants **AI-opgave**, så den kan
   være en lokal model (fx Ollama) – ingen sky nødvendig.
 
@@ -175,6 +182,7 @@ opsætning, entitets-id'er og en testguide.
 | `menumate.set_day_guests` | Gæster og fravær på én dag: `date`, og valgfrit `extra_adults`, `extra_children`, `absent` (navne). Kun de felter, du angiver, ændres. AI'en bruges ikke |
 | `menumate.add_pantry_item` | Læg noget på lageret. `name` kan være en hel tekst som `2 kg kartofler, 6 æg, mælk`. Eller `name` med `amount` og `unit`, og valgfrit `use_first`, `expires` |
 | `menumate.remove_pantry_item` | Fjern fra lageret |
+| `menumate.set_leftovers` | Lav nok på `date` til rester dagen efter. `leftovers: false` slår det fra igen, og dagen efter får en ny ret |
 | `menumate.recalculate_shopping_list` | Regn indkøbslisten og priserne om for den menu, der er (fx efter lageret er ændret). AI'en bruges ikke |
 
 Kostvalg er `kid_friendly`, `low_fat`, `high_protein`, `low_carb`, `vegetarian`, `vegan`,
@@ -200,6 +208,10 @@ data:
   extra_children: 2
   absent: [Emil]
 ```
+
+Når en menu er lavet, sendes hændelsen `menumate_plan_ready` (med retterne og den skønnede pris),
+og fejler den, sendes `menumate_plan_failed`. Begge har `automatic`, så du selv kan bygge
+automationer på dem, fx en besked på højttaleren.
 
 Eksempel – Emil kunne ikke lide aftensmaden:
 
