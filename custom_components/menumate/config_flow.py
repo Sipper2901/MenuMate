@@ -28,6 +28,7 @@ from .const import (
     CONF_DISLIKE_FOREVER,
     CONF_DISLIKE_WEEKS,
     CONF_EXTERNAL_LIST,
+    CONF_EXTERNAL_WRITE,
     CONF_FAVORITE_STORES,
     CONF_INCLUDE_ONLINE,
     CONF_LANGUAGE,
@@ -341,6 +342,7 @@ class MenuMateOptionsFlow(OptionsFlow):
                 CONF_DETAIL: str(menu.get(CONF_DETAIL) or "normal"),
                 CONF_STORE_ORDER: ",".join(parse_order(lists.get(CONF_STORE_ORDER))),
                 CONF_EXTERNAL_LIST: lists.get(CONF_EXTERNAL_LIST) or "",
+                CONF_EXTERNAL_WRITE: bool(lists.get(CONF_EXTERNAL_WRITE, False)),
                 CONF_DINNERS: int(menu.get(CONF_DINNERS, DEFAULT_DINNERS)),
                 CONF_MAX_MINUTES: int(menu.get(CONF_MAX_MINUTES, DEFAULT_MAX_MINUTES)),
                 CONF_POOL_FACTOR: int(shop.get(CONF_POOL_FACTOR, DEFAULT_POOL_FACTOR)),
@@ -472,6 +474,9 @@ class MenuMateOptionsFlow(OptionsFlow):
                 CONF_EXTERNAL_LIST,
                 description={"suggested_value": val("lists", CONF_EXTERNAL_LIST, "") or None},
             ): selector.EntitySelector(selector.EntitySelectorConfig(domain="todo")),
+            vol.Required(
+                CONF_EXTERNAL_WRITE, default=val("lists", CONF_EXTERNAL_WRITE, False)
+            ): selector.BooleanSelector(),
         }
         rules_fields: dict[Any, Any] = {
             vol.Required(

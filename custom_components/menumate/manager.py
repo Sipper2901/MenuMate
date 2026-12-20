@@ -29,6 +29,7 @@ from .const import (
     CONF_DISLIKE_FOREVER,
     CONF_DISLIKE_WEEKS,
     CONF_EXTERNAL_LIST,
+    CONF_EXTERNAL_WRITE,
     CONF_FAVORITE_STORES,
     CONF_INCLUDE_ONLINE,
     CONF_LANGUAGE,
@@ -66,6 +67,15 @@ from .engine.history import History, RepeatRules, same_dish
 from .engine.i18n import msg, valid_language
 from .engine.ingredients import DEFAULT_STAPLES, format_amount, normalise_name, to_base
 from .engine.lists import Row, build_rows, group_by_store, manual_key
+from .engine.mirror import (
+    ListItem,
+    Mirrored,
+    Wanted,
+    claim_new_items,
+    foreign_items,
+    mirror_text,
+    plan_mirror,
+)
 from .engine.models import Person, Verdict
 from .engine.pantry import Pantry, PantryItem, parse_pantry_text, split_pantry_text
 from .engine.planner import PlannedDinner
@@ -123,6 +133,12 @@ class MenuMateManager:
         self.manual_items: list[str] = []
         self.manual_stores: dict[str, str] = {}  # nøgle til egen vare -> butik
         self.external_items: list[tuple[str, str]] = []  # (id, tekst) fra den anden liste
+        # Varer, MenuMate selv har skrevet på den anden liste: nøgle -> id, tekst og status
+        self.mirror: dict[str, Mirrored] = {}
+        self.mirror_entity: str | None = None  # den liste, varerne i self.mirror står på
+        self._sync_lock = asyncio.Lock()
+        self._sync_task: asyncio.Task[None] | None = None
+        self._sync_again = False
         self.main_store: str | None = None  # hvor varer uden tilbud købes
         self.list_stale = False  # lageret er ændret, siden indkøbslisten blev lavet
         self.notes: list[str] = []
@@ -215,6 +231,8 @@ class MenuMateManager:
         self.removed = set(data.get("removed", []))
         self.manual_items = list(data.get("manual_items", []))
         self.manual_stores = dict(data.get("manual_stores", {}))
+        self.mirror = {str(k): Mirrored.from_dict(v) for k, v in (data.get("mirror") or {}).items()}
+        self.mirror_entity = data.get("mirror_entity")
         self.main_store = data.get("main_store")
         self.list_stale = bool(data.get("list_stale", False))
         duration = data.get("last_duration")
@@ -246,6 +264,8 @@ class MenuMateManager:
                 "removed": sorted(self.removed),
                 "manual_items": self.manual_items,
                 "manual_stores": self.manual_stores,
+                "mirror": {k: m.to_dict() for k, m in self.mirror.items()},
+                "mirror_entity": self.mirror_entity,
                 "main_store": self.main_store,
                 "list_stale": self.list_stale,
                 "last_duration": self.last_duration,
@@ -259,6 +279,12 @@ class MenuMateManager:
 
     @callback
     def notify(self) -> None:
+        self._push()
+        self.schedule_sync()
+
+    @callback
+    def _push(self) -> None:
+        """Opdatér entiteterne og kortet, uden at røre den anden liste."""
         async_dispatcher_send(self.hass, signal(self.entry.entry_id))
 
     # --- kilder --------------------------------------------------------------
@@ -891,6 +917,11 @@ class MenuMateManager:
             return None
         return str(entity)
 
+    @property
+    def writes_external(self) -> bool:
+        """Skal MenuMate også skrive menuens varer på den anden liste?"""
+        return bool(self.options.get(CONF_EXTERNAL_WRITE)) and self.external_entity is not None
+
     @callback
     def async_listen_external(self) -> Callable[[], None] | None:
         entity = self.external_entity
@@ -899,40 +930,184 @@ class MenuMateManager:
 
         @callback
         def changed(_event: Any) -> None:
-            self.hass.async_create_task(self.async_refresh_external(), name="menumate sync list")
+            self.schedule_sync(force=True)
 
         return async_track_state_change_event(self.hass, [entity], changed)
 
-    async def async_refresh_external(self) -> None:
-        """Hent de åbne varer fra den anden liste."""
-        entity = self.external_entity
-        if entity is None:
-            if self.external_items:
-                self.external_items = []
-                self.notify()
+    @callback
+    def schedule_sync(self, *, force: bool = False) -> None:
+        """Bring den anden liste i trit, lidt efter. Flere kald lige efter hinanden giver én
+        synkronisering mere, ikke én pr. kald."""
+        if self.external_entity is None and not self.mirror:
             return
+        if not (force or self.writes_external or self.mirror):
+            return
+        if self._sync_task is not None and not self._sync_task.done():
+            self._sync_again = True
+            return
+        self._sync_task = self.hass.async_create_background_task(
+            self._sync_loop(), name="menumate sync list"
+        )
+
+    @callback
+    def async_stop_sync(self) -> None:
+        if self._sync_task is not None and not self._sync_task.done():
+            self._sync_task.cancel()
+
+    async def _sync_loop(self) -> None:
+        for _ in range(5):  # en øvre grænse, så to lister aldrig kan holde hinanden i gang
+            self._sync_again = False
+            await self.async_refresh_external()
+            if not self._sync_again:
+                return
+
+    async def async_refresh_external(self) -> None:
+        """Læs den anden liste, og skriv menuens varer derover, hvis det er slået til."""
+        async with self._sync_lock:
+            entity = self.external_entity
+            if self.mirror and self.mirror_entity != entity:
+                # Der er valgt en anden liste (eller ingen): ryd op på den gamle.
+                if self.mirror_entity and self.hass.states.get(self.mirror_entity):
+                    await self._remove_external(
+                        self.mirror_entity, [m.uid for m in self.mirror.values()]
+                    )
+                self.mirror = {}
+                self.mirror_entity = None
+                await self.async_save()
+            if entity is None:
+                if self.external_items:
+                    self.external_items = []
+                    self._push()
+                return
+            items = await self._read_external(entity)
+            if items is None:
+                return
+            if self.writes_external:
+                await self._mirror_to(entity, items)
+                return
+            if self.mirror:
+                # Skrivningen er slået fra: tag MenuMates egne varer af listen igen.
+                await self._remove_external(entity, [m.uid for m in self.mirror.values()])
+                self.mirror = {}
+                self.mirror_entity = None
+                await self.async_save()
+            self._set_external_items(items)
+
+    async def _read_external(self, entity: str) -> list[ListItem] | None:
         try:
             result = await self.hass.services.async_call(
                 "todo",
                 "get_items",
-                {"entity_id": entity, "status": ["needs_action"]},
+                {"entity_id": entity, "status": ["needs_action", "completed"]},
                 blocking=True,
                 return_response=True,
             )
         except HomeAssistantError as err:
             _LOGGER.debug("Kunne ikke læse %s: %s", entity, err)
-            return
+            return None
         raw = ((result or {}).get(entity) or {}).get("items") or []
-        items = [
-            (str(i.get("uid") or i["summary"]), str(i["summary"]).strip())
+        return [
+            ListItem(
+                str(i.get("uid") or i["summary"]),
+                str(i["summary"]).strip(),
+                i.get("status") == "completed",
+            )
             for i in raw
             if i.get("summary")
         ]
-        if items != self.external_items:
-            self.external_items = items
-            known = {f"ext:{uid}" for uid, _ in items}
+
+    def _set_external_items(self, items: list[ListItem]) -> None:
+        """De åbne varer fra den anden liste, som MenuMate ikke selv har skrevet."""
+        found = [(i.uid, i.summary) for i in foreign_items(items, self.mirror) if not i.done]
+        if found != self.external_items:
+            self.external_items = found
+            known = {f"ext:{uid}" for uid, _ in found}
             self.checked = {k for k in self.checked if not k.startswith("ext:") or k in known}
-            self.notify()
+            self._push()
+
+    def _wanted(self) -> list[Wanted]:
+        """Menuens og de selvskrevne varer, som de skal stå på den anden liste."""
+        return [
+            Wanted(r.key, mirror_text(r.text, r.store), r.key in self.checked)
+            for r in self.rows()
+            if not r.is_external
+        ]
+
+    async def _mirror_to(self, entity: str, items: list[ListItem]) -> None:
+        self.mirror_entity = entity
+        plan = plan_mirror(self._wanted(), self.mirror, items)
+        changed = plan.inbound
+        # Først det, der er sket på listen: flueben og sletninger føres over til MenuMate.
+        self.checked |= plan.checked
+        self.checked -= plan.unchecked
+        for key in plan.checked | plan.unchecked:
+            self.mirror[key].done = key in plan.checked
+        for key in plan.deleted:
+            self.mirror.pop(key, None)
+            self.checked.discard(key)
+            if key.startswith("manual:"):
+                self.remove_manual(key)
+            else:
+                self.removed.add(key)
+        if changed:
+            plan = plan_mirror(self._wanted(), self.mirror, items)
+
+        # Så det, MenuMate har ændret: skriv nyt, ret og slet på listen.
+        for key, uid, want in plan.update:
+            data: dict[str, Any] = {"entity_id": entity, "item": uid}
+            seen = next(i for i in items if i.uid == uid)
+            if seen.summary != want.text:
+                data["rename"] = want.text
+            if seen.done != want.done:
+                data["status"] = "completed" if want.done else "needs_action"
+            if await self._call_external("update_item", data):
+                self.mirror[key] = Mirrored(uid, want.text, want.done)
+        if plan.remove:
+            uids = [uid for _, uid in plan.remove]
+            if await self._remove_external(entity, uids):
+                for key, _ in plan.remove:
+                    self.mirror.pop(key, None)
+        added = []
+        for want in plan.add:
+            if await self._call_external("add_item", {"entity_id": entity, "item": want.text}):
+                added.append(want)
+        if added:
+            fresh = await self._read_external(entity) or []
+            taken = {m.uid for k, m in self.mirror.items() if k not in {w.key for w in added}}
+            claimed = claim_new_items(added, fresh, taken)
+            for want in added:
+                found = claimed.get(want.key)
+                if found is None:
+                    continue
+                self.mirror[want.key] = found
+                if (
+                    want.done
+                    and not found.done
+                    and await self._call_external(
+                        "update_item",
+                        {"entity_id": entity, "item": found.uid, "status": "completed"},
+                    )
+                ):
+                    found.done = True
+            items = fresh
+        self._set_external_items(items)
+        if changed or plan.outbound:
+            await self.async_save()
+        if changed:
+            self._push()
+
+    async def _call_external(self, service: str, data: dict[str, Any]) -> bool:
+        try:
+            await self.hass.services.async_call("todo", service, data, blocking=True)
+        except HomeAssistantError as err:
+            _LOGGER.warning("Kunne ikke skrive på %s: %s", data.get("entity_id"), err)
+            return False
+        return True
+
+    async def _remove_external(self, entity: str, uids: list[str]) -> bool:
+        if not uids:
+            return True
+        return await self._call_external("remove_item", {"entity_id": entity, "item": uids})
 
     async def _update_external(self, uid: str, done: bool) -> None:
         entity = self.external_entity
