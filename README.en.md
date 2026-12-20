@@ -6,7 +6,7 @@ MenuMate plans the week's dinners for your household in Home Assistant, works ou
 for each person, and puts the groceries on a shopping list – preferably the ones on offer in
 nearby stores. The offers come from Danish supermarkets, so the app is for Denmark.
 
-> **Status: early version (0.2).** It works in a test environment but has not been
+> **Status: early version (0.3).** It works in a test environment but has not been
 > used day to day yet. See [Limitations](#limitations).
 
 ## Features
@@ -41,11 +41,38 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
 - **Rate the dish afterwards:** *Hit*, *Fine* or *Dislike* – and who disliked it. Disliked dishes
   stay away for a period (or forever).
 - **Repeats:** choose how many weeks must pass before a dish may come back.
-- **Pantry:** tell it what you have, so it is used first and kept off the shopping list.
+- **A pantry that is used first:** write what you have at home, e.g. `2 kg potatoes, 6 eggs,
+  milk` (in the card, on a to-do list or with an action). The AI gets the pantry **at the top
+  of the request**, before the offers, with amounts and expiry dates, and the dishes are built
+  around it. Pantry items that did not make it into the menu are shown as a note, and what you
+  have is kept off the shopping list. If you rewrite the pantry after the menu was made,
+  *Recalculate the shopping list* redoes it without the AI.
+- **Guests and absences on one day:** guests coming, or fewer people than usual? Open the dish
+  in the card → *Who is eating?* → extra adults/children and/or mark someone as away. Amounts,
+  price and the shopping list are recalculated for that day, without the AI making new dishes.
+- **Organic and detailed recipes:** choose *Prefer organic* or *Only organic* (MenuMate looks
+  for organic offers and says so if there are none), and *Detailed recipes* with oven
+  temperature, programme, times and amounts in every step.
+- **Danish or English:** pick the language under *Configure* and everything is in that
+  language: notes, errors, shopping list, the card and the recipes from the AI. In English the
+  Danish item name is shown in brackets on the shopping list so you can find it in the store.
+- **One shopping list per store, in walking order:** every store gets its own to-do list
+  (e.g. *Shopping REMA 1000*) with items from the start of the store (fruit and vegetables,
+  bread) to the checkout (meat, dairy, frozen). The order can be changed under *Configure*.
+  Items without an offer go to the store that has most of the week's items anyway (or your
+  favourite store).
+- **Your regular shopping list:** pick an existing to-do list (e.g. `todo.shopping_list`)
+  under *Lists*. Its items are added to MenuMate's lists, sorted in the store's order, and when
+  you tick something in MenuMate it is ticked on your own list too. MenuMate never writes new
+  things on your list.
+- **Offers you can see:** under every dish each item is marked *on offer* (green, with the
+  store name), *regular price* or *in the pantry*.
+- **The chef is cooking:** while the menu is being made the card shows how long it has taken,
+  and afterwards how long it took.
 - **Shopping list** as a normal Home Assistant to-do list with store, estimated price and how
   long the offer lasts. Items can be checked off, and you can add your own.
-- **Its own dashboard card** with the week's dishes, prices, offers, recipes, ratings and
-  shopping. See [The MenuMate card](#the-menumate-card).
+- **Its own dashboard card** with the week's dishes, prices, offers, recipes, ratings, guests,
+  shopping lists per store and the pantry. See [The MenuMate card](#the-menumate-card).
 - **Every Sunday** a new menu is made automatically (day and time can be changed or turned off).
 - Everything runs in Home Assistant. The AI part uses Home Assistant's **AI Task**, so it can be
   a local model such as Ollama.
@@ -95,9 +122,14 @@ pantry, ratings and settings stay where they are.
 
 During setup you enter the first person (including adult or child), a town or postcode and the
 radius. **Everything else is on one page** under *Configure* on the integration, and it is
-saved when you press *Submit*: people, diet, spice, number of dinners, time limit, saving mode,
-maximum number of stores, favourite stores, radius, repeats, AI and the weekly schedule. The pantry is changed with the actions below.
-If you leave the town empty, Home Assistant's home location is used.
+saved when you press *Submit*, in sections: people, diet and spice, organic, number of dinners,
+time limit, detailed recipes, language, saving mode, maximum number of stores, favourite
+stores, radius, the route through the store, your regular shopping list, repeats, AI and the
+weekly schedule. The pantry is written in the card, on the pantry list or with the actions
+below. If you leave the town empty, Home Assistant's home location is used.
+
+If you change the language it applies from the next menu. The names of entities and actions
+follow Home Assistant's own language.
 
 ## Usage
 
@@ -107,7 +139,9 @@ If you leave the town empty, Home Assistant's home location is used.
 | `sensor` Today's dinner | Today's dish with amounts for your household and the method |
 | `sensor` Estimated shopping cost | Price of the items found on offer |
 | `sensor` Pantry | What you have |
-| `todo` Shopping list | Items, store, estimated price and offer period |
+| `todo` Shopping list | All items, store, estimated price and offer period |
+| `todo` Shopping *store* | One list per store, in the store's walking order. Created the first time the store is on a menu |
+| `todo` Pantry (write here) | Write `2 kg potatoes` and it goes in the pantry. Ticking or deleting = used up |
 | `button` Make this week's menu | Makes a new menu right away |
 
 ### The MenuMate card
@@ -120,11 +154,13 @@ type: custom:menumate-card
 ```
 
 The card shows the week's dishes as day cards with cooking time, estimated price and offers.
-Tap a dish for the recipe, a rating (*A hit*, *Pretty good*, *Not for me* – and who disliked it)
-and **Swap dish**. *Pick several* swaps more dishes at once. At the bottom you see the total
-price split by store, and *Make menu* makes a new menu with a status line while the AI works.
-Optional: `title`, `entity` (the weekly menu sensor), `show_shopping: false`,
-`show_steps: false`.
+Tap a dish for the recipe (every item is marked *on offer*, *regular price* or *in the
+pantry*), **Who is eating?** (guests and absences), a rating (*A hit*, *Pretty good*, *Not for
+me* – and who disliked it) and **Swap dish**. *Pick several* swaps more dishes at once. At the
+bottom you see the total price split by store, the shopping lists per store (tap to tick off)
+and the **Pantry**, where you write what you have. *Make menu* makes a new menu with a status
+line and a clock while the chef is cooking. Optional: `title`, `entity` (the weekly menu
+sensor), `show_shopping: false`, `show_pantry: false`, `show_steps: false`.
 
 A ready-made two-tab dashboard (meal plan and test) is in
 [`docs/dashboard.yaml`](docs/dashboard.yaml) (Danish labels). Setup, entity IDs and a test
@@ -137,12 +173,25 @@ walkthrough are in [`docs/dashboard.md`](docs/dashboard.md) (Danish).
 | `menumate.generate_plan` | Make a new menu. Optional, for this time only: `dinners`, `max_minutes`, `wishes`, `start_date`, `diets` (list), `spice`, `saving` (saving mode on/off), `max_stores` (0 = no limit), `favorite_stores` (at most two names) |
 | `menumate.replace_dish` | Swap dishes on the menu. `dishes` (names) and/or `dates`, optional `wishes` for the new dishes |
 | `menumate.rate_dish` | `verdict`: `hit`, `fine` or `dislike`. Optional `dish` (default: today's dish) and `disliked_by` (names; empty = everyone) |
-| `menumate.add_pantry_item` | Add to the pantry (`name`, optional `amount`, `unit`, `use_first`, `expires`) |
+| `menumate.set_day_guests` | Guests and absences on one day: `date`, and optionally `extra_adults`, `extra_children`, `absent` (names). Only the fields you give are changed. No AI is used |
+| `menumate.add_pantry_item` | Add to the pantry. `name` can be a whole text such as `2 kg potatoes, 6 eggs, milk`. Or `name` with `amount` and `unit`, and optionally `use_first`, `expires` |
 | `menumate.remove_pantry_item` | Remove from the pantry |
+| `menumate.recalculate_shopping_list` | Recalculate the shopping list and prices for the current menu (e.g. after the pantry changed). No AI is used |
 
 Diets are `kid_friendly`, `low_fat`, `high_protein`, `low_carb`, `vegetarian`, `vegan`,
 `gluten_free`, `lactose_free`, `no_pork`, `one_pot` and `extra_veg`. Spice is `none`, `mild`,
 `medium`, `hot` or `very_hot`.
+
+Example – four guests for dinner on Friday, and Emil is at a friend's:
+
+```yaml
+action: menumate.set_day_guests
+data:
+  date: "2026-12-25"
+  extra_adults: 2
+  extra_children: 2
+  absent: [Emil]
+```
 
 Example – swap Tuesday's dish for something without fish:
 
@@ -172,7 +221,15 @@ data:
 - Aldi is not in the source. Only grocery chains with offers in eTilbudsavis are covered.
 - Stores are chosen from this week's cheap staples (meat, vegetables, pasta, rice, eggs) before
   the menu is made. That is a good rule of thumb, not an optimisation of the whole basket.
-  Items without an offer are on the list without a store and can be bought in any chosen store.
+  Items without an offer get the store that has most items on the list anyway (or your
+  favourite store), but can be bought in any of the chosen stores.
+- **The route through the store is a guess.** Each item is put in a department based on its
+  name, and the departments run from fruit and vegetables to frozen. Stores are laid out
+  differently, so change the order under *Lists* if it does not match your store.
+- **Guests count as average:** an extra adult as a 30-year-old and an extra child as an
+  8-year-old. Add small guests as extra children yourself.
+- **Organic** is read from the words in the offer (e.g. *økologisk*, *øko*, the Ø label). The
+  source has no field for it, so an organic offer without those words is not found.
 - **Saving mode takes longer**, because the AI makes more dishes. On a local model without a
   graphics card a menu can take a few minutes. Set *Save money on offers* to *Off* under
   *Configure* if that is too slow. A dish with no prices found is counted with an estimate, so

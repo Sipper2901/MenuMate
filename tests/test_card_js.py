@@ -28,6 +28,30 @@ def test_card_is_valid_javascript():
 def test_every_service_the_card_calls_exists():
     text = CARD.read_text(encoding="utf-8")
     services = (CARD.parent.parent / "services.yaml").read_text(encoding="utf-8")
-    for name in ("generate_plan", "rate_dish", "replace_dish"):
+    for name in (
+        "generate_plan",
+        "rate_dish",
+        "replace_dish",
+        "set_day_guests",
+        "add_pantry_item",
+        "remove_pantry_item",
+        "recalculate_shopping_list",
+    ):
         assert f'"{name}"' in text
         assert f"\n{name}:" in "\n" + services
+
+
+def test_card_texts_exist_in_both_languages():
+    import re
+
+    text = CARD.read_text(encoding="utf-8")
+    start = text.index("const TEXT")
+    da_at, en_at = text.index("\n  da: {", start), text.index("\n  en: {", start)
+    key = re.compile(r"^    (\w+):", re.MULTILINE)
+    da = set(key.findall(text[da_at:en_at]))
+    en = set(key.findall(text[en_at : text.index("\n};", en_at)]))
+    assert da - en == set(), "mangler på engelsk"
+    assert en - da == set(), "mangler på dansk"
+    # Alle tekster, der bruges som t.<navn>, findes
+    used = set(re.findall(r"\bt\.(\w+)", text))
+    assert used - da - {"diet", "spice"} == set(), "bruges, men findes ikke"

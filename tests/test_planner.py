@@ -162,3 +162,22 @@ def test_assign_days_without_weekend_keeps_order():
 def test_prompt_household_grammar(adults, ages, expected):
     prompt = build_prompt(PlanRequest(adults=adults, children_ages=ages), 3, avoid=[], already=[])
     assert f"husstand med {expected}" in prompt
+
+
+def test_pantry_comes_before_the_offers_in_the_prompt():
+    request = PlanRequest(
+        dinners=3,
+        use_first=("kartofler (2 kg)", "mælk (1 l, udløber 24.12)"),
+        featured_offers=("Hakket oksekød 60,00 kr/kg (Netto)",),
+    )
+    prompt = build_prompt(request, 3, avoid=[], already=[])
+    assert "VIGTIGT" in prompt and "skal bruges først" in prompt
+    assert "kartofler (2 kg), mælk (1 l, udløber 24.12)" in prompt
+    assert prompt.index("kartofler (2 kg)") < prompt.index("Hakket oksekød")
+    english = build_prompt(
+        PlanRequest(dinners=3, use_first=("potatoes (2 kg)",), language="en"),
+        3,
+        avoid=[],
+        already=[],
+    )
+    assert "IMPORTANT" in english and "potatoes (2 kg)" in english

@@ -271,3 +271,16 @@ async def test_dishes_know_which_ingredients_are_on_offer(family):
 async def test_a_new_menu_has_no_guests(family):
     outcome = await run(persons=family)
     assert all(not d.has_changes for d in outcome.dinners)
+
+
+async def test_pantry_notes_tell_what_was_not_used(family):
+    from engine.service import pantry_notes
+
+    pantry = Pantry([PantryItem("kartofler", 2, "kg"), PantryItem("rødkål"), PantryItem("ris")])
+    outcome = await run(persons=family, pantry=pantry)
+    dishes = [d.dish for d in outcome.dinners]
+    notes = pantry_notes(pantry, dishes, TODAY)
+    assert len(notes) == 1
+    assert "rødkål" in notes[0] and "ris" in notes[0] and "kartofler" not in notes[0]
+    assert pantry_notes(Pantry([PantryItem("kartofler")]), dishes, TODAY) == []
+    assert pantry_notes(pantry, dishes, TODAY, "en")[0].startswith("Not used in the menu")

@@ -57,7 +57,7 @@ class MenuSensor(MenuMateEntity, SensorEntity):
         manager = self.manager
         return {
             "dinners": [manager.dinner_attributes(d) for d in manager.dinners],
-            "notes": list(manager.notes),
+            "notes": manager.all_notes(),
             "generating": manager.generating,
             "progress": manager.progress,
             "started_at": manager.started_at.isoformat() if manager.started_at else None,
@@ -141,4 +141,11 @@ class PantrySensor(MenuMateEntity, SensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        return {"items": self.manager.pantry.to_list()}
+        manager = self.manager
+        language = manager.language
+        return {
+            "items": [
+                {**item.to_dict(), "text": item.text(language)} for item in manager.pantry.items
+            ],
+            "list_stale": manager.list_stale and bool(manager.dinners),
+        }

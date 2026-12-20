@@ -27,6 +27,7 @@ from .const import (
     SERVICE_GENERATE,
     SERVICE_GUESTS,
     SERVICE_RATE,
+    SERVICE_REFRESH,
     SERVICE_REMOVE_PANTRY,
     SERVICE_REPLACE,
 )
@@ -159,10 +160,21 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             call.data.get("disliked_by"),
         )
 
+    async def refresh(call: ServiceCall) -> None:
+        await _manager(hass).async_refresh_list()
+
     async def add_pantry(call: ServiceCall) -> None:
         manager = _manager(hass)
         amount = call.data.get("amount")
         unit = call.data.get("unit")
+        if amount is None and not unit:
+            # Ingen mængde givet: navnet må gerne være en hel tekst som "2 kg kartofler, 6 æg"
+            await manager.async_add_pantry_text(
+                call.data["name"].strip(),
+                use_first=call.data["use_first"],
+                expires=call.data.get("expires"),
+            )
+            return
         if amount is not None and not unit:
             raise ServiceValidationError(manager.tr("need_unit"))
         await manager.async_add_pantry(
@@ -185,6 +197,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     hass.services.async_register(DOMAIN, SERVICE_RATE, rate, schema=RATE_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_REPLACE, replace, schema=REPLACE_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_GUESTS, guests, schema=GUESTS_SCHEMA)
+    hass.services.async_register(DOMAIN, SERVICE_REFRESH, refresh, schema=vol.Schema({}))
     hass.services.async_register(DOMAIN, SERVICE_ADD_PANTRY, add_pantry, schema=ADD_PANTRY_SCHEMA)
     hass.services.async_register(
         DOMAIN, SERVICE_REMOVE_PANTRY, remove_pantry, schema=REMOVE_PANTRY_SCHEMA

@@ -8,6 +8,7 @@ vise det.
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
@@ -50,9 +51,14 @@ def external_key(uid: str) -> str:
     return f"{EXTERNAL_PREFIX}{uid}"
 
 
+_DANISH = str.maketrans({"æ": "ae", "ø": "oe", "å": "aa"})
+
+
 def slug(store: str) -> str:
-    """Et navn, der kan bruges i et entitets-id: "REMA 1000" -> "rema_1000"."""
-    return re.sub(r"[^a-z0-9]+", "_", collapse(store)).strip("_") or "store"
+    """Et navn, der kan bruges i et entitets-id: "REMA 1000" -> "rema_1000", "føtex" -> "foetex"."""
+    text = unicodedata.normalize("NFKD", store.casefold().translate(_DANISH))
+    text = "".join(c for c in text if not unicodedata.combining(c))
+    return re.sub(r"[^a-z0-9]+", "_", text).strip("_") or "store"
 
 
 def build_rows(

@@ -100,7 +100,17 @@ MESSAGES: dict[str, dict[str, str]] = {
             "Hele ugens indkøb skal kunne klares i disse butikker: {stores}. "
             "Brug kun tilbud derfra."
         ),
-        "prompt_use_first": "Disse ting er på lager og skal bruges først: {items}.",
+        "prompt_use_first": (
+            "VIGTIGT: Det her har vi allerede hjemme, og det skal bruges først: {items}. "
+            "Lav retterne ud fra så mange af dem som muligt, og lad dem gå forud for tilbuddene. "
+            "Hvis en ting er angivet med en mængde, så brug højst så meget."
+        ),
+        "pantry_expires": "udløber {date}",
+        "pantry_keep": "bruges ikke først",
+        "pantry_unused": "Ikke brugt i menuen, men stadig på lageret: {items}.",
+        "pantry_parse": (
+            "Kunne ikke forstå '{text}'. Skriv fx '2 kg kartofler', '6 æg' eller 'mælk'."
+        ),
         "prompt_liked": "Retter af denne slags er faldet i god smag: {items}.",
         "prompt_avoid": "Foreslå IKKE disse retter, eller noget der ligner dem: {items}.",
         "prompt_already": "Disse retter er allerede valgt, så foreslå noget andet: {items}.",
@@ -317,7 +327,17 @@ MESSAGES: dict[str, dict[str, str]] = {
             "All of the week's shopping must be possible in these stores: {stores}. "
             "Only use offers from them."
         ),
-        "prompt_use_first": "These items are in the pantry and must be used first: {items}.",
+        "prompt_use_first": (
+            "IMPORTANT: We already have these at home, and they must be used first: {items}. "
+            "Build the dishes around as many of them as possible, and put them before the "
+            "offers. If an item has an amount, use no more than that."
+        ),
+        "pantry_expires": "expires {date}",
+        "pantry_keep": "not used first",
+        "pantry_unused": "Not used in the menu, but still in the pantry: {items}.",
+        "pantry_parse": (
+            "Could not understand '{text}'. Write for example '2 kg potatoes', '6 eggs' or 'milk'."
+        ),
         "prompt_liked": "Dishes of this kind went down well: {items}.",
         "prompt_avoid": "Do NOT suggest these dishes, or anything similar: {items}.",
         "prompt_already": "These dishes are already chosen, so suggest something else: {items}.",
