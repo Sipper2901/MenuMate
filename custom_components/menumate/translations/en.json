@@ -62,10 +62,16 @@
             "description": "Saving mode makes more dishes than needed, prices each one and picks the cheapest. It takes longer.",
             "data": {
               "pool_factor": "Save money on offers",
+              "max_stores": "Shop in at most",
+              "favorite_stores": "Favourite stores (1-2)",
               "town": "Town or postcode (empty = Home Assistant's home location)",
               "radius_km": "How far away the stores may be",
               "include_online": "Include online stores (nemlig, Motatos)",
               "use_app_price": "Use prices that need the store's app"
+            },
+            "data_description": {
+              "max_stores": "How many stores the shopping may be split over. MenuMate picks the ones that together have the cheapest items in this week's leaflets.",
+              "favorite_stores": "Stores that must always be included. Pick from the list or type the name. Their offers are used first, and the menu is chosen so there are items from them."
             }
           },
           "rules": {
@@ -99,7 +105,9 @@
       "name_required": "Enter a name",
       "name_exists": "Someone with that name is already in the household",
       "last_person": "At least one person must stay in the household",
-      "age_required": "Enter an age for the new person"
+      "age_required": "Enter an age for the new person",
+      "too_many_favorites": "Pick at most two favourite stores",
+      "max_below_favorites": "You picked more favourite stores than the limit allows. Raise the limit or remove a favourite"
     }
   },
   "selector": {
@@ -164,6 +172,16 @@
         "2": "Save (choose among twice as many dishes)",
         "3": "Save most (choose among three times as many, slower)"
       }
+    },
+    "max_stores": {
+      "options": {
+        "0": "No limit",
+        "1": "1 store",
+        "2": "At most 2 stores",
+        "3": "At most 3 stores",
+        "4": "At most 4 stores",
+        "5": "At most 5 stores"
+      }
     }
   },
   "entity": {
@@ -224,6 +242,14 @@
         "saving": {
           "name": "Saving mode",
           "description": "Turn saving mode on or off for this time."
+        },
+        "max_stores": {
+          "name": "Maximum number of stores",
+          "description": "How many stores the shopping may be split over, for this time only. 0 = no limit."
+        },
+        "favorite_stores": {
+          "name": "Favourite stores",
+          "description": "Up to two stores that must always be included, for this time only."
         }
       }
     },

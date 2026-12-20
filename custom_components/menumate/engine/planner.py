@@ -28,6 +28,8 @@ class PlanRequest:
     diets: tuple[str, ...] = ()  # kostvalg, se ``diet.Diet``
     spice: str = "none"  # se ``diet.Spice``
     prefer_offers: bool = False  # sparemodus: byg retterne over de billige varer
+    favorite_stores: tuple[str, ...] = ()  # faste butikker, hvor der altid skal handles
+    only_stores: tuple[str, ...] = ()  # er sat, når indkøbet skal holdes til få butikker
 
 
 @dataclass(frozen=True, slots=True)
@@ -99,6 +101,17 @@ def build_prompt(
         else:
             lines.append("Disse varer er billige denne uge. Brug gerne nogle af dem:")
         lines.extend(f"- {line}" for line in request.featured_offers)
+    if request.favorite_stores:
+        lines.append(
+            "Husstanden handler altid i " + " og ".join(request.favorite_stores) + ". "
+            "Lav retterne, så mindst to af hovedvarerne kan købes på tilbud dér."
+        )
+    if request.only_stores:
+        lines.append(
+            "Hele ugens indkøb skal kunne klares i disse butikker: "
+            + ", ".join(request.only_stores)
+            + ". Brug kun tilbud derfra."
+        )
     if request.use_first:
         lines.append(
             "Disse ting er på lager og skal bruges først: " + ", ".join(request.use_first) + "."

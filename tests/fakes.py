@@ -103,3 +103,74 @@ class FakeAI:
         if self.wrap == "fenced":
             return f"Her er forslagene:\n```json\n{body}\n```\nGod fornøjelse!"
         return body
+
+
+CHAINS = {
+    "n1": ("Netto", 55.397, 10.391),
+    "r1": ("REMA 1000", 55.398, 10.393),
+    "l1": ("Lidl", 55.402, 10.396),
+    "f1": ("føtex", 55.407, 10.402),
+}
+
+
+class StoreProvider:
+    """Flere kæder med egne priser, så butiksvalg kan afprøves.
+
+    ``prices`` er nøglet på kædens id, derefter på ingrediens: kr. pr. kg.
+    """
+
+    def __init__(self, prices: dict[str, dict[str, float]], chains: dict | None = None) -> None:
+        from datetime import date
+
+        self.chains = chains or CHAINS
+        self.search_calls: list[dict[str, Any]] = []
+        self._offers: list[Offer] = []
+        for business_id, items in prices.items():
+            name = self.chains[business_id][0]
+            for query, price in items.items():
+                self._offers.append(
+                    Offer(
+                        id=f"{business_id}-{query}",
+                        name=f"{query.capitalize()} 1 kg",
+                        description="",
+                        business_id=business_id,
+                        business_name=name,
+                        price=price,
+                        app_price=None,
+                        unit_price=price,
+                        base_unit="kilogram",
+                        valid_from=date(2026, 12, 17),
+                        valid_until=date(2026, 12, 27),
+                        source="publication",
+                    )
+                )
+
+    async def list_groceries(self, location: Location) -> list[Business]:
+        return [Business(i, c[0]) for i, c in self.chains.items()]
+
+    async def find_stores(
+        self, location: Location, radius_km: float, business_ids: list[str]
+    ) -> list[Store]:
+        return [
+            Store(i, i, c[0], c[0], "Vej 1", "5000", "Odense", c[1], c[2])
+            for i, c in self.chains.items()
+            if i in business_ids
+        ]
+
+    async def search_offers(
+        self,
+        location: Location,
+        business_ids: list[str],
+        queries: list[str],
+        department: str | None,
+        limit: int = 24,
+    ) -> dict[str, list[Offer]]:
+        self.search_calls.append(
+            {"queries": list(queries), "department": department, "business_ids": list(business_ids)}
+        )
+        return {
+            q: [
+                o for o in self._offers if o.business_id in business_ids and name_matches(q, o.name)
+            ]
+            for q in queries
+        }

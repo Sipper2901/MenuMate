@@ -33,6 +33,7 @@ from .engine.diet import Diet, Spice
 from .engine.models import Verdict
 from .engine.pantry import PantryItem
 from .engine.service import PlanError
+from .engine.stores import MAX_FAVORITES
 from .manager import MenuMateManager
 
 _LOGGER = logging.getLogger(__name__)
@@ -50,6 +51,10 @@ GENERATE_SCHEMA = vol.Schema(
         vol.Optional("diets"): vol.All(cv.ensure_list, [vol.In([d.value for d in Diet])]),
         vol.Optional("spice"): vol.In([s.value for s in Spice]),
         vol.Optional("saving"): cv.boolean,
+        vol.Optional("max_stores"): vol.All(vol.Coerce(int), vol.Range(min=0, max=9)),
+        vol.Optional("favorite_stores"): vol.All(
+            cv.ensure_list, [cv.string], vol.Length(max=MAX_FAVORITES)
+        ),
     }
 )
 REPLACE_SCHEMA = vol.Schema(
@@ -117,6 +122,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             diets=call.data.get("diets"),
             spice=call.data.get("spice"),
             saving=call.data.get("saving"),
+            max_stores=call.data.get("max_stores"),
+            favorite_stores=call.data.get("favorite_stores"),
         )
 
     async def replace(call: ServiceCall) -> None:

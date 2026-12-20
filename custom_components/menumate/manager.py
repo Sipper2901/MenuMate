@@ -24,8 +24,10 @@ from .const import (
     CONF_DINNERS,
     CONF_DISLIKE_FOREVER,
     CONF_DISLIKE_WEEKS,
+    CONF_FAVORITE_STORES,
     CONF_INCLUDE_ONLINE,
     CONF_MAX_MINUTES,
+    CONF_MAX_STORES,
     CONF_PERSONS,
     CONF_POOL_FACTOR,
     CONF_RADIUS,
@@ -58,6 +60,7 @@ from .engine.providers.tjek_mcp import HttpResponse, McpClient, TjekMcpProvider
 from .engine.savings import DishCost
 from .engine.service import PlanError, PlanOutcome, PlanSettings, make_plan, replace_dishes
 from .engine.shopping import ShoppingItem, ShoppingList
+from .engine.stores import MAX_FAVORITES, clean_favorites
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -153,6 +156,8 @@ class MenuMateManager:
             pool_factor=max(1, min(3, int(opts.get(CONF_POOL_FACTOR, DEFAULT_POOL_FACTOR)))),
             diets=valid_diets(opts.get(CONF_DIETS) or []),
             spice=valid_spice(opts.get(CONF_SPICE)),
+            max_stores=max(0, min(9, int(opts.get(CONF_MAX_STORES) or 0))),
+            favorite_stores=clean_favorites(opts.get(CONF_FAVORITE_STORES))[:MAX_FAVORITES],
         )
 
     # --- lagring -------------------------------------------------------------
@@ -285,6 +290,8 @@ class MenuMateManager:
         diets: list[str] | None = None,
         spice: str | None = None,
         saving: bool | None = None,
+        max_stores: int | None = None,
+        favorite_stores: list[str] | None = None,
     ) -> PlanOutcome:
         """Lav en ny menu og indkøbsliste."""
 
@@ -303,6 +310,10 @@ class MenuMateManager:
                 overrides["spice"] = valid_spice(spice)
             if saving is not None:
                 overrides["pool_factor"] = max(settings.pool_factor, 2) if saving else 1
+            if max_stores is not None:
+                overrides["max_stores"] = max(0, min(9, int(max_stores)))
+            if favorite_stores is not None:
+                overrides["favorite_stores"] = clean_favorites(favorite_stores)[:MAX_FAVORITES]
             if overrides:
                 settings = replace(settings, **overrides)
 
@@ -488,6 +499,8 @@ class MenuMateManager:
             "spice": settings.spice,
             "saving": settings.pool_factor > 1,
             "pool_factor": settings.pool_factor,
+            "max_stores": settings.max_stores,
+            "favorite_stores": list(settings.favorite_stores),
         }
 
     def household_summary(self) -> list[dict[str, Any]]:

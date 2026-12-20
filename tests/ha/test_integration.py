@@ -2,6 +2,7 @@ import json
 from datetime import date
 
 import pytest
+import voluptuous as vol
 from homeassistant.components.todo import TodoItemStatus
 from homeassistant.core import HomeAssistant, SupportsResponse
 from homeassistant.exceptions import ServiceValidationError
@@ -364,6 +365,45 @@ async def test_saving_mode_from_options_makes_a_pool(
     assert any(n.startswith("Sparemodus") for n in manager.notes)
     assert "Det vigtigste er, at maden bliver billig" in ai_calls[0].data["instructions"]
     assert manager.preferences()["saving"] is True
+
+
+async def test_store_choice_from_options_is_used(
+    hass: HomeAssistant, setup: MockConfigEntry, ai_calls: list
+) -> None:
+    options = {**setup.options, "max_stores": 1, "favorite_stores": ["Rema"], "dinners": 2}
+    hass.config_entries.async_update_entry(setup, options=options)
+    await hass.async_block_till_done()
+    setup.runtime_data._provider = FakeProvider()
+    await hass.services.async_call(
+        DOMAIN, "generate_plan", {"start_date": today(hass)}, blocking=True
+    )
+    manager = setup.runtime_data
+    assert any(n.startswith("Indkøb i 1 butik: REMA 1000 (fast)") for n in manager.notes)
+    assert {i.store for i in manager.shopping.to_buy if i.store} <= {"REMA 1000"}
+    assert "Husstanden handler altid i REMA 1000" in ai_calls[0].data["instructions"]
+    prefs = hass.states.get(entity_id(hass, setup, "menu")).attributes["preferences"]
+    assert prefs["max_stores"] == 1 and prefs["favorite_stores"] == ["Rema"]
+
+
+async def test_service_can_override_the_store_choice_for_one_run(
+    hass: HomeAssistant, setup: MockConfigEntry
+) -> None:
+    await hass.services.async_call(
+        DOMAIN,
+        "generate_plan",
+        {"start_date": today(hass), "max_stores": 1, "favorite_stores": ["365discount"]},
+        blocking=True,
+    )
+    manager = setup.runtime_data
+    assert any("365discount (fast)" in n for n in manager.notes)
+    assert manager.settings.max_stores == 0  # kun for denne gang
+    with pytest.raises(vol.Invalid):
+        await hass.services.async_call(
+            DOMAIN,
+            "generate_plan",
+            {"favorite_stores": ["Netto", "Lidl", "Rema"]},
+            blocking=True,
+        )
 
 
 async def test_replace_dish_service(

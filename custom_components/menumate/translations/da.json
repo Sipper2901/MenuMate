@@ -62,10 +62,16 @@
             "description": "Sparemodus laver flere retter, end der skal bruges, finder prisen på hver ret og vælger de billigste. Det tager længere tid.",
             "data": {
               "pool_factor": "Spar penge på tilbud",
+              "max_stores": "Handl i højst",
+              "favorite_stores": "Faste butikker (1-2)",
               "town": "By eller postnummer (tom = Home Assistants hjemmeplacering)",
               "radius_km": "Hvor langt væk må butikkerne ligge",
               "include_online": "Tag netbutikker med (nemlig, Motatos)",
               "use_app_price": "Brug priser, der kræver butikkens app"
+            },
+            "data_description": {
+              "max_stores": "Hvor mange butikker indkøbet må fordeles på. MenuMate vælger dem, der samlet har de billigste varer i ugens aviser.",
+              "favorite_stores": "Butikker, der altid skal med. Vælg fra listen, eller skriv navnet. Deres tilbud bruges først, og menuen vælges, så der er varer derfra."
             }
           },
           "rules": {
@@ -99,7 +105,9 @@
       "name_required": "Skriv et navn",
       "name_exists": "Der er allerede en med det navn i husstanden",
       "last_person": "Der skal mindst være én person i husstanden",
-      "age_required": "Skriv en alder til den nye person"
+      "age_required": "Skriv en alder til den nye person",
+      "too_many_favorites": "Vælg højst to faste butikker",
+      "max_below_favorites": "Du har valgt flere faste butikker, end der må handles i. Hæv grænsen, eller fjern en fast butik"
     }
   },
   "selector": {
@@ -164,6 +172,16 @@
         "2": "Spar (vælg blandt dobbelt så mange retter)",
         "3": "Spar mest (vælg blandt tre gange så mange, langsommere)"
       }
+    },
+    "max_stores": {
+      "options": {
+        "0": "Ingen grænse",
+        "1": "1 butik",
+        "2": "Højst 2 butikker",
+        "3": "Højst 3 butikker",
+        "4": "Højst 4 butikker",
+        "5": "Højst 5 butikker"
+      }
     }
   },
   "entity": {
@@ -224,6 +242,14 @@
         "saving": {
           "name": "Sparemodus",
           "description": "Slå sparemodus til eller fra for denne gang."
+        },
+        "max_stores": {
+          "name": "Højst antal butikker",
+          "description": "Hvor mange butikker indkøbet må fordeles på, kun for denne gang. 0 = ingen grænse."
+        },
+        "favorite_stores": {
+          "name": "Faste butikker",
+          "description": "Op til to butikker, der altid skal med, kun for denne gang."
         }
       }
     },

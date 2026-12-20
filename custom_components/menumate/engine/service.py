@@ -26,6 +26,13 @@ from .portions import HouseholdPortions, household_portions
 from .providers.base import OfferProvider, ProviderError
 from .savings import DishCost, any_prices, choose_cheapest, price_dishes
 from .shopping import ShoppingList, build_shopping_list
+from .stores import (
+    FAVORITE_HINTS,
+    MIN_FAVORITE_ITEMS,
+    StorePlan,
+    plan_stores,
+    same_store,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -52,6 +59,8 @@ class PlanSettings:
     pool_factor: int = 1  # 1 = fra; 2-3 = lav så mange gange flere retter og vælg de billigste
     diets: tuple[str, ...] = ()
     spice: str = "none"
+    max_stores: int = 0  # 0 = ingen grænse for, hvor mange butikker der handles i
+    favorite_stores: tuple[str, ...] = ()  # 1-2 butikker, der altid skal være med
 
 
 @dataclass(slots=True)
@@ -72,6 +81,12 @@ class _Market:
     chains: list[NearbyChain]
     book: OfferBook
     featured: list[FeaturedOffer]
+    stores: StorePlan = field(default_factory=StorePlan)
+    extra_lines: int = 0  # hvor mange af ``featured`` der er ekstra tilbud fra faste butikker
+
+    @property
+    def prefer(self) -> frozenset[str]:
+        return frozenset(self.stores.favorite_ids)
 
 
 async def _open_market(
@@ -85,9 +100,9 @@ async def _open_market(
     chains: list[NearbyChain] = []
     try:
         groceries = await provider.list_groceries(location)
-        stores = await provider.find_stores(location, settings.radius_km, [b.id for b in groceries])
+        found = await provider.find_stores(location, settings.radius_km, [b.id for b in groceries])
         chains = nearby_chains(
-            location, groceries, stores, settings.radius_km, include_online=settings.include_online
+            location, groceries, found, settings.radius_km, include_online=settings.include_online
         )
     except ProviderError as err:
         notes.append(f"Kunne ikke hente butikker, så menuen laves uden priser ({err})")
@@ -104,13 +119,50 @@ async def _open_market(
         today,
         use_app_price=settings.use_app_price,
     )
+    plan = StorePlan()
     featured: list[FeaturedOffer] = []
+    extra = 0
     if chains:
+        everything: list[FeaturedOffer] | None
         try:
-            featured = await book.featured()
+            everything = await book.featured_all()
         except ProviderError as err:
             notes.append(f"Kunne ikke hente ugens billige varer ({err})")
-    return _Market(chains, book, featured)
+            everything = None
+        prices: dict[str, dict[str, float]] = {}
+        for item in everything or ():
+            if item.priced.unit_price is not None:
+                query_prices = prices.setdefault(item.query, {})
+                query_prices[item.priced.offer.business_id] = item.priced.unit_price
+        plan = plan_stores(
+            chains, list(prices.values()), settings.favorite_stores, settings.max_stores
+        )
+        notes.extend(plan.notes)
+        book = book.restricted(list(plan.allowed_ids), plan.favorite_ids)
+        if everything is not None:
+            featured = await book.featured()
+            hints = await _favorite_hints(book, plan, featured)
+            featured = [*hints, *featured]
+            extra = len(hints)
+    return _Market(chains, book, featured, plan, extra)
+
+
+async def _favorite_hints(
+    book: OfferBook, plan: StorePlan, featured: list[FeaturedOffer]
+) -> list[FeaturedOffer]:
+    """De faste butikkers egne billige varer ud over dem, der alligevel er billigst."""
+    seen = {f.priced.offer.id for f in featured}
+    hints: list[FeaturedOffer] = []
+    for business_id in plan.favorite_ids:
+        added = 0
+        for item in await book.featured_for(business_id, 100):
+            if added >= FAVORITE_HINTS:
+                break
+            if item.priced.offer.id not in seen:
+                seen.add(item.priced.offer.id)
+                hints.append(item)
+                added += 1
+    return hints
 
 
 def _wanted(dishes: list[Dish], staples: tuple[str, ...]) -> list[str]:
@@ -137,7 +189,7 @@ def _request(
 ) -> PlanRequest:
     # Børnenes alder bruges til AI'en; navne og køn sendes aldrig.
     children = tuple(sorted(p.age for p in portions.people if not p.is_adult))
-    limit = FEATURED_SAVING if saving else FEATURED_NORMAL
+    limit = (FEATURED_SAVING if saving else FEATURED_NORMAL) + market.extra_lines
     wishes = " ".join(w for w in (settings.wishes.strip(), extra_wishes.strip()) if w)
     return PlanRequest(
         dinners=count,
@@ -151,6 +203,8 @@ def _request(
         diets=settings.diets,
         spice=settings.spice,
         prefer_offers=saving and bool(market.featured),
+        favorite_stores=market.stores.favorite_names,
+        only_stores=market.stores.allowed_names if market.stores.restricted else (),
     )
 
 
@@ -219,10 +273,17 @@ async def _select_dishes(
             except ProviderError as err:
                 notes.append(f"Kunne ikke hente tilbud til indkøbslisten ({err})")
 
-    costs = price_dishes(dishes, portions.total_units, pantry, offers, staples=settings.staples)
+    costs = price_dishes(
+        dishes,
+        portions.total_units,
+        pantry,
+        offers,
+        staples=settings.staples,
+        prefer=market.prefer,
+    )
     if saving and len(dishes) > count:
         if any_prices(costs):
-            chosen = choose_cheapest(dishes, costs, count)
+            chosen = choose_cheapest(dishes, costs, count, favorites=market.stores.favorite_names)
             pool_total = sum(costs[d.name].estimated for d in dishes)
             average = pool_total / len(dishes) * len(chosen)
             picked = sum(costs[d.name].estimated for d in chosen)
@@ -240,6 +301,24 @@ async def _select_dishes(
     elif len(dishes) > count:
         dishes = dishes[:count]
     return dishes, generation, offers, {d.name: costs[d.name] for d in dishes}
+
+
+def _favorite_notes(shopping: ShoppingList, plan: StorePlan) -> list[str]:
+    """Fortæl det, hvis en fast butik ikke fik så mange varer med, som der skulle være."""
+    notes: list[str] = []
+    for name in plan.favorite_names:
+        count = sum(1 for item in shopping.to_buy if item.store and same_store(name, item.store))
+        if count >= MIN_FAVORITE_ITEMS:
+            continue
+        if count == 0:
+            notes.append(f"Ingen af ugens tilbud fra {name} passede til menuen")
+        else:
+            word = "vare" if count == 1 else "varer"
+            notes.append(
+                f"Der er kun {count} {word} fra {name} på listen, "
+                "da der ikke var flere passende tilbud"
+            )
+    return notes
 
 
 def _forget_unrated(history: History, dinners: list[PlannedDinner], start: date) -> None:
@@ -301,8 +380,15 @@ async def make_plan(
     )
     planned = assign_days(dishes, start)
     shopping = build_shopping_list(
-        dishes, portions.total_units, pantry, offers, staples=settings.staples
+        dishes,
+        portions.total_units,
+        pantry,
+        offers,
+        staples=settings.staples,
+        prefer=market.prefer,
+        guarantee=MIN_FAVORITE_ITEMS,
     )
+    notes.extend(_favorite_notes(shopping, market.stores))
 
     for dinner in planned:
         history.record_served(dinner.dish.name, dinner.day)
@@ -388,10 +474,22 @@ async def replace_dishes(
                 notes.append(f"Kunne ikke hente tilbud til indkøbslisten ({err})")
 
     shopping = build_shopping_list(
-        all_dishes, portions.total_units, pantry, offers, staples=settings.staples
+        all_dishes,
+        portions.total_units,
+        pantry,
+        offers,
+        staples=settings.staples,
+        prefer=market.prefer,
+        guarantee=MIN_FAVORITE_ITEMS,
     )
+    notes.extend(_favorite_notes(shopping, market.stores))
     all_costs = price_dishes(
-        all_dishes, portions.total_units, pantry, offers, staples=settings.staples
+        all_dishes,
+        portions.total_units,
+        pantry,
+        offers,
+        staples=settings.staples,
+        prefer=market.prefer,
     )
     for day, dish in replacements.items():
         history.record_served(dish.name, day)

@@ -26,8 +26,10 @@ from .const import (
     CONF_DINNERS,
     CONF_DISLIKE_FOREVER,
     CONF_DISLIKE_WEEKS,
+    CONF_FAVORITE_STORES,
     CONF_INCLUDE_ONLINE,
     CONF_MAX_MINUTES,
+    CONF_MAX_STORES,
     CONF_PERSONS,
     CONF_POOL_FACTOR,
     CONF_RADIUS,
@@ -50,6 +52,7 @@ from .const import (
 from .engine.diet import Diet, Spice, valid_diets, valid_spice
 from .engine.ingredients import DEFAULT_STAPLES
 from .engine.models import Kind, Person, Sex
+from .engine.stores import MAX_FAVORITES, clean_favorites, store_choices
 
 SEX_SELECTOR = selector.SelectSelector(
     selector.SelectSelectorConfig(
@@ -84,6 +87,13 @@ POOL_SELECTOR = selector.SelectSelector(
     selector.SelectSelectorConfig(
         options=["1", "2", "3"],
         translation_key="pool",
+        mode=selector.SelectSelectorMode.DROPDOWN,
+    )
+)
+MAX_STORES_SELECTOR = selector.SelectSelector(
+    selector.SelectSelectorConfig(
+        options=["0", "1", "2", "3", "4", "5"],
+        translation_key="max_stores",
         mode=selector.SelectSelectorMode.DROPDOWN,
     )
 )
@@ -193,6 +203,11 @@ class MenuMateOptionsFlow(OptionsFlow):
     def _age_key(self, person: Person) -> str:
         return f"{person.name} – {'alder' if self._lang == 'da' else 'age'}"
 
+    def _known_chains(self) -> list[str]:
+        """Kæderne fra den seneste menu, så de kan vælges som faste butikker."""
+        manager = getattr(self.config_entry, "runtime_data", None)
+        return list(getattr(manager, "chains", []) or [])
+
     def _persons(self) -> list[Person]:
         return [Person.from_dict(p) for p in self.config_entry.options.get(CONF_PERSONS, [])]
 
@@ -245,6 +260,12 @@ class MenuMateOptionsFlow(OptionsFlow):
         food = ui.get("food", {})
         menu = ui.get("menu", {})
         shop = ui.get("shop", {})
+        favorites = clean_favorites(shop.get(CONF_FAVORITE_STORES))
+        max_stores = int(shop.get(CONF_MAX_STORES) or 0)
+        if len(favorites) > MAX_FAVORITES:
+            return options, {"base": "too_many_favorites"}
+        if 0 < max_stores < len(favorites):
+            return options, {"base": "max_below_favorites"}
         rules = ui.get("rules", {})
         ai = ui.get("ai", {})
         schedule = ui.get("schedule", {})
@@ -256,6 +277,8 @@ class MenuMateOptionsFlow(OptionsFlow):
                 CONF_DINNERS: int(menu.get(CONF_DINNERS, DEFAULT_DINNERS)),
                 CONF_MAX_MINUTES: int(menu.get(CONF_MAX_MINUTES, DEFAULT_MAX_MINUTES)),
                 CONF_POOL_FACTOR: int(shop.get(CONF_POOL_FACTOR, DEFAULT_POOL_FACTOR)),
+                CONF_MAX_STORES: max_stores,
+                CONF_FAVORITE_STORES: list(favorites),
                 CONF_TOWN: str(shop.get(CONF_TOWN) or "").strip(),
                 CONF_RADIUS: float(shop.get(CONF_RADIUS, DEFAULT_RADIUS_KM)),
                 CONF_INCLUDE_ONLINE: bool(shop.get(CONF_INCLUDE_ONLINE, False)),
@@ -336,6 +359,19 @@ class MenuMateOptionsFlow(OptionsFlow):
                 CONF_POOL_FACTOR,
                 default=str(val("shop", CONF_POOL_FACTOR, DEFAULT_POOL_FACTOR)),
             ): POOL_SELECTOR,
+            vol.Required(
+                CONF_MAX_STORES, default=str(val("shop", CONF_MAX_STORES, 0) or 0)
+            ): MAX_STORES_SELECTOR,
+            vol.Optional(
+                CONF_FAVORITE_STORES, default=list(val("shop", CONF_FAVORITE_STORES, []))
+            ): selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=store_choices(self._known_chains()),
+                    multiple=True,
+                    custom_value=True,
+                    mode=selector.SelectSelectorMode.DROPDOWN,
+                )
+            ),
             vol.Optional(
                 CONF_TOWN, description={"suggested_value": val("shop", CONF_TOWN, "")}
             ): selector.TextSelector(),

@@ -20,6 +20,12 @@ tilbud i butikkerne i nærheden.
   billigste vælges – dog ikke så mange af samme slags, at ugen bliver ensformig. Hver ret viser
   sin skønnede pris og hvilke varer, der er på tilbud. Sparemodus kan slås fra eller sættes til
   tre gange så mange retter (langsommere).
+- **Antal butikker og faste butikker:** vælg, at du højst vil handle i fx 2 butikker. MenuMate
+  vælger de kæder, der samlet har de billigste varer i ugens aviser, og holder hele
+  indkøbslisten dér. Vælg desuden 1-2 **faste butikker**, som altid er med: AI'en får
+  butikkens tilbud at bygge på, retter med varer derfra foretrækkes i sparemodus, deres tilbud
+  vælges, hvis de højst er 20 % dyrere end den billigste vare, og der købes mindst to varer
+  dér (hvis butikken har tilbud, der passer). Mangler det, står det som en note på menuen.
 - **Kost og smag:** børnevenlig, fedtfattig, højt proteinindhold, kulhydratfattig, vegetarisk,
   vegansk, glutenfri, laktosefri, uden svinekød, én gryde og ekstra grønt. Hvor krydret maden må
   være: ikke krydret, mild, middel, stærk eller meget stærk. *Vegetarisk*, *vegansk* og
@@ -77,7 +83,7 @@ Med ældre Home Assistant kan det samme gøres med [HACS](https://hacs.xyz/): �
 Under opsætningen angiver du den første person (også om vedkommende er voksen eller barn) samt
 by/postnummer og radius. **Alt det øvrige står på én side** under *Konfigurér* på
 integrationen, og det gemmes, når du trykker *Send*: personer, kost, krydderi, antal retter,
-tidsgrænse, sparemodus, butikker, gentagelser, AI og ugentlig tid. Lageret ændrer du med
+tidsgrænse, sparemodus, højst antal butikker, faste butikker, radius, gentagelser, AI og ugentlig tid. Lageret ændrer du med
 handlingerne herunder. Skriver du ingen by, bruges Home Assistants hjemmeposition.
 
 ## Brug
@@ -115,7 +121,7 @@ opsætning, entitets-id'er og en testguide.
 
 | Handling | Bruges til |
 | --- | --- |
-| `menumate.generate_plan` | Lav en ny menu. Valgfrit, kun for denne gang: `dinners`, `max_minutes`, `wishes`, `start_date`, `diets` (liste), `spice`, `saving` (sparemodus til/fra) |
+| `menumate.generate_plan` | Lav en ny menu. Valgfrit, kun for denne gang: `dinners`, `max_minutes`, `wishes`, `start_date`, `diets` (liste), `spice`, `saving` (sparemodus til/fra), `max_stores` (0 = ingen grænse), `favorite_stores` (højst to navne) |
 | `menumate.replace_dish` | Skift retter på menuen. `dishes` (navne) og/eller `dates`, valgfrit `wishes` til de nye retter |
 | `menumate.rate_dish` | `verdict`: `hit`, `fine` eller `dislike`. Valgfrit `dish` (standard: dagens ret) og `disliked_by` (navne; tom = hele husstanden) |
 | `menumate.add_pantry_item` | Læg noget på lageret (`name`, valgfrit `amount`, `unit`, `use_first`, `expires`) |
@@ -161,8 +167,9 @@ data:
   men læs listen igennem inden du handler. Tilbud med flere varianter, "frit valg" og
   uklare mængder bliver sorteret fra eller markeret.
 - Aldi indgår ikke i kilden. Kun dagligvarekæder med tilbud i eTilbudsavis.
-- Der vælges den billigste vare pr. ingrediens, men der optimeres ikke for færrest mulige
-  butikker.
+- Butikkerne vælges ud fra ugens billige standardvarer (kød, grønt, pasta, ris, æg), før menuen
+  laves. Det er en god tommelfingerregel, men ikke en samlet optimering af hele kurven.
+  Varer uden tilbud står på listen uden butik og kan købes i en af de valgte butikker.
 - **Sparemodus tager længere tid**, fordi AI'en laver flere retter. På en lokal model uden
   grafikkort kan en menu tage nogle minutter. Sæt *Spar penge på tilbud* til *Fra* under
   *Konfigurér*, hvis det er for langsomt. En ret uden fundne priser tæller med et skøn, så den

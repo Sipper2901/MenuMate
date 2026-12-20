@@ -219,6 +219,67 @@ async def test_diet_spice_and_saving_are_saved(hass: HomeAssistant, setup: MockC
     assert settings.wishes == "ingen svampe"
 
 
+async def test_max_stores_and_favorite_stores_are_saved(
+    hass: HomeAssistant, setup: MockConfigEntry
+) -> None:
+    result = await open_options(hass, setup)
+    shop = next(v for k, v in result["data_schema"].schema.items() if str(k) == "shop")
+    fields = {str(k): k for k in shop.schema.schema}
+    assert {"max_stores", "favorite_stores"} <= set(fields)
+    # Kæderne fra seneste menu og de almindelige kan vælges (andre kan skrives)
+    selector = shop.schema.schema[fields["favorite_stores"]]
+    assert selector.config["custom_value"] is True
+    assert "Netto" in [o["value"] if isinstance(o, dict) else o for o in selector.config["options"]]
+
+    result = await submit(
+        hass,
+        result["flow_id"],
+        shop={"max_stores": "2", "favorite_stores": [" Netto ", "Lidl", "netto"]},
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    settings = setup.runtime_data.settings
+    assert settings.max_stores == 2
+    assert settings.favorite_stores == ("Netto", "Lidl")
+    prefs = setup.runtime_data.preferences()
+    assert prefs["max_stores"] == 2 and prefs["favorite_stores"] == ["Netto", "Lidl"]
+
+
+async def test_no_limit_is_the_default(hass: HomeAssistant, setup: MockConfigEntry) -> None:
+    assert setup.runtime_data.settings.max_stores == 0
+    assert setup.runtime_data.settings.favorite_stores == ()
+
+
+async def test_more_than_two_favorites_is_refused(
+    hass: HomeAssistant, setup: MockConfigEntry
+) -> None:
+    result = await open_options(hass, setup)
+    result = await submit(
+        hass,
+        result["flow_id"],
+        shop={"max_stores": "0", "favorite_stores": ["Netto", "Lidl", "Rema 1000"]},
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "too_many_favorites"}
+    shop = next(v for k, v in result["data_schema"].schema.items() if str(k) == "shop")
+    defaults = {
+        str(k): k.default() for k in shop.schema.schema if callable(getattr(k, "default", None))
+    }
+    assert defaults["favorite_stores"] == ["Netto", "Lidl", "Rema 1000"]  # intet er mistet
+
+
+async def test_limit_below_the_favorites_is_refused(
+    hass: HomeAssistant, setup: MockConfigEntry
+) -> None:
+    result = await open_options(hass, setup)
+    result = await submit(
+        hass,
+        result["flow_id"],
+        shop={"max_stores": "1", "favorite_stores": ["Netto", "Lidl"]},
+    )
+    assert result["errors"] == {"base": "max_below_favorites"}
+
+
 async def test_options_menu_stores_and_schedule(
     hass: HomeAssistant, setup: MockConfigEntry
 ) -> None:

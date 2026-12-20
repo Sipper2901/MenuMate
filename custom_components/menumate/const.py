@@ -23,6 +23,8 @@ CONF_AUTO_HOUR = "auto_hour"
 CONF_POOL_FACTOR = "pool_factor"
 CONF_DIETS = "diets"
 CONF_SPICE = "spice"
+CONF_MAX_STORES = "max_stores"
+CONF_FAVORITE_STORES = "favorite_stores"
 
 DEFAULT_RADIUS_KM = 5
 DEFAULT_DINNERS = 7

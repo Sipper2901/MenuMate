@@ -2,7 +2,7 @@
  *   type: custom:menumate-card
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_steps (true). */
 
-const CARD_VERSION = "0.2.0";
+const CARD_VERSION = "0.2.1";
 
 const TEXT = {
   da: {
@@ -44,6 +44,9 @@ const TEXT = {
     children: "børn",
     child: "barn",
     saving: "Sparemodus",
+    maxStores: "Højst {n} butikker",
+    oneStore: "Kun 1 butik",
+    favorite: "Fast",
     spice: { none: "Ikke krydret", mild: "Mild", medium: "Middel krydret", hot: "Stærk", very_hot: "Meget stærk" },
     diet: {
       kid_friendly: "Børnevenlig", low_fat: "Fedtfattig", high_protein: "Højt protein",
@@ -95,6 +98,9 @@ const TEXT = {
     children: "children",
     child: "child",
     saving: "Saving mode",
+    maxStores: "At most {n} stores",
+    oneStore: "1 store only",
+    favorite: "Favourite",
     spice: { none: "Not spicy", mild: "Mild", medium: "Medium", hot: "Hot", very_hot: "Very hot" },
     diet: {
       kid_friendly: "Kid-friendly", low_fat: "Low fat", high_protein: "High protein",
@@ -406,6 +412,11 @@ class MenuMateCard extends HTMLElement {
     for (const diet of prefs.diets || []) chips.push(`<span class="chip green">${esc(t.diet[diet] || diet)}</span>`);
     if (prefs.spice && prefs.spice !== "none") chips.push(`<span class="chip orange">${esc(t.spice[prefs.spice] || prefs.spice)}</span>`);
     if (prefs.saving) chips.push(`<span class="chip orange">${esc(t.saving)}${prefs.pool_factor > 2 ? " ×" + prefs.pool_factor : ""}</span>`);
+    if (prefs.max_stores > 0) {
+      const label = prefs.max_stores === 1 ? t.oneStore : t.maxStores.replace("{n}", prefs.max_stores);
+      chips.push(`<span class="chip">${esc(label)}</span>`);
+    }
+    for (const store of prefs.favorite_stores || []) chips.push(`<span class="chip green">${esc(t.favorite)}: ${esc(store)}</span>`);
 
     const notes = (a.notes || []).map((n) => `<div class="note">${esc(n)}</div>`).join("");
     const error = a.last_error ? `<div class="error">${esc(a.last_error)}</div>` : "";
