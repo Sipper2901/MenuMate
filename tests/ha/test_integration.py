@@ -475,8 +475,15 @@ async def test_progress_is_shown_while_the_menu_is_made(
     await hass.services.async_call(
         DOMAIN, "generate_plan", {"start_date": today(hass)}, blocking=True
     )
-    assert any(p and "Spørger AI" in p for p in seen)
+    assert any(p and p.startswith("Kokken kokkerer") and "svar nr." in p for p in seen)
     assert manager.progress is None
+    assert manager.started_at is None
+    # Tiden, menuen tog, huskes og vises bagefter
+    assert manager.last_duration is not None and manager.last_duration >= 0
+    await hass.async_block_till_done()
+    attrs = hass.states.get(entity_id(hass, setup, "menu")).attributes
+    assert attrs["duration_seconds"] == manager.last_duration
+    assert attrs["started_at"] is None
 
 
 async def test_card_is_served_and_added_to_the_frontend(

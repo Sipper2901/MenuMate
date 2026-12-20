@@ -33,7 +33,15 @@ class MenuSensor(MenuMateEntity, SensorEntity):
     """Antal retter på ugens menu. Selve retterne ligger i attributten ``dinners``."""
 
     _unrecorded_attributes = frozenset(
-        {"dinners", "notes", "household", "stores", "preferences", "progress"}
+        {
+            "dinners",
+            "notes",
+            "household",
+            "stores",
+            "preferences",
+            "progress",
+            "started_at",
+        }
     )
     _attr_icon = "mdi:silverware-fork-knife"
 
@@ -52,6 +60,8 @@ class MenuSensor(MenuMateEntity, SensorEntity):
             "notes": list(manager.notes),
             "generating": manager.generating,
             "progress": manager.progress,
+            "started_at": manager.started_at.isoformat() if manager.started_at else None,
+            "duration_seconds": manager.last_duration,
             "preferences": manager.preferences(),
             "last_error": manager.last_error,
             "generated_at": manager.generated_at.isoformat() if manager.generated_at else None,
@@ -93,7 +103,7 @@ class TodaySensor(MenuMateEntity, SensorEntity):
 class PriceSensor(MenuMateEntity, SensorEntity):
     """Skønnet pris for indkøbslisten, med fordeling på butikker."""
 
-    _unrecorded_attributes = frozenset({"by_store"})
+    _unrecorded_attributes = frozenset({"by_store", "lists"})
     _attr_device_class = SensorDeviceClass.MONETARY
     _attr_native_unit_of_measurement = "DKK"
     _attr_state_class = SensorStateClass.TOTAL
@@ -108,9 +118,11 @@ class PriceSensor(MenuMateEntity, SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         shopping = self.manager.shopping
+        manager = self.manager
         return {
-            "by_store": shopping.store_totals(),
+            "by_store": shopping.store_totals(manager.tr("shopping_generic")),
             "items_without_price": shopping.unpriced,
+            "lists": manager.store_lists(),
         }
 
 

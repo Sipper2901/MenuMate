@@ -67,6 +67,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "main_store_note": "Ikke på tilbud",
         "other_items": "Øvrige varer",
         "my_list": "Fra din liste",
+        "shopping_generic": "Indkøb",
         # --- AI ---
         "prompt_role": "Du er en dansk madplanlægger. Svar altid på dansk.",
         "adult_one": "1 voksen",
@@ -189,8 +190,8 @@ MESSAGES: dict[str, dict[str, str]] = {
         "diet_not_vegan": "ikke vegansk ({word})",
         "diet_has_pork": "indeholder svinekød ({word})",
         # --- manager og handlinger ---
-        "progress_market": "Henter butikker og tilbud",
-        "progress_ai": "Spørger AI'en (svar nr. {n})",
+        "progress_market": "Kokken kokkerer: finder butikker og tilbud",
+        "progress_ai": "Kokken kokkerer: tænker over retterne (svar nr. {n})",
         "busy": "Der laves allerede en menu. Vent et øjeblik.",
         "no_ai": (
             "Der er ingen AI-opgave at bruge. Vælg en under Indstillinger → Enheder & "
@@ -278,6 +279,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "main_store_note": "Not on offer",
         "other_items": "Other items",
         "my_list": "From your list",
+        "shopping_generic": "Shopping",
         "prompt_role": (
             "You are a meal planner for a household in Denmark. Always answer in English."
         ),
@@ -396,8 +398,8 @@ MESSAGES: dict[str, dict[str, str]] = {
         "diet_not_vegetarian": "not vegetarian ({word})",
         "diet_not_vegan": "not vegan ({word})",
         "diet_has_pork": "contains pork ({word})",
-        "progress_market": "Fetching stores and offers",
-        "progress_ai": "Asking the AI (answer no. {n})",
+        "progress_market": "The chef is cooking: finding stores and offers",
+        "progress_ai": "The chef is cooking: thinking up dishes (answer no. {n})",
         "busy": "A menu is already being made. Wait a moment.",
         "no_ai": (
             "There is no AI task to use. Choose one under Settings → Devices & services → "

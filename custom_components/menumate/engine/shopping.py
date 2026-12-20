@@ -159,10 +159,10 @@ class ShoppingList:
             ]
         )
 
-    def store_totals(self) -> dict[str, float]:
+    def store_totals(self, none_label: str = "Uden tilbud") -> dict[str, float]:
         return {
             store: round(sum(i.price for i in items if i.price is not None), 2)
-            for store, items in self.by_store().items()
+            for store, items in self.by_store(none_label).items()
         }
 
     def to_list(self) -> list[dict[str, Any]]:

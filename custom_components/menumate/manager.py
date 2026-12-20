@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from datetime import date, datetime, timedelta
@@ -54,7 +55,7 @@ from .const import (
     STORAGE_VERSION,
     WEEKDAYS,
 )
-from .engine.aisles import parse_order
+from .engine.aisles import NAMES, classify, parse_order
 from .engine.diet import valid_diets, valid_spice
 from .engine.geo import Location
 from .engine.history import History, RepeatRules, same_dish
@@ -116,6 +117,8 @@ class MenuMateManager:
         self.chains: list[str] = []
         self.dish_costs: dict[str, DishCost] = {}
         self.generating = False
+        self.started_at: datetime | None = None  # når kokken gik i gang, mens der laves en menu
+        self.last_duration: float | None = None  # hvor mange sekunder den seneste menu tog
         self.progress: str | None = None
         self.last_error: str | None = None
         self._ai_calls = 0
@@ -199,6 +202,8 @@ class MenuMateManager:
         self.manual_items = list(data.get("manual_items", []))
         self.manual_stores = dict(data.get("manual_stores", {}))
         self.main_store = data.get("main_store")
+        duration = data.get("last_duration")
+        self.last_duration = float(duration) if duration is not None else None
         self.notes = list(data.get("notes", []))
         self.household_units = float(data.get("household_units", 0.0))
         self.chains = list(data.get("chains", []))
@@ -227,6 +232,7 @@ class MenuMateManager:
                 "manual_items": self.manual_items,
                 "manual_stores": self.manual_stores,
                 "main_store": self.main_store,
+                "last_duration": self.last_duration,
                 "notes": self.notes,
                 "household_units": self.household_units,
                 "chains": self.chains,
@@ -286,7 +292,9 @@ class MenuMateManager:
 
     # --- handlinger ----------------------------------------------------------
 
-    async def _locked(self, work: Callable[[], Awaitable[PlanOutcome]]) -> PlanOutcome:
+    async def _locked(
+        self, work: Callable[[], Awaitable[PlanOutcome]], *, timed: bool = False
+    ) -> PlanOutcome:
         """Kør noget, der bruger AI'en, så der kun sker én ting ad gangen."""
         if self._lock.locked():
             raise ServiceValidationError(self.tr("busy"))
@@ -295,15 +303,21 @@ class MenuMateManager:
             self.last_error = None
             self.progress = self.tr("progress_market")
             self._ai_calls = 0
+            self.started_at = dt_util.now()
+            began = time.monotonic()
             self.notify()
             try:
-                return await work()
+                outcome = await work()
+                if timed:  # kun en hel ny menu, ikke når enkelte retter skiftes
+                    self.last_duration = round(time.monotonic() - began, 1)
+                return outcome
             except PlanError as err:
                 self.last_error = str(err)
                 raise ServiceValidationError(str(err)) from err
             finally:
                 self.generating = False
                 self.progress = None
+                self.started_at = None
                 self.notify()
 
     async def async_generate(
@@ -357,7 +371,7 @@ class MenuMateManager:
                 previous=self.dinners,
             )
 
-        outcome = await self._locked(work)
+        outcome = await self._locked(work, timed=True)
         self._apply(outcome)
         self.checked = set()
         self.removed = set()
@@ -526,6 +540,35 @@ class MenuMateManager:
 
     def rows_by_store(self) -> dict[str, list[Row]]:
         return group_by_store(self.rows())
+
+    def store_label(self, store: str) -> str:
+        return store or self.tr("shopping_generic")
+
+    def store_lists(self) -> list[dict[str, Any]]:
+        """Listerne til kortet: en pr. butik, varerne i den rækkefølge, man går i butikken."""
+        names = NAMES.get(self.language) or NAMES["da"]
+        totals = self.shopping.store_totals(self.tr("shopping_generic"))
+        result = []
+        for store, rows in self.rows_by_store().items():
+            label = self.store_label(store)
+            result.append(
+                {
+                    "store": label,
+                    "total": totals.get(label),
+                    "items": [
+                        {
+                            "key": r.key,
+                            "text": r.text,
+                            "done": r.key in self.checked,
+                            "aisle": names.get(r.aisle or classify(r.text), ""),
+                            "price": r.item.price if r.item else None,
+                            "offer": bool(r.item and r.item.offer_id),
+                        }
+                        for r in rows
+                    ],
+                }
+            )
+        return result
 
     def store_names(self) -> list[str]:
         """Butikkerne, der skal have en liste. Hovedbutikken først."""
