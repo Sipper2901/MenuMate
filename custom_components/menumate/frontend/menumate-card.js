@@ -2,7 +2,7 @@
  *   type: custom:menumate-card
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true). */
 
-const CARD_VERSION = "0.4.0";
+const CARD_VERSION = "0.5.0";
 
 const TEXT = {
   da: {

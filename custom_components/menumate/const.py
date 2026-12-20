@@ -30,6 +30,7 @@ CONF_ORGANIC = "organic"  # "off" | "prefer" | "only"
 CONF_DETAIL = "detail"  # "normal" | "detailed"
 CONF_STORE_ORDER = "store_order"  # gangrækkefølge i butikken, kommasepareret
 CONF_EXTERNAL_LIST = "external_list"  # en to-do-liste, MenuMate læser og kan afkrydse
+CONF_EXTERNAL_WRITE = "external_write"  # skriv også menuens varer på den liste
 CONF_NOTIFY = "notify"  # besked, når den automatiske menu er klar eller fejlede
 CONF_NOTIFY_TARGET = "notify_target"  # fx notify.mobile_app_telefon; tom = notifikation i HA
 
