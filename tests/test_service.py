@@ -70,8 +70,9 @@ async def test_full_plan(family):
     assert by_name["kartofler"].store == "REMA 1000"
     assert by_name["kyllingebryst"].store == "REMA 1000"
     # REMA's hakkede oksekød er blandet med grønt, og Lidl ligger udenfor radius.
-    # Så der er ingen brugbare tilbud, og varen står på listen uden butik.
-    assert by_name["hakket oksekød"].store is None
+    # Så der er ingen brugbare tilbud, og varen hører til hovedbutikken.
+    assert by_name["hakket oksekød"].offer_id is None
+    assert by_name["hakket oksekød"].store == outcome.main_store
     assert by_name["hakket oksekød"].note == "Ingen tilbud fundet"
     # Retterne er nu i historikken
     assert len(history.entries) == 3

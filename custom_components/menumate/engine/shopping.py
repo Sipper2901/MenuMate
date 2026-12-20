@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import Any
 
 from .ai_output import Dish
+from .aisles import classify
+from .i18n import msg
 from .ingredients import (
     DEFAULT_STAPLES,
     SMALL_UNITS,
@@ -51,9 +53,10 @@ AVG_PIECE_KG: dict[str, float] = {
 
 @dataclass(frozen=True, slots=True)
 class Need:
-    name: str
+    name: str  # dansk varenavn: bruges til tilbud, lager og basisvarer
     amount: float | None  # None = mængden er for lille til at regne på
     unit: str | None  # "kg" | "l" | "stk"
+    label: str = ""  # navnet, der vises, hvis det er et andet (fx engelsk)
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,6 +65,8 @@ class ShoppingItem:
     amount: float | None
     unit: str | None
     display: str  # fx "800 g kartofler"
+    label: str = ""  # navn på menuens sprog, hvis det er et andet end ``name``
+    aisle: str = ""  # afdeling i butikken, se ``aisles``
     business_id: str | None = None
     store: str | None = None
     price: float | None = None  # skønnet pris for hele mængden
@@ -80,6 +85,8 @@ class ShoppingItem:
             "amount": self.amount,
             "unit": self.unit,
             "display": self.display,
+            "label": self.label,
+            "aisle": self.aisle,
             "business_id": self.business_id,
             "store": self.store,
             "price": self.price,
@@ -101,6 +108,8 @@ class ShoppingItem:
             amount=data.get("amount"),
             unit=data.get("unit"),
             display=data.get("display", data["name"]),
+            label=data.get("label", ""),
+            aisle=data.get("aisle") or classify(data["name"]),
             business_id=data.get("business_id"),
             store=data.get("store"),
             price=data.get("price"),
@@ -131,11 +140,24 @@ class ShoppingList:
     def unpriced(self) -> int:
         return sum(1 for i in self.to_buy if i.price is None)
 
-    def by_store(self) -> dict[str, list[ShoppingItem]]:
+    def by_store(self, none_label: str = "Uden tilbud") -> dict[str, list[ShoppingItem]]:
         groups: dict[str, list[ShoppingItem]] = {}
         for item in self.to_buy:
-            groups.setdefault(item.store or "Uden tilbud", []).append(item)
+            groups.setdefault(item.store or none_label, []).append(item)
         return groups
+
+    def assign_store(self, business_id: str | None, name: str | None) -> ShoppingList:
+        """Giv varer uden tilbud en butik, så hver vare hører til én indkøbsliste."""
+        if not name:
+            return self
+        return ShoppingList(
+            [
+                i
+                if i.covered_by_pantry or i.store
+                else replace(i, store=name, business_id=business_id)
+                for i in self.items
+            ]
+        )
 
     def store_totals(self) -> dict[str, float]:
         return {
@@ -158,55 +180,65 @@ def aggregate_needs(
     staples: tuple[str, ...] | list[str] = DEFAULT_STAPLES,
 ) -> list[Need]:
     """Læg ingredienser fra alle retter sammen. Mængderne i opskrifterne gælder
-    ``dish.base_servings`` voksenportioner og skaleres til husstanden."""
+    ``dish.base_servings`` voksenportioner og skaleres til husstanden.
+
+    Varerne lægges sammen på det danske navn, så "potatoes" og "new potatoes" fra to retter
+    kun bliver samlet, hvis AI'en har givet dem samme danske navn."""
     totals: dict[tuple[str, str | None], float] = {}
-    names: dict[tuple[str, str | None], str] = {}
-    small: dict[str, str] = {}
+    names: dict[tuple[str, str | None], tuple[str, str]] = {}
+    small: dict[str, tuple[str, str]] = {}
 
     for dish in dishes:
         factor = household_units / dish.base_servings
         for ingredient in dish.ingredients:
-            if is_staple(ingredient.name, staples):
+            match = ingredient.match_name
+            if is_staple(match, staples):
                 continue
-            key_name = normalise_name(ingredient.name)
+            key_name = normalise_name(match)
+            label = ingredient.name if ingredient.name_da else ""
             if ingredient.unit in SMALL_UNITS:
-                small.setdefault(key_name, ingredient.name)
+                small.setdefault(key_name, (match, label))
                 continue
             base = to_base(ingredient.amount * factor, ingredient.unit)
             if base is None:
-                small.setdefault(key_name, ingredient.name)
+                small.setdefault(key_name, (match, label))
                 continue
             key = (key_name, base.unit)
             totals[key] = totals.get(key, 0.0) + base.value
-            names.setdefault(key, ingredient.name)
+            names.setdefault(key, (match, label))
 
-    needs = [Need(names[key], round(value, 4), key[1]) for key, value in totals.items()]
+    needs = [
+        Need(names[key][0], round(value, 4), key[1], names[key][1]) for key, value in totals.items()
+    ]
     bought = {normalise_name(n.name) for n in needs}
-    needs.extend(Need(name, None, None) for key, name in small.items() if key not in bought)
+    needs.extend(
+        Need(name, None, None, label) for key, (name, label) in small.items() if key not in bought
+    )
     return sorted(needs, key=lambda n: collapse(n.name))
 
 
-def subtract_pantry(needs: list[Need], pantry: Pantry) -> list[tuple[Need, Need | None, str]]:
+def subtract_pantry(
+    needs: list[Need], pantry: Pantry, language: str = "da"
+) -> list[tuple[Need, Need | None, str]]:
     """Træk lageret fra. Returnerer (oprindeligt behov, rest eller None, note)."""
     result: list[tuple[Need, Need | None, str]] = []
     for need in needs:
-        item = pantry.find(need.name)
+        item = pantry.find(need.name) or (pantry.find(need.label) if need.label else None)
         if item is None:
             result.append((need, need, ""))
             continue
         have = item.base_amount()
-        if need.amount is None:
-            result.append((need, None, "Har på lager"))
-        elif have is None:
+        if need.amount is None or have is None:
             # Lageret siger kun, at man har noget; vi tror på det.
-            result.append((need, None, "Har på lager"))
+            result.append((need, None, msg(language, "on_hand")))
         elif have.unit != need.unit:
-            result.append((need, need, "Lager i anden enhed, kontrollér selv"))
+            result.append((need, need, msg(language, "pantry_other_unit")))
         elif have.value >= need.amount:
-            result.append((need, None, "Dækket af lageret"))
+            result.append((need, None, msg(language, "covered_by_pantry")))
         else:
-            rest = Need(need.name, round(need.amount - have.value, 4), need.unit)
-            result.append((need, rest, f"Har {format_amount(have.value, have.unit)} på lager"))
+            rest = Need(need.name, round(need.amount - have.value, 4), need.unit, need.label)
+            amount = format_amount(have.value, have.unit, language)
+            result.append((need, rest, msg(language, "pantry_partial", amount=amount)))
     return result
 
 
@@ -271,10 +303,12 @@ def choose_offer(
     return best
 
 
-def _display(need: Need) -> str:
+def _display(need: Need, language: str = "da") -> str:
+    """Teksten på listen. På engelsk står det danske navn i parentes, så man kan finde varen."""
+    name = f"{need.label} ({need.name})" if need.label else need.name
     if need.amount is None or need.unit is None:
-        return need.name
-    return f"{format_amount(need.amount, need.unit)} {need.name}"
+        return name
+    return f"{format_amount(need.amount, need.unit, language)} {name}"
 
 
 def _priced_item(
@@ -283,18 +317,21 @@ def _priced_item(
     choice: tuple[PricedOffer, float, int | None],
     *,
     favorite: bool = False,
+    language: str = "da",
 ) -> ShoppingItem:
     offer, total, packages = choice
     notes = [note] if note else []
     if offer.uses_app_price:
-        notes.append("Kræver butikkens app")
+        notes.append(msg(language, "needs_app"))
     if favorite:
-        notes.append(f"Valgt, fordi {offer.offer.business_name} er en fast butik")
+        notes.append(msg(language, "favorite_pick", store=offer.offer.business_name))
     return ShoppingItem(
         name=rest.name,
         amount=rest.amount,
         unit=rest.unit,
-        display=_display(rest),
+        display=_display(rest, language),
+        label=rest.label,
+        aisle=classify(rest.name),
         business_id=offer.offer.business_id,
         store=offer.offer.business_name,
         price=round(total, 2),
@@ -313,6 +350,7 @@ def _guarantee_favorites(
     slots: dict[int, tuple[Need, str, list[PricedOffer]]],
     prefer: frozenset[str],
     minimum: int,
+    language: str = "da",
 ) -> None:
     """Sørg for mindst ``minimum`` varer fra hver fast butik, hvis den har tilbud, der passer.
 
@@ -338,7 +376,7 @@ def _guarantee_favorites(
                 break
             _, index, choice = best
             rest, note, _ = slots[index]
-            items[index] = _priced_item(rest, note, choice, favorite=True)
+            items[index] = _priced_item(rest, note, choice, favorite=True, language=language)
             have += 1
 
 
@@ -351,6 +389,7 @@ def build_shopping_list(
     staples: tuple[str, ...] | list[str] = DEFAULT_STAPLES,
     prefer: frozenset[str] = frozenset(),
     guarantee: int = 0,
+    language: str = "da",
 ) -> ShoppingList:
     """Byg hele indkøbslisten. ``offers`` er nøglet på ingrediensens normaliserede navn.
 
@@ -361,14 +400,16 @@ def build_shopping_list(
     items: list[ShoppingItem] = []
     slots: dict[int, tuple[Need, str, list[PricedOffer]]] = {}
 
-    for original, rest, note in subtract_pantry(needs, pantry):
+    for original, rest, note in subtract_pantry(needs, pantry, language):
         if rest is None:
             items.append(
                 ShoppingItem(
                     name=original.name,
                     amount=original.amount,
                     unit=original.unit,
-                    display=_display(original),
+                    display=_display(original, language),
+                    label=original.label,
+                    aisle=classify(original.name),
                     note=note,
                     covered_by_pantry=True,
                 )
@@ -378,25 +419,25 @@ def build_shopping_list(
         candidates = offers.get(normalise_name(rest.name), [])
         choice = choose_offer(rest, candidates, prefer=prefer)
         if choice is None:
-            reason = note or (
-                "Ingen tilbud fundet" if not candidates else "Tilbud kan ikke sammenlignes"
-            )
+            reason = note or msg(language, "no_offer" if not candidates else "not_comparable")
             items.append(
                 ShoppingItem(
                     name=rest.name,
                     amount=rest.amount,
                     unit=rest.unit,
-                    display=_display(rest),
+                    display=_display(rest, language),
+                    label=rest.label,
+                    aisle=classify(rest.name),
                     note=reason,
                 )
             )
             continue
 
         slots[len(items)] = (rest, note, candidates)
-        items.append(_priced_item(rest, note, choice))
+        items.append(_priced_item(rest, note, choice, language=language))
 
     if prefer and guarantee > 0:
-        _guarantee_favorites(items, slots, prefer, guarantee)
+        _guarantee_favorites(items, slots, prefer, guarantee, language)
 
     items.sort(key=lambda i: (i.covered_by_pantry, (i.store or "~").casefold(), collapse(i.name)))
     return ShoppingList(items)

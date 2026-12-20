@@ -11,6 +11,7 @@ from .ai_output import BASE_SERVINGS, Dish, parse_dishes
 from .diet import Diet, prompt_lines
 from .diet import violation as diet_violation
 from .history import History, RepeatRules, same_dish
+from .i18n import msg
 
 AskFn = Callable[[str], Awaitable[str]]
 
@@ -30,6 +31,9 @@ class PlanRequest:
     prefer_offers: bool = False  # sparemodus: byg retterne over de billige varer
     favorite_stores: tuple[str, ...] = ()  # faste butikker, hvor der altid skal handles
     only_stores: tuple[str, ...] = ()  # er sat, når indkøbet skal holdes til få butikker
+    language: str = "da"  # sprog for hele menuen, også AI'ens svar
+    organic: str = "off"  # "off" | "prefer" | "only"
+    detail: str = "normal"  # "normal" | "detailed"
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,82 +65,64 @@ def build_prompt(
     avoid: list[str],
     already: list[str],
 ) -> str:
-    """Prompten er på dansk og beder om kun JSON. Ingen navne eller køn sendes til AI'en."""
-    family = "1 voksen" if request.adults == 1 else f"{request.adults} voksne"
-    if request.adults == 0:
-        family = ""
+    """Prompten er på menuens sprog og beder om kun JSON. Ingen navne eller køn sendes."""
+    lang = request.language
+    family = ""
+    if request.adults:
+        family = msg(lang, "adult_one" if request.adults == 1 else "adult_many", n=request.adults)
     if request.children_ages:
         ages = ", ".join(str(a) for a in sorted(request.children_ages))
-        count_text = (
-            "1 barn" if len(request.children_ages) == 1 else f"{len(request.children_ages)} børn"
-        )
-        years = "år"
-        family = f"{family} og {count_text}" if family else count_text
-        family += f" i alderen {ages} {years}"
+        n_children = len(request.children_ages)
+        children = msg(lang, "child_one" if n_children == 1 else "child_many", n=n_children)
+        joined = f"{family} {'og' if lang == 'da' else 'and'} {children}" if family else children
+        family = msg(lang, "household_ages", family=joined, ages=ages)
 
     diets = {Diet(d) for d in request.diets}
     kids = bool(request.children_ages) or Diet.KID_FRIENDLY in diets
     meat_free = bool(diets & {Diet.VEGETARIAN, Diet.VEGAN})
-    variety = "grønt" if meat_free else "kød, fisk og grønt"
     lines = [
-        "Du er en dansk madplanlægger. Svar altid på dansk.",
-        f"Foreslå {count} forskellige aftensmadsretter til en husstand med {family}.",
-        f"Hver ret må højst tage {request.max_minutes} minutter fra start til servering.",
-        "Retterne skal være almindelig dansk hverdagsmad"
-        + (", som børn også kan lide" if kids else "")
-        + f", og må gerne variere i {variety}.",
-        f"Skriv alle mængder til {BASE_SERVINGS:g} voksenportioner. "
-        "Brug kun enhederne g, kg, ml, dl, l, stk, tsk, spsk, fed.",
+        msg(lang, "prompt_role"),
+        msg(lang, "prompt_ask", count=count, family=family),
+        msg(lang, "prompt_time", minutes=request.max_minutes),
+        msg(
+            lang,
+            "prompt_style",
+            kids=msg(lang, "prompt_kids") if kids else "",
+            variety=msg(lang, "variety_veg" if meat_free else "variety_all"),
+        ),
+        msg(lang, "prompt_units", servings=f"{BASE_SERVINGS:g}"),
     ]
     lines.extend(
-        prompt_lines(request.diets, request.spice, has_children=bool(request.children_ages))
+        prompt_lines(
+            request.diets, request.spice, has_children=bool(request.children_ages), language=lang
+        )
     )
+    if request.organic in ("prefer", "only"):
+        lines.append(msg(lang, f"prompt_organic_{request.organic}"))
+    if request.detail == "detailed":
+        lines.append(msg(lang, "prompt_detailed"))
     if request.featured_offers:
-        if request.prefer_offers:
-            lines.append(
-                "Det vigtigste er, at maden bliver billig. Disse varer er på tilbud denne uge. "
-                "Byg retterne over dem, så mange af ingredienserne som muligt står på listen, "
-                "og undgå dyre ingredienser, der ikke gør en forskel:"
-            )
-        else:
-            lines.append("Disse varer er billige denne uge. Brug gerne nogle af dem:")
+        lines.append(
+            msg(lang, "prompt_offers_saving" if request.prefer_offers else "prompt_offers")
+        )
         lines.extend(f"- {line}" for line in request.featured_offers)
+    joiner = " og " if lang == "da" else " and "
     if request.favorite_stores:
-        lines.append(
-            "Husstanden handler altid i " + " og ".join(request.favorite_stores) + ". "
-            "Lav retterne, så mindst to af hovedvarerne kan købes på tilbud dér."
-        )
+        lines.append(msg(lang, "prompt_favorites", stores=joiner.join(request.favorite_stores)))
     if request.only_stores:
-        lines.append(
-            "Hele ugens indkøb skal kunne klares i disse butikker: "
-            + ", ".join(request.only_stores)
-            + ". Brug kun tilbud derfra."
-        )
+        lines.append(msg(lang, "prompt_only_stores", stores=", ".join(request.only_stores)))
     if request.use_first:
-        lines.append(
-            "Disse ting er på lager og skal bruges først: " + ", ".join(request.use_first) + "."
-        )
+        lines.append(msg(lang, "prompt_use_first", items=", ".join(request.use_first)))
     if request.liked:
-        lines.append(
-            "Retter af denne slags er faldet i god smag: " + ", ".join(request.liked[:6]) + "."
-        )
+        lines.append(msg(lang, "prompt_liked", items=", ".join(request.liked[:6])))
     if avoid:
-        lines.append(
-            "Foreslå IKKE disse retter, eller noget der ligner dem: " + ", ".join(avoid[:40]) + "."
-        )
+        lines.append(msg(lang, "prompt_avoid", items=", ".join(avoid[:40])))
     if already:
-        lines.append(
-            "Disse retter er allerede valgt, så foreslå noget andet: " + ", ".join(already) + "."
-        )
+        lines.append(msg(lang, "prompt_already", items=", ".join(already)))
     if request.wishes.strip():
-        lines.append("Ønsker: " + request.wishes.strip())
+        lines.append(msg(lang, "prompt_wishes", text=request.wishes.strip()))
 
-    lines.append(
-        "Svar KUN med gyldig JSON, uden forklaring og uden kodeblokke, i dette format:\n"
-        '{"dishes":[{"name":"Retnavn","minutes":30,"description":"Én sætning",'
-        '"ingredients":[{"name":"hakket oksekød","amount":500,"unit":"g"}],'
-        '"steps":["Første trin","Andet trin"]}]}'
-    )
+    lines.append(msg(lang, "prompt_json"))
     return "\n".join(lines)
 
 
@@ -175,7 +161,7 @@ async def generate_dishes(
             already=[d.name for d in result.dishes],
         )
         answer = await ask(prompt)
-        parsed = parse_dishes(answer, max_minutes=request.max_minutes)
+        parsed = parse_dishes(answer, max_minutes=request.max_minutes, language=request.language)
         result.last_error = parsed.error
         result.rejected.extend(parsed.rejected)
 
@@ -183,9 +169,9 @@ async def generate_dishes(
             if len(result.dishes) >= request.dinners:
                 break
             if any(same_dish(dish.name, d.name) for d in result.dishes):
-                result.rejected.append((dish.name, "samme ret er allerede valgt"))
+                result.rejected.append((dish.name, msg(request.language, "rej_duplicate")))
                 continue
-            problem = diet_violation(dish, request.diets)
+            problem = diet_violation(dish, request.diets, request.language)
             if problem:
                 result.rejected.append((dish.name, problem))
                 continue
@@ -194,10 +180,13 @@ async def generate_dishes(
                 result.rejected.append((dish.name, f"{info.reason.lower()}"))
                 continue
             if any(same_dish(dish.name, name) for name in avoid):
-                result.rejected.append((dish.name, "spærret"))
+                result.rejected.append((dish.name, msg(request.language, "rej_blocked")))
                 continue
             result.dishes.append(dish)
 
+    if not result.dishes and not result.last_error and result.rejected:
+        name, why = result.rejected[-1]
+        result.last_error = f"{name}: {why}"
     result.complete = len(result.dishes) >= request.dinners
     return result
 

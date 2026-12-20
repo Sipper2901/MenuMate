@@ -77,6 +77,7 @@ def price_dishes(
     staples: tuple[str, ...] | list[str] = DEFAULT_STAPLES,
     fallback: float | None = None,
     prefer: frozenset[str] = frozenset(),
+    language: str = "da",
 ) -> dict[str, DishCost]:
     """Pris for hver ret for sig, nøglet på retnavnet.
 
@@ -86,7 +87,13 @@ def price_dishes(
     """
     lists = {
         dish.name: build_shopping_list(
-            [dish], household_units, pantry, offers, staples=staples, prefer=prefer
+            [dish],
+            household_units,
+            pantry,
+            offers,
+            staples=staples,
+            prefer=prefer,
+            language=language,
         )
         for dish in dishes
     }
@@ -133,7 +140,7 @@ def main_ingredient(dish: Dish) -> str:
         base = to_base(ingredient.amount, ingredient.unit)
         weight = base.value if base is not None and base.unit == "kg" else 0.0
         if best is None or weight > best[0]:
-            best = (weight, ingredient.name)
+            best = (weight, ingredient.match_name)
     return collapse(normalise_name(best[1])) if best else collapse(normalise_name(dish.name))
 
 

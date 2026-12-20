@@ -51,6 +51,7 @@ def options() -> dict[str, Any]:
         "dinners": 3,
         "pool_factor": 1,
         "auto_generate": False,
+        "language": "da",
     }
 
 

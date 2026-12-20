@@ -11,8 +11,10 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
-from .ingredients import UNIT_TABLE, to_base
+from .i18n import msg
+from .ingredients import EXTRA_SMALL_UNITS, UNIT_TABLE, to_base
 
+MAX_STEPS = 20  # flere trin end før, så detaljerede opskrifter kan være med
 BASE_SERVINGS = 4.0  # opskrifter bedes om at gælde 4 voksenportioner; koden skalerer selv
 
 _DISH_KEYS = ("dishes", "retter", "recipes", "opskrifter", "menu", "meals")
@@ -31,20 +33,35 @@ _ING_KEYS = ("ingredients", "ingredienser", "ingredienser_liste")
 _STEP_KEYS = ("steps", "trin", "instructions", "fremgangsmåde", "fremgangsmaade", "method")
 _AMOUNT_KEYS = ("amount", "mængde", "maengde", "antal", "quantity", "qty")
 _UNIT_KEYS = ("unit", "enhed")
+_DANISH_KEYS = ("name_da", "danish_name", "dansk", "dansk_navn", "name_dk", "da")
 
 
 @dataclass(frozen=True, slots=True)
 class Ingredient:
-    name: str
+    name: str  # som vist til brugeren, på menuens sprog
     amount: float
     unit: str  # som skrevet, fx "g", "dl", "stk"
+    name_da: str = ""  # det danske varenavn, når menuen er på engelsk
+
+    @property
+    def match_name(self) -> str:
+        """Navnet, der bruges til tilbud, lager, basisvarer og kostkontrol: altid dansk."""
+        return self.name_da or self.name
 
     def to_dict(self) -> dict[str, Any]:
-        return {"name": self.name, "amount": self.amount, "unit": self.unit}
+        data: dict[str, Any] = {"name": self.name, "amount": self.amount, "unit": self.unit}
+        if self.name_da:
+            data["name_da"] = self.name_da
+        return data
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Ingredient:
-        return cls(str(data["name"]), float(data["amount"]), str(data["unit"]))
+        return cls(
+            str(data["name"]),
+            float(data["amount"]),
+            str(data["unit"]),
+            str(data.get("name_da") or ""),
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -99,7 +116,7 @@ def extract_json(text: str) -> Any:
                 continue
             if isinstance(value, (dict, list)):
                 return value
-    raise ValueError("Ingen læsbar JSON i svaret")
+    raise ValueError("no readable JSON")
 
 
 def _first(data: dict[str, Any], keys: tuple[str, ...]) -> Any:
@@ -134,16 +151,21 @@ _STRING_INGREDIENT_RE = re.compile(
 )
 
 
-def _parse_ingredient(raw: Any) -> Ingredient | str:
+def _known_unit(unit: str) -> bool:
+    return unit in UNIT_TABLE or unit in EXTRA_SMALL_UNITS
+
+
+def _parse_ingredient(raw: Any, lang: str = "da") -> Ingredient | str:
     """Returnerer en ingrediens, eller en tekst med årsagen til afvisning."""
+    name_da = ""
     if isinstance(raw, str):
         match = _STRING_INGREDIENT_RE.match(raw)
         if not match:
-            return f"kan ikke læse ingrediensen '{raw[:40]}'"
+            return msg(lang, "rej_unreadable_ingredient", text=raw[:40])
         amount = _to_number(match.group("amount"))
         unit = (match.group("unit") or "stk").strip(".")
         name = match.group("name")
-        if unit.casefold() not in UNIT_TABLE and unit.casefold() not in ("knsp", "knivspids"):
+        if not _known_unit(unit.casefold()):
             # "2 røde løg": 'røde' er ikke en enhed, men en del af navnet
             name = f"{unit} {name}"
             unit = "stk"
@@ -152,17 +174,21 @@ def _parse_ingredient(raw: Any) -> Ingredient | str:
         amount = _to_number(_first(raw, _AMOUNT_KEYS))
         unit_value = _first(raw, _UNIT_KEYS)
         unit = str(unit_value).strip().strip(".") if unit_value else "stk"
+        danish = _first(raw, _DANISH_KEYS)
+        name_da = str(danish).strip() if danish else ""
     else:
-        return "ingrediens har et ukendt format"
+        return msg(lang, "rej_unknown_ingredient")
 
     if not name or not str(name).strip():
-        return "ingrediens uden navn"
+        return msg(lang, "rej_no_ingredient_name")
     if amount is None or amount <= 0:
-        return f"ingrediensen '{name}' mangler en mængde"
+        return msg(lang, "rej_no_amount", name=name)
     unit_key = unit.casefold()
-    if unit_key not in UNIT_TABLE and unit_key not in ("knsp", "knivspids"):
-        return f"ukendt enhed '{unit}' ved '{name}'"
-    return Ingredient(str(name).strip(), float(amount), unit_key)
+    if not _known_unit(unit_key):
+        return msg(lang, "rej_unknown_unit", unit=unit, name=name)
+    if name_da.casefold() == str(name).strip().casefold():
+        name_da = ""
+    return Ingredient(str(name).strip(), float(amount), unit_key, name_da)
 
 
 def _parse_steps(raw: Any) -> tuple[str, ...]:
@@ -173,16 +199,20 @@ def _parse_steps(raw: Any) -> tuple[str, ...]:
     else:
         return ()
     cleaned = [re.sub(r"^\d+[.)]\s*", "", p) for p in parts if p]
-    return tuple(p for p in cleaned if p)[:15]
+    return tuple(p for p in cleaned if p)[:MAX_STEPS]
 
 
-def parse_dishes(text: str, *, max_minutes: int) -> ParseResult:
-    """Læs retter ud af et AI-svar og afvis alt, der ikke holder."""
+def parse_dishes(text: str, *, max_minutes: int, language: str = "da") -> ParseResult:
+    """Læs retter ud af et AI-svar og afvis alt, der ikke holder.
+
+    Er menuen på engelsk, skal hver ingrediens have et dansk navn (``name_da``), som bruges til
+    tilbud, lager og kostkontrol, mens det engelske navn vises til brugeren.
+    """
     result = ParseResult()
     try:
         data = extract_json(text)
-    except ValueError as err:
-        result.error = str(err)
+    except ValueError:
+        result.error = msg(language, "ai_no_json")
         return result
 
     items: Any = data
@@ -191,51 +221,61 @@ def parse_dishes(text: str, *, max_minutes: int) -> ParseResult:
         if items is None and _first(data, _NAME_KEYS) and _first(data, _ING_KEYS):
             items = [data]
     if not isinstance(items, list) or not items:
-        result.error = "Svaret indeholder ingen liste med retter"
+        result.error = msg(language, "ai_no_list")
         return result
 
     for raw in items:
         if not isinstance(raw, dict):
-            result.rejected.append(("?", "ret har et ukendt format"))
+            result.rejected.append(("?", msg(language, "rej_unknown_dish")))
             continue
         name = _first(raw, _NAME_KEYS)
         label = str(name).strip() if name else "?"
         if not name or not 3 <= len(label) <= 90:
-            result.rejected.append((label, "retten mangler et brugbart navn"))
+            result.rejected.append((label, msg(language, "rej_no_name")))
             continue
 
         minutes_raw = _to_number(_first(raw, _MIN_KEYS))
         if minutes_raw is None or minutes_raw <= 0:
-            result.rejected.append((label, "mangler tilberedningstid"))
+            result.rejected.append((label, msg(language, "rej_no_time")))
             continue
         minutes = round(minutes_raw)
         if minutes > max_minutes:
             result.rejected.append(
-                (label, f"tager {minutes} min, mere end de {max_minutes} min, der er tilladt")
+                (label, msg(language, "rej_too_slow", minutes=minutes, limit=max_minutes))
             )
             continue
 
         raw_ingredients = _first(raw, _ING_KEYS)
         if not isinstance(raw_ingredients, list) or not raw_ingredients:
-            result.rejected.append((label, "mangler ingredienser"))
+            result.rejected.append((label, msg(language, "rej_no_ingredients")))
             continue
         ingredients: list[Ingredient] = []
         problems: list[str] = []
         for item in raw_ingredients:
-            parsed = _parse_ingredient(item)
+            parsed = _parse_ingredient(item, language)
             if isinstance(parsed, Ingredient):
                 ingredients.append(parsed)
             else:
                 problems.append(parsed)
         if not ingredients or len(problems) > len(raw_ingredients) * 0.4:
             result.rejected.append(
-                (label, "for mange ingredienser kunne ikke læses: " + "; ".join(problems[:2]))
+                (
+                    label,
+                    msg(language, "rej_bad_ingredients", problems="; ".join(problems[:2])),
+                )
             )
             continue
 
+        if language == "en":
+            # Uden det danske navn kan en vare hverken sammenlignes med tilbud eller lageret.
+            nameless = next((i.name for i in ingredients if not i.name_da), None)
+            if nameless:
+                result.rejected.append((label, msg(language, "rej_no_danish_name", name=nameless)))
+                continue
+
         steps = _parse_steps(_first(raw, _STEP_KEYS))
         if not steps:
-            result.rejected.append((label, "mangler fremgangsmåde"))
+            result.rejected.append((label, msg(language, "rej_no_steps")))
             continue
 
         description = _first(raw, _DESC_KEYS)
@@ -249,7 +289,7 @@ def parse_dishes(text: str, *, max_minutes: int) -> ParseResult:
             )
         )
     if not result.dishes and not result.rejected:
-        result.error = "Svaret indeholder ingen retter"
+        result.error = msg(language, "ai_no_dishes")
     return result
 
 

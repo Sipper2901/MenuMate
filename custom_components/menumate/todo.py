@@ -1,4 +1,4 @@
-"""Indkøbslisten som en Home Assistant to-do-liste."""
+"""Indkøbslisterne som Home Assistant to-do-lister: én samlet og én pr. butik."""
 
 from __future__ import annotations
 
@@ -8,13 +8,22 @@ from homeassistant.components.todo import (
     TodoListEntity,
     TodoListEntityFeature,
 )
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import MenuMateConfigEntry
-from .engine.ingredients import normalise_name
+from .engine.lists import Row, slug
 from .entity import MenuMateEntity
+from .manager import MenuMateManager, signal
+
+FEATURES = (
+    TodoListEntityFeature.CREATE_TODO_ITEM
+    | TodoListEntityFeature.DELETE_TODO_ITEM
+    | TodoListEntityFeature.UPDATE_TODO_ITEM
+    | TodoListEntityFeature.SET_DESCRIPTION_ON_ITEM
+)
 
 
 async def async_setup_entry(
@@ -22,74 +31,108 @@ async def async_setup_entry(
     entry: MenuMateConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    async_add_entities([ShoppingTodo(entry.runtime_data)])
+    manager = entry.runtime_data
+    async_add_entities([ShoppingTodo(manager)])
+
+    known: set[str] = set()
+
+    @callback
+    def add_store_lists() -> None:
+        """Lav en liste til hver butik, der kommer med, første gang butikken ses."""
+        new = []
+        for name in manager.store_names():
+            key = slug(name)
+            if key not in known:
+                known.add(key)
+                new.append(StoreTodo(manager, name))
+        if new:
+            async_add_entities(new)
+
+    add_store_lists()
+    entry.async_on_unload(async_dispatcher_connect(hass, signal(entry.entry_id), add_store_lists))
 
 
-class ShoppingTodo(MenuMateEntity, TodoListEntity):
-    _attr_icon = "mdi:cart"
-    _attr_supported_features = (
-        TodoListEntityFeature.CREATE_TODO_ITEM
-        | TodoListEntityFeature.DELETE_TODO_ITEM
-        | TodoListEntityFeature.UPDATE_TODO_ITEM
-        | TodoListEntityFeature.SET_DESCRIPTION_ON_ITEM
+def _description(manager: MenuMateManager, row: Row) -> str | None:
+    item = row.item
+    if item is None:
+        return None
+    parts = []
+    if item.price is not None:
+        parts.append(manager.tr("approx_price", price=f"{item.price:.0f}"))
+    if item.offer_name:
+        parts.append(item.offer_name)
+    if item.valid_until:
+        parts.append(manager.tr("offer_until", date=item.valid_until.strftime("%d.%m")))
+    if item.note:
+        parts.append(item.note)
+    return " · ".join(parts) or None
+
+
+def _todo_item(manager: MenuMateManager, row: Row, *, with_store: bool) -> TodoItem:
+    status = TodoItemStatus.COMPLETED if row.key in manager.checked else TodoItemStatus.NEEDS_ACTION
+    summary = f"{row.text} ({row.store})" if with_store and row.store and row.item else row.text
+    return TodoItem(
+        uid=row.key, summary=summary, status=status, description=_description(manager, row)
     )
 
-    def __init__(self, manager) -> None:
-        super().__init__(manager, "shopping")
 
-    @property
-    def todo_items(self) -> list[TodoItem]:
-        manager = self.manager
-        items: list[TodoItem] = []
-        for key, item, text in manager.shopping_rows():
-            status = (
-                TodoItemStatus.COMPLETED if key in manager.checked else TodoItemStatus.NEEDS_ACTION
-            )
-            summary = text
-            description = None
-            if item is not None:
-                if item.store:
-                    summary = f"{text} ({item.store})"
-                parts = []
-                if item.price is not None:
-                    parts.append(f"ca. {item.price:.0f} kr.")
-                if item.offer_name:
-                    parts.append(item.offer_name)
-                if item.valid_until:
-                    parts.append(f"tilbud til {item.valid_until.strftime('%d.%m')}")
-                if item.note:
-                    parts.append(item.note)
-                description = " · ".join(parts) or None
-            items.append(TodoItem(uid=key, summary=summary, status=status, description=description))
-        return items
+class _BaseTodo(MenuMateEntity, TodoListEntity):
+    _attr_icon = "mdi:cart"
+    _attr_supported_features = FEATURES
+
+    def _rows(self) -> list[Row]:
+        raise NotImplementedError
+
+    def _store_for_new(self) -> str | None:
+        return None
 
     async def async_create_todo_item(self, item: TodoItem) -> None:
         text = (item.summary or "").strip()
         if not text:
-            raise ServiceValidationError("Varen skal have et navn")
-        self.manager.manual_items.append(text)
+            raise ServiceValidationError(self.manager.tr("item_needs_name"))
+        self.manager.add_manual(text, self._store_for_new())
         await self.manager.async_save()
         self.manager.notify()
 
     async def async_update_todo_item(self, item: TodoItem) -> None:
         if item.uid is None:
             return
-        if item.status == TodoItemStatus.COMPLETED:
-            self.manager.checked.add(item.uid)
-        else:
-            self.manager.checked.discard(item.uid)
-        await self.manager.async_save()
-        self.manager.notify()
+        await self.manager.async_set_done([item.uid], item.status == TodoItemStatus.COMPLETED)
 
     async def async_delete_todo_items(self, uids: list[str]) -> None:
+        await self.manager.async_remove_rows(uids)
+
+
+class ShoppingTodo(_BaseTodo):
+    """Den samlede liste: alle butikker, sorteret butik for butik."""
+
+    def __init__(self, manager: MenuMateManager) -> None:
+        super().__init__(manager, "shopping")
+
+    @property
+    def todo_items(self) -> list[TodoItem]:
         manager = self.manager
-        for uid in uids:
-            if uid.startswith("manual:"):
-                manager.manual_items = [
-                    t for t in manager.manual_items if f"manual:{normalise_name(t)}" != uid
-                ]
-            else:
-                manager.removed.add(uid)
-            manager.checked.discard(uid)
-        await manager.async_save()
-        manager.notify()
+        return [_todo_item(manager, row, with_store=True) for row in manager.rows()]
+
+
+class StoreTodo(_BaseTodo):
+    """Listen til én butik, med varerne i den rækkefølge, man går forbi dem i butikken."""
+
+    def __init__(self, manager: MenuMateManager, store: str) -> None:
+        super().__init__(manager, f"store_{slug(store)}")
+        self.store = store
+        self._attr_translation_key = "store_list"
+        self._attr_translation_placeholders = {"store": store}
+
+    @property
+    def todo_items(self) -> list[TodoItem]:
+        manager = self.manager
+        rows = manager.rows_by_store().get(self.store, [])
+        return [_todo_item(manager, row, with_store=False) for row in rows]
+
+    def _store_for_new(self) -> str | None:
+        return self.store
+
+    @property
+    def extra_state_attributes(self) -> dict[str, str]:
+        return {"store": self.store}

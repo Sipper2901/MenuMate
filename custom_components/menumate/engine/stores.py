@@ -14,6 +14,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
 from .geo import NearbyChain
+from .i18n import msg
 
 MAX_FAVORITES = 2
 # En fast butiks tilbud vælges, hvis det højst er så meget dyrere end det billigste.
@@ -136,6 +137,7 @@ def plan_stores(
     prices: Sequence[dict[str, float]],
     favorites: Iterable[str] | None,
     max_stores: int,
+    language: str = "da",
 ) -> StorePlan:
     """Vælg butikkerne.
 
@@ -152,17 +154,14 @@ def plan_stores(
         fuzzy = [c for c in chains if same_store(wanted, c.business.name)]
         match = (exact or fuzzy or [None])[0]
         if match is None:
-            notes.append(f"{wanted} har ingen butik inden for radius og blev sprunget over")
+            notes.append(msg(language, "store_missing", name=wanted))
         elif match not in fav_chains:
             fav_chains.append(match)
     favorite_ids = [c.business.id for c in fav_chains]
 
     limit = int(max_stores) if max_stores else 0
     if 0 < limit < len(favorite_ids):
-        notes.append(
-            f"Du har valgt højst {limit} butikker, men {len(favorite_ids)} faste, "
-            f"så der handles i {len(favorite_ids)}"
-        )
+        notes.append(msg(language, "limit_raised", limit=limit, count=len(favorite_ids)))
         limit = len(favorite_ids)
 
     if limit and limit < len(chains):
@@ -176,11 +175,19 @@ def plan_stores(
     ordered = [c.business.id for c in chains if c.business.id in allowed]
     names = tuple(by_id[i] for i in ordered)
     if restricted:
-        label = ", ".join(f"{by_id[i]} (fast)" if i in favorite_ids else by_id[i] for i in ordered)
+        label = ", ".join(
+            msg(language, "favorite_mark", name=by_id[i]) if i in favorite_ids else by_id[i]
+            for i in ordered
+        )
         count = len(ordered)
-        notes.insert(0, f"Indkøb i {count} {'butik' if count == 1 else 'butikker'}: {label}")
+        notes.insert(
+            0,
+            msg(language, "stores_one" if count == 1 else "stores_many", count=count, label=label),
+        )
     elif favorite_ids:
-        notes.insert(0, "Faste butikker: " + ", ".join(by_id[i] for i in favorite_ids))
+        notes.insert(
+            0, msg(language, "favorites_line", names=", ".join(by_id[i] for i in favorite_ids))
+        )
     return StorePlan(
         allowed_ids=tuple(ordered),
         allowed_names=names,
@@ -189,3 +196,28 @@ def plan_stores(
         restricted=restricted,
         notes=tuple(notes),
     )
+
+
+def main_store(
+    plan: StorePlan, chains: Sequence[NearbyChain], offer_stores: Iterable[str | None]
+) -> tuple[str, str] | None:
+    """Butikken, hvor varer uden tilbud købes, så hver vare hører til én butik.
+
+    Den første faste butik vinder. Ellers den butik, der alligevel har flest varer på listen
+    (``offer_stores`` er id'erne på butikkerne for varer med tilbud), og ved lighed den nærmeste.
+    Returnerer (id, navn), eller ``None`` hvis der ikke er nogen butikker.
+    """
+    allowed = [c for c in chains if not plan.allowed_ids or c.business.id in plan.allowed_ids]
+    if not allowed:
+        return None
+    by_id = {c.business.id: c.business.name for c in allowed}
+    for business_id in plan.favorite_ids:
+        if business_id in by_id:
+            return business_id, by_id[business_id]
+    counts: dict[str, int] = {}
+    for business_id in offer_stores:
+        if business_id in by_id:
+            counts[business_id] = counts.get(business_id, 0) + 1
+    # ``allowed`` er sorteret nærmest først, og ``max`` tager den første ved lighed.
+    best = max(allowed, key=lambda c: counts.get(c.business.id, 0))
+    return best.business.id, best.business.name
