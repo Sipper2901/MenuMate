@@ -61,7 +61,9 @@ under *Konfigurér* på integrationen. Lageret ændrer du med handlingerne herun
 | `todo` Indkøbsliste | Varer, kæde, skønnet pris og tilbudsperiode |
 | `button` Lav ugens menu | Laver en ny menu med det samme |
 
-Et færdigt eksempel på dashboard ligger i [`docs/dashboard.yaml`](docs/dashboard.yaml).
+Et færdigt dashboard med to faner (madplan og test) ligger i
+[`docs/dashboard.yaml`](docs/dashboard.yaml). Se [`docs/dashboard.md`](docs/dashboard.md) for
+opsætning, entitets-id'er og en testguide.
 
 ### Handlinger
 
