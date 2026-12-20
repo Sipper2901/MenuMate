@@ -160,6 +160,7 @@
     },
     "kind": {
       "options": {
+        "auto": "Efter alder (under 18 er barn)",
         "adult": "Voksen",
         "child": "Barn"
       }

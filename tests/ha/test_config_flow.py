@@ -23,7 +23,8 @@ async def test_user_flow_creates_entry(hass: HomeAssistant) -> None:
     [person] = options["persons"]
     assert person["name"] == "Simon"
     assert person["sex"] == "male"
-    assert person["kind"] == "adult"
+    # Typen følger alderen, når den ikke er valgt
+    assert "kind" not in person
     assert person["age"] == 35
     assert person["age_as_of"] == date.today().isoformat()
 
@@ -74,7 +75,7 @@ async def test_settings_are_one_page_with_everything(
     names = ["Simon", "Simone", "Emil"]
     assert {str(k) for k in people} == {*names, *(age_key(hass, n) for n in names)}
     # Siden viser, hvem der er i husstanden
-    assert "Emil (barn, 7 år)" in result["description_placeholders"]["persons"]
+    assert "Emil (child, 7 years)" in result["description_placeholders"]["persons"]
 
 
 async def test_submitting_saves_at_once(hass: HomeAssistant, setup: MockConfigEntry) -> None:
@@ -187,7 +188,7 @@ async def test_add_more_saves_and_shows_the_page_again(
     assert result["type"] is FlowResultType.FORM  # siden vises igen
     await hass.async_block_till_done()
     assert [p["name"] for p in setup.options["persons"]][-1] == "Maja"  # allerede gemt
-    assert "Maja (barn, 3 år)" in result["description_placeholders"]["persons"]
+    assert "Maja (child, 3 years)" in result["description_placeholders"]["persons"]
 
     result = await submit(
         hass, result["flow_id"], change={"new_name": "Karl", "new_kind": "adult", "new_age": 71}
@@ -395,3 +396,23 @@ async def test_weekly_schedule_generates_on_chosen_weekday(
     assert len(ai_calls) == 1
     assert len(entry.runtime_data.dinners) == 3
     assert entry.runtime_data.dinners[0].day == date(2026, 12, 21)  # starter mandag
+
+
+async def test_new_child_without_chosen_kind_is_a_child(
+    hass: HomeAssistant, setup: MockConfigEntry
+) -> None:
+    result = await open_options(hass, setup)
+    result = await submit(hass, result["flow_id"], change={"new_name": "Ida", "new_age": 6})
+    await hass.async_block_till_done()
+    persons = {p["name"]: p for p in setup.options["persons"]}
+    assert "kind" not in persons["Ida"]
+    summary = {h["name"]: h for h in setup.runtime_data.household_summary()}
+    assert summary["Ida"]["adult"] is False
+
+
+async def test_settings_labels_follow_the_language(
+    hass: HomeAssistant, setup: MockConfigEntry
+) -> None:
+    hass.config.language = "da"
+    result = await open_options(hass, setup)
+    assert "Emil (barn, 7 år)" in result["description_placeholders"]["persons"]

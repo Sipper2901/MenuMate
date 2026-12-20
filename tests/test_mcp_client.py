@@ -274,3 +274,18 @@ def test_parse_offer_handles_missing_fields():
     assert offer.name == ""
     assert offer.price is None
     assert offer.valid_until is None
+
+
+def test_version_is_the_same_everywhere():
+    import json
+    import tomllib
+    from pathlib import Path
+
+    from engine.providers.tjek_mcp import CLIENT_VERSION
+
+    root = Path(__file__).resolve().parents[1]
+    manifest = json.loads((root / "custom_components/menumate/manifest.json").read_text())
+    project = tomllib.loads((root / "pyproject.toml").read_text())
+    card = (root / "custom_components/menumate/frontend/menumate-card.js").read_text()
+    assert CLIENT_VERSION == manifest["version"] == project["project"]["version"]
+    assert f'const CARD_VERSION = "{CLIENT_VERSION}";' in card

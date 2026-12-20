@@ -15,6 +15,7 @@ import json
 import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 from ..geo import Location
@@ -27,7 +28,18 @@ _LOGGER = logging.getLogger(__name__)
 MCP_URL = "https://etilbudsavis.dk/mcp"
 PROTOCOL_VERSION = "2025-06-18"
 CLIENT_NAME = "menumate"
-CLIENT_VERSION = "0.3.0"
+
+
+def _manifest_version() -> str:
+    """Versionen står kun i manifest.json, så den ikke skal rettes flere steder."""
+    try:
+        manifest = Path(__file__).resolve().parents[2] / "manifest.json"
+        return str(json.loads(manifest.read_text(encoding="utf-8"))["version"])
+    except (OSError, ValueError, KeyError):
+        return "0"
+
+
+CLIENT_VERSION = _manifest_version()
 _ID_BATCH = 20  # værktøjerne tager højst 20 butiks-id'er ad gangen
 _QUERY_BATCH = 10  # og højst 10 søgeord
 
