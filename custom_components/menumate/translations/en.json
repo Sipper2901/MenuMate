@@ -160,6 +160,7 @@
     },
     "kind": {
       "options": {
+        "auto": "By age (under 18 is a child)",
         "adult": "Adult",
         "child": "Child"
       }

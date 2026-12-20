@@ -10,6 +10,7 @@ from homeassistant.components.todo import (
 )
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -36,22 +37,34 @@ async def async_setup_entry(
     manager = entry.runtime_data
     async_add_entities([ShoppingTodo(manager), PantryTodo(manager)])
 
-    known: set[str] = set()
+    known: dict[str, StoreTodo] = {}
+    registry = er.async_get(hass)
+    prefix = f"{entry.entry_id}_store_"
 
     @callback
-    def add_store_lists() -> None:
-        """Lav en liste til hver butik, der kommer med, første gang butikken ses."""
+    def sync_store_lists() -> None:
+        """Én liste pr. butik på den nuværende menu. Butikker, der ikke er med mere, fjernes."""
+        current = {slug(name): name for name in manager.store_names()}
         new = []
-        for name in manager.store_names():
-            key = slug(name)
+        for key, name in current.items():
             if key not in known:
-                known.add(key)
-                new.append(StoreTodo(manager, name))
+                known[key] = StoreTodo(manager, name)
+                new.append(known[key])
+        for key in [k for k in known if k not in current]:
+            entity = known.pop(key)
+            if entity.entity_id and registry.async_get(entity.entity_id):
+                registry.async_remove(entity.entity_id)
         if new:
             async_add_entities(new)
 
-    add_store_lists()
-    entry.async_on_unload(async_dispatcher_connect(hass, signal(entry.entry_id), add_store_lists))
+    # Lister fra butikker, der var med før en genstart, men ikke er det nu.
+    current_ids = {f"{prefix}{slug(name)}" for name in manager.store_names()}
+    for reg_entry in er.async_entries_for_config_entry(registry, entry.entry_id):
+        if reg_entry.unique_id.startswith(prefix) and reg_entry.unique_id not in current_ids:
+            registry.async_remove(reg_entry.entity_id)
+
+    sync_store_lists()
+    entry.async_on_unload(async_dispatcher_connect(hass, signal(entry.entry_id), sync_store_lists))
 
 
 def _description(manager: MenuMateManager, row: Row) -> str | None:

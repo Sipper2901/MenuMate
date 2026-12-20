@@ -2,7 +2,7 @@
  *   type: custom:menumate-card
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true). */
 
-const CARD_VERSION = "0.3.0";
+const CARD_VERSION = "0.3.1";
 
 const TEXT = {
   da: {
@@ -328,7 +328,7 @@ class MenuMateCard extends HTMLElement {
     this._arm = false;
     this._busy = false;
     this._toast = null;
-    this._sig = "";
+    this._seen = null;
     this._pendingRender = false;
     this._wish = {};
     this.shadowRoot.addEventListener("focusout", () => {
@@ -338,7 +338,7 @@ class MenuMateCard extends HTMLElement {
 
   setConfig(config) {
     this._config = { show_shopping: true, show_pantry: true, show_steps: true, ...(config || {}) };
-    this._sig = "";
+    this._seen = null;
     if (this._hass) this._render();
   }
 
@@ -358,9 +358,13 @@ class MenuMateCard extends HTMLElement {
     this._hass = hass;
     const ids = this._ids();
     const states = [ids.menu, ids.price, ids.todo, ids.pantry].map((id) => (id && hass.states[id]) || null);
-    const sig = JSON.stringify([states.map((s) => s && [s.state, s.attributes]), this._lang()]);
-    if (sig !== this._sig) {
-      this._sig = sig;
+    // Home Assistant laver et nyt objekt, når en tilstand ændrer sig. Det er nok at sammenligne
+    // objekterne, i stedet for at lave JSON af alle attributter ved hver eneste opdatering.
+    const lang = this._lang();
+    const prev = this._seen;
+    const same = prev && prev.lang === lang && prev.states.every((s, i) => s === states[i]);
+    if (!same) {
+      this._seen = { states, lang };
       this._render();
     }
   }

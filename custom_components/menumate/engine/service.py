@@ -410,11 +410,9 @@ async def make_plan(
     if portions.total_units <= 0:
         raise PlanError(msg(settings.language, "nobody_eats"))
 
-    # En ny menu erstatter den gamle: fjern gamle, uvurderede poster for dage, der ikke er gået.
-    avoid_extra: list[str] = []
-    if previous:
-        avoid_extra = [p.dish.name for p in previous]
-        _forget_unrated(history, previous, start)
+    # De gamle retter må ikke foreslås igen. Historikken røres først, når den nye menu er klar,
+    # så en menu, der ikke kan laves, ikke sletter noget.
+    avoid_extra = [p.dish.name for p in previous or []]
 
     market = await _open_market(provider, location, settings, today, notes)
     dishes, generation, offers, costs = await _select_dishes(
@@ -444,6 +442,9 @@ async def make_plan(
     shopping, main = _finish_list(shopping, market)
     costs = apply_final_list(costs, dishes, shopping)
 
+    # En ny menu erstatter den gamle: fjern gamle, uvurderede poster for dage, der ikke er gået.
+    if previous:
+        _forget_unrated(history, previous, start)
     for dinner in planned:
         history.record_served(dinner.dish.name, dinner.day)
     history.prune(today)
@@ -492,7 +493,6 @@ async def replace_dishes(
         raise PlanError(msg(settings.language, "nobody_eats"))
 
     removed = [p for p in current if p.day in chosen_days]
-    _forget_unrated(history, removed, min(chosen_days))
 
     market = await _open_market(provider, location, settings, today, notes)
     new_dishes, generation, offers, _ = await _select_dishes(
@@ -560,6 +560,11 @@ async def replace_dishes(
         units=units,
     )
     all_costs = apply_final_list(all_costs, all_dishes, shopping)
+    # Først nu røres historikken, og kun for de dage, der faktisk fik en ny ret. Kom der færre
+    # nye retter end bedt om, beholder de gamle retter deres plads i historikken.
+    replaced = [p for p in removed if p.day in replacements]
+    if replaced:
+        _forget_unrated(history, replaced, min(p.day for p in replaced))
     for day, dish in replacements.items():
         history.record_served(dish.name, day)
     history.prune(today)

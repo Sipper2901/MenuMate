@@ -516,14 +516,7 @@ class MenuMateManager:
                 raise ServiceValidationError(self.tr("no_dish_to_rate"))
             dish = current.dish.name
 
-        ids: list[str] = []
-        by_name = {p.name.casefold(): p for p in self.persons}
-        for name in disliked_by or []:
-            person = by_name.get(name.strip().casefold())
-            if person is None:
-                known = ", ".join(sorted(p.name for p in self.persons))
-                raise ServiceValidationError(self.tr("unknown_person", name=name, known=known))
-            ids.append(person.id)
+        ids = list(self._person_ids(disliked_by or []))
         if verdict is not Verdict.DISLIKE and ids:
             raise ServiceValidationError(self.tr("only_dislike_people"))
 
