@@ -2,7 +2,7 @@
  *   type: custom:menumate-card
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_steps (true). */
 
-const CARD_VERSION = "0.2.1";
+const CARD_VERSION = "0.3.0";
 
 const TEXT = {
   da: {
@@ -16,7 +16,8 @@ const TEXT = {
     newMenu: "Ny menu",
     confirmNew: "Tryk igen for at erstatte menuen",
     empty: "Der er ingen menu endnu. Tryk på knappen for at lave den første.",
-    making: "Laver menu",
+    making: "Kokken kokkerer",
+    took: "tog",
     open: "Vis opskrift",
     minutes: "min",
     ingredients: "Det skal du bruge",
@@ -34,6 +35,8 @@ const TEXT = {
     swapSelected: "Skift valgte",
     shopping: "Indkøb",
     openList: "Åbn indkøbslisten",
+    walk: "Rækkefølge fra indgangen til kassen",
+    itemsLeft: "mangler",
     noPrice: "uden pris",
     stores: "Butikker",
     estimated: "Skønnet pris",
@@ -57,7 +60,7 @@ const TEXT = {
     failed: "Det lykkedes ikke",
     swapped: "Retterne er skiftet",
     rated: "Tak, det er noteret",
-    started: "Menuen laves nu",
+    started: "Kokken er gået i gang",
   },
   en: {
     title: "MenuMate",
@@ -70,7 +73,8 @@ const TEXT = {
     newMenu: "New menu",
     confirmNew: "Tap again to replace the menu",
     empty: "There is no menu yet. Press the button to make the first one.",
-    making: "Making the menu",
+    making: "The chef is cooking",
+    took: "took",
     open: "Show recipe",
     minutes: "min",
     ingredients: "You will need",
@@ -88,6 +92,8 @@ const TEXT = {
     swapSelected: "Swap selected",
     shopping: "Shopping",
     openList: "Open the shopping list",
+    walk: "In walking order, from the entrance to the checkout",
+    itemsLeft: "to get",
     noPrice: "without a price",
     stores: "Stores",
     estimated: "Estimated price",
@@ -111,7 +117,7 @@ const TEXT = {
     failed: "That did not work",
     swapped: "The dishes were swapped",
     rated: "Thanks, noted",
-    started: "Making the menu now",
+    started: "The chef has started",
   },
 };
 
@@ -215,6 +221,21 @@ ol.steps li { margin-bottom: 5px; }
 .shop h3 b { font-size: 1.25rem; color: var(--mm-orange-text); }
 .split { display: flex; height: 10px; border-radius: 6px; overflow: hidden; background: var(--mm-soft); }
 .split i { display: block; height: 100%; }
+.store { margin-top: 12px; border-top: 1px dashed var(--mm-line); padding-top: 10px; }
+.store h4 { margin: 0 0 4px; font-size: .9rem; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.store h4 span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--c); margin-right: 6px; }
+.store h4 small { font-weight: 500; color: var(--secondary-text-color); }
+.store .hint { font-size: .72rem; color: var(--secondary-text-color); margin-bottom: 4px; }
+.li { display: flex; align-items: center; gap: 8px; padding: 6px 4px; border-radius: 8px; cursor: pointer; }
+.li:hover { background: var(--mm-soft); }
+.li .n { flex: 0 0 22px; height: 22px; border-radius: 50%; background: var(--mm-soft); font-size: .72rem; display: flex; align-items: center; justify-content: center; color: var(--secondary-text-color); }
+.li .box { flex: 0 0 18px; height: 18px; border-radius: 5px; border: 2px solid var(--mm-line); display: flex; align-items: center; justify-content: center; font-size: .8rem; line-height: 1; }
+.li.done .box { background: var(--mm-green); border-color: var(--mm-green); color: #fff; }
+.li.done .txt { text-decoration: line-through; opacity: .55; }
+.li .txt { flex: 1 1 auto; min-width: 0; }
+.li .txt small { display: block; color: var(--secondary-text-color); font-size: .72rem; }
+.li .price { font-size: .78rem; color: var(--mm-orange-text); white-space: nowrap; }
+.li .price.deal { color: var(--mm-green-text); font-weight: 650; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: .8rem; color: var(--secondary-text-color); }
 .legend span::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--c); margin-right: 5px; }
 .toast { position: sticky; bottom: 8px; margin: 8px auto 0; width: fit-content; max-width: 100%; padding: 8px 14px; border-radius: 999px; background: #263238; color: #fff; font-size: .84rem; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
@@ -274,8 +295,42 @@ class MenuMateCard extends HTMLElement {
   }
 
   _lang() {
+    // Menuens eget sprog (valgt i indstillingerne) går forud for Home Assistants sprog.
+    const menu = this._hass && this._found && this._hass.states[this._found.menu];
+    const chosen = menu && menu.attributes.preferences && menu.attributes.preferences.language;
+    if (chosen === "da" || chosen === "en") return chosen;
     const code = (this._hass && (this._hass.locale?.language || this._hass.language)) || "en";
     return code.toLowerCase().startsWith("da") ? "da" : "en";
+  }
+
+  _dur(seconds) {
+    const s = Math.max(0, Math.round(seconds));
+    const unit = this._lang() === "da" ? "sek" : "sec";
+    return s >= 60 ? `${Math.floor(s / 60)} min ${s % 60} ${unit}` : `${s} ${unit}`;
+  }
+
+  _elapsed(startedAt) {
+    const began = Date.parse(startedAt);
+    return Number.isNaN(began) ? 0 : (Date.now() - began) / 1000;
+  }
+
+  _tick() {
+    for (const el of this.shadowRoot.querySelectorAll("[data-elapsed]")) {
+      el.textContent = this._dur(this._elapsed(el.dataset.elapsed));
+    }
+  }
+
+  _timer(on) {
+    if (on && !this._tickTimer) {
+      this._tickTimer = setInterval(() => this._tick(), 1000);
+    } else if (!on && this._tickTimer) {
+      clearInterval(this._tickTimer);
+      this._tickTimer = null;
+    }
+  }
+
+  disconnectedCallback() {
+    this._timer(false);
   }
 
   get t() {
@@ -392,11 +447,16 @@ class MenuMateCard extends HTMLElement {
     const dealCount = dinners.reduce((sum, d) => sum + (d.on_offer || []).length, 0);
     const total = price ? Number(price.state) : null;
     const first = dinners[0];
+    const clock = a.started_at
+      ? ` <span data-elapsed="${esc(a.started_at)}">${esc(this._dur(this._elapsed(a.started_at)))}</span>`
+      : "";
+    const took = a.duration_seconds != null ? ` · ${t.took} ${this._dur(a.duration_seconds)}` : "";
     const sub = generating
-      ? `${t.making}…`
+      ? `${esc(t.making)}…${clock}`
       : first
-        ? `${t.week} ${this._weekNumber(first.date)} · ${dinners.length} ${t.dinners.toLowerCase()}`
-        : t.empty.split(".")[0];
+        ? esc(`${t.week} ${this._weekNumber(first.date)} · ${dinners.length} ${t.dinners.toLowerCase()}${took}`)
+        : esc(t.empty.split(".")[0]);
+    this._timer(generating && !!a.started_at);
     const prefs = a.preferences || {};
 
     const chips = [];
@@ -436,7 +496,7 @@ class MenuMateCard extends HTMLElement {
     const makeLabel = generating ? t.making : dinners.length ? (this._arm ? t.confirmNew : t.newMenu) : t.makeMenu;
     const makeIcon = generating ? `<span class="spin"></span>` : this._icon("auto-fix");
     const progress = generating
-      ? `<div class="progress"><i></i></div><div class="progress-text">${esc(a.progress || t.making)}…</div>`
+      ? `<div class="progress"><i></i></div><div class="progress-text">${esc(a.progress || t.making)}…${clock}</div>`
       : "";
 
     const shop = this._config.show_shopping !== false && (dinners.length || total) ? this._shop(price, todo) : "";
@@ -447,7 +507,7 @@ class MenuMateCard extends HTMLElement {
         <div class="hero">
           <div class="top">
             ${LOGO}
-            <div class="name"><h2>${esc(this._config.title || t.title)}</h2><div class="sub">${esc(sub)}</div></div>
+            <div class="name"><h2>${esc(this._config.title || t.title)}</h2><div class="sub">${sub}</div></div>
             <button class="make ${this._arm ? "arm" : ""}" data-act="make" ${generating ? "disabled" : ""}>${makeIcon}${esc(makeLabel)}</button>
           </div>
           <div class="stats">
@@ -529,13 +589,35 @@ class MenuMateCard extends HTMLElement {
       .map(([name, v], i) => `<span style="--c:${STORE_COLORS[i % STORE_COLORS.length]}">${esc(name)} ${esc(this._fmtPrice(v))}</span>`)
       .join("");
     const missing = price && price.attributes.items_without_price;
+    const lists = ((price && price.attributes.lists) || [])
+      .map((list, i) => this._storeList(list, STORE_COLORS[i % STORE_COLORS.length]))
+      .join("");
     const open = todo ? Number(todo.state) : null;
     return `<div class="shop">
         <h3><span>${esc(t.shopping)}${open !== null && !Number.isNaN(open) ? ` · ${open}` : ""}</span><b>${esc(this._fmtPrice(price ? price.state : null))}</b></h3>
         ${entries.length ? `<div class="split">${bar}</div><div class="legend">${legend}</div>` : ""}
         ${missing ? `<div class="legend"><span style="--c:#9e9e9e">${missing} ${esc(t.noPrice)}</span></div>` : ""}
+        ${lists}
         ${todo ? `<div class="acts" style="margin-top:10px"><button class="btn" data-act="list">${this._icon("cart-outline")}${esc(t.openList)}</button></div>` : ""}
       </div>`;
+  }
+
+  _storeList(list, color) {
+    const t = this.t;
+    const left = list.items.filter((i) => !i.done).length;
+    const rows = list.items
+      .map((item, n) => {
+        const cost = item.price != null ? `<span class="price ${item.offer ? "deal" : ""}">${esc(this._fmtPrice(item.price))}</span>` : "";
+        const aisle = item.aisle ? `<small>${esc(item.aisle)}</small>` : "";
+        return `<div class="li ${item.done ? "done" : ""}" data-act="tick" data-key="${esc(item.key)}" data-done="${item.done ? "1" : ""}">
+            <span class="n">${n + 1}</span><span class="box">${item.done ? "✓" : ""}</span>
+            <span class="txt">${esc(item.text)}${aisle}</span>${cost}</div>`;
+      })
+      .join("");
+    const total = list.total ? `${esc(this._fmtPrice(list.total))} · ` : "";
+    return `<div class="store" style="--c:${color}">
+        <h4><span>${esc(list.store)}</span><small>${total}${left} ${esc(t.itemsLeft)}</small></h4>
+        <div class="hint">${esc(t.walk)}</div>${rows}</div>`;
   }
 
   _bind() {
@@ -587,6 +669,19 @@ class MenuMateCard extends HTMLElement {
         this._hass.callService("menumate", "generate_plan", {}).catch((err) => this._say(`${this.t.failed}: ${err.message || err}`, true));
         this._render();
         break;
+      case "tick": {
+        const todoId = ids.todo;
+        if (!todoId) return;
+        const done = !el.dataset.done;
+        this._hass
+          .callService("todo", "update_item", {
+            entity_id: todoId,
+            item: el.dataset.key,
+            status: done ? "completed" : "needs_action",
+          })
+          .catch((err) => this._say(`${this.t.failed}: ${err.message || err}`, true));
+        break;
+      }
       case "rate": {
         if (verdict === "dislike") {
           this._whoFor = this._whoFor === date ? null : date;

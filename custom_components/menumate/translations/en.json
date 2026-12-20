@@ -47,14 +47,24 @@
             "data": {
               "diets": "What should the food be?",
               "spice": "How spicy may the food be?",
-              "wishes": "Other requests to the AI (e.g. no mushrooms)"
+              "wishes": "Other requests to the AI (e.g. no mushrooms)",
+              "organic": "Organic"
+            },
+            "data_description": {
+              "organic": "Choose whether the items should be organic. \"Prefer\" uses organic offers when there are any. \"Only\" takes organic offers only and says so when there are none."
             }
           },
           "menu": {
             "name": "The menu",
             "data": {
               "dinners": "Number of dinners",
-              "max_minutes": "Longest cooking time"
+              "max_minutes": "Longest cooking time",
+              "detail": "Recipes",
+              "language": "Language"
+            },
+            "data_description": {
+              "detail": "Detailed means oven temperature, programme, times in minutes, hob heat and how to tell it is done. It makes longer answers from the AI.",
+              "language": "The language of all of MenuMate: menu, recipes, shopping list, notes and the AI's answers. Applies from the next menu."
             }
           },
           "shop": {
@@ -72,6 +82,18 @@
             "data_description": {
               "max_stores": "How many stores the shopping may be split over. MenuMate picks the ones that together have the cheapest items in this week's leaflets.",
               "favorite_stores": "Stores that must always be included. Pick from the list or type the name. Their offers are used first, and the menu is chosen so there are items from them."
+            }
+          },
+          "lists": {
+            "name": "Shopping lists",
+            "description": "One list is made per store, and the items are in the order you walk past them in the store: the first item is at the start of the store and the last is closest to the checkout.",
+            "data": {
+              "store_order": "The route through the store (entrance to checkout)",
+              "external_list": "Your regular shopping list"
+            },
+            "data_description": {
+              "store_order": "The departments from the entrance to the checkout, separated by commas. Stores are laid out differently, so change it to fit yours. Departments you leave out come last.",
+              "external_list": "Pick a to-do list, for example your regular shopping list. MenuMate puts its items on the store lists, and when you tick them off here they are ticked off on your list too. MenuMate writes nothing new to your list."
             }
           },
           "rules": {
@@ -182,6 +204,26 @@
         "4": "At most 4 stores",
         "5": "At most 5 stores"
       }
+    },
+    "language": {
+      "options": {
+        "auto": "Same as Home Assistant",
+        "da": "Dansk",
+        "en": "English"
+      }
+    },
+    "organic": {
+      "options": {
+        "off": "No preference",
+        "prefer": "Prefer organic",
+        "only": "Organic only"
+      }
+    },
+    "detail": {
+      "options": {
+        "normal": "Short recipes",
+        "detailed": "Detailed (degrees, programme and minutes)"
+      }
     }
   },
   "entity": {
@@ -207,6 +249,9 @@
     "todo": {
       "shopping": {
         "name": "Shopping list"
+      },
+      "store_list": {
+        "name": "Shopping {store}"
       }
     }
   },
