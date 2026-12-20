@@ -16,6 +16,13 @@ class Sex(StrEnum):
     OTHER = "other"  # ikke oplyst eller andet: der bruges et gennemsnit
 
 
+class Kind(StrEnum):
+    """Om personen spiser som voksen eller som barn. Uden valg afgør alderen (18 år)."""
+
+    ADULT = "adult"
+    CHILD = "child"
+
+
 class Verdict(StrEnum):
     """Hvad man synes om en ret, efter man har spist den."""
 
@@ -33,6 +40,7 @@ class Person:
     sex: Sex
     age: int
     age_as_of: date  # dato, hvor alderen blev oplyst
+    kind: Kind | None = None  # None = afgøres af alderen
 
     def __post_init__(self) -> None:
         if not self.name.strip():
@@ -49,14 +57,23 @@ class Person:
             years -= 1
         return self.age + years
 
+    def is_adult_on(self, today: date) -> bool:
+        """Voksen eller barn. Et valg af type går forud for alderen."""
+        if self.kind is not None:
+            return self.kind is Kind.ADULT
+        return self.age_on(today) >= 18
+
     def to_dict(self) -> dict[str, Any]:
-        return {
+        data: dict[str, Any] = {
             "id": self.id,
             "name": self.name,
             "sex": self.sex.value,
             "age": self.age,
             "age_as_of": self.age_as_of.isoformat(),
         }
+        if self.kind is not None:
+            data["kind"] = self.kind.value
+        return data
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Person:
@@ -66,6 +83,7 @@ class Person:
             sex=Sex(data.get("sex", Sex.OTHER)),
             age=int(data["age"]),
             age_as_of=date.fromisoformat(data["age_as_of"]),
+            kind=Kind(data["kind"]) if data.get("kind") in ("adult", "child") else None,
         )
 
 

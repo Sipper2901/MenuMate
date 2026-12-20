@@ -8,6 +8,8 @@ from datetime import date, timedelta
 from typing import Any
 
 from .ai_output import BASE_SERVINGS, Dish, parse_dishes
+from .diet import Diet, prompt_lines
+from .diet import violation as diet_violation
 from .history import History, RepeatRules, same_dish
 
 AskFn = Callable[[str], Awaitable[str]]
@@ -23,6 +25,9 @@ class PlanRequest:
     liked: tuple[str, ...] = ()  # retter, der var hits
     featured_offers: tuple[str, ...] = ()  # fx "Kartofler 3,00 kr/kg (Netto)"
     wishes: str = ""  # fri tekst fra brugeren, fx "ingen fisk"
+    diets: tuple[str, ...] = ()  # kostvalg, se ``diet.Diet``
+    spice: str = "none"  # se ``diet.Spice``
+    prefer_offers: bool = False  # sparemodus: byg retterne over de billige varer
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,17 +72,32 @@ def build_prompt(
         family = f"{family} og {count_text}" if family else count_text
         family += f" i alderen {ages} {years}"
 
+    diets = {Diet(d) for d in request.diets}
+    kids = bool(request.children_ages) or Diet.KID_FRIENDLY in diets
+    meat_free = bool(diets & {Diet.VEGETARIAN, Diet.VEGAN})
+    variety = "grønt" if meat_free else "kød, fisk og grønt"
     lines = [
         "Du er en dansk madplanlægger. Svar altid på dansk.",
         f"Foreslå {count} forskellige aftensmadsretter til en husstand med {family}.",
         f"Hver ret må højst tage {request.max_minutes} minutter fra start til servering.",
-        "Retterne skal være almindelig dansk hverdagsmad, som børn også kan lide, "
-        "og må gerne variere i kød, fisk og grønt.",
+        "Retterne skal være almindelig dansk hverdagsmad"
+        + (", som børn også kan lide" if kids else "")
+        + f", og må gerne variere i {variety}.",
         f"Skriv alle mængder til {BASE_SERVINGS:g} voksenportioner. "
         "Brug kun enhederne g, kg, ml, dl, l, stk, tsk, spsk, fed.",
     ]
+    lines.extend(
+        prompt_lines(request.diets, request.spice, has_children=bool(request.children_ages))
+    )
     if request.featured_offers:
-        lines.append("Disse varer er billige denne uge. Brug gerne nogle af dem:")
+        if request.prefer_offers:
+            lines.append(
+                "Det vigtigste er, at maden bliver billig. Disse varer er på tilbud denne uge. "
+                "Byg retterne over dem, så mange af ingredienserne som muligt står på listen, "
+                "og undgå dyre ingredienser, der ikke gør en forskel:"
+            )
+        else:
+            lines.append("Disse varer er billige denne uge. Brug gerne nogle af dem:")
         lines.extend(f"- {line}" for line in request.featured_offers)
     if request.use_first:
         lines.append(
@@ -116,8 +136,13 @@ async def generate_dishes(
     *,
     max_attempts: int = 3,
     extra_avoid: list[str] | None = None,
+    batch_size: int | None = None,
 ) -> GenerationResult:
-    """Få nok gode retter ud af AI'en. Prøver igen, indtil der er nok, eller forsøgene er brugt."""
+    """Få nok gode retter ud af AI'en. Prøver igen, indtil der er nok, eller forsøgene er brugt.
+
+    ``batch_size`` begrænser, hvor mange retter der bedes om ad gangen. Små portioner går
+    hurtigere og er mere pålidelige på en lokal model, når der skal bruges mange retter.
+    """
     result = GenerationResult()
     avoid = [name for name, _ in history.blocked_dishes(today, rules)] + list(extra_avoid or [])
 
@@ -128,6 +153,8 @@ async def generate_dishes(
         result.attempts = attempt
         # Bed om lidt flere end nødvendigt, så et par afvisninger ikke koster et nyt forsøg.
         asked = min(missing + 1, request.dinners + 1) if attempt == 1 else missing + 1
+        if batch_size:
+            asked = max(1, min(asked, batch_size))
         prompt = build_prompt(
             request,
             asked,
@@ -144,6 +171,10 @@ async def generate_dishes(
                 break
             if any(same_dish(dish.name, d.name) for d in result.dishes):
                 result.rejected.append((dish.name, "samme ret er allerede valgt"))
+                continue
+            problem = diet_violation(dish, request.diets)
+            if problem:
+                result.rejected.append((dish.name, problem))
                 continue
             info = history.check(dish.name, today, rules)
             if info.blocked:
