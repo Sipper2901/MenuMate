@@ -1,0 +1,128 @@
+"""Sensorer: ugens menu, dagens ret, skønnet pris og lager."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.util import dt as dt_util
+
+from . import MenuMateConfigEntry
+from .entity import MenuMateEntity
+
+
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: MenuMateConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+) -> None:
+    manager = entry.runtime_data
+    async_add_entities(
+        [
+            MenuSensor(manager),
+            TodaySensor(manager),
+            PriceSensor(manager),
+            PantrySensor(manager),
+        ]
+    )
+
+
+class MenuSensor(MenuMateEntity, SensorEntity):
+    """Antal retter på ugens menu. Selve retterne ligger i attributten ``dinners``."""
+
+    _unrecorded_attributes = frozenset({"dinners", "notes", "household", "stores"})
+    _attr_icon = "mdi:silverware-fork-knife"
+
+    def __init__(self, manager) -> None:
+        super().__init__(manager, "menu")
+
+    @property
+    def native_value(self) -> int:
+        return len(self.manager.dinners)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        manager = self.manager
+        return {
+            "dinners": [manager.dinner_attributes(d) for d in manager.dinners],
+            "notes": list(manager.notes),
+            "generating": manager.generating,
+            "last_error": manager.last_error,
+            "generated_at": manager.generated_at.isoformat() if manager.generated_at else None,
+            "household": manager.household_summary(),
+            "stores": list(manager.chains),
+        }
+
+
+class TodaySensor(MenuMateEntity, SensorEntity):
+    """Dagens ret. Er der ingen i dag, står den næste ret i attributterne."""
+
+    _unrecorded_attributes = frozenset({"ingredients", "steps", "description"})
+    _attr_icon = "mdi:chef-hat"
+
+    def __init__(self, manager) -> None:
+        super().__init__(manager, "today")
+
+    def _today(self):
+        today = dt_util.now().date()
+        return next((d for d in self.manager.dinners if d.day == today), None)
+
+    @property
+    def native_value(self) -> str | None:
+        dinner = self._today()
+        return dinner.dish.name if dinner else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        dinner = self._today()
+        if dinner is not None:
+            return self.manager.dinner_attributes(dinner)
+        today = dt_util.now().date()
+        upcoming = sorted((d for d in self.manager.dinners if d.day > today), key=lambda d: d.day)
+        if not upcoming:
+            return {}
+        return {"next_dish": upcoming[0].dish.name, "next_date": upcoming[0].day.isoformat()}
+
+
+class PriceSensor(MenuMateEntity, SensorEntity):
+    """Skønnet pris for indkøbslisten, med fordeling på butikker."""
+
+    _unrecorded_attributes = frozenset({"by_store"})
+    _attr_device_class = SensorDeviceClass.MONETARY
+    _attr_native_unit_of_measurement = "DKK"
+    _attr_state_class = SensorStateClass.TOTAL
+
+    def __init__(self, manager) -> None:
+        super().__init__(manager, "shopping_total")
+
+    @property
+    def native_value(self) -> float:
+        return self.manager.shopping.estimated_total
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        shopping = self.manager.shopping
+        return {
+            "by_store": shopping.store_totals(),
+            "items_without_price": shopping.unpriced,
+        }
+
+
+class PantrySensor(MenuMateEntity, SensorEntity):
+    """Antal ting på lageret. Listen ligger i attributten ``items``."""
+
+    _unrecorded_attributes = frozenset({"items"})
+    _attr_icon = "mdi:fridge-outline"
+
+    def __init__(self, manager) -> None:
+        super().__init__(manager, "pantry")
+
+    @property
+    def native_value(self) -> int:
+        return len(self.manager.pantry.items)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {"items": self.manager.pantry.to_list()}

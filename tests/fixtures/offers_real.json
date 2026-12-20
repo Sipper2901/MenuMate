@@ -1,0 +1,538 @@
+{
+ "queries": [
+  {
+   "query": "hakket oksekød",
+   "offers": [
+    {
+     "id": "g2XC9BH4Ut2q8W6-UFAgL",
+     "name": "DANISH CROWN Hakket oksekød med 35 % grøntsager",
+     "description": "400 g / pk. Pr. kg 74,88",
+     "priceLabel": "29.95 kr.",
+     "price": 29.95,
+     "appPrice": null,
+     "fromPrice": null,
+     "relativeSavings": null,
+     "currency": "DKK",
+     "unitPrice": 74.875,
+     "baseUnit": "kilogram",
+     "validFrom": "2026-05-02T22:00:00+0000",
+     "validUntil": "2026-12-31T22:59:59+0000",
+     "source": "publication",
+     "business": {
+      "id": "71c90",
+      "name": "Lidl"
+     },
+     "link": "https://etilbudsavis.dk/offer/g2XC9BH4Ut2q8W6-UFAgL"
+    },
+    {
+     "id": "2Gyt9t13oSTO-a7dwUg_K",
+     "name": "REMA 1000 Hakket dansk oksekød med grønt",
+     "description": "400 g\n62.50 pr. kg",
+     "priceLabel": "25 kr.",
+     "price": 25,
+     "appPrice": null,
+     "fromPrice": null,
+     "relativeSavings": null,
+     "currency": "DKK",
+     "unitPrice": 62.5,
+     "baseUnit": "kilogram",
+     "validFrom": "2026-12-16T23:00:00+0000",
+     "validUntil": "2026-12-23T22:59:59+0000",
+     "source": "publication",
+     "business": {
+      "id": "11deC",
+      "name": "REMA 1000"
+     },
+     "link": "https://etilbudsavis.dk/offer/2Gyt9t13oSTO-a7dwUg_K"
+    },
+    {
+     "id": "MdSsQIgEgwOX0CkllliLt",
+     "name": "MADVÆRKET Hakket oksekød",
+     "description": "14-18 % fedt. 800 g / pk. Pr. kg 91,19",
+     "priceLabel": "72.95 kr.",
+     "price": 72.95,
+     "appPrice": null,
+     "fromPrice": null,
+     "relativeSavings": null,
+     "currency": "DKK",
+     "unitPrice": 91.1875,
+     "baseUnit": "kilogram",
+     "validFrom": "2026-05-02T22:00:00+0000",
+     "validUntil": "2026-12-31T22:59:59+0000",
+     "source": "publication",
+     "business": {
+      "id": "71c90",
+      "name": "Lidl"
+     },
+     "link": "https://etilbudsavis.dk/offer/MdSsQIgEgwOX0CkllliLt"
+    },
+    {
+     "id": "NGAECQdE_H-_V4Xr3aDfc",
+     "name": "Hakket okse- eller grise/kalvekød",
+     "description": "600-1000 g. 4-7% fedt. Pr. kg max. 81,67",
+     "priceLabel": "49 kr.",
+     "price": 49,
+     "appPrice": null,
+     "fromPrice": null,
+     "relativeSavings": null,
+     "currency": "DKK",
+     "unitPrice": 81.66666666666666,
+     "baseUnit": "kilogram",
+     "validFrom": "2026-12-17T23:00:00+0000",
+     "validUntil": "2026-12-23T22:59:59+0000",
+     "source": "publication",
+     "business": {
+      "id": "bdf5A",
+      "name": "føtex"
+     },
+     "link": "https://etilbudsavis.dk/offer/NGAECQdE_H-_V4Xr3aDfc"
+    },
+    {
+     "id": "q6lJ89lwt5CMFu4y8_XV9",
+     "name": "MADVÆRKET Hakket oksekød",
+     "description": "14-18 % fedt. 400 g. Pr. kg 72,50 Maks. 3 pk. pr. kunde.",
+     "priceLabel": "App pris 29 kr.",
+     "price": null,
+     "appPrice": 29,
+     "fromPrice": null,
+     "relativeSavings": null,
+     "currency": "DKK",
+     "unitPrice": 72.5,
+     "baseUnit": "kilogram",
+     "validFrom": "2026-12-21T23:00:00+0000",
+     "validUntil": "2026-12-22T22:59:59+0000",
+     "source": "publication",
+     "business": {
+      "id": "71c90",
+      "name": "Lidl"
+     },
+     "link": "https://etilbudsavis.dk/offer/q6lJ89lwt5CMFu4y8_XV9"
+    }
+   ]
+  },
+  {
+   "query": "flæskesteg",
+   "offers": [
+    {
+     "id": "mVS_fUj9UMAYK17zbb4aR",
+     "name": "REMA 1000 Dansk ovnklar flæskesteg Uden ben",
+     "description": "Partivare. 13.90 pr. kg\nVed køb af flere end 2 stk. pr. dag er prisen 39.95 pr. ½ kg\nTIP! Tør sværen fri for kødsaft, og gnid den med salt.",
+     "priceLabel": "6.95 kr.",
+     "price": 6.95,
+     "appPrice": null,
+     "fromPrice": null,
+     "relativeSavings": null,
+     "currency": "DKK",
+     "unitPrice": 13.9,
+     "baseUnit": "kilogram",
+     "validFrom": "2026-12-16T23:00:00+0000",
+     "validUntil": "2026-12-23T22:59:59+0000",
+     "source": "publication",
+     "business": {
+      "id": "11deC",
+      "name": "REMA 1000"
+     },
+     "link": "https://etilbudsavis.dk/offer/mVS_fUj9UMAYK17zbb4aR"
+    },
+    {
+     "id": "B6b1xGMb-fEZ2WrvZO9r3",
+     "name": "REMA 1000 Frilandsgris Ovnklar flæskesteg",
+     "description": "1500-1800 g\nVed køb af flere end 3 stk. pr. dag er prisen 125.00 pr. stk.\nPR. STK.\nMax. 39.33 pr. kg",
+     "priceLabel": "59 kr.",
+     "price": 59,
+     "appPrice": null,
+     "fromPrice": null,
+     "relativeSavings": null,
+     "currency": "DKK",
+     "unitPrice": 39.33333333333333,
+     "baseUnit": "kilogram",
+     "validFrom": "2026-12-19T23:00:00+0000",
+     "validUntil": "2026-12-23T22:59:59+0000",
+     "source": "publication",
+     "business": {
+      "id": "11deC",
+      "name": "REMA 1000"
+     },
+     "link": "https://etilbudsavis.dk/offer/B6b1xGMb-fEZ2WrvZO9r3"
+    },
+    {
+     "id": "tsjrd8YBn9GxRdQ__FWil",
+     "name": "Økologisk flæskesteg",
+     "description": "Økologisk flæskesteg fra grise med adgang til udearealer og 100% økologisk foder.\nPr. 1/2 kg\nPr. kg 69,90",
+     "priceLabel": "34.95 kr.",
+     "price": 34.95,
+     "appPrice": null,
+     "fromPrice": null,
+     "relativeSavings": null,
+     "currency": "DKK",
+     "unitPrice": 69.9,
+     "baseUnit": "kilogram",
+     "validFrom": "2026-12-17T23:00:00+0000",
+     "validUntil": "2026-12-23T22:59:59+0000",
+     "source": "publication",
+     "business": {
+      "id": "bdf5A",
+      "name": "føtex"
+     },
+     "link": "https://etilbudsavis.dk/offer/tsjrd8YBn9GxRdQ__FWil"
+    },
+    {
+     "id": "aqhe7GI-7qK56OCVDqbww",
+     "name": "Ribbensteg, mørbrad af dansk gris eller røget hamburgerryg",
+     "description": "1,65-3 kg. Pr. kg max. 53.94",
+     "priceLabel": "89 kr.",
+     "price": 89,
+     "appPrice": null,
+     "fromPrice": null,
+     "relativeSavings": null,
+     "currency": "DKK",
+     "unitPrice": 53.939393939393945,
+     "baseUnit": "kilogram",
+     "validFrom": "2026-12-17T23:00:00+0000",
+     "validUntil": "2026-12-24T22:59:59+0000",
+     "source": "publication",
+     "business": {
+      "id": "93f13",
+      "name": "Bilka"
+     },
+     "link": "https://etilbudsavis.dk/offer/aqhe7GI-7qK56OCVDqbww"
+    },
+    {
+     "id": "ANM-Ob_qwYRSLK0fiQufT",
+     "name": "MADVÆRKET Flæskesteg",
+     "description": "Pr. 1/2 kg\nPr. kg 13,90\nMed Lidl Plus³ 4.95 Pr. kg 9,90",
+     "priceLabel": "6.95 kr.",
+     "price": 6.95,
+     "appPrice": 4.95,
+     "fromPrice": null,
+     "relativeSavings": null,
+     "currency": "DKK",
+     "unitPrice": 13.9,
+     "baseUnit": "kilogram",
+     "validFrom": "2026-12-19T23:00:00+0000",
+     "validUntil": "2026-12-23T22:59:59+0000",
+     "source": "publication",
+     "business": {
+      "id": "71c90",
+      "name": "Lidl"
+     },
+     "link": "https://etilbudsavis.dk/offer/ANM-Ob_qwYRSLK0fiQufT"
+    }
+   ]
+  },
+  {
+   "query": "kyllingebryst",
+   "offers": [
+    {
+     "id": "vqo_Jov52Y9p2IMeSvPea",
+     "name": "Rose kyllingebrystfilet eller -hele lår",
+     "description": "1000-2000 g. Kg-pris maks. 75,00. 1 pakke.",
+     "priceLabel": "75 kr.",
+     "price": 75,
+     "appPrice": null,
+     "fromPrice": null,
+     "relativeSavings": null,
+     "currency": "DKK",
+     "unitPrice": 75,
+     "baseUnit": "kilogram",
+     "validFrom": "2026-12-17T23:00:00+0000",
+     "validUntil": "2026-12-24T22:59:59+0000",
+     "source": "publication",
+     "business": {
+      "id": "0b1e8",
+      "name": "SuperBrugsen"
+     },
+     "link": "https://etilbudsavis.dk/offer/vqo_Jov52Y9p2IMeSvPea"
+    },
+    {
+     "id": "7cCFtqzkmrZGvAaWYNipM",
+     "name": "Rose Kylling Brystfilet",
+     "description": "1 kg.",
+     "priceLabel": "54.99 kr.",
+     "price": 54.99,
+     "appPrice": null,
+     "fromPrice": null,
+     "relativeSavings": null,
+     "currency": "DKK",
+     "unitPrice": 54.99,
+     "baseUnit": "kilogram",
+     "validFrom": "2026-12-08T23:00:00+0000",
+     "validUntil": "2027-01-05T22:59:59+0000",
+     "source": "publication",
+     "business": {
+      "id": "6e09Z",
+      "name": "Fleggaard"
+     },
+     "link": "https://etilbudsavis.dk/offer/7cCFtqzkmrZGvAaWYNipM"
+    },
+    {
+     "id": "RvdATa0dOyYca2y7_2Xl-",
+     "name": "REMA 1000 Kyllingebrystfilet",
+     "description": "280 g\nMax. 89.29 pr. kg",
+     "priceLabel": "25 kr.",
+     "price": 25,
+     "appPrice": null,
+     "fromPrice": null,
+     "relativeSavings": null,
+     "currency": "DKK",
+     "unitPrice": 89.28571428571429,
+     "baseUnit": "kilogram",
+     "validFrom": "2026-12-16T23:00:00+0000",
+     "validUntil": "2026-12-23T22:59:59+0000",
+     "source": "publication",
+     "business": {
+      "id": "11deC",
+      "name": "REMA 1000"
+     },
+     "link": "https://etilbudsavis.dk/offer/RvdATa0dOyYca2y7_2Xl-"
+    },
+    {
+     "id": "WNSiyoMI08mC0zOlHeZj6",
+     "name": "MADVÆRKET Kyllingebrystfilet",
+     "description": "450 g / pk. Pr. kg 77,67",
+     "priceLabel": "34.95 kr.",
+     "price": 34.95,
+     "appPrice": null,
+     "fromPrice": null,
+     "relativeSavings": null,
+     "currency": "DKK",
+     "unitPrice": 77.66666666666667,
+     "baseUnit": "kilogram",
+     "validFrom": "2026-09-29T22:00:00+0000",
+     "validUntil": "2026-12-31T22:59:59+0000",
+     "source": "publication",
+     "business": {
+      "id": "71c90",
+      "name": "Lidl"
+     },
+     "link": "https://etilbudsavis.dk/offer/WNSiyoMI08mC0zOlHeZj6"
+    }
+   ]
+  },
+  {
+   "query": "kartofler",
+   "offers": [
+    {
+     "id": "iZrspQP2HaJDEQ4ibIwsn",
+     "name": "Kartofler",
+     "description": "Danske\n2 kg\n3.50 pr. kg",
+     "priceLabel": "7 kr.",
+     "price": 7,
+     "appPrice": null,
+     "fromPrice": null,
+     "relativeSavings": null,
+     "currency": "DKK",
+     "unitPrice": 3.5,
+     "baseUnit": "kilogram",
+     "validFrom": "2026-12-19T23:00:00+0000",
+     "validUntil": "2026-12-23T22:59:59+0000",
+     "source": "publication",
+     "business": {
+      "id": "11deC",
+      "name": "REMA 1000"
+     },
+     "link": "https://etilbudsavis.dk/offer/iZrspQP2HaJDEQ4ibIwsn"
+    },
+    {
+     "id": "GAe_cGPjUIhkJ3h7G6tKz",
+     "name": "Danske brune kartofler",
+     "description": "1.5 kg\n6.67 pr. kg",
+     "priceLabel": "10 kr.",
+     "price": 10,
+     "appPrice": null,
+     "fromPrice": null,
+     "relativeSavings": null,
+     "currency": "DKK",
+     "unitPrice": 6.666666666666667,
+     "baseUnit": "kilogram",
+     "validFrom": "2026-12-16T23:00:00+0000",
+     "validUntil": "2026-12-23T22:59:59+0000",
+     "source": "publication",
+     "business": {
+      "id": "11deC",
+      "name": "REMA 1000"
+     },
+     "link": "https://etilbudsavis.dk/offer/GAe_cGPjUIhkJ3h7G6tKz"
+    },
+    {
+     "id": "JG9ud8Zqkt4Gbx78fVh3G",
+     "name": "Danske kartofler",
+     "description": "2 kg. Danmark.\nPr. kg 3,00\nPR. POSE",
+     "priceLabel": "6 kr.",
+     "price": 6,
+     "appPrice": null,
+     "fromPrice": null,
+     "relativeSavings": null,
+     "currency": "DKK",
+     "unitPrice": 3,
+     "baseUnit": "kilogram",
+     "validFrom": "2026-12-18T23:00:00+0000",
+     "validUntil": "2026-12-23T22:59:59+0000",
+     "source": "publication",
+     "business": {
+      "id": "9ba51",
+      "name": "Netto"
+     },
+     "link": "https://etilbudsavis.dk/offer/JG9ud8Zqkt4Gbx78fVh3G"
+    },
+    {
+     "id": "oi7KyacDBBTNyjP_K0keZ",
+     "name": "Danske asparges kartofler",
+     "description": "1,5 kg. Danmark. Pr. kg 10.-",
+     "priceLabel": "15 kr.",
+     "price": 15,
+     "appPrice": null,
+     "fromPrice": null,
+     "relativeSavings": null,
+     "currency": "DKK",
+     "unitPrice": 10,
+     "baseUnit": "kilogram",
+     "validFrom": "2026-12-17T23:00:00+0000",
+     "validUntil": "2026-12-24T22:59:59+0000",
+     "source": "publication",
+     "business": {
+      "id": "93f13",
+      "name": "Bilka"
+     },
+     "link": "https://etilbudsavis.dk/offer/oi7KyacDBBTNyjP_K0keZ"
+    }
+   ]
+  },
+  {
+   "query": "løg",
+   "offers": [
+    {
+     "id": "gE8O89fSOZUPkksYYABGw",
+     "name": "Danske rødløg",
+     "description": "Klasse 1. 500 g. Pr. kg 12,00",
+     "priceLabel": "6 kr.",
+     "price": 6,
+     "appPrice": null,
+     "fromPrice": null,
+     "relativeSavings": null,
+     "currency": "DKK",
+     "unitPrice": 12,
+     "baseUnit": "kilogram",
+     "validFrom": "2026-12-19T23:00:00+0000",
+     "validUntil": "2026-12-23T22:59:59+0000",
+     "source": "publication",
+     "business": {
+      "id": "71c90",
+      "name": "Lidl"
+     },
+     "link": "https://etilbudsavis.dk/offer/gE8O89fSOZUPkksYYABGw"
+    },
+    {
+     "id": "Qg2m0WlJz6RdZuSlV-H00",
+     "name": "Løg",
+     "description": "Danske\n1 kg",
+     "priceLabel": "6 kr.",
+     "price": 6,
+     "appPrice": null,
+     "fromPrice": null,
+     "relativeSavings": null,
+     "currency": "DKK",
+     "unitPrice": 6,
+     "baseUnit": "kilogram",
+     "validFrom": "2026-12-16T23:00:00+0000",
+     "validUntil": "2026-12-23T22:59:59+0000",
+     "source": "publication",
+     "business": {
+      "id": "11deC",
+      "name": "REMA 1000"
+     },
+     "link": "https://etilbudsavis.dk/offer/Qg2m0WlJz6RdZuSlV-H00"
+    }
+   ]
+  },
+  {
+   "query": "letmælk",
+   "offers": [
+    {
+     "id": "M2Rzez5Rq9_kR75btCO--",
+     "name": "Arla Lactofree Let 1,5%",
+     "description": "1 l.",
+     "priceLabel": "12.99 kr.",
+     "price": 12.99,
+     "appPrice": null,
+     "fromPrice": null,
+     "relativeSavings": null,
+     "currency": "DKK",
+     "unitPrice": 12.99,
+     "baseUnit": "liter",
+     "validFrom": "2026-12-08T23:00:00+0000",
+     "validUntil": "2027-01-05T22:59:59+0000",
+     "source": "publication",
+     "business": {
+      "id": "6e09Z",
+      "name": "Fleggaard"
+     },
+     "link": "https://etilbudsavis.dk/offer/M2Rzez5Rq9_kR75btCO--"
+    },
+    {
+     "id": "ne66y9zi8RThmtKdgmURS",
+     "name": "Coop Mælk",
+     "description": "Flere varianter\n1 l",
+     "priceLabel": "5 kr.",
+     "price": 5,
+     "appPrice": null,
+     "fromPrice": null,
+     "relativeSavings": null,
+     "currency": "DKK",
+     "unitPrice": 5,
+     "baseUnit": "liter",
+     "validFrom": "2026-12-08T23:00:00+0000",
+     "validUntil": "2026-12-31T22:59:59+0000",
+     "source": "publication",
+     "business": {
+      "id": "1e02AL",
+      "name": "fakta Tyskland"
+     },
+     "link": "https://etilbudsavis.dk/offer/ne66y9zi8RThmtKdgmURS"
+    },
+    {
+     "id": "ahQfVZHX6aRrtKTGX3JC3",
+     "name": "First Price letmælk",
+     "description": "",
+     "priceLabel": "9.99 kr.",
+     "price": 9.99,
+     "appPrice": null,
+     "fromPrice": null,
+     "relativeSavings": null,
+     "currency": "DKK",
+     "unitPrice": 9.99,
+     "baseUnit": "liter",
+     "validFrom": "2026-12-06T23:00:00+0000",
+     "validUntil": "2027-06-30T21:59:59+0000",
+     "source": "publication",
+     "business": {
+      "id": "65caN",
+      "name": "Løvbjerg"
+     },
+     "link": "https://etilbudsavis.dk/offer/ahQfVZHX6aRrtKTGX3JC3"
+    },
+    {
+     "id": "X3Oapo5ukHNdcC1_HUD1f",
+     "name": "Mælk",
+     "description": "Flere varianter\n1l\nDansk produceret",
+     "priceLabel": "6.99 kr.",
+     "price": 6.99,
+     "appPrice": null,
+     "fromPrice": null,
+     "relativeSavings": null,
+     "currency": "DKK",
+     "unitPrice": 6.99,
+     "baseUnit": "liter",
+     "validFrom": "2026-10-06T22:00:00+0000",
+     "validUntil": "2026-12-31T22:59:59+0000",
+     "source": "publication",
+     "business": {
+      "id": "1e02AL",
+      "name": "fakta Tyskland"
+     },
+     "link": "https://etilbudsavis.dk/offer/X3Oapo5ukHNdcC1_HUD1f"
+    }
+   ]
+  }
+ ]
+}

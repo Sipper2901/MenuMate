@@ -1,0 +1,119 @@
+# Eksempel på et dashboard til MenuMate.
+#
+# Sådan bruger du det: åbn et dashboard -> redigér -> tre prikker -> "Redigér i YAML",
+# og indsæt indholdet nedenfor under "views:" (eller brug det som en ny visning).
+#
+# Entitets-id'erne afhænger af sproget i Home Assistant. Tjek de rigtige under
+# Indstillinger -> Enheder & tjenester -> MenuMate, og ret dem herunder:
+#   sensor.menumate_ugens_menu   sensor.menumate_dagens_ret   sensor.menumate_skonnet_pris_for_indkob
+#   todo.menumate_indkobsliste   button.menumate_lav_ugens_menu
+# Navnene i "disliked_by" skal være de samme, som du har lagt ind i MenuMate.
+
+title: Madplan
+path: madplan
+cards:
+  - type: vertical-stack
+    cards:
+      - type: markdown
+        title: Ugens menu
+        content: >
+          {% set s = 'sensor.menumate_ugens_menu' %}
+          {% for d in state_attr(s, 'dinners') or [] %}
+          **{{ d.weekday }}** – {{ d.dish }} ({{ d.minutes }} min)
+
+          {% else %}
+          Der er ingen menu endnu. Tryk på knappen herunder.
+          {% endfor %}
+
+          {% if state_attr(s, 'last_error') %}
+          ⚠️ {{ state_attr(s, 'last_error') }}
+          {% endif %}
+      - type: button
+        entity: button.menumate_lav_ugens_menu
+        name: Lav ugens menu
+        show_state: false
+        tap_action:
+          action: toggle
+
+  - type: markdown
+    title: Dagens ret
+    content: >
+      {% set s = 'sensor.menumate_dagens_ret' %}
+      {% if states(s) not in ['unknown', 'unavailable', 'None'] %}
+      ## {{ states(s) }}
+      {{ state_attr(s, 'minutes') }} min
+
+      **Mængder til jer**
+      {% for line in state_attr(s, 'ingredients') or [] %}
+      - {{ line }}
+      {% endfor %}
+
+      **Sådan gør du**
+      {% for step in state_attr(s, 'steps') or [] %}
+      {{ loop.index }}. {{ step }}
+      {% endfor %}
+      {% else %}
+      Ingen ret planlagt i dag.
+      {% endif %}
+
+  # Hvad syntes I om dagens ret? "dish" udelades, så gælder bedømmelsen dagens ret.
+  - type: vertical-stack
+    title: Hvordan var maden?
+    cards:
+      - type: horizontal-stack
+        cards:
+          - type: button
+            name: Hit
+            icon: mdi:thumb-up
+            tap_action:
+              action: perform-action
+              perform_action: menumate.rate_dish
+              data:
+                verdict: hit
+          - type: button
+            name: Ganske fin
+            icon: mdi:emoticon-neutral-outline
+            tap_action:
+              action: perform-action
+              perform_action: menumate.rate_dish
+              data:
+                verdict: fine
+          - type: button
+            name: Kan ikke lide
+            icon: mdi:thumb-down
+            tap_action:
+              action: perform-action
+              perform_action: menumate.rate_dish
+              data:
+                verdict: dislike
+      # Hvis det kun er nogle, der ikke kunne lide retten: én knap pr. person.
+      - type: horizontal-stack
+        cards:
+          - type: button
+            name: Kun Emil
+            icon: mdi:account-child
+            tap_action:
+              action: perform-action
+              perform_action: menumate.rate_dish
+              data:
+                verdict: dislike
+                disliked_by:
+                  - Emil
+          - type: button
+            name: Kun Simone
+            icon: mdi:account
+            tap_action:
+              action: perform-action
+              perform_action: menumate.rate_dish
+              data:
+                verdict: dislike
+                disliked_by:
+                  - Simone
+
+  - type: todo-list
+    entity: todo.menumate_indkobsliste
+    title: Indkøbsliste
+
+  - type: entity
+    entity: sensor.menumate_skonnet_pris_for_indkob
+    name: Skønnet pris for varer på tilbud

@@ -1,0 +1,71 @@
+{
+ "market": {
+  "country": "DK"
+ },
+ "near": "5000 Odense C",
+ "categories": [
+  {
+   "id": "groceries",
+   "label": "Dagligvarer",
+   "businesses": [
+    {
+     "id": "11deC",
+     "name": "REMA 1000",
+     "category": "groceries",
+     "publications": [
+      {
+       "id": "C7gy7oO9",
+       "label": "Uge 52",
+       "validFrom": "2026-12-19T23:00:00.000Z",
+       "validUntil": "2026-12-23T23:00:00.000Z"
+      }
+     ]
+    },
+    {
+     "id": "DWZE1w",
+     "name": "365discount",
+     "category": "groceries",
+     "publications": [
+      {
+       "id": "caCv7uIQ",
+       "label": "Uge 52",
+       "validFrom": "2026-12-16T23:00:00.000Z",
+       "validUntil": "2026-12-23T23:00:00.000Z"
+      }
+     ]
+    },
+    {
+     "id": "71c90",
+     "name": "Lidl",
+     "category": "groceries",
+     "publications": []
+    },
+    {
+     "id": "nemlig1",
+     "name": "nemlig",
+     "category": "groceries",
+     "publications": [
+      {
+       "id": "nem1",
+       "label": "Uge 52",
+       "validFrom": "2026-12-16T23:00:00.000Z",
+       "validUntil": "2026-12-23T23:00:00.000Z"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "hardware",
+   "label": "Byg",
+   "businesses": [
+    {
+     "id": "stark1",
+     "name": "STARK",
+     "category": "hardware",
+     "publications": []
+    }
+   ]
+  }
+ ]
+}

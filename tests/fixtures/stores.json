@@ -1,0 +1,55 @@
+{
+ "stores": [
+  {
+   "id": "09f59Z8",
+   "name": "Odense C., Vestergade",
+   "streetAddress": "Ormslevvej 230-234",
+   "postalCode": "5000",
+   "city": "Odense C",
+   "coordinates": {
+    "latitude": 55.3961366,
+    "longitude": 10.3882026
+   },
+   "openingHours": [],
+   "website": "https://rema1000.dk/",
+   "business": {
+    "id": "11deC",
+    "name": "REMA 1000"
+   }
+  },
+  {
+   "id": "kW4ngeQ3yNnJgQS5naBzV",
+   "name": "365discount Odense",
+   "streetAddress": "Ormslevvej 269",
+   "postalCode": "5000",
+   "city": "Odense C",
+   "coordinates": {
+    "latitude": 55.3955967,
+    "longitude": 10.3884701
+   },
+   "openingHours": [],
+   "website": "https://365discount.coop.dk",
+   "business": {
+    "id": "DWZE1w",
+    "name": "365discount"
+   }
+  },
+  {
+   "id": "x-stark",
+   "name": "STARK Odense",
+   "streetAddress": "Skanderborgvej 1",
+   "postalCode": "5000",
+   "city": "Odense C",
+   "coordinates": {
+    "latitude": 55.39,
+    "longitude": 10.42
+   },
+   "openingHours": [],
+   "website": null,
+   "business": {
+    "id": "stark1",
+    "name": "STARK"
+   }
+  }
+ ]
+}

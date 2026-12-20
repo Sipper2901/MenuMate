@@ -1,0 +1,162 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up MenuMate",
+        "description": "Add the first person in the household and where to look for offers. You can add more people and change everything later under Configure.",
+        "data": {
+          "name": "Name",
+          "sex": "Sex (used only to estimate portion size)",
+          "age": "Age",
+          "town": "Town or postcode (leave empty to use your Home Assistant home location)",
+          "radius_km": "Search radius for stores"
+        }
+      }
+    },
+    "error": {
+      "name_required": "Enter a name",
+      "name_exists": "Someone with that name is already in the household"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "MenuMate settings",
+        "menu_options": {
+          "add_person": "Add person",
+          "remove_person": "Remove person",
+          "plan": "Menu and repeat rules",
+          "stores": "Stores and radius",
+          "ai": "AI and pantry staples",
+          "schedule": "Automatic weekly menu",
+          "finish": "Save and close"
+        }
+      },
+      "add_person": {
+        "title": "Add person",
+        "data": {
+          "name": "Name",
+          "sex": "Sex (used only to estimate portion size)",
+          "age": "Age"
+        }
+      },
+      "remove_person": {
+        "title": "Remove person",
+        "data": { "persons": "People to remove" }
+      },
+      "plan": {
+        "title": "Menu and repeat rules",
+        "data": {
+          "dinners": "Number of dinners",
+          "max_minutes": "Maximum cooking time",
+          "repeat_weeks": "Weeks before a dish may return",
+          "dislike_block_weeks": "Weeks before a disliked dish may return",
+          "dislike_forever": "Never serve a dish nobody likes again",
+          "wishes": "Wishes for the AI (for example: no mushrooms)"
+        }
+      },
+      "stores": {
+        "title": "Stores and radius",
+        "data": {
+          "town": "Town or postcode (empty = Home Assistant home location)",
+          "radius_km": "Search radius for stores",
+          "include_online": "Include online stores (nemlig, Motatos)",
+          "use_app_price": "Use prices that require the store's app"
+        }
+      },
+      "ai": {
+        "title": "AI and pantry staples",
+        "description": "Leave the AI Task empty to use the default one in Home Assistant. Pantry staples are things you always have at home and never get on the shopping list.",
+        "data": {
+          "ai_task_entity": "AI Task",
+          "staples": "Pantry staples (comma separated)"
+        }
+      },
+      "schedule": {
+        "title": "Automatic weekly menu",
+        "data": {
+          "auto_generate": "Make the menu automatically",
+          "auto_weekday": "Weekday",
+          "auto_hour": "Hour"
+        }
+      }
+    },
+    "error": {
+      "name_required": "Enter a name",
+      "name_exists": "Someone with that name is already in the household",
+      "last_person": "At least one person must stay in the household"
+    }
+  },
+  "selector": {
+    "sex": {
+      "options": { "male": "Male", "female": "Female", "other": "Other / not stated" }
+    },
+    "weekday": {
+      "options": {
+        "0": "Monday",
+        "1": "Tuesday",
+        "2": "Wednesday",
+        "3": "Thursday",
+        "4": "Friday",
+        "5": "Saturday",
+        "6": "Sunday"
+      }
+    },
+    "verdict": {
+      "options": { "hit": "A hit", "fine": "Pretty good", "dislike": "Did not like it" }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "menu": { "name": "This week's menu" },
+      "today": { "name": "Today's dinner" },
+      "shopping_total": { "name": "Estimated shopping cost" },
+      "pantry": { "name": "Pantry" }
+    },
+    "button": {
+      "generate": { "name": "Make this week's menu" }
+    },
+    "todo": {
+      "shopping": { "name": "Shopping list" }
+    }
+  },
+  "services": {
+    "generate_plan": {
+      "name": "Make menu",
+      "description": "Makes a new weekly menu and shopping list.",
+      "fields": {
+        "dinners": { "name": "Number of dinners", "description": "Overrides the setting for this run." },
+        "max_minutes": { "name": "Maximum cooking time", "description": "Minutes. Overrides the setting for this run." },
+        "wishes": { "name": "Wishes", "description": "Free text for the AI, for this run only." },
+        "start_date": { "name": "Start date", "description": "First day of the menu. Default: today, or next Monday if it is a weekend." }
+      }
+    },
+    "rate_dish": {
+      "name": "Rate dish",
+      "description": "Say what you thought of a dish after eating it.",
+      "fields": {
+        "dish": { "name": "Dish", "description": "Leave empty for today's dish." },
+        "verdict": { "name": "Verdict", "description": "A hit, pretty good, or did not like it." },
+        "disliked_by": { "name": "Disliked by", "description": "Names of the people who did not like it. Empty means the whole household." }
+      }
+    },
+    "add_pantry_item": {
+      "name": "Add to pantry",
+      "description": "Tell MenuMate what you have at home, so it is used first and left off the shopping list.",
+      "fields": {
+        "name": { "name": "Item", "description": "For example potatoes." },
+        "amount": { "name": "Amount", "description": "Leave empty if you just have some." },
+        "unit": { "name": "Unit", "description": "kg, g, l, dl or stk. Required with an amount." },
+        "use_first": { "name": "Use first", "description": "Ask the AI to use it in the menu." },
+        "expires": { "name": "Best before", "description": "Items that expire soonest are used first." }
+      }
+    },
+    "remove_pantry_item": {
+      "name": "Remove from pantry",
+      "description": "Removes an item from the pantry.",
+      "fields": {
+        "name": { "name": "Item", "description": "The name of the item." }
+      }
+    }
+  }
+}

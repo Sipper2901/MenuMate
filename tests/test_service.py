@@ -1,0 +1,187 @@
+from datetime import date, timedelta
+
+import pytest
+
+from engine.geo import Location
+from engine.history import History, RepeatRules
+from engine.models import Verdict
+from engine.pantry import Pantry, PantryItem
+from engine.service import PlanError, PlanSettings, make_plan
+
+from .fakes import FakeAI, FakeProvider, dish_json
+
+TODAY = date(2026, 12, 20)
+HOME = Location(latitude=55.3959, longitude=10.3883)
+
+
+def dishes_for_test():
+    return [
+        dish_json(
+            "Frikadeller med kartofler",
+            ingredients=[
+                {"name": "hakket oksekød", "amount": 500, "unit": "g"},
+                {"name": "kartofler", "amount": 800, "unit": "g"},
+                {"name": "løg", "amount": 2, "unit": "stk"},
+                {"name": "salt", "amount": 1, "unit": "tsk"},
+            ],
+        ),
+        dish_json(
+            "Kyllingegryde",
+            minutes=40,
+            ingredients=[
+                {"name": "kyllingebryst", "amount": 600, "unit": "g"},
+                {"name": "løg", "amount": 1, "unit": "stk"},
+                {"name": "letmælk", "amount": 3, "unit": "dl"},
+            ],
+        ),
+        dish_json("Kartoffelsuppe", minutes=25),
+    ]
+
+
+async def run(**overrides):
+    kwargs = {
+        "ask": FakeAI(dishes_for_test()),
+        "provider": FakeProvider(),
+        "location": HOME,
+        "persons": [],
+        "pantry": Pantry(),
+        "history": History(),
+        "settings": PlanSettings(dinners=3, radius_km=2),
+        "today": TODAY,
+    }
+    kwargs.update(overrides)
+    return await make_plan(**kwargs)
+
+
+async def test_full_plan(family):
+    history = History()
+    outcome = await run(persons=family, history=history)
+
+    assert len(outcome.dinners) == 3
+    assert outcome.household.adults == 2 and outcome.household.children == 2
+    assert {c.business.name for c in outcome.chains} == {"REMA 1000", "365discount"}
+    assert outcome.generation.complete
+
+    # Indkøbslisten har varer fra de nære butikker, og intet fra Lidl eller andre kæder uden butik.
+    stores = {i.store for i in outcome.shopping.to_buy if i.store}
+    assert stores <= {"REMA 1000", "365discount"}
+    assert outcome.shopping.estimated_total > 0
+    by_name = {i.name: i for i in outcome.shopping.items}
+    assert by_name["kartofler"].store == "REMA 1000"
+    assert by_name["kyllingebryst"].store == "REMA 1000"
+    # REMA's hakkede oksekød er blandet med grønt, og Lidl ligger udenfor radius.
+    # Så der er ingen brugbare tilbud, og varen står på listen uden butik.
+    assert by_name["hakket oksekød"].store is None
+    assert by_name["hakket oksekød"].note == "Ingen tilbud fundet"
+    # Retterne er nu i historikken
+    assert len(history.entries) == 3
+
+
+async def test_prompt_uses_ages_but_no_names(family):
+    ai = FakeAI(dishes_for_test())
+    await run(persons=family, ask=ai)
+    prompt = ai.prompts[0]
+    assert "2 voksne og 2 børn i alderen 3, 7 år" in prompt
+    for person in family:
+        assert person.name not in prompt
+    # Billige varer fra de nære kæder er sendt med som inspiration
+    assert "kr/kg" in prompt
+
+
+async def test_radius_zero_chains_gives_plan_without_prices(family):
+    outcome = await run(
+        persons=family,
+        location=Location(latitude=56.5, longitude=10.9),
+        settings=PlanSettings(dinners=3, radius_km=1),
+    )
+    assert outcome.chains == []
+    assert outcome.shopping.estimated_total == 0
+    assert any("Ingen dagligvarebutikker" in n for n in outcome.notes)
+    assert len(outcome.dinners) == 3
+
+
+async def test_provider_down_still_makes_plan(family):
+    outcome = await run(persons=family, provider=FakeProvider(fail="stores"))
+    assert len(outcome.dinners) == 3
+    assert outcome.shopping.estimated_total == 0
+    assert any("Kunne ikke hente butikker" in n for n in outcome.notes)
+
+
+async def test_offers_failing_midway_is_reported(family):
+    outcome = await run(persons=family, provider=FakeProvider(fail="offers"))
+    assert len(outcome.dinners) == 3
+    assert any("Kunne ikke hente" in n for n in outcome.notes)
+
+
+async def test_pantry_is_used_and_sent_to_ai(family):
+    pantry = Pantry([PantryItem("kartofler", 5, "kg"), PantryItem("rødkål")])
+    ai = FakeAI(dishes_for_test())
+    outcome = await run(persons=family, pantry=pantry, ask=ai)
+    assert "rødkål" in ai.prompts[0]
+    potatoes = [i for i in outcome.shopping.items if i.name == "kartofler"]
+    assert potatoes and potatoes[0].covered_by_pantry
+
+
+async def test_blocked_dishes_do_not_return(family):
+    history = History()
+    history.record_served("Kyllingegryde", TODAY - timedelta(days=7))
+    history.rate("Kyllingegryde", Verdict.DISLIKE, TODAY - timedelta(days=7), disliked_by=("p3",))
+    ai = FakeAI([*dishes_for_test(), dish_json("Wok med grønt", 20)])
+    outcome = await run(persons=family, history=history, ask=ai)
+    names = [d.dish.name for d in outcome.dinners]
+    assert "Kyllingegryde" not in names
+    assert "Wok med grønt" in names
+
+
+async def test_regenerating_replaces_old_plan(family):
+    history = History()
+    first = await run(persons=family, history=history)
+    assert len(history.entries) == 3
+
+    ai = FakeAI([dish_json(f"Helt ny ret {c * 4}") for c in "ABCDE"])
+    second = await run(persons=family, history=history, previous=first.dinners, ask=ai)
+    names_new = {d.dish.name for d in second.dinners}
+    assert not names_new & {d.dish.name for d in first.dinners}
+    # De gamle, uvurderede retter er ryddet væk, så de ikke tæller som spist
+    assert len(history.entries) == 3
+    assert {e.dish for e in history.entries} == names_new
+
+
+async def test_rated_dishes_survive_regeneration(family):
+    history = History()
+    first = await run(persons=family, history=history)
+    history.rate(first.dinners[0].dish.name, Verdict.HIT, TODAY)
+    ai = FakeAI([dish_json(f"Anden ret {c * 4}") for c in "ABCDE"])
+    await run(persons=family, history=history, previous=first.dinners, ask=ai)
+    assert any(e.verdict is Verdict.HIT for e in history.entries)
+
+
+async def test_requires_a_person():
+    with pytest.raises(PlanError, match="person"):
+        await run(persons=[])
+
+
+async def test_fails_clearly_when_ai_is_useless(family):
+    async def useless(prompt: str) -> str:
+        return "Jeg ved det ikke."
+
+    with pytest.raises(PlanError, match="Kunne ikke lave en menu"):
+        await run(persons=family, ask=useless)
+
+
+async def test_partial_plan_is_reported(family):
+    outcome = await run(
+        persons=family,
+        ask=FakeAI(dishes_for_test()[:2], per_call=2),
+        settings=PlanSettings(dinners=3, radius_km=2, max_attempts=2),
+    )
+    assert len(outcome.dinners) == 2
+    assert any("Kun 2 af 3" in n for n in outcome.notes)
+
+
+async def test_repeat_rules_are_respected(family):
+    history = History()
+    history.record_served("Kartoffelsuppe", TODAY - timedelta(days=3))
+    settings = PlanSettings(dinners=2, radius_km=2, rules=RepeatRules(repeat_weeks=2))
+    outcome = await run(persons=family, history=history, settings=settings)
+    assert "Kartoffelsuppe" not in [d.dish.name for d in outcome.dinners]

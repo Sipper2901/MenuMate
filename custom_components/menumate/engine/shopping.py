@@ -1,0 +1,324 @@
+"""Indkøbsliste: læg ingredienser sammen, træk lageret fra og vælg billigste tilbud."""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+from datetime import date
+from typing import Any
+
+from .ai_output import Dish
+from .ingredients import (
+    DEFAULT_STAPLES,
+    SMALL_UNITS,
+    format_amount,
+    is_staple,
+    normalise_name,
+    to_base,
+)
+from .matcher import collapse
+from .models import PricedOffer
+from .pantry import Pantry
+
+# Ca. vægt pr. stykke i kg, så "2 løg" kan sammenlignes med en kilopris.
+AVG_PIECE_KG: dict[str, float] = {
+    "løg": 0.15,
+    "rødløg": 0.12,
+    "gulerod": 0.1,
+    "gulerødder": 0.1,
+    "kartoffel": 0.12,
+    "kartofler": 0.12,
+    "tomat": 0.12,
+    "tomater": 0.12,
+    "peberfrugt": 0.2,
+    "agurk": 0.4,
+    "squash": 0.3,
+    "citron": 0.1,
+    "æble": 0.18,
+    "æbler": 0.18,
+    "avocado": 0.2,
+    "hvidløg": 0.05,
+    "porre": 0.2,
+    "broccoli": 0.4,
+    "blomkål": 0.7,
+    "sød kartoffel": 0.3,
+    "pastinak": 0.15,
+    "rødbede": 0.12,
+    "rødbeder": 0.12,
+}
+
+
+@dataclass(frozen=True, slots=True)
+class Need:
+    name: str
+    amount: float | None  # None = mængden er for lille til at regne på
+    unit: str | None  # "kg" | "l" | "stk"
+
+
+@dataclass(frozen=True, slots=True)
+class ShoppingItem:
+    name: str
+    amount: float | None
+    unit: str | None
+    display: str  # fx "800 g kartofler"
+    business_id: str | None = None
+    store: str | None = None
+    price: float | None = None  # skønnet pris for hele mængden
+    packages: int | None = None
+    offer_id: str | None = None
+    offer_name: str | None = None
+    unit_price: float | None = None
+    valid_until: date | None = None
+    link: str | None = None
+    note: str = ""
+    covered_by_pantry: bool = False
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "name": self.name,
+            "amount": self.amount,
+            "unit": self.unit,
+            "display": self.display,
+            "business_id": self.business_id,
+            "store": self.store,
+            "price": self.price,
+            "packages": self.packages,
+            "offer_id": self.offer_id,
+            "offer_name": self.offer_name,
+            "unit_price": self.unit_price,
+            "valid_until": self.valid_until.isoformat() if self.valid_until else None,
+            "link": self.link,
+            "note": self.note,
+            "covered_by_pantry": self.covered_by_pantry,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> ShoppingItem:
+        valid = data.get("valid_until")
+        return cls(
+            name=data["name"],
+            amount=data.get("amount"),
+            unit=data.get("unit"),
+            display=data.get("display", data["name"]),
+            business_id=data.get("business_id"),
+            store=data.get("store"),
+            price=data.get("price"),
+            packages=data.get("packages"),
+            offer_id=data.get("offer_id"),
+            offer_name=data.get("offer_name"),
+            unit_price=data.get("unit_price"),
+            valid_until=date.fromisoformat(valid) if valid else None,
+            link=data.get("link"),
+            note=data.get("note", ""),
+            covered_by_pantry=bool(data.get("covered_by_pantry", False)),
+        )
+
+
+@dataclass(slots=True)
+class ShoppingList:
+    items: list[ShoppingItem] = field(default_factory=list)
+
+    @property
+    def to_buy(self) -> list[ShoppingItem]:
+        return [i for i in self.items if not i.covered_by_pantry]
+
+    @property
+    def estimated_total(self) -> float:
+        return round(sum(i.price for i in self.to_buy if i.price is not None), 2)
+
+    @property
+    def unpriced(self) -> int:
+        return sum(1 for i in self.to_buy if i.price is None)
+
+    def by_store(self) -> dict[str, list[ShoppingItem]]:
+        groups: dict[str, list[ShoppingItem]] = {}
+        for item in self.to_buy:
+            groups.setdefault(item.store or "Uden tilbud", []).append(item)
+        return groups
+
+    def store_totals(self) -> dict[str, float]:
+        return {
+            store: round(sum(i.price for i in items if i.price is not None), 2)
+            for store, items in self.by_store().items()
+        }
+
+    def to_list(self) -> list[dict[str, Any]]:
+        return [i.to_dict() for i in self.items]
+
+    @classmethod
+    def from_list(cls, data: list[dict[str, Any]] | None) -> ShoppingList:
+        return cls([ShoppingItem.from_dict(d) for d in data or []])
+
+
+def aggregate_needs(
+    dishes: list[Dish],
+    household_units: float,
+    *,
+    staples: tuple[str, ...] | list[str] = DEFAULT_STAPLES,
+) -> list[Need]:
+    """Læg ingredienser fra alle retter sammen. Mængderne i opskrifterne gælder
+    ``dish.base_servings`` voksenportioner og skaleres til husstanden."""
+    totals: dict[tuple[str, str | None], float] = {}
+    names: dict[tuple[str, str | None], str] = {}
+    small: dict[str, str] = {}
+
+    for dish in dishes:
+        factor = household_units / dish.base_servings
+        for ingredient in dish.ingredients:
+            if is_staple(ingredient.name, staples):
+                continue
+            key_name = normalise_name(ingredient.name)
+            if ingredient.unit in SMALL_UNITS:
+                small.setdefault(key_name, ingredient.name)
+                continue
+            base = to_base(ingredient.amount * factor, ingredient.unit)
+            if base is None:
+                small.setdefault(key_name, ingredient.name)
+                continue
+            key = (key_name, base.unit)
+            totals[key] = totals.get(key, 0.0) + base.value
+            names.setdefault(key, ingredient.name)
+
+    needs = [Need(names[key], round(value, 4), key[1]) for key, value in totals.items()]
+    bought = {normalise_name(n.name) for n in needs}
+    needs.extend(Need(name, None, None) for key, name in small.items() if key not in bought)
+    return sorted(needs, key=lambda n: collapse(n.name))
+
+
+def subtract_pantry(needs: list[Need], pantry: Pantry) -> list[tuple[Need, Need | None, str]]:
+    """Træk lageret fra. Returnerer (oprindeligt behov, rest eller None, note)."""
+    result: list[tuple[Need, Need | None, str]] = []
+    for need in needs:
+        item = pantry.find(need.name)
+        if item is None:
+            result.append((need, need, ""))
+            continue
+        have = item.base_amount()
+        if need.amount is None:
+            result.append((need, None, "Har på lager"))
+        elif have is None:
+            # Lageret siger kun, at man har noget; vi tror på det.
+            result.append((need, None, "Har på lager"))
+        elif have.unit != need.unit:
+            result.append((need, need, "Lager i anden enhed, kontrollér selv"))
+        elif have.value >= need.amount:
+            result.append((need, None, "Dækket af lageret"))
+        else:
+            rest = Need(need.name, round(need.amount - have.value, 4), need.unit)
+            result.append((need, rest, f"Har {format_amount(have.value, have.unit)} på lager"))
+    return result
+
+
+def _amount_in_offer_unit(need: Need, offer: PricedOffer) -> float | None:
+    if need.amount is None or need.unit is None or offer.unit is None:
+        return None
+    if need.unit == offer.unit:
+        return need.amount
+    if need.unit == "stk" and offer.unit == "kg":
+        weight = AVG_PIECE_KG.get(normalise_name(need.name))
+        if weight:
+            return need.amount * weight
+    return None
+
+
+def _cost(need: Need, offer: PricedOffer) -> tuple[float, int | None] | None:
+    amount = _amount_in_offer_unit(need, offer)
+    if amount is None or offer.unit_price is None:
+        return None
+    if offer.package_amount and offer.price is not None:
+        packages = max(1, math.ceil(amount / offer.package_amount - 1e-9))
+        return packages * offer.price, packages
+    return amount * offer.unit_price, None
+
+
+def choose_offer(
+    need: Need, candidates: list[PricedOffer]
+) -> tuple[PricedOffer, float, int | None] | None:
+    """Vælg tilbuddet, der er billigst for den mængde, vi faktisk skal bruge."""
+    best: tuple[PricedOffer, float, int | None] | None = None
+    for offer in candidates:
+        if not offer.rankable:
+            continue
+        cost = _cost(need, offer)
+        if cost is None:
+            continue
+        total, packages = cost
+        if best is None or (total, offer.unit_price or 0) < (best[1], best[0].unit_price or 0):
+            best = (offer, total, packages)
+    return best
+
+
+def _display(need: Need) -> str:
+    if need.amount is None or need.unit is None:
+        return need.name
+    return f"{format_amount(need.amount, need.unit)} {need.name}"
+
+
+def build_shopping_list(
+    dishes: list[Dish],
+    household_units: float,
+    pantry: Pantry,
+    offers: dict[str, list[PricedOffer]],
+    *,
+    staples: tuple[str, ...] | list[str] = DEFAULT_STAPLES,
+) -> ShoppingList:
+    """Byg hele indkøbslisten. ``offers`` er nøglet på ingrediensens normaliserede navn."""
+    needs = aggregate_needs(dishes, household_units, staples=staples)
+    items: list[ShoppingItem] = []
+
+    for original, rest, note in subtract_pantry(needs, pantry):
+        if rest is None:
+            items.append(
+                ShoppingItem(
+                    name=original.name,
+                    amount=original.amount,
+                    unit=original.unit,
+                    display=_display(original),
+                    note=note,
+                    covered_by_pantry=True,
+                )
+            )
+            continue
+
+        candidates = offers.get(normalise_name(rest.name), [])
+        choice = choose_offer(rest, candidates)
+        if choice is None:
+            reason = note or (
+                "Ingen tilbud fundet" if not candidates else "Tilbud kan ikke sammenlignes"
+            )
+            items.append(
+                ShoppingItem(
+                    name=rest.name,
+                    amount=rest.amount,
+                    unit=rest.unit,
+                    display=_display(rest),
+                    note=reason,
+                )
+            )
+            continue
+
+        offer, total, packages = choice
+        notes = [note] if note else []
+        if offer.uses_app_price:
+            notes.append("Kræver butikkens app")
+        items.append(
+            ShoppingItem(
+                name=rest.name,
+                amount=rest.amount,
+                unit=rest.unit,
+                display=_display(rest),
+                business_id=offer.offer.business_id,
+                store=offer.offer.business_name,
+                price=round(total, 2),
+                packages=packages,
+                offer_id=offer.offer.id,
+                offer_name=offer.offer.name,
+                unit_price=offer.unit_price,
+                valid_until=offer.offer.valid_until,
+                link=offer.offer.link,
+                note="; ".join(notes),
+            )
+        )
+
+    items.sort(key=lambda i: (i.covered_by_pantry, (i.store or "~").casefold(), collapse(i.name)))
+    return ShoppingList(items)
