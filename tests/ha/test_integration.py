@@ -44,6 +44,7 @@ async def test_setup_creates_entities(hass: HomeAssistant, setup: MockConfigEntr
     for service in (
         "generate_plan",
         "replace_dish",
+        "set_day_guests",
         "rate_dish",
         "add_pantry_item",
         "remove_pantry_item",
@@ -499,3 +500,129 @@ async def test_card_is_served_and_added_to_the_frontend(
     assert response.status == 200
     body = await response.text()
     assert 'customElements.define("menumate-card"' in body
+
+
+async def test_guests_and_absence_on_one_day(
+    hass: HomeAssistant, setup: MockConfigEntry, ai_calls: list
+) -> None:
+    await hass.services.async_call(
+        DOMAIN, "generate_plan", {"start_date": today(hass)}, blocking=True
+    )
+    manager = setup.runtime_data
+    menu = entity_id(hass, setup, "menu")
+    day = manager.dinners[0].day
+    calls = len(ai_calls)
+    before = hass.states.get(menu).attributes["dinners"][0]
+    units_before = before["portions"]
+    assert before["extra_adults"] == 0 and before["absent"] == []
+
+    await hass.services.async_call(
+        DOMAIN,
+        "set_day_guests",
+        {"date": day.isoformat(), "extra_adults": 2, "extra_children": 1},
+        blocking=True,
+    )
+    await hass.async_block_till_done()
+    assert len(ai_calls) == calls  # AI'en bruges ikke
+    after = hass.states.get(menu).attributes["dinners"][0]
+    assert after["extra_adults"] == 2 and after["extra_children"] == 1
+    assert after["portions"] > units_before + 2
+    assert after["dish"] == before["dish"]
+    # Kortets mængder følger med: flere portioner giver flere gram
+    assert after["ingredients"] != before["ingredients"]
+    # De andre dage er urørte
+    assert hass.states.get(menu).attributes["dinners"][1]["extra_adults"] == 0
+
+    # Navne må skrives uden at tænke på store/små bogstaver; kun de givne felter ændres
+    await hass.services.async_call(
+        DOMAIN,
+        "set_day_guests",
+        {"date": day.isoformat(), "absent": ["simone"]},
+        blocking=True,
+    )
+    again = hass.states.get(menu).attributes["dinners"][0]
+    assert again["absent"] == ["Simone"] and again["extra_adults"] == 2
+    assert again["portions"] < after["portions"]
+
+    # Gæsterne huskes, når HA genstartes
+    await manager.async_save()
+    stored = [d.to_dict() for d in manager.dinners]
+    assert stored[0]["extra_adults"] == 2 and stored[0]["absent"] == ["p2"]
+    assert "extra_adults" not in stored[1]
+
+    # Alt kan nulstilles igen
+    await hass.services.async_call(
+        DOMAIN,
+        "set_day_guests",
+        {"date": day.isoformat(), "extra_adults": 0, "extra_children": 0, "absent": []},
+        blocking=True,
+    )
+    reset = hass.states.get(menu).attributes["dinners"][0]
+    assert reset["portions"] == units_before and reset["ingredients"] == before["ingredients"]
+
+
+async def test_guest_errors(hass: HomeAssistant, setup: MockConfigEntry) -> None:
+    with pytest.raises(ServiceValidationError, match="Der er ingen ret"):
+        await hass.services.async_call(
+            DOMAIN, "set_day_guests", {"date": "2030-01-01", "extra_adults": 1}, blocking=True
+        )
+    await hass.services.async_call(
+        DOMAIN, "generate_plan", {"start_date": today(hass)}, blocking=True
+    )
+    day = setup.runtime_data.dinners[0].day.isoformat()
+    with pytest.raises(ServiceValidationError, match="Kender ikke"):
+        await hass.services.async_call(
+            DOMAIN, "set_day_guests", {"date": day, "absent": ["Ukendt"]}, blocking=True
+        )
+    with pytest.raises(ServiceValidationError, match="ingen spise"):
+        await hass.services.async_call(
+            DOMAIN,
+            "set_day_guests",
+            {"date": day, "absent": ["Simon", "Simone", "Emil"]},
+            blocking=True,
+        )
+    with pytest.raises(vol.Invalid):
+        await hass.services.async_call(
+            DOMAIN, "set_day_guests", {"date": day, "extra_adults": 99}, blocking=True
+        )
+
+
+async def test_guests_survive_swapping_another_dish(
+    hass: HomeAssistant, setup: MockConfigEntry
+) -> None:
+    await hass.services.async_call(
+        DOMAIN, "generate_plan", {"start_date": today(hass)}, blocking=True
+    )
+    manager = setup.runtime_data
+    day = manager.dinners[0].day
+    await hass.services.async_call(
+        DOMAIN, "set_day_guests", {"date": day.isoformat(), "extra_adults": 3}, blocking=True
+    )
+    body = json.dumps({"dishes": [dish_json("Wok med grønt", 20)]}, ensure_ascii=False)
+    hass.services.async_remove("ai_task", "generate_data")
+    async_mock_service(
+        hass,
+        "ai_task",
+        "generate_data",
+        response={"conversation_id": "t", "data": body},
+        supports_response=SupportsResponse.ONLY,
+    )
+    # Retten på en anden dag skiftes; dagen med gæster røres ikke
+    other = manager.dinners[1].dish.name
+    await hass.services.async_call(DOMAIN, "replace_dish", {"dishes": [other]}, blocking=True)
+    assert manager.dinners[0].extra_adults == 3
+    # Skiftes selve retten med gæster, følger gæsterne med til den nye ret
+    body = json.dumps({"dishes": [dish_json("Laks i ovn", 30)]}, ensure_ascii=False)
+    hass.services.async_remove("ai_task", "generate_data")
+    async_mock_service(
+        hass,
+        "ai_task",
+        "generate_data",
+        response={"conversation_id": "t", "data": body},
+        supports_response=SupportsResponse.ONLY,
+    )
+    await hass.services.async_call(
+        DOMAIN, "replace_dish", {"dates": [day.isoformat()]}, blocking=True
+    )
+    assert manager.dinners[0].extra_adults == 3
+    assert manager.dinners[0].dish.name == "Laks i ovn"

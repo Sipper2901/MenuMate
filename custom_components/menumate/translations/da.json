@@ -369,6 +369,28 @@
           "description": "Fri tekst til AI'en om de nye retter, fx 'noget uden fisk'."
         }
       }
+    },
+    "set_day_guests": {
+      "name": "Gæster og fravær på en dag",
+      "description": "Sæt ekstra voksne eller børn på en dag, eller meld nogen fra den dag. Retterne er de samme, men mængderne og indkøbslisten regnes om. AI'en bruges ikke. Kun de felter, du udfylder, ændres.",
+      "fields": {
+        "date": {
+          "name": "Dag",
+          "description": "Dagen på menuen."
+        },
+        "extra_adults": {
+          "name": "Ekstra voksne",
+          "description": "Gæster, der spiser med som voksne. 0 fjerner dem igen."
+        },
+        "extra_children": {
+          "name": "Ekstra børn",
+          "description": "Gæster, der spiser med som børn. 0 fjerner dem igen."
+        },
+        "absent": {
+          "name": "Spiser ikke med",
+          "description": "Navne på personer i husstanden, der ikke er med den dag. Tom liste = alle er med."
+        }
+      }
     }
   }
 }

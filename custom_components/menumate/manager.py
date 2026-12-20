@@ -60,16 +60,23 @@ from .engine.diet import valid_diets, valid_spice
 from .engine.geo import Location
 from .engine.history import History, RepeatRules, same_dish
 from .engine.i18n import msg, valid_language
-from .engine.ingredients import DEFAULT_STAPLES, format_amount, to_base
+from .engine.ingredients import DEFAULT_STAPLES, format_amount, normalise_name, to_base
 from .engine.lists import Row, build_rows, group_by_store, manual_key
 from .engine.models import Person, Verdict
 from .engine.pantry import Pantry, PantryItem
 from .engine.planner import PlannedDinner
-from .engine.portions import household_portions
+from .engine.portions import MAX_GUESTS, day_units, household_portions
 from .engine.providers.base import OfferProvider
 from .engine.providers.tjek_mcp import HttpResponse, McpClient, TjekMcpProvider
 from .engine.savings import DishCost
-from .engine.service import PlanError, PlanOutcome, PlanSettings, make_plan, replace_dishes
+from .engine.service import (
+    PlanError,
+    PlanOutcome,
+    PlanSettings,
+    make_plan,
+    refresh_menu,
+    replace_dishes,
+)
 from .engine.shopping import ShoppingList
 from .engine.stores import MAX_FAVORITES, clean_favorites
 
@@ -422,11 +429,79 @@ class MenuMateManager:
         self.notify()
         return outcome
 
-    def _apply(self, outcome: PlanOutcome) -> None:
+    async def async_set_guests(
+        self,
+        day: date,
+        *,
+        extra_adults: int | None = None,
+        extra_children: int | None = None,
+        absent: list[str] | None = None,
+    ) -> PlanOutcome | None:
+        """Sæt ekstra gæster på en dag, eller meld nogen fra den dag. AI'en bruges ikke.
+
+        Kun de felter, der er givet, ændres. Retterne er de samme: mængderne på indkøbslisten og
+        priserne regnes om for hele ugen.
+        """
+        current = next((d for d in self.dinners if d.day == day), None)
+        if current is None:
+            known = ", ".join(d.day.isoformat() for d in self.dinners) or "-"
+            raise ServiceValidationError(self.tr("no_such_day", day=day.isoformat(), known=known))
+        adults = current.extra_adults if extra_adults is None else extra_adults
+        children = current.extra_children if extra_children is None else extra_children
+        if not (0 <= adults <= MAX_GUESTS and 0 <= children <= MAX_GUESTS):
+            raise ServiceValidationError(self.tr("guests_range"))
+        away = current.absent if absent is None else self._person_ids(absent)
+        changed = replace(current, extra_adults=adults, extra_children=children, absent=away)
+        if changed == current:
+            return None
+        today = dt_util.now().date()
+        portions = household_portions(self.persons, today)
+        if day_units(portions, extra_adults=adults, extra_children=children, absent=away) <= 0:
+            raise ServiceValidationError(self.tr("guests_nobody"))
+        dinners = [changed if d.day == day else d for d in self.dinners]
+
+        async def work() -> PlanOutcome:
+            return await refresh_menu(
+                provider=self.provider(),
+                location=self.location,
+                persons=self.persons,
+                pantry=self.pantry,
+                settings=self.settings,
+                today=today,
+                current=dinners,
+            )
+
+        outcome = await self._locked(work)
+        self._apply(outcome, refresh=True)
+        await self.async_save()
+        self.notify()
+        return outcome
+
+    def _person_ids(self, names: list[str]) -> tuple[str, ...]:
+        """Id'er på de personer, der er nævnt med navn (eller id)."""
+        found: list[str] = []
+        for name in names:
+            wanted = name.strip().casefold()
+            match = next(
+                (p for p in self.persons if p.id == name or p.name.strip().casefold() == wanted),
+                None,
+            )
+            if match is None:
+                known = ", ".join(p.name for p in self.persons)
+                raise ServiceValidationError(self.tr("unknown_person", name=name, known=known))
+            if match.id not in found:
+                found.append(match.id)
+        return tuple(found)
+
+    def _apply(self, outcome: PlanOutcome, *, refresh: bool = False) -> None:
         self.dinners = outcome.dinners
         self.shopping = outcome.shopping
-        self.notes = outcome.notes
-        self.generated_at = dt_util.now()
+        if refresh:
+            # Samme menu, nye mængder: de gamle noter om valg af retter og butikker gælder stadig.
+            self.notes = [*self.notes, *(n for n in outcome.notes if n not in self.notes)]
+        else:
+            self.notes = outcome.notes
+            self.generated_at = dt_util.now()
         self.household_units = outcome.household.total_units
         self.chains = [c.business.name for c in outcome.chains]
         self.dish_costs = dict(outcome.dish_costs)
@@ -489,9 +564,22 @@ class MenuMateManager:
 
     # --- visning -------------------------------------------------------------
 
+    def day_units(self, dinner: PlannedDinner) -> float:
+        """Voksenportioner til en dag: hele husstanden, eller flere/færre, hvis dagen er ændret."""
+        if not dinner.has_changes:
+            return self.household_units
+        household = household_portions(self.persons, dt_util.now().date())
+        return day_units(
+            household,
+            extra_adults=dinner.extra_adults,
+            extra_children=dinner.extra_children,
+            absent=dinner.absent,
+        )
+
     def dinner_attributes(self, dinner: PlannedDinner) -> dict[str, Any]:
         names = WEEKDAYS[self.language]
-        units = self.household_units
+        units = self.day_units(dinner)
+        away = [p.name for p in self.persons if p.id in dinner.absent]
         lines = []
         for ingredient in dinner.dish.ingredients:
             factor = units / dinner.dish.base_servings if units else 1.0
@@ -502,6 +590,13 @@ class MenuMateManager:
             else:
                 lines.append(f"{ingredient.name} ({ingredient.unit})")
         cost = self.dish_costs.get(dinner.dish.name)
+        info = []
+        for ingredient in dinner.dish.ingredients:
+            key = normalise_name(ingredient.match_name)
+            status, store = cost.status_of(key) if cost else ("none", "")
+            if status == "none" and self.pantry.find(ingredient.match_name):
+                status = "pantry"
+            info.append({"status": status, "store": store})
         entry = self.history.latest_for(dinner.dish.name)
         return {
             "date": dinner.day.isoformat(),
@@ -510,6 +605,11 @@ class MenuMateManager:
             "minutes": dinner.dish.minutes,
             "description": dinner.dish.description,
             "ingredients": lines,
+            "ingredient_info": info,
+            "portions": units,
+            "extra_adults": dinner.extra_adults,
+            "extra_children": dinner.extra_children,
+            "absent": away,
             "steps": list(dinner.dish.steps),
             "estimated_cost": cost.estimated if cost else None,
             "known_cost": cost.cost if cost else None,
@@ -710,6 +810,7 @@ class MenuMateManager:
         result = household_portions(self.persons, today)
         return [
             {
+                "id": p.person_id,
                 "name": p.name,
                 "age": p.age,
                 "adult": p.is_adult,

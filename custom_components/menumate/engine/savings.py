@@ -9,7 +9,8 @@ from __future__ import annotations
 import math
 import statistics
 from collections import Counter
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
 from typing import Any
 
 from .ai_output import Dish
@@ -17,7 +18,7 @@ from .ingredients import DEFAULT_STAPLES, normalise_name, to_base
 from .matcher import collapse
 from .models import PricedOffer
 from .pantry import Pantry
-from .shopping import build_shopping_list
+from .shopping import ShoppingItem, ShoppingList, build_shopping_list
 from .stores import MIN_FAVORITE_ITEMS, same_store
 
 FALLBACK_ITEM_PRICE = 20.0  # laveste skøn for en vare uden pris (kr.)
@@ -35,6 +36,17 @@ class DishCost:
     on_offer: tuple[str, ...] = ()  # varer fra ugens aviser
     stores: tuple[str, ...] = ()
     store_items: tuple[tuple[str, int], ...] = ()  # antal varer pr. butik
+    # (normaliseret varenavn, butik, "offer" = ugens avis, "regular" = fast pris i butikken)
+    item_info: tuple[tuple[str, str, str], ...] = ()
+
+    def status_of(self, key: str) -> tuple[str, str]:
+        """(status, butik) for en vare i retten: "offer", "regular" eller "none"."""
+        for name, store, kind in self.item_info:
+            if name == key:
+                return kind, store
+        if any(normalise_name(n) == key for n in self.on_offer):
+            return "offer", ""
+        return "none", ""
 
     def items_at(self, store: str) -> int:
         """Hvor mange af rettens varer, der købes i en butik (navnet må være løst skrevet)."""
@@ -49,6 +61,7 @@ class DishCost:
             "on_offer": list(self.on_offer),
             "stores": list(self.stores),
             "store_items": dict(self.store_items),
+            "item_info": [list(i) for i in self.item_info],
         }
 
     @classmethod
@@ -61,7 +74,48 @@ class DishCost:
             on_offer=tuple(data.get("on_offer", ())),
             stores=tuple(data.get("stores", ())),
             store_items=tuple((str(k), int(v)) for k, v in (data.get("store_items") or {}).items()),
+            item_info=tuple((str(a), str(b), str(c)) for a, b, c in data.get("item_info") or ()),
         )
+
+
+def apply_final_list(
+    costs: dict[str, DishCost], dishes: list[Dish], shopping: ShoppingList
+) -> dict[str, DishCost]:
+    """Ret hver rets tilbudsmærker, så de passer til den indkøbsliste, der faktisk skal handles.
+
+    Priserne i ``price_dishes`` er for hver ret alene, men der købes ind til hele ugen: 210 g
+    gulerødder i én ret vælger en lille pakke til normalpris, mens ugens 1,1 kg gulerødder i alt
+    vælger tilbuddet. Det er varen på den samlede liste, der står i kurven, så den afgør, hvad der
+    markeres som tilbud under retten.
+    """
+    final: dict[str, ShoppingItem] = {}
+    for item in shopping.to_buy:
+        key = normalise_name(item.name)
+        current = final.get(key)
+        if current is None or (item.on_offer and not current.on_offer):
+            final[key] = item
+    result: dict[str, DishCost] = {}
+    for dish in dishes:
+        cost = costs.get(dish.name)
+        if cost is None:
+            continue
+        info: list[tuple[str, str, str]] = []
+        for ingredient in dish.ingredients:
+            key = normalise_name(ingredient.match_name)
+            item = final.get(key)
+            if item is None or not item.offer_id:
+                continue
+            entry = (key, item.store or "", "offer" if item.on_offer else "regular")
+            if entry not in info:
+                info.append(entry)
+        on_offer = tuple(
+            dict.fromkeys(final[key].name for key, _store, kind in info if kind == "offer")
+        )
+        stores = tuple(dict.fromkeys(store for _key, store, _kind in info if store))
+        result[dish.name] = replace(
+            cost, on_offer=on_offer, stores=stores or cost.stores, item_info=tuple(info)
+        )
+    return result
 
 
 def _offer_sources(offers: dict[str, list[PricedOffer]]) -> dict[str, str]:
@@ -78,6 +132,7 @@ def price_dishes(
     fallback: float | None = None,
     prefer: frozenset[str] = frozenset(),
     language: str = "da",
+    units: Mapping[str, float] | None = None,
 ) -> dict[str, DishCost]:
     """Pris for hver ret for sig, nøglet på retnavnet.
 
@@ -121,6 +176,15 @@ def price_dishes(
         )
         stores = tuple(dict.fromkeys(i.store for i in shopping.to_buy if i.store))
         store_items = tuple(Counter(i.store for i in shopping.to_buy if i.store).items())
+        item_info = tuple(
+            (
+                normalise_name(i.name),
+                i.store or "",
+                "offer" if sources.get(i.offer_id or "") == "publication" else "regular",
+            )
+            for i in shopping.to_buy
+            if i.offer_id
+        )
         costs[name] = DishCost(
             name=name,
             cost=round(cost, 2),
@@ -129,6 +193,7 @@ def price_dishes(
             on_offer=on_offer,
             stores=stores,
             store_items=store_items,
+            item_info=item_info,
         )
     return costs
 

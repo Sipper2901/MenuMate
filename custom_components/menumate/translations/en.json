@@ -369,6 +369,28 @@
           "description": "Free text to the AI about the new dishes, e.g. 'something without fish'."
         }
       }
+    },
+    "set_day_guests": {
+      "name": "Guests and absences on a day",
+      "description": "Add extra adults or children to a day, or mark someone as away that day. The dishes stay, but the amounts and shopping list are recalculated. The AI is not used. Only the fields you fill in are changed.",
+      "fields": {
+        "date": {
+          "name": "Day",
+          "description": "The day on the menu."
+        },
+        "extra_adults": {
+          "name": "Extra adults",
+          "description": "Guests who eat as adults. 0 removes them again."
+        },
+        "extra_children": {
+          "name": "Extra children",
+          "description": "Guests who eat as children. 0 removes them again."
+        },
+        "absent": {
+          "name": "Not eating",
+          "description": "Names of household members who are away that day. An empty list means everyone is eating."
+        }
+      }
     }
   }
 }

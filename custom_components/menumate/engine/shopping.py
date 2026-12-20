@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import Any
@@ -67,6 +68,7 @@ class ShoppingItem:
     display: str  # fx "800 g kartofler"
     label: str = ""  # navn på menuens sprog, hvis det er et andet end ``name``
     aisle: str = ""  # afdeling i butikken, se ``aisles``
+    on_offer: bool = False  # tilbud fra ugens avis (ikke bare en vare til normal pris)
     business_id: str | None = None
     store: str | None = None
     price: float | None = None  # skønnet pris for hele mængden
@@ -87,6 +89,7 @@ class ShoppingItem:
             "display": self.display,
             "label": self.label,
             "aisle": self.aisle,
+            "on_offer": self.on_offer,
             "business_id": self.business_id,
             "store": self.store,
             "price": self.price,
@@ -110,6 +113,8 @@ class ShoppingItem:
             display=data.get("display", data["name"]),
             label=data.get("label", ""),
             aisle=data.get("aisle") or classify(data["name"]),
+            # Ældre lister har ikke feltet: et tilbud med slutdato er en avisvare.
+            on_offer=bool(data.get("on_offer", valid is not None)),
             business_id=data.get("business_id"),
             store=data.get("store"),
             price=data.get("price"),
@@ -178,6 +183,7 @@ def aggregate_needs(
     household_units: float,
     *,
     staples: tuple[str, ...] | list[str] = DEFAULT_STAPLES,
+    units: Mapping[str, float] | None = None,
 ) -> list[Need]:
     """Læg ingredienser fra alle retter sammen. Mængderne i opskrifterne gælder
     ``dish.base_servings`` voksenportioner og skaleres til husstanden.
@@ -189,7 +195,9 @@ def aggregate_needs(
     small: dict[str, tuple[str, str]] = {}
 
     for dish in dishes:
-        factor = household_units / dish.base_servings
+        # ``units`` har voksenportioner for de dage, hvor der er gæster, eller nogen ikke er med.
+        eaters = units.get(dish.name, household_units) if units else household_units
+        factor = eaters / dish.base_servings
         for ingredient in dish.ingredients:
             match = ingredient.match_name
             if is_staple(match, staples):
@@ -332,6 +340,7 @@ def _priced_item(
         display=_display(rest, language),
         label=rest.label,
         aisle=classify(rest.name),
+        on_offer=offer.offer.source == "publication",
         business_id=offer.offer.business_id,
         store=offer.offer.business_name,
         price=round(total, 2),
@@ -390,13 +399,14 @@ def build_shopping_list(
     prefer: frozenset[str] = frozenset(),
     guarantee: int = 0,
     language: str = "da",
+    units: Mapping[str, float] | None = None,
 ) -> ShoppingList:
     """Byg hele indkøbslisten. ``offers`` er nøglet på ingrediensens normaliserede navn.
 
     ``prefer`` er id'erne på brugerens faste butikker, se ``choose_offer``. Med ``guarantee``
     købes mindst så mange varer i hver fast butik, hvis den har tilbud, der passer, også selvom
     det bliver lidt dyrere."""
-    needs = aggregate_needs(dishes, household_units, staples=staples)
+    needs = aggregate_needs(dishes, household_units, staples=staples, units=units)
     items: list[ShoppingItem] = []
     slots: dict[int, tuple[Need, str, list[PricedOffer]]] = {}
 

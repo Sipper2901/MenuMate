@@ -64,21 +64,35 @@ tilbud i butikkerne i nærheden.
 
 ## Installation
 
-**Via Home Assistants Marketplace** (Home Assistant 2026.11 eller nyere):
+<p align="center"><a href="https://my.home-assistant.io/redirect/marketplace_repository/?owner=Sipper2901&repository=MenuMate&category=integration"><img src="docs/add-to-home-assistant.svg" alt="Tilføj MenuMate til Home Assistant" width="340"></a></p>
 
-1. *Indstillinger → Marketplace* → tilføj et brugerdefineret repository med adressen
-   `https://github.com/Sipper2901/MenuMate`. Første gang beder Home Assistant dig forbinde en
-   GitHub-konto.
-2. Hent **MenuMate** og genstart Home Assistant.
-3. *Indstillinger → Enheder & tjenester → Tilføj integration → MenuMate*.
-4. Du skal have en AI-opgave (*AI Task*) sat op i Home Assistant, fx med Ollama. Findes der kun
-   én, bruger MenuMate den selv. Ellers vælger du den under *Konfigurér → AI og basisvarer*.
+Tryk på knappen ovenfor, så sættes det hele i gang i din egen Home Assistant. Det kræver
+Home Assistant 2026.11 eller nyere, som har **Marketplace** indbygget. Du skal ikke selv taste
+nogen adresse ind.
 
-Med ældre Home Assistant kan det samme gøres med [HACS](https://hacs.xyz/): ⋮ →
-*Brugerdefinerede repositories* → samme adresse, kategori *Integration*.
+1. Tryk på knappen. Første gang spørger *My Home Assistant*, hvad adressen på din Home
+   Assistant er (fx `http://homeassistant.local:8123`), og husker den bagefter.
+2. Marketplace åbner og foreslår at tilføje **MenuMate**. Bekræft. Første gang vil
+   Home Assistant have forbindelse til en GitHub-konto: du får en kode, som du taster ind på
+   github.com. Din adgangskode kommer aldrig til Home Assistant.
+3. Tryk **Download** og derefter **Genstart Home Assistant**.
+4. *Indstillinger → Enheder & tjenester → Tilføj integration → MenuMate*. Der spørges kun om
+   den første person, din by eller dit postnummer og hvor langt væk, der skal kigges efter
+   tilbud.
+5. Du skal have en **AI-opgave** (*AI Task*) i Home Assistant, fx med Ollama. Findes der kun én,
+   bruger MenuMate den selv. Ellers vælger du den under *Konfigurér → AI og basisvarer*.
+6. Tilføj kortet på et dashboard: *Tilføj kort → MenuMate*, og tryk *Lav menu*. Kortet følger
+   med integrationen, så der er ingen ressource at tilføje.
 
-**Opdatering:** når der kommer en ny version her på GitHub, dukker en opdatering op under
-*Indstillinger → Opdateringer*. Tryk *Installér* og genstart Home Assistant.
+**Virker knappen ikke?** Åbn *Indstillinger → Marketplace → Tilføj fra link*, skriv
+`https://github.com/Sipper2901/MenuMate`, vælg typen *Integration* og tryk *Tilføj*. Resten er
+som ovenfor. Med en Home Assistant før 2026.11 åbner knappen i stedet [HACS](https://hacs.xyz/)
+(har du det), som kan det samme.
+
+**Opdatering:** Marketplace tjekker selv for nye versioner af MenuMate (for et repository, der er
+tilføjet fra et link, ca. hver 48. time og kun med GitHub-forbindelsen). Så dukker en opdatering
+op under *Indstillinger → Opdateringer*. Tryk *Installér*, og genstart Home Assistant.
+Dine personer, lager, bedømmelser og indstillinger bliver, hvor de er.
 
 Under opsætningen angiver du den første person (også om vedkommende er voksen eller barn) samt
 by/postnummer og radius. **Alt det øvrige står på én side** under *Konfigurér* på

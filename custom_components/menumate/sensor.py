@@ -73,7 +73,7 @@ class MenuSensor(MenuMateEntity, SensorEntity):
 class TodaySensor(MenuMateEntity, SensorEntity):
     """Dagens ret. Er der ingen i dag, står den næste ret i attributterne."""
 
-    _unrecorded_attributes = frozenset({"ingredients", "steps", "description"})
+    _unrecorded_attributes = frozenset({"ingredients", "ingredient_info", "steps", "description"})
     _attr_icon = "mdi:chef-hat"
 
     def __init__(self, manager) -> None:

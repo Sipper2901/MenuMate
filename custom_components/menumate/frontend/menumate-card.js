@@ -28,6 +28,15 @@ const TEXT = {
     dislike: "Ikke for mig",
     who: "Hvem kunne ikke lide den? (ingen valgt = alle)",
     save: "Gem",
+    eating: "Hvem spiser med?",
+    eatingHint: "Kommer der gæster, eller er I færre end normalt? Mængderne og indkøbslisten regnes om for den dag.",
+    extraAdults: "Ekstra voksne",
+    extraChildren: "Ekstra børn",
+    notEating: "Spiser ikke med",
+    guests: "gæster",
+    without: "uden",
+    reset: "Nulstil",
+    guestsSaved: "Mængderne er regnet om",
     swapOne: "Byt ret",
     wishPlaceholder: "Ønske til den nye ret (valgfrit)",
     swapMany: "Vælg flere",
@@ -41,6 +50,10 @@ const TEXT = {
     stores: "Butikker",
     estimated: "Skønnet pris",
     onOffer: "Tilbud",
+    tagOffer: "tilbud",
+    tagRegular: "normalpris",
+    tagPantry: "på lager",
+    legendDeal: "Grøn = på tilbud denne uge",
     cost: "ca.",
     adults: "voksne",
     adult: "voksen",
@@ -85,6 +98,15 @@ const TEXT = {
     dislike: "Not for me",
     who: "Who did not like it? (none selected = everyone)",
     save: "Save",
+    eating: "Who is eating?",
+    eatingHint: "Guests coming, or fewer people than usual? The amounts and shopping list are recalculated for that day.",
+    extraAdults: "Extra adults",
+    extraChildren: "Extra children",
+    notEating: "Not eating",
+    guests: "guests",
+    without: "without",
+    reset: "Reset",
+    guestsSaved: "The amounts were recalculated",
     swapOne: "Swap dish",
     wishPlaceholder: "Request for the new dish (optional)",
     swapMany: "Pick several",
@@ -98,6 +120,10 @@ const TEXT = {
     stores: "Stores",
     estimated: "Estimated price",
     onOffer: "Offers",
+    tagOffer: "on offer",
+    tagRegular: "regular price",
+    tagPantry: "in the pantry",
+    legendDeal: "Green = on offer this week",
     cost: "approx.",
     adults: "adults",
     adult: "adult",
@@ -202,6 +228,18 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .ing { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px 12px; margin: 0; padding: 0; list-style: none; font-size: .88rem; }
 .ing li { padding: 3px 0; border-bottom: 1px solid var(--mm-line); }
 .ing li.deal { color: var(--mm-green-text); font-weight: 600; }
+.ing li.deal::marker { color: var(--mm-green); }
+.ing li small { display: block; font-weight: 500; font-size: .72rem; color: var(--secondary-text-color); }
+.ing li.deal small { color: var(--mm-green-text); }
+.ing li.pan { opacity: .75; }
+.eat { margin: 10px 0 4px; padding: 10px 12px; border-radius: 12px; background: var(--mm-soft, rgba(127,127,127,.08)); }
+.eat p { margin: 0 0 8px; font-size: .78rem; color: var(--secondary-text-color); }
+.eat .step { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; font-size: .9rem; }
+.eat .step span.n { display: inline-flex; align-items: center; gap: 10px; }
+.eat .step b { min-width: 1.4em; text-align: center; font-size: 1.05rem; }
+.eat .round { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--mm-line); background: var(--card-background-color, #fff); color: var(--primary-text-color); font-size: 1.2rem; line-height: 1; cursor: pointer; }
+.eat .round:disabled { opacity: .35; cursor: default; }
+.dealkey { font-size: .74rem; color: var(--mm-green-text); margin: 0 0 4px; }
 ol.steps { margin: 0; padding-left: 20px; font-size: .9rem; line-height: 1.45; }
 ol.steps li { margin-bottom: 5px; }
 .acts { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -254,6 +292,8 @@ class MenuMateCard extends HTMLElement {
     this._picked = new Set();
     this._whoFor = null;
     this._whoPicked = new Set();
+    this._eatFor = null; // dagen, hvor man er ved at ændre, hvem der spiser med
+    this._eat = { adults: 0, children: 0, absent: new Set() };
     this._arm = false;
     this._busy = false;
     this._toast = null;
@@ -538,6 +578,12 @@ class MenuMateCard extends HTMLElement {
       d.estimated_cost !== null && d.estimated_cost !== undefined
         ? `<span class="pill price">${esc(t.cost)} ${esc(this._fmtPrice(d.estimated_cost))}</span>`
         : "",
+      d.extra_adults || d.extra_children
+        ? `<span class="pill">${this._icon("account-plus-outline")}+${(d.extra_adults || 0) + (d.extra_children || 0)} ${esc(t.guests)}</span>`
+        : "",
+      (d.absent || []).length
+        ? `<span class="pill">${this._icon("account-minus-outline")}${esc(t.without)} ${esc(d.absent.join(", "))}</span>`
+        : "",
       deals.length ? `<span class="pill deal">${this._icon("tag-outline")}${deals.length} ${esc(t.onOffer.toLowerCase())}</span>` : "",
       d.verdict ? `<span class="pill verdict">${esc(t[d.verdict] || d.verdict)}</span>` : "",
     ].join("");
@@ -553,9 +599,25 @@ class MenuMateCard extends HTMLElement {
 
   _detail(d) {
     const t = this.t;
+    // Rækkerne i ``ingredient_info`` hører til rækkerne i ``ingredients``, ét for ét. Ældre menuer
+    // har dem ikke, så der falder vi tilbage på at lede efter varens navn i teksten.
     const deals = (d.on_offer || []).map((n) => n.toLowerCase());
+    const info = d.ingredient_info || [];
     const ingredients = (d.ingredients || [])
-      .map((line) => `<li class="${deals.some((n) => line.toLowerCase().includes(n)) ? "deal" : ""}">${esc(line)}</li>`)
+      .map((line, i) => {
+        const x = info[i];
+        const status = x ? x.status : deals.some((n) => line.toLowerCase().includes(n)) ? "offer" : "none";
+        const tag =
+          status === "offer"
+            ? `${t.tagOffer}${x && x.store ? " · " + x.store : ""}`
+            : status === "regular"
+              ? `${t.tagRegular}${x && x.store ? " · " + x.store : ""}`
+              : status === "pantry"
+                ? t.tagPantry
+                : "";
+        const cls = status === "offer" ? "deal" : status === "pantry" ? "pan" : "";
+        return `<li class="${cls}">${esc(line)}${tag ? `<small>${esc(tag)}</small>` : ""}</li>`;
+      })
       .join("");
     const steps = this._config.show_steps !== false && (d.steps || []).length
       ? `<h4>${esc(t.steps)}</h4><ol class="steps">${d.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>`
@@ -571,12 +633,47 @@ class MenuMateCard extends HTMLElement {
     }
     return `<div class="detail">
         ${d.description ? `<p>${esc(d.description)}</p>` : ""}
-        <h4>${esc(t.ingredients)}</h4><ul class="ing">${ingredients}</ul>${steps}
+        ${this._eatPanel(d)}
+        <h4>${esc(t.ingredients)}</h4>${(d.on_offer || []).length ? `<div class="dealkey">${esc(t.legendDeal)}</div>` : ""}<ul class="ing">${ingredients}</ul>${steps}
         <h4>${esc(t.rate)}</h4>
         <div class="acts">${verdictBtn("hit", "thumb-up-outline")}${verdictBtn("fine", "emoticon-neutral-outline")}${verdictBtn("dislike", "thumb-down-outline", "warn")}</div>${who}
         <div class="swap"><input data-wish="${esc(d.date)}" placeholder="${esc(t.wishPlaceholder)}" value="${esc(this._wish[d.date] || "")}">
           <button class="btn orange" data-act="swap" data-date="${esc(d.date)}" ${this._busy ? "disabled" : ""}>${this._icon("swap-horizontal")}${esc(t.swapOne)}</button></div>
       </div>`;
+  }
+
+  _eatPanel(d) {
+    const t = this.t;
+    const open = this._eatFor === d.date;
+    const changed = d.extra_adults || d.extra_children || (d.absent || []).length;
+    const toggle = `<div class="acts"><button class="btn ${changed ? "on" : ""}" data-act="eat-open" data-date="${esc(d.date)}">${this._icon("account-multiple-plus-outline")}${esc(t.eating)}</button></div>`;
+    if (!open) return toggle;
+    const people = (this._hass.states[this._ids().menu].attributes.household || []).map((p) => p.name);
+    const step = (field, label, value) => `<div class="step"><span>${esc(label)}</span><span class="n">
+        <button class="round" data-act="eat-step" data-field="${field}" data-delta="-1" ${value <= 0 ? "disabled" : ""} aria-label="-">−</button>
+        <b>${value}</b>
+        <button class="round" data-act="eat-step" data-field="${field}" data-delta="1" ${value >= 20 ? "disabled" : ""} aria-label="+">+</button></span></div>`;
+    const away = people.length
+      ? `<div class="who">${esc(t.notEating)}<div class="acts" style="margin-top:6px">${people
+          .map((n) => `<button class="btn ${this._eat.absent.has(n) ? "on warn" : ""}" data-act="eat-away" data-name="${esc(n)}">${esc(n)}</button>`)
+          .join("")}</div></div>`
+      : "";
+    return `${toggle}<div class="eat"><p>${esc(t.eatingHint)}</p>
+        ${step("adults", t.extraAdults, this._eat.adults)}${step("children", t.extraChildren, this._eat.children)}${away}
+        <div class="acts" style="margin-top:10px">
+          <button class="btn primary" data-act="eat-save" data-date="${esc(d.date)}" ${this._busy ? "disabled" : ""}>${esc(t.save)}</button>
+          <button class="btn" data-act="eat-reset" data-date="${esc(d.date)}" ${this._busy ? "disabled" : ""}>${esc(t.reset)}</button></div></div>`;
+  }
+
+  _eatSave(date) {
+    const data = {
+      date,
+      extra_adults: this._eat.adults,
+      extra_children: this._eat.children,
+      absent: [...this._eat.absent],
+    };
+    this._eatFor = null;
+    this._call("menumate", "set_day_guests", data, this.t.guestsSaved);
   }
 
   _shop(price, todo) {
@@ -635,7 +732,7 @@ class MenuMateCard extends HTMLElement {
   }
 
   _act(el) {
-    const { act, date, verdict, name } = el.dataset;
+    const { act, date, verdict, name, field, delta } = el.dataset;
     const ids = this._ids();
     switch (act) {
       case "toggle":
@@ -700,6 +797,37 @@ class MenuMateCard extends HTMLElement {
       case "dislike-save":
         this._rate(date, "dislike", [...this._whoPicked]);
         this._whoFor = null;
+        break;
+      case "eat-open": {
+        if (this._eatFor === date) {
+          this._eatFor = null;
+        } else {
+          const dinner = (this._hass.states[ids.menu].attributes.dinners || []).find((x) => x.date === date) || {};
+          this._eatFor = date;
+          this._eat = {
+            adults: dinner.extra_adults || 0,
+            children: dinner.extra_children || 0,
+            absent: new Set(dinner.absent || []),
+          };
+        }
+        this._render();
+        break;
+      }
+      case "eat-step":
+        this._eat[field] = Math.max(0, Math.min(20, this._eat[field] + Number(delta)));
+        this._render();
+        break;
+      case "eat-away":
+        if (this._eat.absent.has(name)) this._eat.absent.delete(name);
+        else this._eat.absent.add(name);
+        this._render();
+        break;
+      case "eat-save":
+        this._eatSave(date);
+        break;
+      case "eat-reset":
+        this._eat = { adults: 0, children: 0, absent: new Set() };
+        this._eatSave(date);
         break;
       case "swap":
         this._swap([date], this._wish[date]);
