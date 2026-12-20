@@ -33,6 +33,8 @@ from .const import (
     CONF_LANGUAGE,
     CONF_MAX_MINUTES,
     CONF_MAX_STORES,
+    CONF_NOTIFY,
+    CONF_NOTIFY_TARGET,
     CONF_ORGANIC,
     CONF_PERSONS,
     CONF_POOL_FACTOR,
@@ -356,6 +358,8 @@ class MenuMateOptionsFlow(OptionsFlow):
                 CONF_AUTO: bool(schedule.get(CONF_AUTO, True)),
                 CONF_AUTO_WEEKDAY: int(schedule.get(CONF_AUTO_WEEKDAY, DEFAULT_AUTO_WEEKDAY)),
                 CONF_AUTO_HOUR: int(schedule.get(CONF_AUTO_HOUR, DEFAULT_AUTO_HOUR)),
+                CONF_NOTIFY: bool(schedule.get(CONF_NOTIFY, True)),
+                CONF_NOTIFY_TARGET: str(schedule.get(CONF_NOTIFY_TARGET) or "").strip(),
             }
         )
         return options, {}
@@ -510,6 +514,13 @@ class MenuMateOptionsFlow(OptionsFlow):
             vol.Required(
                 CONF_AUTO_HOUR, default=val("schedule", CONF_AUTO_HOUR, DEFAULT_AUTO_HOUR)
             ): _number(0, 23, words["hour"]),
+            vol.Required(CONF_NOTIFY, default=val("schedule", CONF_NOTIFY, True)): (
+                selector.BooleanSelector()
+            ),
+            vol.Optional(
+                CONF_NOTIFY_TARGET,
+                description={"suggested_value": val("schedule", CONF_NOTIFY_TARGET, "")},
+            ): selector.TextSelector(),
         }
 
         schema = vol.Schema(

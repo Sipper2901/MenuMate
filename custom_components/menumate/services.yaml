@@ -178,3 +178,14 @@ remove_pantry_item:
       required: true
       selector:
         text:
+set_leftovers:
+  fields:
+    date:
+      required: true
+      selector:
+        date:
+    leftovers:
+      required: false
+      default: true
+      selector:
+        boolean:

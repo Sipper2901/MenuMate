@@ -23,7 +23,7 @@ import urllib.request
 from datetime import date
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "custom_components" / "menumate"))
+sys.path.append(str(Path(__file__).resolve().parent.parent / "custom_components" / "menumate"))
 
 from engine.geo import Location, nearby_chains
 from engine.history import History, RepeatRules

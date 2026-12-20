@@ -34,6 +34,8 @@ from .const import (
     CONF_LANGUAGE,
     CONF_MAX_MINUTES,
     CONF_MAX_STORES,
+    CONF_NOTIFY,
+    CONF_NOTIFY_TARGET,
     CONF_ORGANIC,
     CONF_PERSONS,
     CONF_POOL_FACTOR,
@@ -52,6 +54,8 @@ from .const import (
     DEFAULT_RADIUS_KM,
     DEFAULT_REPEAT_WEEKS,
     DOMAIN,
+    EVENT_PLAN_FAILED,
+    EVENT_PLAN_READY,
     STORAGE_VERSION,
     WEEKDAYS,
 )
@@ -73,6 +77,7 @@ from .engine.service import (
     PlanError,
     PlanOutcome,
     PlanSettings,
+    cooking_units,
     make_plan,
     pantry_notes,
     refresh_menu,
@@ -343,8 +348,12 @@ class MenuMateManager:
         saving: bool | None = None,
         max_stores: int | None = None,
         favorite_stores: list[str] | None = None,
+        automatic: bool = False,
     ) -> PlanOutcome:
-        """Lav en ny menu og indkøbsliste."""
+        """Lav en ny menu og indkøbsliste.
+
+        ``automatic``: lavet af tidsplanen, så der gives besked bagefter.
+        """
 
         async def work() -> PlanOutcome:
             settings = self.settings
@@ -382,13 +391,74 @@ class MenuMateManager:
                 previous=self.dinners,
             )
 
-        outcome = await self._locked(work, timed=True)
+        try:
+            outcome = await self._locked(work, timed=True)
+        except ServiceValidationError as err:
+            if self.generating:  # en anden menu er i gang: det er ikke en fejl i denne
+                raise
+            self.hass.bus.async_fire(EVENT_PLAN_FAILED, {"error": str(err), "automatic": automatic})
+            if automatic:
+                await self.async_send_notification(
+                    self.tr("notify_failed_title"), self.tr("notify_failed", err=err)
+                )
+            raise
         self._apply(outcome)
         self.checked = set()
         self.removed = set()
         await self.async_save()
         self.notify()
+        self.hass.bus.async_fire(
+            EVENT_PLAN_READY,
+            {
+                "automatic": automatic,
+                "dinners": [{"date": d.day.isoformat(), "dish": d.dish.name} for d in self.dinners],
+                "estimated_total": self.shopping.estimated_total,
+            },
+        )
+        if automatic:
+            await self.async_send_notification(self.tr("notify_ready_title"), self.menu_summary())
         return outcome
+
+    def menu_summary(self) -> str:
+        """Kort tekst om menuen, fx til en notifikation."""
+        names = WEEKDAYS[self.language]
+        lines = [f"{names[d.day.weekday()][:3]}: {d.dish.name}" for d in self.dinners]
+        total = self.shopping.estimated_total
+        if total:
+            lines.append(self.tr("notify_total", total=f"{total:.0f}"))
+        return "\n".join(lines)
+
+    async def async_send_notification(self, title: str, message: str) -> None:
+        """Send en besked. Uden valgt modtager vises den som notifikation i Home Assistant."""
+        if not self.options.get(CONF_NOTIFY, True):
+            return
+        target = str(self.options.get(CONF_NOTIFY_TARGET) or "").strip()
+        name = target.removeprefix("notify.")
+        try:
+            if not target:
+                await self.hass.services.async_call(
+                    "persistent_notification",
+                    "create",
+                    {"title": title, "message": message, "notification_id": DOMAIN},
+                    blocking=True,
+                )
+            elif self.hass.services.has_service("notify", name):
+                # En klassisk notify-tjeneste, fx notify.mobile_app_simons_iphone
+                await self.hass.services.async_call(
+                    "notify", name, {"title": title, "message": message}, blocking=True
+                )
+            elif self.hass.states.get(f"notify.{name}") is not None:
+                # En notify-entitet
+                await self.hass.services.async_call(
+                    "notify",
+                    "send_message",
+                    {"entity_id": f"notify.{name}", "title": title, "message": message},
+                    blocking=True,
+                )
+            else:
+                _LOGGER.warning("Fandt ikke %s, så beskeden blev ikke sendt", target)
+        except HomeAssistantError as err:
+            _LOGGER.warning("Beskeden kunne ikke sendes til %s: %s", target or "HA", err)
 
     async def async_replace(
         self,
@@ -464,6 +534,43 @@ class MenuMateManager:
             raise ServiceValidationError(self.tr("guests_nobody"))
         dinners = [changed if d.day == day else d for d in self.dinners]
         return await self._refresh(dinners)
+
+    async def async_set_leftovers(self, day: date, leftovers: bool = True) -> PlanOutcome | None:
+        """Lav dobbelt på ``day``, og spis rester dagen efter. Eller slå resterne fra igen.
+
+        At slå rester til bruger ikke AI'en: dagen efter får samme ret, og indkøbslisten regnes om.
+        At slå dem fra giver dagen efter en ny ret, og det bruger AI'en.
+        """
+        source = next((d for d in self.dinners if d.day == day), None)
+        if source is None:
+            known = ", ".join(d.day.isoformat() for d in self.dinners) or "-"
+            raise ServiceValidationError(self.tr("no_such_day", day=day.isoformat(), known=known))
+        following = next((d for d in self.dinners if d.day == day + timedelta(days=1)), None)
+        if leftovers:
+            if source.is_leftovers:
+                raise ServiceValidationError(self.tr("leftovers_of_leftovers"))
+            if following is None:
+                raise ServiceValidationError(self.tr("leftovers_no_next_day"))
+            if following.leftovers_from == day:
+                return None
+            if any(d.leftovers_from == following.day for d in self.dinners):
+                raise ServiceValidationError(self.tr("leftovers_next_has_leftovers"))
+            changed = replace(following, dish=source.dish, leftovers_from=day)
+            # Retten, der var planlagt den dag, er ikke spist, så den tæller ikke i historikken.
+            self.history.entries = [
+                e
+                for e in self.history.entries
+                if not (
+                    e.verdict is None
+                    and e.served_on == following.day
+                    and same_dish(e.dish, following.dish.name)
+                )
+            ]
+            dinners = [changed if d.day == following.day else d for d in self.dinners]
+            return await self._refresh(dinners)
+        if following is None or following.leftovers_from != day:
+            return None
+        return await self.async_replace(dates=[following.day])
 
     def _person_ids(self, names: list[str]) -> tuple[str, ...]:
         """Id'er på de personer, der er nævnt med navn (eller id)."""
@@ -617,13 +724,24 @@ class MenuMateManager:
             absent=dinner.absent,
         )
 
+    def cook_units(self, dinner: PlannedDinner) -> float:
+        """Portioner, der skal laves den dag: med rester til dagen efter, og 0 på en restedag."""
+        if not any(d.is_leftovers for d in self.dinners):
+            return self.day_units(dinner)
+        household = household_portions(self.persons, dt_util.now().date())
+        return cooking_units(self.dinners, household).get(dinner.day, self.day_units(dinner))
+
     def dinner_attributes(self, dinner: PlannedDinner) -> dict[str, Any]:
         names = WEEKDAYS[self.language]
         units = self.day_units(dinner)
+        cook = self.cook_units(dinner)
         away = [p.name for p in self.persons if p.id in dinner.absent]
+        leftovers_for = next(
+            (d.day.isoformat() for d in self.dinners if d.leftovers_from == dinner.day), None
+        )
         lines = []
-        for ingredient in dinner.dish.ingredients:
-            factor = units / dinner.dish.base_servings if units else 1.0
+        for ingredient in [] if dinner.is_leftovers else dinner.dish.ingredients:
+            factor = cook / dinner.dish.base_servings if cook else 1.0
             base = to_base(ingredient.amount * factor, ingredient.unit)
             if base is not None:
                 amount = format_amount(base.value, base.unit, self.language)
@@ -632,13 +750,15 @@ class MenuMateManager:
                 lines.append(f"{ingredient.name} ({ingredient.unit})")
         cost = self.dish_costs.get(dinner.dish.name)
         info = []
-        for ingredient in dinner.dish.ingredients:
+        for ingredient in [] if dinner.is_leftovers else dinner.dish.ingredients:
             key = normalise_name(ingredient.match_name)
             status, store = cost.status_of(key) if cost else ("none", "")
             if status == "none" and self.pantry.find(ingredient.match_name):
                 status = "pantry"
             info.append({"status": status, "store": store})
         entry = self.history.latest_for(dinner.dish.name)
+        if dinner.is_leftovers:
+            cost = None
         return {
             "date": dinner.day.isoformat(),
             "weekday": names[dinner.day.weekday()],
@@ -655,9 +775,12 @@ class MenuMateManager:
             "estimated_cost": cost.estimated if cost else None,
             "known_cost": cost.cost if cost else None,
             "items_without_price": cost.unpriced if cost else None,
-            "on_offer": list(cost.on_offer) if cost else [],
+            "on_offer": list(cost.on_offer) if cost and not dinner.is_leftovers else [],
             "stores": list(cost.stores) if cost else [],
             "verdict": entry.verdict.value if entry and entry.verdict else None,
+            "leftovers_from": dinner.leftovers_from.isoformat() if dinner.leftovers_from else None,
+            "leftovers_for": leftovers_for,
+            "cook_portions": cook,
         }
 
     # --- indkøbslister -------------------------------------------------------

@@ -30,6 +30,8 @@ CONF_ORGANIC = "organic"  # "off" | "prefer" | "only"
 CONF_DETAIL = "detail"  # "normal" | "detailed"
 CONF_STORE_ORDER = "store_order"  # gangrækkefølge i butikken, kommasepareret
 CONF_EXTERNAL_LIST = "external_list"  # en to-do-liste, MenuMate læser og kan afkrydse
+CONF_NOTIFY = "notify"  # besked, når den automatiske menu er klar eller fejlede
+CONF_NOTIFY_TARGET = "notify_target"  # fx notify.mobile_app_telefon; tom = notifikation i HA
 
 DEFAULT_RADIUS_KM = 5
 DEFAULT_DINNERS = 7
@@ -48,6 +50,10 @@ SERVICE_GUESTS = "set_day_guests"
 SERVICE_REFRESH = "recalculate_shopping_list"
 SERVICE_ADD_PANTRY = "add_pantry_item"
 SERVICE_REMOVE_PANTRY = "remove_pantry_item"
+SERVICE_LEFTOVERS = "set_leftovers"
+
+EVENT_PLAN_READY = "menumate_plan_ready"
+EVENT_PLAN_FAILED = "menumate_plan_failed"
 
 WEEKDAYS = {
     "da": ["mandag", "tirsdag", "onsdag", "torsdag", "fredag", "lørdag", "søndag"],
