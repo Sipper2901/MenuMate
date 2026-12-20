@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
@@ -101,12 +101,14 @@ class TodaySensor(MenuMateEntity, SensorEntity):
 
 
 class PriceSensor(MenuMateEntity, SensorEntity):
-    """Skønnet pris for indkøbslisten, med fordeling på butikker."""
+    """Skønnet pris for indkøbslisten, med fordeling på butikker.
+
+    Uden ``state_class``: prisen er ugens skøn, ikke et tal der lægges sammen over tid.
+    """
 
     _unrecorded_attributes = frozenset({"by_store", "lists"})
     _attr_device_class = SensorDeviceClass.MONETARY
     _attr_native_unit_of_measurement = "DKK"
-    _attr_state_class = SensorStateClass.TOTAL
 
     def __init__(self, manager) -> None:
         super().__init__(manager, "shopping_total")

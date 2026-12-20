@@ -120,7 +120,7 @@ added from a link about every 48 hours, and only with the GitHub connection). An
 shows up under *Settings → Updates*. Press *Install* and restart Home Assistant. Your people,
 pantry, ratings and settings stay where they are.
 
-During setup you enter the first person (including adult or child), a town or postcode and the
+During setup you enter the first person (adult, child or *by age*, the default: under 18 counts as a child), a town or postcode and the
 radius. **Everything else is on one page** under *Configure* on the integration, and it is
 saved when you press *Submit*, in sections: people, diet and spice, organic, number of dinners,
 time limit, detailed recipes, language, saving mode, maximum number of stores, favourite

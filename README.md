@@ -119,7 +119,7 @@ tilføjet fra et link, ca. hver 48. time og kun med GitHub-forbindelsen). Så du
 op under *Indstillinger → Opdateringer*. Tryk *Installér*, og genstart Home Assistant.
 Dine personer, lager, bedømmelser og indstillinger bliver, hvor de er.
 
-Under opsætningen angiver du den første person (også om vedkommende er voksen eller barn) samt
+Under opsætningen angiver du den første person (voksen, barn eller *efter alder*, som er standard: under 18 år regnes som barn) samt
 by/postnummer og radius. **Alt det øvrige står på én side** under *Konfigurér* på
 integrationen, i afsnit, og det gemmes, når du trykker *Send*: personer, kost og krydderi,
 økologi, antal retter, tidsgrænse, detaljerede opskrifter, sprog, sparemodus, højst antal

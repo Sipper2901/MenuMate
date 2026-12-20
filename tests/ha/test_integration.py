@@ -895,3 +895,77 @@ async def test_the_menu_can_be_made_in_english(
     with pytest.raises(ServiceValidationError, match="no menu to change"):
         await hass.services.async_call(DOMAIN, "replace_dish", {"dishes": ["x"]}, blocking=True)
     assert manager.preferences()["language"] == "en"
+
+
+async def test_todays_dish_changes_at_midnight(
+    hass: HomeAssistant, setup: MockConfigEntry, freezer
+) -> None:
+    from datetime import timedelta
+
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    await hass.services.async_call(
+        DOMAIN, "generate_plan", {"start_date": today(hass)}, blocking=True
+    )
+    await hass.async_block_till_done()
+    dinners = setup.runtime_data.dinners
+    sensor = entity_id(hass, setup, "today")
+    assert hass.states.get(sensor).state == dinners[0].dish.name
+
+    tomorrow = dt_util.start_of_local_day(dt_util.now() + timedelta(days=1))
+    freezer.move_to(tomorrow + timedelta(seconds=1))
+    async_fire_time_changed(hass, tomorrow + timedelta(seconds=1))
+    await hass.async_block_till_done()
+    assert hass.states.get(sensor).state == dinners[1].dish.name
+
+
+async def test_store_lists_for_stores_no_longer_used_are_removed(
+    hass: HomeAssistant, setup: MockConfigEntry
+) -> None:
+    await hass.services.async_call(
+        DOMAIN, "generate_plan", {"start_date": today(hass)}, blocking=True
+    )
+    await hass.async_block_till_done()
+    lists = store_lists(hass, setup)
+    assert lists
+
+    manager = setup.runtime_data
+    manager.main_store = None
+    manager.shopping = type(manager.shopping)()
+    manager.notify()
+    await hass.async_block_till_done()
+    assert store_lists(hass, setup) == {}
+    for entity in lists.values():
+        assert hass.states.get(entity) is None
+
+
+async def test_rate_dish_accepts_person_id(hass: HomeAssistant, setup: MockConfigEntry) -> None:
+    await hass.services.async_call(
+        DOMAIN, "generate_plan", {"start_date": today(hass)}, blocking=True
+    )
+    emil = next(p for p in setup.runtime_data.persons if p.name == "Emil")
+    await hass.services.async_call(
+        DOMAIN, "rate_dish", {"verdict": "dislike", "disliked_by": [emil.id]}, blocking=True
+    )
+    assert any(emil.id in e.disliked_by for e in setup.runtime_data.history.entries)
+
+
+async def test_old_store_lists_are_cleaned_up_after_a_restart(
+    hass: HomeAssistant, setup: MockConfigEntry
+) -> None:
+    from ..fakes import FakeProvider as _Fake
+
+    await hass.services.async_call(
+        DOMAIN, "generate_plan", {"start_date": today(hass)}, blocking=True
+    )
+    await hass.async_block_till_done()
+    assert store_lists(hass, setup)
+
+    manager = setup.runtime_data
+    manager.main_store = None
+    manager.shopping = type(manager.shopping)()
+    await manager.async_save()
+    await hass.config_entries.async_reload(setup.entry_id)
+    setup.runtime_data._provider = _Fake()
+    await hass.async_block_till_done()
+    assert store_lists(hass, setup) == {}
