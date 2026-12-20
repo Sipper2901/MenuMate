@@ -12,6 +12,7 @@ from collections.abc import Iterable
 from enum import StrEnum
 
 from .ai_output import Dish
+from .i18n import msg
 
 
 class Diet(StrEnum):
@@ -38,38 +39,6 @@ class Spice(StrEnum):
     VERY_HOT = "very_hot"
 
 
-PROMPT_LINES: dict[Diet, str] = {
-    Diet.LOW_FAT: "Retterne skal være fedtfattige: magert kød eller fisk, lidt olie, smør og "
-    "fløde, og meget grønt.",
-    Diet.HIGH_PROTEIN: "Retterne skal have et højt proteinindhold: en solid del kød, fisk, æg, "
-    "bælgfrugter eller mejeriprodukter.",
-    Diet.LOW_CARB: "Retterne skal være kulhydratfattige: lidt pasta, ris, kartofler og brød, "
-    "og mere grønt og protein.",
-    Diet.VEGETARIAN: "Alle retter skal være vegetariske: uden kød, fisk og skaldyr.",
-    Diet.VEGAN: "Alle retter skal være veganske: uden kød, fisk, skaldyr, æg, mejeriprodukter "
-    "og honning.",
-    Diet.GLUTEN_FREE: "Alle retter skal være glutenfri: ingen hvede, rug, byg, havre, "
-    "almindelig pasta, brød eller rasp.",
-    Diet.LACTOSE_FREE: "Alle retter skal være laktosefri: ingen almindelig mælk, fløde, ost, "
-    "yoghurt eller smør, medmindre varen er laktosefri.",
-    Diet.NO_PORK: "Ingen retter må indeholde svinekød, bacon, skinke, flæsk eller medister.",
-    Diet.KID_FRIENDLY: "Retterne skal være børnevenlige: milde, genkendelige smage, ikke for "
-    "mange rå løg eller stærke sager, og gerne ting man kan spise med fingrene eller dyppe i.",
-    Diet.ONE_POT: "Retterne skal kunne laves i én gryde, pande eller bradepande, så der er "
-    "lidt opvask.",
-    Diet.EXTRA_VEG: "Retterne skal have ekstra meget grønt: mindst to slags grøntsager i hver ret.",
-}
-
-SPICE_LINES: dict[Spice, str] = {
-    Spice.NONE: "Maden må ikke være krydret: ingen chili, ingen stærke krydderier og ingen "
-    "stærk karry.",
-    Spice.MILD: "Maden må gerne have lidt krydderi, men kun mild: tænk på en mild karry eller "
-    "paprika, og næsten ingen chili.",
-    Spice.MEDIUM: "Maden må gerne være middel krydret: tydelig smag af chili eller karry, men "
-    "ikke brændende.",
-    Spice.HOT: "Maden må gerne være stærk: brug rigeligt med chili og stærke krydderier.",
-    Spice.VERY_HOT: "Maden må gerne være meget stærk: brug masser af chili og kraftige krydderier.",
-}
 _SPICY = (Spice.MEDIUM, Spice.HOT, Spice.VERY_HOT)
 
 # Stammer, der findes hvor som helst i et ord (fx "kylling" i "kyllingebryst").
@@ -112,7 +81,36 @@ _VEG_PREFIX = (
     "tofu", "falafel", "blomkål", "aubergine", "squash", "kartoffel", "rødbede", "champignon",
     "portobello", "quorn", "plante", "kokos", "peanut", "mandel",
 )  # fmt: skip
-_WORD = re.compile(r"[a-zæøåéèü]+", re.IGNORECASE)
+
+
+# Engelske ord (hele ord, evt. i flertal). Bruges, når menuen er på engelsk.
+def _words(text: str) -> frozenset[str]:
+    return frozenset(text.split())
+
+
+_EN_MEAT = _words(
+    "chicken turkey beef pork veal lamb mutton bacon ham sausage meatball meatballs salami "
+    "pepperoni chorizo steak ribs rib cutlet schnitzel venison rabbit duck goose mince minced "
+    "burger patty prosciutto pancetta meat liver gammon sirloin ribeye brisket oxtail"
+)
+_EN_FISH = _words(
+    "fish salmon cod plaice mackerel herring shrimp prawn crab lobster mussel oyster squid "
+    "anchovy anchovies tuna sardine trout halibut haddock pollock seafood shellfish caviar "
+    "scallop clam octopus sole bass seabass"
+)
+_EN_PORK = _words("pork bacon ham sausage gammon prosciutto pancetta chorizo salami")
+_EN_DAIRY_EGG = _words(
+    "milk cream butter yoghurt yogurt cheese egg eggs honey parmesan mozzarella feta cheddar "
+    "ricotta mascarpone buttermilk skyr quark brie halloumi gouda camembert"
+)
+# Ord, der viser, at varen er plantebaseret ("coconut milk", "peanut butter", "bean burger").
+_EN_PLANT = _words(
+    "vegan vegetarian veggie plant-based coconut oat oats soy soya almond peanut cashew nut nuts "
+    "bean beans lentil lentils chickpea chickpeas tofu tempeh mushroom mushrooms vegetable "
+    "vegetables seitan quorn cocoa sesame sunflower"
+)
+
+_WORD = re.compile(r"[a-zæøåéèü-]+", re.IGNORECASE)
 
 
 def _tokens(text: str) -> list[str]:
@@ -156,41 +154,84 @@ def _text_has_dairy_egg(tokens: list[str]) -> str | None:
     return None
 
 
-def violation(dish: Dish, diets: Iterable[Diet | str]) -> str | None:
-    """Hvorfor retten ikke passer til kostønskerne, eller ``None`` hvis den gør."""
+def _en_hit(tokens: list[str], words: frozenset[str]) -> str | None:
+    """Første engelske ord i ``words`` (også i flertal), hvis navnet ikke er plantebaseret."""
+    if any(t in _EN_PLANT for t in tokens):
+        return None
+    for token in tokens:
+        if token in words or token.rstrip("s") in words:
+            return token
+    return None
+
+
+def _check_danish(tokens: list[str], wanted: set[Diet]) -> tuple[str, str] | None:
+    if Diet.VEGETARIAN in wanted or Diet.VEGAN in wanted:
+        found = _text_has_meat(tokens) or _text_has_fish(tokens)
+        if found:
+            return "diet_not_vegetarian", found
+    if Diet.VEGAN in wanted:
+        found = _text_has_dairy_egg(tokens)
+        if found:
+            return "diet_not_vegan", found
+    if Diet.NO_PORK in wanted:
+        found = next((t for t in tokens if _has(t, _PORK)), None)
+        if found:
+            return "diet_has_pork", found
+    return None
+
+
+def _check_english(tokens: list[str], wanted: set[Diet]) -> tuple[str, str] | None:
+    if Diet.VEGETARIAN in wanted or Diet.VEGAN in wanted:
+        found = _en_hit(tokens, _EN_MEAT) or _en_hit(tokens, _EN_FISH)
+        if found:
+            return "diet_not_vegetarian", found
+    if Diet.VEGAN in wanted:
+        found = _en_hit(tokens, _EN_DAIRY_EGG)
+        if found:
+            return "diet_not_vegan", found
+    if Diet.NO_PORK in wanted:
+        found = _en_hit(tokens, _EN_PORK)
+        if found:
+            return "diet_has_pork", found
+    return None
+
+
+def violation(dish: Dish, diets: Iterable[Diet | str], language: str = "da") -> str | None:
+    """Hvorfor retten ikke passer til kostønskerne, eller ``None`` hvis den gør.
+
+    Er menuen på engelsk, kontrolleres de engelske navne med engelske ord og de danske navne
+    (``name_da``) med danske, så en fejl i det ene sprog ikke slipper igennem.
+    """
     wanted = {Diet(d) for d in diets}
     if not wanted & {Diet.VEGETARIAN, Diet.VEGAN, Diet.NO_PORK}:
         return None
-    parts = [dish.name, *(i.name for i in dish.ingredients)]
-    for text in parts:
+    checks: list[tuple[str, str]] = [("name", dish.name)]
+    for ingredient in dish.ingredients:
+        checks.append(("name", ingredient.name))
+        if ingredient.name_da:
+            checks.append(("da", ingredient.name_da))
+    for kind, text in checks:
         tokens = _tokens(text)
-        if Diet.VEGETARIAN in wanted or Diet.VEGAN in wanted:
-            found = _text_has_meat(tokens) or _text_has_fish(tokens)
-            if found:
-                return f"ikke vegetarisk ({found})"
-        if Diet.VEGAN in wanted:
-            found = _text_has_dairy_egg(tokens)
-            if found:
-                return f"ikke vegansk ({found})"
-        if Diet.NO_PORK in wanted:
-            found = next((t for t in tokens if _has(t, _PORK)), None)
-            if found:
-                return f"indeholder svinekød ({found})"
+        english = language == "en" and kind == "name"
+        hit = _check_english(tokens, wanted) if english else _check_danish(tokens, wanted)
+        if hit:
+            return msg(language, hit[0], word=hit[1])
     return None
 
 
 def prompt_lines(
-    diets: Iterable[Diet | str], spice: Spice | str = Spice.NONE, *, has_children: bool = False
+    diets: Iterable[Diet | str],
+    spice: Spice | str = Spice.NONE,
+    *,
+    has_children: bool = False,
+    language: str = "da",
 ) -> list[str]:
     """Linjer til prompten om kost og krydderi."""
-    lines = [PROMPT_LINES[Diet(d)] for d in diets]
+    lines = [msg(language, f"diet_{Diet(d).value}") for d in diets]
     level = Spice(spice)
-    lines.append(SPICE_LINES[level])
+    lines.append(msg(language, f"spice_{level.value}"))
     if has_children and level in _SPICY:
-        lines.append(
-            "Der er børn med: brug chili og de stærke krydderier, så de kan tilsættes ved "
-            "bordet, og lad selve retten være mild."
-        )
+        lines.append(msg(language, "spice_kids"))
     return lines
 
 

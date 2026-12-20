@@ -10,6 +10,7 @@ from datetime import date
 from .ai_output import Dish
 from .geo import Location, NearbyChain, nearby_chains
 from .history import History, RepeatRules, same_dish
+from .i18n import DEFAULT_LANGUAGE, msg
 from .ingredients import DEFAULT_STAPLES, SMALL_UNITS, is_staple, normalise_name
 from .models import Person
 from .offerbook import FeaturedOffer, OfferBook
@@ -30,6 +31,7 @@ from .stores import (
     FAVORITE_HINTS,
     MIN_FAVORITE_ITEMS,
     StorePlan,
+    main_store,
     plan_stores,
     same_store,
 )
@@ -61,6 +63,9 @@ class PlanSettings:
     spice: str = "none"
     max_stores: int = 0  # 0 = ingen grænse for, hvor mange butikker der handles i
     favorite_stores: tuple[str, ...] = ()  # 1-2 butikker, der altid skal være med
+    language: str = DEFAULT_LANGUAGE  # "da" eller "en": noter, fejl, indkøbsliste og AI
+    organic: str = "off"  # "off" | "prefer" | "only"
+    detail: str = "normal"  # "normal" | "detailed"
 
 
 @dataclass(slots=True)
@@ -74,6 +79,7 @@ class PlanOutcome:
     created_on: date
     featured: list[FeaturedOffer] = field(default_factory=list)
     dish_costs: dict[str, DishCost] = field(default_factory=dict)  # nøglet på retnavn
+    main_store: str | None = None  # butikken, hvor varer uden tilbud købes
 
 
 @dataclass(slots=True)
@@ -97,6 +103,7 @@ async def _open_market(
     notes: list[str],
 ) -> _Market:
     """Find butikkerne inden for radius og ugens billige varer."""
+    lang = settings.language
     chains: list[NearbyChain] = []
     try:
         groceries = await provider.list_groceries(location)
@@ -105,12 +112,9 @@ async def _open_market(
             location, groceries, found, settings.radius_km, include_online=settings.include_online
         )
     except ProviderError as err:
-        notes.append(f"Kunne ikke hente butikker, så menuen laves uden priser ({err})")
+        notes.append(msg(lang, "stores_failed", err=err))
     if not chains and not notes:
-        notes.append(
-            f"Ingen dagligvarebutikker inden for {settings.radius_km:g} km, "
-            "så menuen laves uden priser"
-        )
+        notes.append(msg(lang, "no_stores", radius=f"{settings.radius_km:g}"))
 
     book = OfferBook(
         provider,
@@ -127,7 +131,7 @@ async def _open_market(
         try:
             everything = await book.featured_all()
         except ProviderError as err:
-            notes.append(f"Kunne ikke hente ugens billige varer ({err})")
+            notes.append(msg(lang, "featured_failed", err=err))
             everything = None
         prices: dict[str, dict[str, float]] = {}
         for item in everything or ():
@@ -135,7 +139,7 @@ async def _open_market(
                 query_prices = prices.setdefault(item.query, {})
                 query_prices[item.priced.offer.business_id] = item.priced.unit_price
         plan = plan_stores(
-            chains, list(prices.values()), settings.favorite_stores, settings.max_stores
+            chains, list(prices.values()), settings.favorite_stores, settings.max_stores, lang
         )
         notes.extend(plan.notes)
         book = book.restricted(list(plan.allowed_ids), plan.favorite_ids)
@@ -169,9 +173,9 @@ def _wanted(dishes: list[Dish], staples: tuple[str, ...]) -> list[str]:
     names: list[str] = []
     for dish in dishes:
         for ingredient in dish.ingredients:
-            if ingredient.unit in SMALL_UNITS or is_staple(ingredient.name, staples):
+            if ingredient.unit in SMALL_UNITS or is_staple(ingredient.match_name, staples):
                 continue
-            names.append(ingredient.name)
+            names.append(ingredient.match_name)
     return names
 
 
@@ -205,6 +209,9 @@ def _request(
         prefer_offers=saving and bool(market.featured),
         favorite_stores=market.stores.favorite_names,
         only_stores=market.stores.allowed_names if market.stores.restricted else (),
+        language=settings.language,
+        organic=settings.organic,
+        detail=settings.detail,
     )
 
 
@@ -226,6 +233,7 @@ async def _select_dishes(
 
     Returnerer retterne, resultatet fra AI'en, de tilbud der blev slået op, og priserne.
     """
+    lang = settings.language
     saving = settings.pool_factor > 1 and bool(market.chains)
     pool = count * settings.pool_factor if saving else count
     request = _request(
@@ -256,12 +264,11 @@ async def _select_dishes(
     )
     dishes = list(generation.dishes)
     if not dishes:
-        detail = generation.last_error or "AI'en gav ingen brugbare retter"
-        raise PlanError(f"Kunne ikke lave en menu: {detail}")
+        detail = generation.last_error or msg(lang, "no_usable_dishes")
+        raise PlanError(msg(lang, "menu_failed", detail=detail))
     if len(dishes) < count:
         notes.append(
-            f"Kun {len(dishes)} af {count} retter levede op til kravene "
-            f"efter {generation.attempts} forsøg"
+            msg(lang, "few_dishes", n=len(dishes), count=count, attempts=generation.attempts)
         )
 
     offers: dict = {}
@@ -271,7 +278,7 @@ async def _select_dishes(
             try:
                 offers = await market.book.lookup(wanted)
             except ProviderError as err:
-                notes.append(f"Kunne ikke hente tilbud til indkøbslisten ({err})")
+                notes.append(msg(lang, "offers_failed", err=err))
 
     costs = price_dishes(
         dishes,
@@ -280,6 +287,7 @@ async def _select_dishes(
         offers,
         staples=settings.staples,
         prefer=market.prefer,
+        language=lang,
     )
     if saving and len(dishes) > count:
         if any_prices(costs):
@@ -287,38 +295,49 @@ async def _select_dishes(
             pool_total = sum(costs[d.name].estimated for d in dishes)
             average = pool_total / len(dishes) * len(chosen)
             picked = sum(costs[d.name].estimated for d in chosen)
-            text = f"Sparemodus: valgte de {len(chosen)} billigste af {len(dishes)} retter"
+            text = msg(lang, "saving_picked", n=len(chosen), total=len(dishes))
             if average - picked >= 5:
-                text += f" (ca. {round(average - picked):d} kr. billigere end et gennemsnit)"
+                text += msg(lang, "saving_cheaper", amount=round(average - picked))
             notes.append(text)
             dishes = chosen
         else:
-            notes.append(
-                "Sparemodus: der blev ikke fundet tilbud at sammenligne med, så de første "
-                f"{count} retter blev valgt"
-            )
+            notes.append(msg(lang, "saving_no_prices", count=count))
             dishes = dishes[:count]
     elif len(dishes) > count:
         dishes = dishes[:count]
     return dishes, generation, offers, {d.name: costs[d.name] for d in dishes}
 
 
-def _favorite_notes(shopping: ShoppingList, plan: StorePlan) -> list[str]:
+def _favorite_notes(
+    shopping: ShoppingList, plan: StorePlan, language: str = DEFAULT_LANGUAGE
+) -> list[str]:
     """Fortæl det, hvis en fast butik ikke fik så mange varer med, som der skulle være."""
     notes: list[str] = []
     for name in plan.favorite_names:
-        count = sum(1 for item in shopping.to_buy if item.store and same_store(name, item.store))
+        count = sum(
+            1
+            for item in shopping.to_buy
+            if item.offer_id and item.store and same_store(name, item.store)
+        )
         if count >= MIN_FAVORITE_ITEMS:
             continue
         if count == 0:
-            notes.append(f"Ingen af ugens tilbud fra {name} passede til menuen")
+            notes.append(msg(language, "fav_none", name=name))
         else:
-            word = "vare" if count == 1 else "varer"
             notes.append(
-                f"Der er kun {count} {word} fra {name} på listen, "
-                "da der ikke var flere passende tilbud"
+                msg(language, "fav_one" if count == 1 else "fav_few", count=count, name=name)
             )
     return notes
+
+
+def _finish_list(shopping: ShoppingList, market: _Market) -> tuple[ShoppingList, str | None]:
+    """Giv varer uden tilbud en butik, så der kan laves én indkøbsliste pr. butik."""
+    chosen = main_store(
+        market.stores, market.chains, (i.business_id for i in shopping.to_buy if i.offer_id)
+    )
+    if chosen is None:
+        return shopping, None
+    return shopping.assign_store(chosen[0], chosen[1]), chosen[1]
 
 
 def _forget_unrated(history: History, dinners: list[PlannedDinner], start: date) -> None:
@@ -349,15 +368,15 @@ async def make_plan(
 ) -> PlanOutcome:
     """Lav en ny menu. Ændrer ``history``: retterne noteres som sat på menuen."""
     if not persons:
-        raise PlanError("Tilføj mindst én person i husstanden først")
+        raise PlanError(msg(settings.language, "no_persons"))
     if settings.dinners < 1:
-        raise PlanError("Antal aftensmåltider skal være mindst 1")
+        raise PlanError(msg(settings.language, "dinners_min"))
 
     start = start or today
     notes: list[str] = []
     portions = household_portions(persons, today)
     if portions.total_units <= 0:
-        raise PlanError("Ingen i husstanden regnes som spisende")
+        raise PlanError(msg(settings.language, "nobody_eats"))
 
     # En ny menu erstatter den gamle: fjern gamle, uvurderede poster for dage, der ikke er gået.
     avoid_extra: list[str] = []
@@ -387,8 +406,10 @@ async def make_plan(
         staples=settings.staples,
         prefer=market.prefer,
         guarantee=MIN_FAVORITE_ITEMS,
+        language=settings.language,
     )
-    notes.extend(_favorite_notes(shopping, market.stores))
+    notes.extend(_favorite_notes(shopping, market.stores, settings.language))
+    shopping, main = _finish_list(shopping, market)
 
     for dinner in planned:
         history.record_served(dinner.dish.name, dinner.day)
@@ -404,6 +425,7 @@ async def make_plan(
         created_on=today,
         featured=market.featured,
         dish_costs=costs,
+        main_store=main,
     )
 
 
@@ -426,15 +448,15 @@ async def replace_dishes(
     De gamle retter foreslås ikke igen, og indkøbslisten og priserne regnes om for hele menuen.
     """
     if not persons:
-        raise PlanError("Tilføj mindst én person i husstanden først")
+        raise PlanError(msg(settings.language, "no_persons"))
     chosen_days = [d for d in dict.fromkeys(days) if any(p.day == d for p in current)]
     if not chosen_days:
-        raise PlanError("Ingen af de valgte dage har en ret på menuen")
+        raise PlanError(msg(settings.language, "no_days"))
 
     notes: list[str] = []
     portions = household_portions(persons, today)
     if portions.total_units <= 0:
-        raise PlanError("Ingen i husstanden regnes som spisende")
+        raise PlanError(msg(settings.language, "nobody_eats"))
 
     removed = [p for p in current if p.day in chosen_days]
     _forget_unrated(history, removed, min(chosen_days))
@@ -467,11 +489,12 @@ async def replace_dishes(
         missing = [
             n for n in _wanted(all_dishes, settings.staples) if normalise_name(n) not in offers
         ]
+        lang = settings.language
         if missing:
             try:
                 offers.update(await market.book.lookup(missing))
             except ProviderError as err:
-                notes.append(f"Kunne ikke hente tilbud til indkøbslisten ({err})")
+                notes.append(msg(lang, "offers_failed", err=err))
 
     shopping = build_shopping_list(
         all_dishes,
@@ -481,8 +504,10 @@ async def replace_dishes(
         staples=settings.staples,
         prefer=market.prefer,
         guarantee=MIN_FAVORITE_ITEMS,
+        language=settings.language,
     )
-    notes.extend(_favorite_notes(shopping, market.stores))
+    notes.extend(_favorite_notes(shopping, market.stores, settings.language))
+    shopping, main = _finish_list(shopping, market)
     all_costs = price_dishes(
         all_dishes,
         portions.total_units,
@@ -490,6 +515,7 @@ async def replace_dishes(
         offers,
         staples=settings.staples,
         prefer=market.prefer,
+        language=settings.language,
     )
     for day, dish in replacements.items():
         history.record_served(dish.name, day)
@@ -505,4 +531,5 @@ async def replace_dishes(
         created_on=today,
         featured=market.featured,
         dish_costs={d.name: all_costs[d.name] for d in all_dishes if d.name in all_costs},
+        main_store=main,
     )

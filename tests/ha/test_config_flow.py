@@ -43,7 +43,7 @@ async def test_only_one_entry_allowed(hass: HomeAssistant, entry: MockConfigEntr
     assert result["reason"] == "single_instance_allowed"
 
 
-SECTIONS = ("people", "change", "food", "menu", "shop", "rules", "ai", "schedule")
+SECTIONS = ("people", "change", "food", "menu", "shop", "lists", "rules", "ai", "schedule")
 
 
 def age_key(hass: HomeAssistant, name: str) -> str:

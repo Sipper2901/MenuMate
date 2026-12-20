@@ -30,6 +30,7 @@ from .const import (
     SERVICE_REPLACE,
 )
 from .engine.diet import Diet, Spice
+from .engine.i18n import msg
 from .engine.models import Verdict
 from .engine.pantry import PantryItem
 from .engine.service import PlanError
@@ -108,7 +109,8 @@ async def _register_card(hass: HomeAssistant) -> None:
 def _manager(hass: HomeAssistant) -> MenuMateManager:
     entries = hass.config_entries.async_loaded_entries(DOMAIN)
     if not entries:
-        raise ServiceValidationError("MenuMate er ikke sat op")
+        language = "da" if hass.config.language.startswith("da") else "en"
+        raise ServiceValidationError(msg(language, "not_set_up"))
     return entries[0].runtime_data
 
 
@@ -141,11 +143,12 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         )
 
     async def add_pantry(call: ServiceCall) -> None:
+        manager = _manager(hass)
         amount = call.data.get("amount")
         unit = call.data.get("unit")
         if amount is not None and not unit:
-            raise ServiceValidationError("Angiv en enhed (fx kg, g, l, stk) sammen med mængden")
-        await _manager(hass).async_add_pantry(
+            raise ServiceValidationError(manager.tr("need_unit"))
+        await manager.async_add_pantry(
             PantryItem(
                 name=call.data["name"].strip(),
                 amount=amount,
@@ -156,8 +159,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         )
 
     async def remove_pantry(call: ServiceCall) -> None:
-        if not await _manager(hass).async_remove_pantry(call.data["name"]):
-            raise ServiceValidationError(f"'{call.data['name']}' findes ikke på lageret")
+        manager = _manager(hass)
+        if not await manager.async_remove_pantry(call.data["name"]):
+            raise ServiceValidationError(manager.tr("not_in_pantry", name=call.data["name"]))
 
     await _register_card(hass)
     hass.services.async_register(DOMAIN, SERVICE_GENERATE, generate, schema=GENERATE_SCHEMA)
@@ -191,6 +195,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: MenuMateConfigEntry) -> 
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_reload))
+
+    # Den almindelige indkøbsliste (hvis der er valgt en) læses nu og hver gang den ændrer sig.
+    unsubscribe = manager.async_listen_external()
+    if unsubscribe is not None:
+        entry.async_on_unload(unsubscribe)
+        hass.async_create_task(manager.async_refresh_external(), name="menumate read list")
     return True
 
 

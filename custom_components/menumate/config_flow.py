@@ -22,20 +22,25 @@ from .const import (
     CONF_AUTO,
     CONF_AUTO_HOUR,
     CONF_AUTO_WEEKDAY,
+    CONF_DETAIL,
     CONF_DIETS,
     CONF_DINNERS,
     CONF_DISLIKE_FOREVER,
     CONF_DISLIKE_WEEKS,
+    CONF_EXTERNAL_LIST,
     CONF_FAVORITE_STORES,
     CONF_INCLUDE_ONLINE,
+    CONF_LANGUAGE,
     CONF_MAX_MINUTES,
     CONF_MAX_STORES,
+    CONF_ORGANIC,
     CONF_PERSONS,
     CONF_POOL_FACTOR,
     CONF_RADIUS,
     CONF_REPEAT_WEEKS,
     CONF_SPICE,
     CONF_STAPLES,
+    CONF_STORE_ORDER,
     CONF_TOWN,
     CONF_USE_APP_PRICE,
     CONF_WISHES,
@@ -49,6 +54,7 @@ from .const import (
     DEFAULT_REPEAT_WEEKS,
     DOMAIN,
 )
+from .engine.aisles import format_order, parse_order
 from .engine.diet import Diet, Spice, valid_diets, valid_spice
 from .engine.ingredients import DEFAULT_STAPLES
 from .engine.models import Kind, Person, Sex
@@ -94,6 +100,27 @@ MAX_STORES_SELECTOR = selector.SelectSelector(
     selector.SelectSelectorConfig(
         options=["0", "1", "2", "3", "4", "5"],
         translation_key="max_stores",
+        mode=selector.SelectSelectorMode.DROPDOWN,
+    )
+)
+LANGUAGE_SELECTOR = selector.SelectSelector(
+    selector.SelectSelectorConfig(
+        options=["auto", "da", "en"],
+        translation_key="language",
+        mode=selector.SelectSelectorMode.DROPDOWN,
+    )
+)
+ORGANIC_SELECTOR = selector.SelectSelector(
+    selector.SelectSelectorConfig(
+        options=["off", "prefer", "only"],
+        translation_key="organic",
+        mode=selector.SelectSelectorMode.DROPDOWN,
+    )
+)
+DETAIL_SELECTOR = selector.SelectSelector(
+    selector.SelectSelectorConfig(
+        options=["normal", "detailed"],
+        translation_key="detail",
         mode=selector.SelectSelectorMode.DROPDOWN,
     )
 )
@@ -171,7 +198,7 @@ class MenuMateConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
 
 
-SECTION_KEYS = ("people", "change", "food", "menu", "shop", "rules", "ai", "schedule")
+SECTION_KEYS = ("people", "change", "food", "menu", "shop", "lists", "rules", "ai", "schedule")
 
 
 def _label(person: Person, today: date) -> str:
@@ -266,6 +293,7 @@ class MenuMateOptionsFlow(OptionsFlow):
             return options, {"base": "too_many_favorites"}
         if 0 < max_stores < len(favorites):
             return options, {"base": "max_below_favorites"}
+        lists = ui.get("lists", {})
         rules = ui.get("rules", {})
         ai = ui.get("ai", {})
         schedule = ui.get("schedule", {})
@@ -274,6 +302,11 @@ class MenuMateOptionsFlow(OptionsFlow):
                 CONF_DIETS: list(valid_diets(food.get(CONF_DIETS) or [])),
                 CONF_SPICE: valid_spice(food.get(CONF_SPICE)),
                 CONF_WISHES: str(food.get(CONF_WISHES) or "").strip(),
+                CONF_ORGANIC: str(food.get(CONF_ORGANIC) or "off"),
+                CONF_LANGUAGE: str(menu.get(CONF_LANGUAGE) or "auto"),
+                CONF_DETAIL: str(menu.get(CONF_DETAIL) or "normal"),
+                CONF_STORE_ORDER: ",".join(parse_order(lists.get(CONF_STORE_ORDER))),
+                CONF_EXTERNAL_LIST: lists.get(CONF_EXTERNAL_LIST) or "",
                 CONF_DINNERS: int(menu.get(CONF_DINNERS, DEFAULT_DINNERS)),
                 CONF_MAX_MINUTES: int(menu.get(CONF_MAX_MINUTES, DEFAULT_MAX_MINUTES)),
                 CONF_POOL_FACTOR: int(shop.get(CONF_POOL_FACTOR, DEFAULT_POOL_FACTOR)),
@@ -342,6 +375,7 @@ class MenuMateOptionsFlow(OptionsFlow):
             vol.Required(CONF_SPICE, default=val("food", CONF_SPICE, Spice.NONE.value)): (
                 SPICE_SELECTOR
             ),
+            vol.Required(CONF_ORGANIC, default=val("food", CONF_ORGANIC, "off")): ORGANIC_SELECTOR,
             vol.Optional(
                 CONF_WISHES, description={"suggested_value": val("food", CONF_WISHES, "")}
             ): selector.TextSelector(selector.TextSelectorConfig(multiline=True)),
@@ -353,6 +387,10 @@ class MenuMateOptionsFlow(OptionsFlow):
             vol.Required(
                 CONF_MAX_MINUTES, default=val("menu", CONF_MAX_MINUTES, DEFAULT_MAX_MINUTES)
             ): _number(5, 240, "min", step=5),
+            vol.Required(CONF_DETAIL, default=val("menu", CONF_DETAIL, "normal")): DETAIL_SELECTOR,
+            vol.Required(CONF_LANGUAGE, default=val("menu", CONF_LANGUAGE, "auto")): (
+                LANGUAGE_SELECTOR
+            ),
         }
         shop_fields: dict[Any, Any] = {
             vol.Required(
@@ -384,6 +422,19 @@ class MenuMateOptionsFlow(OptionsFlow):
             vol.Required(
                 CONF_USE_APP_PRICE, default=val("shop", CONF_USE_APP_PRICE, True)
             ): selector.BooleanSelector(),
+        }
+        order_text = val("lists", CONF_STORE_ORDER, "")
+        lists_fields: dict[Any, Any] = {
+            vol.Optional(
+                CONF_STORE_ORDER,
+                description={
+                    "suggested_value": format_order(parse_order(order_text or None), self._lang)
+                },
+            ): selector.TextSelector(selector.TextSelectorConfig(multiline=True)),
+            vol.Optional(
+                CONF_EXTERNAL_LIST,
+                description={"suggested_value": val("lists", CONF_EXTERNAL_LIST, "") or None},
+            ): selector.EntitySelector(selector.EntitySelectorConfig(domain="todo")),
         }
         rules_fields: dict[Any, Any] = {
             vol.Required(
@@ -435,6 +486,7 @@ class MenuMateOptionsFlow(OptionsFlow):
                 vol.Required("food"): section(vol.Schema(food_fields), {"collapsed": False}),
                 vol.Required("menu"): section(vol.Schema(menu_fields), {"collapsed": False}),
                 vol.Required("shop"): section(vol.Schema(shop_fields), {"collapsed": False}),
+                vol.Required("lists"): section(vol.Schema(lists_fields), {"collapsed": False}),
                 vol.Required("rules"): section(vol.Schema(rules_fields), {"collapsed": True}),
                 vol.Required("ai"): section(vol.Schema(ai_fields), {"collapsed": True}),
                 vol.Required("schedule"): section(vol.Schema(schedule_fields), {"collapsed": True}),

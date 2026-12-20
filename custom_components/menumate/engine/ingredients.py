@@ -54,10 +54,38 @@ UNIT_TABLE: dict[str, tuple[str, float]] = {
     "glas": ("stk", 1.0),
     "tsk": ("l", 0.005),
     "spsk": ("l", 0.015),
+    # Engelske enheder, når menuen laves på engelsk.
+    "pcs": ("stk", 1.0),
+    "pc": ("stk", 1.0),
+    "piece": ("stk", 1.0),
+    "pieces": ("stk", 1.0),
+    "clove": ("stk", 1.0),
+    "cloves": ("stk", 1.0),
+    "can": ("stk", 1.0),
+    "cans": ("stk", 1.0),
+    "tin": ("stk", 1.0),
+    "tins": ("stk", 1.0),
+    "bunch": ("stk", 1.0),
+    "bunches": ("stk", 1.0),
+    "pack": ("stk", 1.0),
+    "packet": ("stk", 1.0),
+    "package": ("stk", 1.0),
+    "bag": ("stk", 1.0),
+    "jar": ("stk", 1.0),
+    "tsp": ("l", 0.005),
+    "tbsp": ("l", 0.015),
+    "teaspoon": ("l", 0.005),
+    "teaspoons": ("l", 0.005),
+    "tablespoon": ("l", 0.015),
+    "tablespoons": ("l", 0.015),
 }
 
 # Ting, der købes i små mængder og ikke giver mening at beregne pris for.
-SMALL_UNITS = frozenset({"tsk", "spsk", "knsp", "knivspids"})
+SMALL_UNITS = frozenset(
+    {"tsk", "spsk", "knsp", "knivspids", "tsp", "tbsp", "teaspoon", "tablespoon", "pinch"}
+)
+# Enheder, der er små mængder, men ikke står i ``UNIT_TABLE``.
+EXTRA_SMALL_UNITS = frozenset({"knsp", "knivspids", "pinch"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,21 +122,22 @@ def _half_up(value: float) -> int:
     return int(value + 0.5)
 
 
-def _decimal(value: float) -> str:
-    return f"{round(value, 2):g}".replace(".", ",")
+def _decimal(value: float, lang: str = "da") -> str:
+    text = f"{round(value, 2):g}"
+    return text.replace(".", ",") if lang == "da" else text
 
 
-def format_amount(value: float, unit: str) -> str:
+def format_amount(value: float, unit: str, lang: str = "da") -> str:
     """Pæn visning af en mængde, fx 0,4 kg -> "400 g" og 0,25 l -> "3 dl"."""
     if unit == "kg":
         if value >= 1:
-            return f"{_decimal(value)} kg"
+            return f"{_decimal(value, lang)} kg"
         grams = value * 1000
         return f"{_half_up(grams / 10) * 10 if grams >= 100 else _half_up(grams)} g"
     if unit == "l":
         if value >= 1:
-            return f"{_decimal(value)} l"
+            return f"{_decimal(value, lang)} l"
         if value < 0.1:
             return f"{_half_up(value * 1000)} ml"
         return f"{_half_up(value * 10)} dl"
-    return f"{_half_up(value)} stk"
+    return f"{_half_up(value)} {'pcs' if lang == 'en' else 'stk'}"

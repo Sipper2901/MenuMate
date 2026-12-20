@@ -25,6 +25,11 @@ CONF_DIETS = "diets"
 CONF_SPICE = "spice"
 CONF_MAX_STORES = "max_stores"
 CONF_FAVORITE_STORES = "favorite_stores"
+CONF_LANGUAGE = "language"  # "auto" (som Home Assistant), "da" eller "en"
+CONF_ORGANIC = "organic"  # "off" | "prefer" | "only"
+CONF_DETAIL = "detail"  # "normal" | "detailed"
+CONF_STORE_ORDER = "store_order"  # gangrækkefølge i butikken, kommasepareret
+CONF_EXTERNAL_LIST = "external_list"  # en to-do-liste, MenuMate læser og kan afkrydse
 
 DEFAULT_RADIUS_KM = 5
 DEFAULT_DINNERS = 7

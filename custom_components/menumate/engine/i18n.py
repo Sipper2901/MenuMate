@@ -1,0 +1,448 @@
+"""Tekster, der vises til brugeren eller sendes til AI'en, på dansk og engelsk.
+
+Hele MenuMate følger ét sprog, som man vælger i indstillingerne: noter, fejl, indkøbsliste og
+selve beskeden til AI'en. Alt står samlet her, så de to sprog kan holdes ens.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+LANGUAGES = ("da", "en")
+DEFAULT_LANGUAGE = "da"
+
+
+def valid_language(value: Any, fallback: str = DEFAULT_LANGUAGE) -> str:
+    text = str(value or "").strip().lower()[:2]
+    return text if text in LANGUAGES else fallback
+
+
+MESSAGES: dict[str, dict[str, str]] = {
+    "da": {
+        # --- forløbet ---
+        "no_persons": "Tilføj mindst én person i husstanden først",
+        "dinners_min": "Antal aftensmåltider skal være mindst 1",
+        "nobody_eats": "Ingen i husstanden regnes som spisende",
+        "no_days": "Ingen af de valgte dage har en ret på menuen",
+        "stores_failed": "Kunne ikke hente butikker, så menuen laves uden priser ({err})",
+        "no_stores": "Ingen dagligvarebutikker inden for {radius} km, så menuen laves uden priser",
+        "featured_failed": "Kunne ikke hente ugens billige varer ({err})",
+        "offers_failed": "Kunne ikke hente tilbud til indkøbslisten ({err})",
+        "menu_failed": "Kunne ikke lave en menu: {detail}",
+        "no_usable_dishes": "AI'en gav ingen brugbare retter",
+        "few_dishes": "Kun {n} af {count} retter levede op til kravene efter {attempts} forsøg",
+        "saving_picked": "Sparemodus: valgte de {n} billigste af {total} retter",
+        "saving_cheaper": " (ca. {amount} kr. billigere end et gennemsnit)",
+        "saving_no_prices": (
+            "Sparemodus: der blev ikke fundet tilbud at sammenligne med, så de første "
+            "{count} retter blev valgt"
+        ),
+        "fav_none": "Ingen af ugens tilbud fra {name} passede til menuen",
+        "fav_one": (
+            "Der er kun 1 vare fra {name} på listen, da der ikke var flere passende tilbud"
+        ),
+        "fav_few": (
+            "Der er kun {count} varer fra {name} på listen, da der ikke var flere passende tilbud"
+        ),
+        # --- butikker ---
+        "store_missing": "{name} har ingen butik inden for radius og blev sprunget over",
+        "limit_raised": (
+            "Du har valgt højst {limit} butikker, men {count} faste, så der handles i {count}"
+        ),
+        "stores_one": "Indkøb i 1 butik: {label}",
+        "stores_many": "Indkøb i {count} butikker: {label}",
+        "favorite_mark": "{name} (fast)",
+        "favorites_line": "Faste butikker: {names}",
+        # --- indkøbsliste ---
+        "on_hand": "Har på lager",
+        "covered_by_pantry": "Dækket af lageret",
+        "pantry_other_unit": "Lager i anden enhed, kontrollér selv",
+        "pantry_partial": "Har {amount} på lager",
+        "no_offer": "Ingen tilbud fundet",
+        "not_comparable": "Tilbud kan ikke sammenlignes",
+        "needs_app": "Kræver butikkens app",
+        "favorite_pick": "Valgt, fordi {store} er en fast butik",
+        "not_organic": "Ikke et økologisk tilbud, vælg økologisk i butikken, hvis du kan",
+        "no_organic": "Intet økologisk tilbud fundet, køb økologisk i butikken",
+        "main_store_note": "Ikke på tilbud",
+        "other_items": "Øvrige varer",
+        "my_list": "Fra din liste",
+        # --- AI ---
+        "prompt_role": "Du er en dansk madplanlægger. Svar altid på dansk.",
+        "adult_one": "1 voksen",
+        "adult_many": "{n} voksne",
+        "child_one": "1 barn",
+        "child_many": "{n} børn",
+        "household_ages": "{family} i alderen {ages} år",
+        "prompt_ask": "Foreslå {count} forskellige aftensmadsretter til en husstand med {family}.",
+        "prompt_time": "Hver ret må højst tage {minutes} minutter fra start til servering.",
+        "prompt_style": "Retterne skal være almindelig dansk hverdagsmad{kids}, og må gerne "
+        "variere i {variety}.",
+        "prompt_kids": ", som børn også kan lide",
+        "variety_veg": "grønt",
+        "variety_all": "kød, fisk og grønt",
+        "prompt_units": (
+            "Skriv alle mængder til {servings} voksenportioner. "
+            "Brug kun enhederne g, kg, ml, dl, l, stk, tsk, spsk, fed."
+        ),
+        "prompt_offers_saving": (
+            "Det vigtigste er, at maden bliver billig. Disse varer er på tilbud denne uge. "
+            "Byg retterne over dem, så mange af ingredienserne som muligt står på listen, "
+            "og undgå dyre ingredienser, der ikke gør en forskel:"
+        ),
+        "prompt_offers": "Disse varer er billige denne uge. Brug gerne nogle af dem:",
+        "prompt_favorites": (
+            "Husstanden handler altid i {stores}. "
+            "Lav retterne, så mindst to af hovedvarerne kan købes på tilbud dér."
+        ),
+        "prompt_only_stores": (
+            "Hele ugens indkøb skal kunne klares i disse butikker: {stores}. "
+            "Brug kun tilbud derfra."
+        ),
+        "prompt_use_first": "Disse ting er på lager og skal bruges først: {items}.",
+        "prompt_liked": "Retter af denne slags er faldet i god smag: {items}.",
+        "prompt_avoid": "Foreslå IKKE disse retter, eller noget der ligner dem: {items}.",
+        "prompt_already": "Disse retter er allerede valgt, så foreslå noget andet: {items}.",
+        "prompt_wishes": "Ønsker: {text}",
+        "prompt_organic_prefer": (
+            "Køb helst økologiske varer. Skriv varenavnene uden ordet 'økologisk'."
+        ),
+        "prompt_organic_only": (
+            "Alle varer skal kunne købes økologiske. Vælg retter med varer, der findes som "
+            "økologiske i en dansk dagligvarebutik, og skriv varenavnene uden ordet 'økologisk'."
+        ),
+        "prompt_detailed": (
+            "Skriv detaljerede opskrifter med 6-12 trin. Angiv i hvert trin præcis, hvad man "
+            "gør: ovntemperatur i grader og ovnprogram (fx 200 °C varmluft eller over-/under"
+            "varme), tid i minutter, blusstyrke på komfuret (fx middel varme, 6 af 9), størrelse "
+            "på gryde, pande eller bradepande, og hvordan man ser, at det er færdigt (fx "
+            "kernetemperatur eller farve). Husk at forvarme ovnen i et eget trin."
+        ),
+        "prompt_json": (
+            "Svar KUN med gyldig JSON, uden forklaring og uden kodeblokke, i dette format:\n"
+            '{{"dishes":[{{"name":"Retnavn","minutes":30,"description":"Én sætning",'
+            '"ingredients":[{{"name":"hakket oksekød","amount":500,"unit":"g"}}],'
+            '"steps":["Første trin","Andet trin"]}}]}}'
+        ),
+        # --- AI-svar der ikke kunne bruges ---
+        "ai_no_json": "Ingen læsbar JSON i svaret",
+        "ai_no_list": "Svaret indeholder ingen liste med retter",
+        "ai_no_dishes": "Svaret indeholder ingen retter",
+        # --- kost ---
+        "diet_low_fat": (
+            "Retterne skal være fedtfattige: magert kød eller fisk, lidt olie, smør og "
+            "fløde, og meget grønt."
+        ),
+        "diet_high_protein": (
+            "Retterne skal have et højt proteinindhold: en solid del kød, fisk, æg, "
+            "bælgfrugter eller mejeriprodukter."
+        ),
+        "diet_low_carb": (
+            "Retterne skal være kulhydratfattige: lidt pasta, ris, kartofler og brød, "
+            "og mere grønt og protein."
+        ),
+        "diet_vegetarian": "Alle retter skal være vegetariske: uden kød, fisk og skaldyr.",
+        "diet_vegan": (
+            "Alle retter skal være veganske: uden kød, fisk, skaldyr, æg, mejeriprodukter "
+            "og honning."
+        ),
+        "diet_gluten_free": (
+            "Alle retter skal være glutenfri: ingen hvede, rug, byg, havre, "
+            "almindelig pasta, brød eller rasp."
+        ),
+        "diet_lactose_free": (
+            "Alle retter skal være laktosefri: ingen almindelig mælk, fløde, ost, "
+            "yoghurt eller smør, medmindre varen er laktosefri."
+        ),
+        "diet_no_pork": "Ingen retter må indeholde svinekød, bacon, skinke, flæsk eller medister.",
+        "diet_kid_friendly": (
+            "Retterne skal være børnevenlige: milde, genkendelige smage, ikke for "
+            "mange rå løg eller stærke sager, og gerne ting man kan spise med fingrene eller "
+            "dyppe i."
+        ),
+        "diet_one_pot": (
+            "Retterne skal kunne laves i én gryde, pande eller bradepande, så der er lidt opvask."
+        ),
+        "diet_extra_veg": (
+            "Retterne skal have ekstra meget grønt: mindst to slags grøntsager i hver ret."
+        ),
+        "spice_none": (
+            "Maden må ikke være krydret: ingen chili, ingen stærke krydderier og ingen stærk karry."
+        ),
+        "spice_mild": (
+            "Maden må gerne have lidt krydderi, men kun mild: tænk på en mild karry eller "
+            "paprika, og næsten ingen chili."
+        ),
+        "spice_medium": (
+            "Maden må gerne være middel krydret: tydelig smag af chili eller karry, men "
+            "ikke brændende."
+        ),
+        "spice_hot": "Maden må gerne være stærk: brug rigeligt med chili og stærke krydderier.",
+        "spice_very_hot": (
+            "Maden må gerne være meget stærk: brug masser af chili og kraftige krydderier."
+        ),
+        "spice_kids": (
+            "Der er børn med: brug chili og de stærke krydderier, så de kan tilsættes ved "
+            "bordet, og lad selve retten være mild."
+        ),
+        "diet_not_vegetarian": "ikke vegetarisk ({word})",
+        "diet_not_vegan": "ikke vegansk ({word})",
+        "diet_has_pork": "indeholder svinekød ({word})",
+        # --- manager og handlinger ---
+        "progress_market": "Henter butikker og tilbud",
+        "progress_ai": "Spørger AI'en (svar nr. {n})",
+        "busy": "Der laves allerede en menu. Vent et øjeblik.",
+        "no_ai": (
+            "Der er ingen AI-opgave at bruge. Vælg en under Indstillinger → Enheder & "
+            "tjenester → MenuMate → Konfigurér → AI og basisvarer ({err})"
+        ),
+        "ai_error": "AI-opgaven fejlede: {err}",
+        "ai_empty": "AI-opgaven gav intet svar",
+        "no_menu_to_change": "Der er ingen menu at ændre endnu",
+        "not_on_menu": "'{name}' står ikke på menuen. Retter: {known}",
+        "say_which": "Angiv, hvilke retter eller dage der skal skiftes",
+        "no_dish_to_rate": "Der er ingen ret at bedømme endnu",
+        "unknown_person": "Kender ikke '{name}'. Personer: {known}",
+        "only_dislike_people": "Kun 'kan ikke lide' kan knyttes til personer",
+        "not_set_up": "MenuMate er ikke sat op",
+        "need_unit": "Angiv en enhed (fx kg, g, l, stk) sammen med mængden",
+        "not_in_pantry": "'{name}' findes ikke på lageret",
+        "item_needs_name": "Varen skal have et navn",
+        "need_town": "Angiv en by eller et postnummer i indstillingerne",
+        # --- afvisning af AI-retter ---
+        "rej_unreadable_ingredient": "kan ikke læse ingrediensen '{text}'",
+        "rej_unknown_ingredient": "ingrediens har et ukendt format",
+        "rej_no_ingredient_name": "ingrediens uden navn",
+        "rej_no_amount": "ingrediensen '{name}' mangler en mængde",
+        "rej_unknown_unit": "ukendt enhed '{unit}' ved '{name}'",
+        "rej_no_danish_name": "ingrediensen '{name}' mangler det danske navn (name_da)",
+        "rej_unknown_dish": "ret har et ukendt format",
+        "rej_no_name": "retten mangler et brugbart navn",
+        "rej_no_time": "mangler tilberedningstid",
+        "rej_too_slow": "tager {minutes} min, mere end de {limit} min, der er tilladt",
+        "rej_no_ingredients": "mangler ingredienser",
+        "rej_bad_ingredients": "for mange ingredienser kunne ikke læses: {problems}",
+        "rej_no_steps": "mangler fremgangsmåde",
+        "rej_duplicate": "samme ret er allerede valgt",
+        "rej_blocked": "spærret",
+        # --- todo ---
+        "approx_price": "ca. {price} kr.",
+        "offer_until": "tilbud til {date}",
+        "store_list_name": "Indkøb {store}",
+    },
+    "en": {
+        "no_persons": "Add at least one person to the household first",
+        "dinners_min": "The number of dinners must be at least 1",
+        "nobody_eats": "Nobody in the household counts as eating",
+        "no_days": "None of the chosen days has a dish on the menu",
+        "stores_failed": "Could not fetch stores, so the menu is made without prices ({err})",
+        "no_stores": "No grocery stores within {radius} km, so the menu is made without prices",
+        "featured_failed": "Could not fetch this week's cheap items ({err})",
+        "offers_failed": "Could not fetch offers for the shopping list ({err})",
+        "menu_failed": "Could not make a menu: {detail}",
+        "no_usable_dishes": "The AI gave no usable dishes",
+        "few_dishes": "Only {n} of {count} dishes met the requirements after {attempts} tries",
+        "saving_picked": "Saving mode: picked the {n} cheapest of {total} dishes",
+        "saving_cheaper": " (about {amount} kr. cheaper than average)",
+        "saving_no_prices": (
+            "Saving mode: no offers were found to compare with, so the first {count} dishes "
+            "were picked"
+        ),
+        "fav_none": "None of this week's offers from {name} fit the menu",
+        "fav_one": (
+            "There is only 1 item from {name} on the list, as there were no more fitting offers"
+        ),
+        "fav_few": (
+            "There are only {count} items from {name} on the list, "
+            "as there were no more fitting offers"
+        ),
+        "store_missing": "{name} has no store within the radius and was skipped",
+        "limit_raised": (
+            "You chose at most {limit} stores but {count} favourites, so the shopping is done "
+            "in {count}"
+        ),
+        "stores_one": "Shopping in 1 store: {label}",
+        "stores_many": "Shopping in {count} stores: {label}",
+        "favorite_mark": "{name} (favourite)",
+        "favorites_line": "Favourite stores: {names}",
+        "on_hand": "In the pantry",
+        "covered_by_pantry": "Covered by the pantry",
+        "pantry_other_unit": "Pantry is in another unit, check yourself",
+        "pantry_partial": "{amount} in the pantry",
+        "no_offer": "No offer found",
+        "not_comparable": "Offer cannot be compared",
+        "needs_app": "Needs the store's app",
+        "favorite_pick": "Chosen because {store} is a favourite store",
+        "not_organic": "Not an organic offer, choose organic in the store if you can",
+        "no_organic": "No organic offer found, buy organic in the store",
+        "main_store_note": "Not on offer",
+        "other_items": "Other items",
+        "my_list": "From your list",
+        "prompt_role": (
+            "You are a meal planner for a household in Denmark. Always answer in English."
+        ),
+        "adult_one": "1 adult",
+        "adult_many": "{n} adults",
+        "child_one": "1 child",
+        "child_many": "{n} children",
+        "household_ages": "{family} aged {ages}",
+        "prompt_ask": "Suggest {count} different dinner dishes for a household with {family}.",
+        "prompt_time": "Each dish may take at most {minutes} minutes from start to serving.",
+        "prompt_style": "The dishes should be ordinary everyday home cooking that is easy to buy "
+        "in Danish supermarkets{kids}, and may vary in {variety}.",
+        "prompt_kids": ", and that children like too",
+        "variety_veg": "vegetables",
+        "variety_all": "meat, fish and vegetables",
+        "prompt_units": (
+            "Write all amounts for {servings} adult portions. "
+            "Use only the units g, kg, ml, dl, l, pcs, tsp, tbsp, clove."
+        ),
+        "prompt_offers_saving": (
+            "The most important thing is that the food is cheap. These items are on offer this "
+            "week. Build the dishes around them, so as many of the ingredients as possible are "
+            "on the list, and avoid expensive ingredients that do not make a difference:"
+        ),
+        "prompt_offers": "These items are cheap this week. Feel free to use some of them:",
+        "prompt_favorites": (
+            "The household always shops at {stores}. "
+            "Make the dishes so that at least two of the main ingredients can be bought on offer "
+            "there."
+        ),
+        "prompt_only_stores": (
+            "All of the week's shopping must be possible in these stores: {stores}. "
+            "Only use offers from them."
+        ),
+        "prompt_use_first": "These items are in the pantry and must be used first: {items}.",
+        "prompt_liked": "Dishes of this kind went down well: {items}.",
+        "prompt_avoid": "Do NOT suggest these dishes, or anything similar: {items}.",
+        "prompt_already": "These dishes are already chosen, so suggest something else: {items}.",
+        "prompt_wishes": "Wishes: {text}",
+        "prompt_organic_prefer": (
+            "Prefer organic items. Write the item names without the word 'organic'."
+        ),
+        "prompt_organic_only": (
+            "All items must be available as organic. Choose dishes with items that exist as "
+            "organic in a Danish supermarket, and write the item names without the word "
+            "'organic'."
+        ),
+        "prompt_detailed": (
+            "Write detailed recipes with 6-12 steps. In every step say exactly what to do: oven "
+            "temperature in degrees and oven programme (for example 200 °C fan or top and bottom "
+            "heat), time in minutes, hob heat (for example medium heat, 6 out of 9), size of "
+            "pot, pan or baking tray, and how to tell it is done (for example core temperature "
+            "or colour). Preheat the oven in a separate step."
+        ),
+        "prompt_json": (
+            "Answer ONLY with valid JSON, with no explanation and no code blocks, in this "
+            "format:\n"
+            '{{"dishes":[{{"name":"Dish name","minutes":30,"description":"One sentence",'
+            '"ingredients":[{{"name":"minced beef","name_da":"hakket oksekød","amount":500,'
+            '"unit":"g"}}],"steps":["First step","Second step"]}}]}}\n'
+            '"name_da" is required for every ingredient: the Danish name of the item as it is '
+            "written in Danish supermarket leaflets (for example kartofler, løg, hakket "
+            "oksekød). It is used to find offers."
+        ),
+        "ai_no_json": "No readable JSON in the answer",
+        "ai_no_list": "The answer contains no list of dishes",
+        "ai_no_dishes": "The answer contains no dishes",
+        "diet_low_fat": (
+            "The dishes must be low in fat: lean meat or fish, little oil, butter and cream, "
+            "and lots of vegetables."
+        ),
+        "diet_high_protein": (
+            "The dishes must be high in protein: a solid portion of meat, fish, eggs, "
+            "legumes or dairy."
+        ),
+        "diet_low_carb": (
+            "The dishes must be low in carbohydrates: little pasta, rice, potatoes and bread, "
+            "and more vegetables and protein."
+        ),
+        "diet_vegetarian": "All dishes must be vegetarian: no meat, fish or shellfish.",
+        "diet_vegan": ("All dishes must be vegan: no meat, fish, shellfish, eggs, dairy or honey."),
+        "diet_gluten_free": (
+            "All dishes must be gluten free: no wheat, rye, barley, oats, ordinary pasta, "
+            "bread or breadcrumbs."
+        ),
+        "diet_lactose_free": (
+            "All dishes must be lactose free: no ordinary milk, cream, cheese, yoghurt or "
+            "butter, unless the item is lactose free."
+        ),
+        "diet_no_pork": "No dish may contain pork, bacon, ham or Danish pork sausage.",
+        "diet_kid_friendly": (
+            "The dishes must be child friendly: mild, familiar flavours, not too many raw "
+            "onions or hot things, and preferably things you can eat with your fingers or dip."
+        ),
+        "diet_one_pot": (
+            "The dishes must be possible to make in one pot, pan or baking tray, so there is "
+            "little washing up."
+        ),
+        "diet_extra_veg": (
+            "The dishes must have extra vegetables: at least two kinds of vegetables in each dish."
+        ),
+        "spice_none": "The food must not be spicy: no chilli, no hot spices and no hot curry.",
+        "spice_mild": (
+            "The food may have a little spice, but only mild: think of a mild curry or "
+            "paprika, and almost no chilli."
+        ),
+        "spice_medium": (
+            "The food may be medium spicy: a clear taste of chilli or curry, but not burning."
+        ),
+        "spice_hot": "The food may be hot: use plenty of chilli and hot spices.",
+        "spice_very_hot": "The food may be very hot: use lots of chilli and strong spices.",
+        "spice_kids": (
+            "There are children: use chilli and the hot spices so they can be added at the "
+            "table, and keep the dish itself mild."
+        ),
+        "diet_not_vegetarian": "not vegetarian ({word})",
+        "diet_not_vegan": "not vegan ({word})",
+        "diet_has_pork": "contains pork ({word})",
+        "progress_market": "Fetching stores and offers",
+        "progress_ai": "Asking the AI (answer no. {n})",
+        "busy": "A menu is already being made. Wait a moment.",
+        "no_ai": (
+            "There is no AI task to use. Choose one under Settings → Devices & services → "
+            "MenuMate → Configure → AI and staples ({err})"
+        ),
+        "ai_error": "The AI task failed: {err}",
+        "ai_empty": "The AI task gave no answer",
+        "no_menu_to_change": "There is no menu to change yet",
+        "not_on_menu": "'{name}' is not on the menu. Dishes: {known}",
+        "say_which": "Say which dishes or days to swap",
+        "no_dish_to_rate": "There is no dish to rate yet",
+        "unknown_person": "Do not know '{name}'. People: {known}",
+        "only_dislike_people": "Only 'dislike' can be tied to people",
+        "not_set_up": "MenuMate is not set up",
+        "need_unit": "Give a unit (for example kg, g, l, pcs) together with the amount",
+        "not_in_pantry": "'{name}' is not in the pantry",
+        "item_needs_name": "The item needs a name",
+        "need_town": "Enter a town or postcode in the settings",
+        "rej_unreadable_ingredient": "cannot read the ingredient '{text}'",
+        "rej_unknown_ingredient": "ingredient has an unknown format",
+        "rej_no_ingredient_name": "ingredient without a name",
+        "rej_no_amount": "the ingredient '{name}' has no amount",
+        "rej_unknown_unit": "unknown unit '{unit}' for '{name}'",
+        "rej_no_danish_name": "the ingredient '{name}' has no Danish name (name_da)",
+        "rej_unknown_dish": "dish has an unknown format",
+        "rej_no_name": "the dish has no usable name",
+        "rej_no_time": "has no cooking time",
+        "rej_too_slow": "takes {minutes} min, more than the {limit} min allowed",
+        "rej_no_ingredients": "has no ingredients",
+        "rej_bad_ingredients": "too many ingredients could not be read: {problems}",
+        "rej_no_steps": "has no method",
+        "rej_duplicate": "the same dish is already chosen",
+        "rej_blocked": "blocked",
+        "approx_price": "approx. {price} kr.",
+        "offer_until": "offer until {date}",
+        "store_list_name": "Shopping {store}",
+    },
+}
+
+
+def msg(lang: str, key: str, **values: Any) -> str:
+    """Teksten på det valgte sprog. Mangler den, bruges dansk, og ellers selve nøglen."""
+    table = MESSAGES.get(lang) or MESSAGES[DEFAULT_LANGUAGE]
+    text = table.get(key) or MESSAGES[DEFAULT_LANGUAGE].get(key) or key
+    try:
+        return text.format(**values) if values else text.replace("{{", "{").replace("}}", "}")
+    except (KeyError, IndexError):
+        return text

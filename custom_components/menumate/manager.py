@@ -13,27 +13,34 @@ from aiohttp import ClientTimeout
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_AI_ENTITY,
+    CONF_DETAIL,
     CONF_DIETS,
     CONF_DINNERS,
     CONF_DISLIKE_FOREVER,
     CONF_DISLIKE_WEEKS,
+    CONF_EXTERNAL_LIST,
     CONF_FAVORITE_STORES,
     CONF_INCLUDE_ONLINE,
+    CONF_LANGUAGE,
     CONF_MAX_MINUTES,
     CONF_MAX_STORES,
+    CONF_ORGANIC,
     CONF_PERSONS,
     CONF_POOL_FACTOR,
     CONF_RADIUS,
     CONF_REPEAT_WEEKS,
     CONF_SPICE,
     CONF_STAPLES,
+    CONF_STORE_ORDER,
     CONF_TOWN,
     CONF_USE_APP_PRICE,
     CONF_WISHES,
@@ -47,10 +54,13 @@ from .const import (
     STORAGE_VERSION,
     WEEKDAYS,
 )
+from .engine.aisles import parse_order
 from .engine.diet import valid_diets, valid_spice
 from .engine.geo import Location
 from .engine.history import History, RepeatRules, same_dish
-from .engine.ingredients import DEFAULT_STAPLES, format_amount, normalise_name, to_base
+from .engine.i18n import msg, valid_language
+from .engine.ingredients import DEFAULT_STAPLES, format_amount, to_base
+from .engine.lists import Row, build_rows, group_by_store, manual_key
 from .engine.models import Person, Verdict
 from .engine.pantry import Pantry, PantryItem
 from .engine.planner import PlannedDinner
@@ -59,7 +69,7 @@ from .engine.providers.base import OfferProvider
 from .engine.providers.tjek_mcp import HttpResponse, McpClient, TjekMcpProvider
 from .engine.savings import DishCost
 from .engine.service import PlanError, PlanOutcome, PlanSettings, make_plan, replace_dishes
-from .engine.shopping import ShoppingItem, ShoppingList
+from .engine.shopping import ShoppingList
 from .engine.stores import MAX_FAVORITES, clean_favorites
 
 _LOGGER = logging.getLogger(__name__)
@@ -97,6 +107,9 @@ class MenuMateManager:
         self.checked: set[str] = set()
         self.removed: set[str] = set()
         self.manual_items: list[str] = []
+        self.manual_stores: dict[str, str] = {}  # nøgle til egen vare -> butik
+        self.external_items: list[tuple[str, str]] = []  # (id, tekst) fra den anden liste
+        self.main_store: str | None = None  # hvor varer uden tilbud købes
         self.notes: list[str] = []
         self.generated_at: datetime | None = None
         self.household_units: float = 0.0
@@ -119,7 +132,14 @@ class MenuMateManager:
 
     @property
     def language(self) -> str:
+        """Menuens sprog: valgt i indstillingerne, ellers samme som Home Assistant."""
+        chosen = str(self.options.get(CONF_LANGUAGE) or "auto")
+        if chosen in ("da", "en"):
+            return chosen
         return "da" if self.hass.config.language.startswith("da") else "en"
+
+    def tr(self, key: str, **values: Any) -> str:
+        return msg(self.language, key, **values)
 
     @property
     def location(self) -> Location:
@@ -128,7 +148,7 @@ class MenuMateManager:
             return Location(near=town)
         lat, lon = self.hass.config.latitude, self.hass.config.longitude
         if not lat and not lon:
-            raise PlanError("Angiv en by eller et postnummer i indstillingerne")
+            raise PlanError(self.tr("need_town"))
         return Location(latitude=lat, longitude=lon)
 
     @property
@@ -139,6 +159,9 @@ class MenuMateManager:
             tuple(s.strip() for s in (opts.get(CONF_STAPLES) or "").split(",") if s.strip())
             or DEFAULT_STAPLES
         )
+        organic = str(opts.get(CONF_ORGANIC) or "off")
+        if organic not in ("prefer", "only"):
+            organic = "off"
         return PlanSettings(
             dinners=int(opts.get(CONF_DINNERS, DEFAULT_DINNERS)),
             max_minutes=int(opts.get(CONF_MAX_MINUTES, DEFAULT_MAX_MINUTES)),
@@ -158,6 +181,9 @@ class MenuMateManager:
             spice=valid_spice(opts.get(CONF_SPICE)),
             max_stores=max(0, min(9, int(opts.get(CONF_MAX_STORES) or 0))),
             favorite_stores=clean_favorites(opts.get(CONF_FAVORITE_STORES))[:MAX_FAVORITES],
+            language=valid_language(self.language),
+            organic=organic,
+            detail="detailed" if opts.get(CONF_DETAIL) == "detailed" else "normal",
         )
 
     # --- lagring -------------------------------------------------------------
@@ -171,6 +197,8 @@ class MenuMateManager:
         self.checked = set(data.get("checked", []))
         self.removed = set(data.get("removed", []))
         self.manual_items = list(data.get("manual_items", []))
+        self.manual_stores = dict(data.get("manual_stores", {}))
+        self.main_store = data.get("main_store")
         self.notes = list(data.get("notes", []))
         self.household_units = float(data.get("household_units", 0.0))
         self.chains = list(data.get("chains", []))
@@ -197,6 +225,8 @@ class MenuMateManager:
                 "checked": sorted(self.checked),
                 "removed": sorted(self.removed),
                 "manual_items": self.manual_items,
+                "manual_stores": self.manual_stores,
+                "main_store": self.main_store,
                 "notes": self.notes,
                 "household_units": self.household_units,
                 "chains": self.chains,
@@ -230,9 +260,9 @@ class MenuMateManager:
     async def ask_ai(self, prompt: str) -> str:
         """Send en opgave til Home Assistants AI-opgave og returnér svaret som tekst."""
         self._ai_calls += 1
-        self.progress = f"Spørger AI'en (svar nr. {self._ai_calls})"
+        self.progress = self.tr("progress_ai", n=self._ai_calls)
         self.notify()
-        data: dict[str, Any] = {"task_name": "MenuMate madplan", "instructions": prompt}
+        data: dict[str, Any] = {"task_name": "MenuMate", "instructions": prompt}
         entity = self.options.get(CONF_AI_ENTITY)
         if not entity:
             # Ingen valgt: findes der kun én AI-opgave, bruger vi den. Ellers overlader vi det
@@ -248,14 +278,10 @@ class MenuMateManager:
             )
         except HomeAssistantError as err:
             if not entity:
-                raise PlanError(
-                    "Der er ingen AI-opgave at bruge. Vælg en under Indstillinger → Enheder & "
-                    "tjenester → MenuMate → Konfigurér → AI og basisvarer "
-                    f"({err})"
-                ) from err
-            raise PlanError(f"AI-opgaven fejlede: {err}") from err
+                raise PlanError(self.tr("no_ai", err=err)) from err
+            raise PlanError(self.tr("ai_error", err=err)) from err
         if not result or "data" not in result:
-            raise PlanError("AI-opgaven gav intet svar")
+            raise PlanError(self.tr("ai_empty"))
         return str(result["data"])
 
     # --- handlinger ----------------------------------------------------------
@@ -263,11 +289,11 @@ class MenuMateManager:
     async def _locked(self, work: Callable[[], Awaitable[PlanOutcome]]) -> PlanOutcome:
         """Kør noget, der bruger AI'en, så der kun sker én ting ad gangen."""
         if self._lock.locked():
-            raise ServiceValidationError("Der laves allerede en menu. Vent et øjeblik.")
+            raise ServiceValidationError(self.tr("busy"))
         async with self._lock:
             self.generating = True
             self.last_error = None
-            self.progress = "Henter butikker og tilbud"
+            self.progress = self.tr("progress_market")
             self._ai_calls = 0
             self.notify()
             try:
@@ -348,18 +374,18 @@ class MenuMateManager:
     ) -> PlanOutcome:
         """Skift en eller flere retter på menuen ud med nye. De øvrige røres ikke."""
         if not self.dinners:
-            raise ServiceValidationError("Der er ingen menu at ændre endnu")
+            raise ServiceValidationError(self.tr("no_menu_to_change"))
         days: list[date] = list(dates or [])
         for name in dishes or []:
             match = next((d for d in self.dinners if same_dish(d.dish.name, name)), None)
             if match is None:
                 known = ", ".join(d.dish.name for d in self.dinners)
-                raise ServiceValidationError(f"'{name}' står ikke på menuen. Retter: {known}")
+                raise ServiceValidationError(self.tr("not_on_menu", name=name, known=known))
             days.append(match.day)
         if not days:
-            raise ServiceValidationError("Angiv, hvilke retter eller dage der skal skiftes")
+            raise ServiceValidationError(self.tr("say_which"))
         if not any(d.day in days for d in self.dinners):
-            raise ServiceValidationError("Ingen af de valgte dage har en ret på menuen")
+            raise ServiceValidationError(self.tr("no_days"))
 
         async def work() -> PlanOutcome:
             return await replace_dishes(
@@ -390,6 +416,7 @@ class MenuMateManager:
         self.household_units = outcome.household.total_units
         self.chains = [c.business.name for c in outcome.chains]
         self.dish_costs = dict(outcome.dish_costs)
+        self.main_store = outcome.main_store
 
     def current_dinner(self, today: date | None = None) -> PlannedDinner | None:
         """Dagens ret, eller den seneste, der har været, hvis der ikke er en i dag."""
@@ -408,7 +435,7 @@ class MenuMateManager:
         if not dish:
             current = self.current_dinner(today)
             if current is None:
-                raise ServiceValidationError("Der er ingen ret at bedømme endnu")
+                raise ServiceValidationError(self.tr("no_dish_to_rate"))
             dish = current.dish.name
 
         ids: list[str] = []
@@ -417,10 +444,10 @@ class MenuMateManager:
             person = by_name.get(name.strip().casefold())
             if person is None:
                 known = ", ".join(sorted(p.name for p in self.persons))
-                raise ServiceValidationError(f"Kender ikke '{name}'. Personer: {known}")
+                raise ServiceValidationError(self.tr("unknown_person", name=name, known=known))
             ids.append(person.id)
         if verdict is not Verdict.DISLIKE and ids:
-            raise ServiceValidationError("Kun 'kan ikke lide' kan knyttes til personer")
+            raise ServiceValidationError(self.tr("only_dislike_people"))
 
         planned = next((d for d in self.dinners if same_dish(d.dish.name, dish)), None)
         self.history.rate(
@@ -456,7 +483,8 @@ class MenuMateManager:
             factor = units / dinner.dish.base_servings if units else 1.0
             base = to_base(ingredient.amount * factor, ingredient.unit)
             if base is not None:
-                lines.append(f"{format_amount(base.value, base.unit)} {ingredient.name}")
+                amount = format_amount(base.value, base.unit, self.language)
+                lines.append(f"{amount} {ingredient.name}")
             else:
                 lines.append(f"{ingredient.name} ({ingredient.unit})")
         cost = self.dish_costs.get(dinner.dish.name)
@@ -477,17 +505,145 @@ class MenuMateManager:
             "verdict": entry.verdict.value if entry and entry.verdict else None,
         }
 
-    def shopping_rows(self) -> list[tuple[str, ShoppingItem | None, str]]:
-        """Rækker til to-do-listen: (nøgle, vare eller None for manuel, tekst)."""
-        rows: list[tuple[str, ShoppingItem | None, str]] = []
-        for item in self.shopping.to_buy:
-            key = normalise_name(item.name)
-            if key in self.removed:
-                continue
-            rows.append((key, item, item.display))
-        for text in self.manual_items:
-            rows.append((f"manual:{normalise_name(text)}", None, text))
-        return rows
+    # --- indkøbslister -------------------------------------------------------
+
+    @property
+    def store_order(self) -> tuple[str, ...]:
+        """Afdelingerne i den rækkefølge, man går dem i butikken."""
+        return parse_order(self.options.get(CONF_STORE_ORDER))
+
+    def rows(self) -> list[Row]:
+        """Alle varer på listerne, sorteret efter butik og efter gangen i butikken."""
+        return build_rows(
+            self.shopping.items,
+            removed=self.removed,
+            manual=self.manual_items,
+            manual_stores=self.manual_stores,
+            external=self.external_items,
+            main_store=self.main_store,
+            order=self.store_order,
+        )
+
+    def rows_by_store(self) -> dict[str, list[Row]]:
+        return group_by_store(self.rows())
+
+    def store_names(self) -> list[str]:
+        """Butikkerne, der skal have en liste. Hovedbutikken først."""
+        names = [s for s in self.rows_by_store() if s]
+        if self.main_store and self.main_store not in names:
+            names.insert(0, self.main_store)
+        return names
+
+    def add_manual(self, text: str, store: str | None = None) -> None:
+        self.manual_items.append(text)
+        if store:
+            self.manual_stores[manual_key(text)] = store
+
+    def remove_manual(self, key: str) -> None:
+        self.manual_items = [t for t in self.manual_items if manual_key(t) != key]
+        self.manual_stores.pop(key, None)
+
+    async def async_set_done(self, keys: list[str], done: bool) -> None:
+        """Kryds varer af eller fra. Varer fra den anden liste krydses også af dér."""
+        external = {r.key: r.uid for r in self.rows() if r.uid}
+        for key in keys:
+            if done:
+                self.checked.add(key)
+            else:
+                self.checked.discard(key)
+            uid = external.get(key)
+            if uid:
+                await self._update_external(uid, done)
+        await self.async_save()
+        self.notify()
+
+    async def async_remove_rows(self, keys: list[str]) -> None:
+        external = {r.key: r.uid for r in self.rows() if r.uid}
+        for key in keys:
+            if key.startswith("manual:"):
+                self.remove_manual(key)
+            elif key in external:
+                # En vare fra den anden liste fjernes ikke dér, men krydses af, så den er væk.
+                await self._update_external(external[key], True)
+            else:
+                self.removed.add(key)
+            self.checked.discard(key)
+        await self.async_save()
+        self.notify()
+
+    # --- den almindelige indkøbsliste ----------------------------------------
+
+    @property
+    def external_entity(self) -> str | None:
+        """Den to-do-liste, MenuMate læser med, hvis man har valgt en. Aldrig MenuMates egne."""
+        entity = self.options.get(CONF_EXTERNAL_LIST)
+        if not entity:
+            return None
+        entry = er.async_get(self.hass).async_get(entity)
+        if entry is not None and entry.platform == DOMAIN:
+            return None
+        return str(entity)
+
+    @callback
+    def async_listen_external(self) -> Callable[[], None] | None:
+        entity = self.external_entity
+        if entity is None:
+            return None
+
+        @callback
+        def changed(_event: Any) -> None:
+            self.hass.async_create_task(self.async_refresh_external(), name="menumate sync list")
+
+        return async_track_state_change_event(self.hass, [entity], changed)
+
+    async def async_refresh_external(self) -> None:
+        """Hent de åbne varer fra den anden liste."""
+        entity = self.external_entity
+        if entity is None:
+            if self.external_items:
+                self.external_items = []
+                self.notify()
+            return
+        try:
+            result = await self.hass.services.async_call(
+                "todo",
+                "get_items",
+                {"entity_id": entity, "status": ["needs_action"]},
+                blocking=True,
+                return_response=True,
+            )
+        except HomeAssistantError as err:
+            _LOGGER.debug("Kunne ikke læse %s: %s", entity, err)
+            return
+        raw = ((result or {}).get(entity) or {}).get("items") or []
+        items = [
+            (str(i.get("uid") or i["summary"]), str(i["summary"]).strip())
+            for i in raw
+            if i.get("summary")
+        ]
+        if items != self.external_items:
+            self.external_items = items
+            known = {f"ext:{uid}" for uid, _ in items}
+            self.checked = {k for k in self.checked if not k.startswith("ext:") or k in known}
+            self.notify()
+
+    async def _update_external(self, uid: str, done: bool) -> None:
+        entity = self.external_entity
+        if entity is None:
+            return
+        try:
+            await self.hass.services.async_call(
+                "todo",
+                "update_item",
+                {
+                    "entity_id": entity,
+                    "item": uid,
+                    "status": "completed" if done else "needs_action",
+                },
+                blocking=True,
+            )
+        except HomeAssistantError as err:
+            _LOGGER.warning("Kunne ikke opdatere %s: %s", entity, err)
 
     def preferences(self) -> dict[str, Any]:
         """Kort overblik over valg, der påvirker menuen. Bruges af kortet."""
@@ -501,6 +657,9 @@ class MenuMateManager:
             "pool_factor": settings.pool_factor,
             "max_stores": settings.max_stores,
             "favorite_stores": list(settings.favorite_stores),
+            "language": settings.language,
+            "organic": settings.organic,
+            "detail": settings.detail,
         }
 
     def household_summary(self) -> list[dict[str, Any]]:
