@@ -89,11 +89,13 @@
             "description": "Der laves én liste pr. butik, og varerne står i den rækkefølge, man går forbi dem i butikken: første vare er i starten af butikken, og sidste vare er tættest på kassen.",
             "data": {
               "store_order": "Gangen i butikken (fra indgangen til kassen)",
-              "external_list": "Din almindelige indkøbsliste"
+              "external_list": "Din almindelige indkøbsliste",
+              "external_write": "Skriv også menuens varer på din liste"
             },
             "data_description": {
               "store_order": "Afdelingerne fra indgangen til kassen, adskilt af komma. Butikkerne er indrettet forskelligt, så ret den, så den passer til din. Afdelinger, du ikke nævner, kommer til sidst.",
-              "external_list": "Vælg en to-do-liste, fx din almindelige indkøbsliste. MenuMate lægger varerne derfra ind på butikslisterne, og når du krydser dem af her, krydses de også af på din liste. MenuMate skriver intet nyt på din liste."
+              "external_list": "Vælg en to-do-liste, fx din almindelige indkøbsliste. MenuMate lægger varerne derfra ind på butikslisterne, og når du krydser dem af her, krydses de også af på din liste.",
+              "external_write": "Slå til, hvis du vil have menuens varer over på din almindelige liste, fx så den virker i appen og med dine notifikationer. Hver vare står med butikken i parentes. Flueben og sletninger går begge veje, og når der laves en ny menu, fjerner MenuMate sine gamle varer igen. Dine egne varer rører MenuMate ikke. Slår du det fra, tager MenuMate sine varer af listen."
             }
           },
           "rules": {
