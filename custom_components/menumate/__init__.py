@@ -26,6 +26,7 @@ from .const import (
     SERVICE_ADD_PANTRY,
     SERVICE_GENERATE,
     SERVICE_GUESTS,
+    SERVICE_LEFTOVERS,
     SERVICE_RATE,
     SERVICE_REFRESH,
     SERVICE_REMOVE_PANTRY,
@@ -41,7 +42,7 @@ from .manager import MenuMateManager
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS = [Platform.BUTTON, Platform.SENSOR, Platform.TODO]
+PLATFORMS = [Platform.BUTTON, Platform.CALENDAR, Platform.SENSOR, Platform.TODO]
 
 type MenuMateConfigEntry = ConfigEntry[MenuMateManager]
 
@@ -92,6 +93,12 @@ ADD_PANTRY_SCHEMA = vol.Schema(
     }
 )
 REMOVE_PANTRY_SCHEMA = vol.Schema({vol.Required("name"): cv.string})
+LEFTOVERS_SCHEMA = vol.Schema(
+    {
+        vol.Required("date"): cv.date,
+        vol.Optional("leftovers", default=True): cv.boolean,
+    }
+)
 
 
 CARD_URL = "/menumate_static/menumate-card.js"
@@ -187,6 +194,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             )
         )
 
+    async def leftovers(call: ServiceCall) -> None:
+        await _manager(hass).async_set_leftovers(call.data["date"], call.data["leftovers"])
+
     async def remove_pantry(call: ServiceCall) -> None:
         manager = _manager(hass)
         if not await manager.async_remove_pantry(call.data["name"]):
@@ -202,6 +212,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     hass.services.async_register(
         DOMAIN, SERVICE_REMOVE_PANTRY, remove_pantry, schema=REMOVE_PANTRY_SCHEMA
     )
+    hass.services.async_register(DOMAIN, SERVICE_LEFTOVERS, leftovers, schema=LEFTOVERS_SCHEMA)
     return True
 
 
@@ -244,7 +255,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: MenuMateConfigEntry) -> 
 
 async def _auto_generate(manager: MenuMateManager) -> None:
     try:
-        await manager.async_generate()
+        await manager.async_generate(automatic=True)
     except (ServiceValidationError, PlanError) as err:
         _LOGGER.warning("Den automatiske menu kunne ikke laves: %s", err)
     except Exception:

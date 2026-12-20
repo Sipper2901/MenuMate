@@ -2,7 +2,7 @@
  *   type: custom:menumate-card
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true). */
 
-const CARD_VERSION = "0.3.1";
+const CARD_VERSION = "0.4.0";
 
 const TEXT = {
   da: {
@@ -38,6 +38,12 @@ const TEXT = {
     reset: "Nulstil",
     guestsSaved: "Mængderne er regnet om",
     swapOne: "Byt ret",
+    leftovers: "Rester",
+    leftoversFrom: "Rester fra",
+    cookDouble: "Lav nok til i morgen",
+    noLeftovers: "Lav ny ret i stedet",
+    leftoversSaved: "Der laves nok til i morgen",
+    leftoversOff: "Dagen får en ny ret",
     wishPlaceholder: "Ønske til den nye ret (valgfrit)",
     swapMany: "Vælg flere",
     cancel: "Annullér",
@@ -118,6 +124,12 @@ const TEXT = {
     reset: "Reset",
     guestsSaved: "The amounts were recalculated",
     swapOne: "Swap dish",
+    leftovers: "Leftovers",
+    leftoversFrom: "Leftovers from",
+    cookDouble: "Make enough for tomorrow",
+    noLeftovers: "Make a new dish instead",
+    leftoversSaved: "Enough will be made for tomorrow",
+    leftoversOff: "The day gets a new dish",
     wishPlaceholder: "Request for the new dish (optional)",
     swapMany: "Pick several",
     cancel: "Cancel",
@@ -467,6 +479,13 @@ class MenuMateCard extends HTMLElement {
     return 1 + Math.round(((d - first) / 86400000 - 3 + ((first.getUTCDay() + 6) % 7)) / 7);
   }
 
+  _addDay(iso) {
+    const d = new Date(`${iso}T12:00:00`);
+    d.setDate(d.getDate() + 1);
+    const p = (v) => String(v).padStart(2, "0");
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  }
+
   _todayIso() {
     const n = new Date();
     const p = (v) => String(v).padStart(2, "0");
@@ -611,7 +630,10 @@ class MenuMateCard extends HTMLElement {
     const deals = d.on_offer || [];
     const meta = [
       isToday ? `<span class="pill today">${esc(t.today)}</span>` : "",
-      `<span class="pill">${this._icon("clock-outline")}${d.minutes} ${esc(t.minutes)}</span>`,
+      d.leftovers_from
+        ? `<span class="pill deal">${this._icon("food-variant")}${esc(t.leftovers)}</span>`
+        : `<span class="pill">${this._icon("clock-outline")}${d.minutes} ${esc(t.minutes)}</span>`,
+      d.leftovers_for ? `<span class="pill">${this._icon("food-variant")}×2</span>` : "",
       d.estimated_cost !== null && d.estimated_cost !== undefined
         ? `<span class="pill price">${esc(t.cost)} ${esc(this._fmtPrice(d.estimated_cost))}</span>`
         : "",
@@ -668,9 +690,25 @@ class MenuMateCard extends HTMLElement {
         ${names.map((n) => `<button class="btn ${this._whoPicked.has(n) ? "on warn" : ""}" data-act="who" data-name="${esc(n)}">${esc(n)}</button>`).join("")}
         <button class="btn primary" data-act="dislike-save" data-date="${esc(d.date)}">${esc(t.save)}</button></div></div>`;
     }
+    const all = this._hass.states[this._ids().menu].attributes.dinners || [];
+    const next = all.find((x) => x.date === this._addDay(d.date));
+    let leftovers = "";
+    if (d.leftovers_from) {
+      const from = this._fmtDate(d.leftovers_from);
+      leftovers = `<p><b>${esc(t.leftoversFrom)} ${esc(from.weekday)} ${from.day}.</b></p>
+        <div class="acts"><button class="btn" data-act="leftovers-off" data-date="${esc(d.leftovers_from)}" ${this._busy ? "disabled" : ""}>${this._icon("swap-horizontal")}${esc(t.noLeftovers)}</button></div>`;
+    } else if (next && !(next.leftovers_for)) {
+      leftovers = `<div class="acts"><button class="btn ${d.leftovers_for ? "on" : ""}" data-act="${d.leftovers_for ? "leftovers-off" : "leftovers-on"}" data-date="${esc(d.date)}" ${this._busy ? "disabled" : ""}>${this._icon("food-variant")}${esc(t.cookDouble)}</button></div>`;
+    }
+    if (d.leftovers_from) {
+      return `<div class="detail">${leftovers}${this._eatPanel(d)}
+        <h4>${esc(t.rate)}</h4>
+        <div class="acts">${verdictBtn("hit", "thumb-up-outline")}${verdictBtn("fine", "emoticon-neutral-outline")}${verdictBtn("dislike", "thumb-down-outline", "warn")}</div>${who}
+      </div>`;
+    }
     return `<div class="detail">
         ${d.description ? `<p>${esc(d.description)}</p>` : ""}
-        ${this._eatPanel(d)}
+        ${this._eatPanel(d)}${leftovers}
         <h4>${esc(t.ingredients)}</h4>${(d.on_offer || []).length ? `<div class="dealkey">${esc(t.legendDeal)}</div>` : ""}<ul class="ing">${ingredients}</ul>${steps}
         <h4>${esc(t.rate)}</h4>
         <div class="acts">${verdictBtn("hit", "thumb-up-outline")}${verdictBtn("fine", "emoticon-neutral-outline")}${verdictBtn("dislike", "thumb-down-outline", "warn")}</div>${who}
@@ -913,6 +951,12 @@ class MenuMateCard extends HTMLElement {
         break;
       case "swap":
         this._swap([date], this._wish[date]);
+        break;
+      case "leftovers-on":
+        this._call("menumate", "set_leftovers", { date, leftovers: true }, this.t.leftoversSaved);
+        break;
+      case "leftovers-off":
+        this._call("menumate", "set_leftovers", { date, leftovers: false }, this.t.leftoversOff);
         break;
       case "swap-selected":
         this._swap([...this._picked], this._wish.__many);

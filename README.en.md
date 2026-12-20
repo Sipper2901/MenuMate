@@ -6,7 +6,7 @@ MenuMate plans the week's dinners for your household in Home Assistant, works ou
 for each person, and puts the groceries on a shopping list – preferably the ones on offer in
 nearby stores. The offers come from Danish supermarkets, so the app is for Denmark.
 
-> **Status: early version (0.3).** It works in a test environment but has not been
+> **Status: early version (0.4).** It works in a test environment but has not been
 > used day to day yet. See [Limitations](#limitations).
 
 ## Features
@@ -73,7 +73,14 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
   long the offer lasts. Items can be checked off, and you can add your own.
 - **Its own dashboard card** with the week's dishes, prices, offers, recipes, ratings, guests,
   shopping lists per store and the pantry. See [The MenuMate card](#the-menumate-card).
-- **Every Sunday** a new menu is made automatically (day and time can be changed or turned off).
+- **Every Sunday** a new menu is made automatically (day and time can be changed or turned off). When it is
+  ready – or if it failed – you get a message: as a notification in Home Assistant, or on your
+  phone if you enter e.g. `notify.mobile_app_your_phone` under *Automatic menu*.
+- **Leftovers:** press *Make enough for tomorrow* on a dish, and twice as much is made; the next
+  day says *Leftovers*. Shopping covers both days, and the dish planned for that day is dropped.
+  The AI is not used. Change your mind, and the day gets a new dish.
+- **Calendar:** the menu is also a calendar (`calendar.menumate_menu`) with one all-day event per
+  dish, including ingredients and steps – e.g. for a wall calendar card.
 - Everything runs in Home Assistant. The AI part uses Home Assistant's **AI Task**, so it can be
   a local model such as Ollama.
 
@@ -176,11 +183,16 @@ walkthrough are in [`docs/dashboard.md`](docs/dashboard.md) (Danish).
 | `menumate.set_day_guests` | Guests and absences on one day: `date`, and optionally `extra_adults`, `extra_children`, `absent` (names). Only the fields you give are changed. No AI is used |
 | `menumate.add_pantry_item` | Add to the pantry. `name` can be a whole text such as `2 kg potatoes, 6 eggs, milk`. Or `name` with `amount` and `unit`, and optionally `use_first`, `expires` |
 | `menumate.remove_pantry_item` | Remove from the pantry |
+| `menumate.set_leftovers` | Cook enough on `date` for leftovers the next day. `leftovers: false` turns it off again, and the next day gets a new dish |
 | `menumate.recalculate_shopping_list` | Recalculate the shopping list and prices for the current menu (e.g. after the pantry changed). No AI is used |
 
 Diets are `kid_friendly`, `low_fat`, `high_protein`, `low_carb`, `vegetarian`, `vegan`,
 `gluten_free`, `lactose_free`, `no_pork`, `one_pot` and `extra_veg`. Spice is `none`, `mild`,
 `medium`, `hot` or `very_hot`.
+
+When a menu is made, the event `menumate_plan_ready` is fired (with the dishes and the estimated
+price); if it fails, `menumate_plan_failed`. Both carry `automatic`, so you can build your own
+automations on them, e.g. an announcement on a speaker.
 
 Example – four guests for dinner on Friday, and Emil is at a friend's:
 

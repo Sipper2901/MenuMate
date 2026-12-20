@@ -117,7 +117,12 @@
             "data": {
               "auto_generate": "Lav menuen automatisk",
               "auto_weekday": "Ugedag",
-              "auto_hour": "Klokkeslæt (hel time)"
+              "auto_hour": "Klokkeslæt (hel time)",
+              "notify": "Giv besked, når den automatiske menu er klar eller fejlede",
+              "notify_target": "Send besked til (valgfrit)"
+            },
+            "data_description": {
+              "notify_target": "Fx notify.mobile_app_simons_iphone. Tom = en notifikation i Home Assistant."
             }
           }
         }
@@ -256,6 +261,11 @@
       },
       "pantry_list": {
         "name": "Lager (skriv her)"
+      }
+    },
+    "calendar": {
+      "menu_calendar": {
+        "name": "Menu"
       }
     }
   },
@@ -400,6 +410,20 @@
       "name": "Regn indkøbslisten om",
       "description": "Regner indkøbslisten og priserne om for den menu, der er, fx efter at lageret er ændret. AI'en bruges ikke.",
       "fields": {}
+    },
+    "set_leftovers": {
+      "name": "Rester til dagen efter",
+      "description": "Lav nok mad på en dag til også at spise rester dagen efter. Dagen efter får samme ret, der købes ind til begge dage, og AI'en bruges ikke. Slås resterne fra igen, får dagen efter en ny ret fra AI'en.",
+      "fields": {
+        "date": {
+          "name": "Dag",
+          "description": "Dagen, retten laves."
+        },
+        "leftovers": {
+          "name": "Rester",
+          "description": "Til: rester dagen efter. Fra: dagen efter får en ny ret."
+        }
+      }
     }
   }
 }
