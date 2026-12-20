@@ -23,6 +23,7 @@ async def test_user_flow_creates_entry(hass: HomeAssistant) -> None:
     [person] = options["persons"]
     assert person["name"] == "Simon"
     assert person["sex"] == "male"
+    assert person["kind"] == "adult"
     assert person["age"] == 35
     assert person["age_as_of"] == date.today().isoformat()
 
@@ -42,86 +43,199 @@ async def test_only_one_entry_allowed(hass: HomeAssistant, entry: MockConfigEntr
     assert result["reason"] == "single_instance_allowed"
 
 
-async def test_options_add_and_remove_person(hass: HomeAssistant, setup: MockConfigEntry) -> None:
-    result = await hass.config_entries.options.async_init(setup.entry_id)
-    assert result["type"] is FlowResultType.MENU
+SECTIONS = ("people", "change", "food", "menu", "shop", "rules", "ai", "schedule")
 
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"next_step_id": "add_person"}
-    )
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"name": "Maja", "sex": "female", "age": 3}
-    )
-    assert result["type"] is FlowResultType.MENU  # tilbage til menuen
 
-    # Dublet afvises
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"next_step_id": "add_person"}
-    )
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"name": "maja", "sex": "female", "age": 3}
-    )
-    assert result["errors"] == {"name": "name_exists"}
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"name": "Karl", "sex": "male", "age": 71}
+def age_key(hass: HomeAssistant, name: str) -> str:
+    return f"{name} – {'alder' if hass.config.language.startswith('da') else 'age'}"
+
+
+async def submit(hass: HomeAssistant, flow_id: str, **sections: dict):
+    """Send siden med de givne sektioner. Resten får standardværdierne fra siden."""
+    return await hass.config_entries.options.async_configure(
+        flow_id, {name: sections.get(name, {}) for name in SECTIONS}
     )
 
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"next_step_id": "remove_person"}
-    )
-    result = await hass.config_entries.options.async_configure(
+
+async def open_options(hass: HomeAssistant, entry: MockConfigEntry):
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "init"
+    return result
+
+
+async def test_settings_are_one_page_with_everything(
+    hass: HomeAssistant, setup: MockConfigEntry
+) -> None:
+    result = await open_options(hass, setup)
+    schema = result["data_schema"].schema
+    assert [str(k) for k in schema] == list(SECTIONS)
+    people = next(v for k, v in schema.items() if str(k) == "people").schema.schema
+    names = ["Simon", "Simone", "Emil"]
+    assert {str(k) for k in people} == {*names, *(age_key(hass, n) for n in names)}
+    # Siden viser, hvem der er i husstanden
+    assert "Emil (barn, 7 år)" in result["description_placeholders"]["persons"]
+
+
+async def test_submitting_saves_at_once(hass: HomeAssistant, setup: MockConfigEntry) -> None:
+    result = await open_options(hass, setup)
+    result = await submit(hass, result["flow_id"])
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert [p["name"] for p in setup.options["persons"]] == ["Simon", "Simone", "Emil"]
+
+
+async def test_add_a_child_and_a_teenager_as_adult(
+    hass: HomeAssistant, setup: MockConfigEntry
+) -> None:
+    result = await open_options(hass, setup)
+    result = await submit(
+        hass,
         result["flow_id"],
-        {"persons": ["p3"]},  # Emil
-    )
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"next_step_id": "finish"}
+        change={"new_name": "Maja", "new_kind": "child", "new_sex": "female", "new_age": 3},
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
 
-    names = [p["name"] for p in setup.options["persons"]]
-    assert names == ["Simon", "Simone", "Maja", "Karl"]
-    # Ændringen genindlæser integrationen, og portionerne følger med
-    assert len(setup.runtime_data.persons) == 4
+    result = await open_options(hass, setup)
+    result = await submit(
+        hass,
+        result["flow_id"],
+        change={"new_name": "Alma", "new_kind": "adult", "new_sex": "female", "new_age": 15},
+    )
+    await hass.async_block_till_done()
+
+    persons = {p["name"]: p for p in setup.options["persons"]}
+    assert list(persons) == ["Simon", "Simone", "Emil", "Maja", "Alma"]
+    assert persons["Maja"]["kind"] == "child"
+    assert persons["Alma"]["kind"] == "adult"
+    # En 15-årig, der er valgt som voksen, tæller med som voksen
+    summary = {p["name"]: p for p in setup.runtime_data.household_summary()}
+    assert summary["Alma"]["adult"] is True
+    assert summary["Maja"]["adult"] is False
+    assert summary["Emil"]["adult"] is False
+
+
+async def test_change_adult_or_child_and_age_for_existing_people(
+    hass: HomeAssistant, setup: MockConfigEntry
+) -> None:
+    result = await open_options(hass, setup)
+    result = await submit(
+        hass,
+        result["flow_id"],
+        people={"Emil": "adult", age_key(hass, "Emil"): 14, "Simon": "adult"},
+    )
+    await hass.async_block_till_done()
+    persons = {p["name"]: p for p in setup.options["persons"]}
+    assert persons["Emil"]["kind"] == "adult"
+    assert persons["Emil"]["age"] == 14
+    assert persons["Emil"]["age_as_of"] == date.today().isoformat()
+    # Uændrede valg fylder ikke noget ekstra i de gemte data
+    assert "kind" not in persons["Simon"]
+    assert persons["Simon"]["age"] == 35
+    assert setup.runtime_data.household_summary()[2]["adult"] is True
+
+
+async def test_duplicate_and_missing_age_are_refused(
+    hass: HomeAssistant, setup: MockConfigEntry
+) -> None:
+    result = await open_options(hass, setup)
+    result = await submit(
+        hass, result["flow_id"], change={"new_name": "emil", "new_kind": "child", "new_age": 5}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "name_exists"}
+
+    result = await submit(hass, result["flow_id"], change={"new_name": "Karl"})
+    assert result["errors"] == {"base": "age_required"}
+
+    result = await submit(hass, result["flow_id"], change={"new_name": "Karl", "new_age": 71})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
+async def test_remove_a_person_and_re_add_the_same_name(
+    hass: HomeAssistant, setup: MockConfigEntry
+) -> None:
+    result = await open_options(hass, setup)
+    result = await submit(
+        hass,
+        result["flow_id"],
+        change={"remove": ["p3"], "new_name": "Emil", "new_kind": "child", "new_age": 8},
+    )
+    await hass.async_block_till_done()
+    persons = setup.options["persons"]
+    assert [p["name"] for p in persons] == ["Simon", "Simone", "Emil"]
+    assert persons[2]["age"] == 8 and persons[2]["id"] != "p3"
 
 
 async def test_cannot_remove_everyone(hass: HomeAssistant, setup: MockConfigEntry) -> None:
-    result = await hass.config_entries.options.async_init(setup.entry_id)
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"next_step_id": "remove_person"}
-    )
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"persons": ["p1", "p2", "p3"]}
-    )
+    result = await open_options(hass, setup)
+    result = await submit(hass, result["flow_id"], change={"remove": ["p1", "p2", "p3"]})
     assert result["type"] is FlowResultType.FORM
-    assert result["errors"] == {"persons": "last_person"}
+    assert result["errors"] == {"base": "last_person"}
 
 
-async def test_options_plan_and_stores(hass: HomeAssistant, setup: MockConfigEntry) -> None:
-    result = await hass.config_entries.options.async_init(setup.entry_id)
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"next_step_id": "plan"}
-    )
-    result = await hass.config_entries.options.async_configure(
+async def test_add_more_saves_and_shows_the_page_again(
+    hass: HomeAssistant, setup: MockConfigEntry
+) -> None:
+    result = await open_options(hass, setup)
+    result = await submit(
+        hass,
         result["flow_id"],
-        {
-            "dinners": 5,
-            "max_minutes": 30,
-            "repeat_weeks": 2,
-            "dislike_block_weeks": 8,
-            "dislike_forever": True,
+        change={"new_name": "Maja", "new_kind": "child", "new_age": 3, "add_more": True},
+    )
+    assert result["type"] is FlowResultType.FORM  # siden vises igen
+    await hass.async_block_till_done()
+    assert [p["name"] for p in setup.options["persons"]][-1] == "Maja"  # allerede gemt
+    assert "Maja (barn, 3 år)" in result["description_placeholders"]["persons"]
+
+    result = await submit(
+        hass, result["flow_id"], change={"new_name": "Karl", "new_kind": "adult", "new_age": 71}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert [p["name"] for p in setup.options["persons"]][-2:] == ["Maja", "Karl"]
+
+
+async def test_diet_spice_and_saving_are_saved(hass: HomeAssistant, setup: MockConfigEntry) -> None:
+    result = await open_options(hass, setup)
+    result = await submit(
+        hass,
+        result["flow_id"],
+        food={
+            "diets": ["vegetarian", "high_protein", "kid_friendly"],
+            "spice": "medium",
             "wishes": "ingen svampe",
         },
+        shop={"pool_factor": "3"},
     )
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"next_step_id": "stores"}
-    )
-    result = await hass.config_entries.options.async_configure(
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+
+    settings = setup.runtime_data.settings
+    assert settings.diets == ("kid_friendly", "high_protein", "vegetarian")
+    assert settings.spice == "medium"
+    assert settings.pool_factor == 3
+    assert settings.wishes == "ingen svampe"
+
+
+async def test_options_menu_stores_and_schedule(
+    hass: HomeAssistant, setup: MockConfigEntry
+) -> None:
+    result = await open_options(hass, setup)
+    result = await submit(
+        hass,
         result["flow_id"],
-        {"town": "Aarhus", "radius_km": 12, "include_online": True, "use_app_price": False},
-    )
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"next_step_id": "finish"}
+        menu={"dinners": 5, "max_minutes": 30},
+        rules={"repeat_weeks": 2, "dislike_block_weeks": 8, "dislike_forever": True},
+        shop={
+            "town": "Aarhus",
+            "radius_km": 12,
+            "include_online": True,
+            "use_app_price": False,
+            "pool_factor": "1",
+        },
+        schedule={"auto_generate": True, "auto_weekday": "2", "auto_hour": 18},
     )
     await hass.async_block_till_done()
 
@@ -131,10 +245,29 @@ async def test_options_plan_and_stores(hass: HomeAssistant, setup: MockConfigEnt
     assert settings.radius_km == 12.0
     assert settings.include_online is True
     assert settings.use_app_price is False
+    assert settings.pool_factor == 1
     assert settings.rules.repeat_weeks == 2
     assert settings.rules.dislike_block_weeks is None  # aldrig igen
-    assert settings.wishes == "ingen svampe"
     assert setup.runtime_data.location.near == "Aarhus"
+    assert (setup.options["auto_weekday"], setup.options["auto_hour"]) == (2, 18)
+
+
+async def test_page_keeps_what_was_typed_when_something_is_wrong(
+    hass: HomeAssistant, setup: MockConfigEntry
+) -> None:
+    result = await open_options(hass, setup)
+    result = await submit(
+        hass,
+        result["flow_id"],
+        food={"diets": ["vegan"], "spice": "hot"},
+        change={"new_name": "Emil", "new_age": 5},
+    )
+    assert result["errors"] == {"base": "name_exists"}
+    food = next(v for k, v in result["data_schema"].schema.items() if str(k) == "food")
+    defaults = {
+        str(k): k.default() for k in food.schema.schema if callable(getattr(k, "default", None))
+    }
+    assert defaults["diets"] == ["vegan"] and defaults["spice"] == "hot"
 
 
 async def test_removed_person_is_cleaned_from_ratings(

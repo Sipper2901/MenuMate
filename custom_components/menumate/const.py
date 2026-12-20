@@ -20,6 +20,9 @@ CONF_STAPLES = "staples"
 CONF_AUTO = "auto_generate"
 CONF_AUTO_WEEKDAY = "auto_weekday"
 CONF_AUTO_HOUR = "auto_hour"
+CONF_POOL_FACTOR = "pool_factor"
+CONF_DIETS = "diets"
+CONF_SPICE = "spice"
 
 DEFAULT_RADIUS_KM = 5
 DEFAULT_DINNERS = 7
@@ -28,10 +31,12 @@ DEFAULT_REPEAT_WEEKS = 3
 DEFAULT_DISLIKE_WEEKS = 12
 DEFAULT_AUTO_WEEKDAY = 6  # søndag
 DEFAULT_AUTO_HOUR = 7
+DEFAULT_POOL_FACTOR = 2  # sparemodus: lav dobbelt så mange retter og vælg de billigste
 
 STORAGE_VERSION = 1
 SERVICE_GENERATE = "generate_plan"
 SERVICE_RATE = "rate_dish"
+SERVICE_REPLACE = "replace_dish"
 SERVICE_ADD_PANTRY = "add_pantry_item"
 SERVICE_REMOVE_PANTRY = "remove_pantry_item"
 

@@ -1,14 +1,17 @@
+import json
 from datetime import date
 
 import pytest
 from homeassistant.components.todo import TodoItemStatus
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, SupportsResponse
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
 
 from custom_components.menumate.const import DOMAIN
+
+from ..fakes import FakeProvider, dish_json
 
 
 def today(hass: HomeAssistant) -> date:
@@ -37,7 +40,13 @@ async def test_setup_creates_entities(hass: HomeAssistant, setup: MockConfigEntr
     for key in ("menu", "today", "shopping_total", "pantry", "generate", "shopping"):
         assert hass.states.get(entity_id(hass, setup, key)) is not None
     assert hass.states.get(entity_id(hass, setup, "menu")).state == "0"
-    for service in ("generate_plan", "rate_dish", "add_pantry_item", "remove_pantry_item"):
+    for service in (
+        "generate_plan",
+        "replace_dish",
+        "rate_dish",
+        "add_pantry_item",
+        "remove_pantry_item",
+    ):
         assert hass.services.has_service(DOMAIN, service)
 
 
@@ -282,3 +291,149 @@ async def test_unload(hass: HomeAssistant, setup: MockConfigEntry) -> None:
     assert await hass.config_entries.async_unload(setup.entry_id)
     await hass.async_block_till_done()
     assert hass.states.get(entity_id(hass, setup, "menu")).state == "unavailable"
+
+
+async def test_dinner_attributes_have_price_offers_and_verdict(
+    hass: HomeAssistant, setup: MockConfigEntry
+) -> None:
+    await hass.services.async_call(
+        DOMAIN, "generate_plan", {"start_date": today(hass)}, blocking=True
+    )
+    dinners = hass.states.get(entity_id(hass, setup, "menu")).attributes["dinners"]
+    soup = next(d for d in dinners if d["dish"] == "Kartoffelsuppe")
+    assert soup["estimated_cost"] > 0
+    assert "kartofler" in soup["on_offer"]
+    assert soup["stores"] and soup["verdict"] is None
+    await hass.services.async_call(
+        DOMAIN, "rate_dish", {"dish": "Kartoffelsuppe", "verdict": "hit"}, blocking=True
+    )
+    dinners = hass.states.get(entity_id(hass, setup, "menu")).attributes["dinners"]
+    assert next(d for d in dinners if d["dish"] == "Kartoffelsuppe")["verdict"] == "hit"
+
+
+async def test_generate_with_diet_spice_and_saving_overrides(
+    hass: HomeAssistant, setup: MockConfigEntry, ai_calls: list
+) -> None:
+    await hass.services.async_call(
+        DOMAIN,
+        "generate_plan",
+        {
+            "start_date": today(hass),
+            "diets": ["kid_friendly", "high_protein"],
+            "spice": "mild",
+            "saving": False,
+        },
+        blocking=True,
+    )
+    prompt = ai_calls[0].data["instructions"]
+    assert "børnevenlige" in prompt and "højt proteinindhold" in prompt
+    assert "mild" in prompt
+    prefs = hass.states.get(entity_id(hass, setup, "menu")).attributes["preferences"]
+    # Kun for denne gang: indstillingerne er uændrede
+    assert prefs["diets"] == [] and prefs["spice"] == "none"
+
+
+async def test_saved_diet_is_used_and_meat_is_filtered(
+    hass: HomeAssistant, setup: MockConfigEntry, ai_calls: list
+) -> None:
+    options = {**setup.options, "diets": ["vegetarian"], "spice": "none", "dinners": 2}
+    hass.config_entries.async_update_entry(setup, options=options)
+    await hass.async_block_till_done()
+    setup.runtime_data._provider = FakeProvider()
+    await hass.services.async_call(
+        DOMAIN, "generate_plan", {"start_date": today(hass)}, blocking=True
+    )
+    names = {d.dish.name for d in setup.runtime_data.dinners}
+    # Frikadeller har svinekød, så kun retter uden kød kommer med.
+    assert "Frikadeller med kartofler" not in names
+    assert names == {"Kartoffelsuppe", "Pasta med tomatsauce"}
+
+
+async def test_saving_mode_from_options_makes_a_pool(
+    hass: HomeAssistant, setup: MockConfigEntry, ai_calls: list
+) -> None:
+    options = {**setup.options, "pool_factor": 2, "dinners": 2}
+    hass.config_entries.async_update_entry(setup, options=options)
+    await hass.async_block_till_done()
+    setup.runtime_data._provider = FakeProvider()
+    await hass.services.async_call(
+        DOMAIN, "generate_plan", {"start_date": today(hass)}, blocking=True
+    )
+    manager = setup.runtime_data
+    assert len(manager.dinners) == 2
+    assert any(n.startswith("Sparemodus") for n in manager.notes)
+    assert "Det vigtigste er, at maden bliver billig" in ai_calls[0].data["instructions"]
+    assert manager.preferences()["saving"] is True
+
+
+async def test_replace_dish_service(
+    hass: HomeAssistant, setup: MockConfigEntry, ai_calls: list
+) -> None:
+    await hass.services.async_call(
+        DOMAIN, "generate_plan", {"start_date": today(hass)}, blocking=True
+    )
+    manager = setup.runtime_data
+    before = [d.dish.name for d in manager.dinners]
+    gone = before[1]
+    ai_calls.clear()
+
+    # AI'en får en frisk ret, som ikke er på menuen
+    body = json.dumps({"dishes": [dish_json("Wok med grønt", 20)]}, ensure_ascii=False)
+    hass.services.async_remove("ai_task", "generate_data")
+    new_calls = async_mock_service(
+        hass,
+        "ai_task",
+        "generate_data",
+        response={"conversation_id": "t", "data": body},
+        supports_response=SupportsResponse.ONLY,
+    )
+    await hass.services.async_call(
+        DOMAIN, "replace_dish", {"dishes": [gone], "wishes": "uden fisk"}, blocking=True
+    )
+    after = [d.dish.name for d in manager.dinners]
+    assert after[0] == before[0] and after[2] == before[2]
+    assert after[1] == "Wok med grønt"
+    assert "uden fisk" in new_calls[0].data["instructions"]
+    assert gone in new_calls[0].data["instructions"]  # den gamle foreslås ikke igen
+    assert hass.states.get(entity_id(hass, setup, "menu")).attributes["dinners"][1]["dish"] == (
+        "Wok med grønt"
+    )
+    # Indkøbslisten følger med
+    assert any(i.name for i in manager.shopping.items)
+
+
+async def test_replace_dish_by_date_and_errors(hass: HomeAssistant, setup: MockConfigEntry) -> None:
+    with pytest.raises(ServiceValidationError, match="ingen menu"):
+        await hass.services.async_call(DOMAIN, "replace_dish", {"dishes": ["x"]}, blocking=True)
+    await hass.services.async_call(
+        DOMAIN, "generate_plan", {"start_date": today(hass)}, blocking=True
+    )
+    with pytest.raises(ServiceValidationError, match="står ikke på menuen"):
+        await hass.services.async_call(
+            DOMAIN, "replace_dish", {"dishes": ["Noget helt andet"]}, blocking=True
+        )
+    with pytest.raises(ServiceValidationError, match="Angiv"):
+        await hass.services.async_call(DOMAIN, "replace_dish", {}, blocking=True)
+    with pytest.raises(ServiceValidationError, match="Ingen af de valgte dage"):
+        await hass.services.async_call(
+            DOMAIN, "replace_dish", {"dates": ["2030-01-01"]}, blocking=True
+        )
+
+
+async def test_progress_is_shown_while_the_menu_is_made(
+    hass: HomeAssistant, setup: MockConfigEntry
+) -> None:
+    manager = setup.runtime_data
+    seen: list[str | None] = []
+    original = manager.notify
+
+    def spy() -> None:
+        seen.append(manager.progress)
+        original()
+
+    manager.notify = spy  # type: ignore[method-assign]
+    await hass.services.async_call(
+        DOMAIN, "generate_plan", {"start_date": today(hass)}, blocking=True
+    )
+    assert any(p and "Spørger AI" in p for p in seen)
+    assert manager.progress is None

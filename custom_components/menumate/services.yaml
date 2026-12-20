@@ -25,6 +25,56 @@ generate_plan:
       required: false
       selector:
         date:
+    diets:
+      required: false
+      selector:
+        select:
+          multiple: true
+          translation_key: diet
+          options:
+            - kid_friendly
+            - low_fat
+            - high_protein
+            - low_carb
+            - vegetarian
+            - vegan
+            - gluten_free
+            - lactose_free
+            - no_pork
+            - one_pot
+            - extra_veg
+    spice:
+      required: false
+      selector:
+        select:
+          translation_key: spice
+          options:
+            - none
+            - mild
+            - medium
+            - hot
+            - very_hot
+    saving:
+      required: false
+      selector:
+        boolean:
+
+replace_dish:
+  fields:
+    dishes:
+      required: false
+      selector:
+        text:
+          multiple: true
+    dates:
+      required: false
+      selector:
+        object:
+    wishes:
+      required: false
+      selector:
+        text:
+          multiline: true
 
 rate_dish:
   fields:

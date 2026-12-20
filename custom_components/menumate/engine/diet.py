@@ -15,6 +15,7 @@ from .ai_output import Dish
 
 
 class Diet(StrEnum):
+    KID_FRIENDLY = "kid_friendly"
     LOW_FAT = "low_fat"
     HIGH_PROTEIN = "high_protein"
     LOW_CARB = "low_carb"
@@ -23,7 +24,6 @@ class Diet(StrEnum):
     GLUTEN_FREE = "gluten_free"
     LACTOSE_FREE = "lactose_free"
     NO_PORK = "no_pork"
-    KID_FRIENDLY = "kid_friendly"
     ONE_POT = "one_pot"
     EXTRA_VEG = "extra_veg"
 

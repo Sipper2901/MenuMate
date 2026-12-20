@@ -49,6 +49,7 @@ def options() -> dict[str, Any]:
         "town": "",
         "radius_km": 5.0,
         "dinners": 3,
+        "pool_factor": 1,
         "auto_generate": False,
     }
 
