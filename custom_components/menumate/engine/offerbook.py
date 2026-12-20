@@ -59,6 +59,7 @@ class OfferBook:
         lookahead_days: int = 2,
         per_query_limit: int = 24,
         keep: int = 8,
+        favorite_ids: tuple[str, ...] = (),
     ) -> None:
         self._provider = provider
         self._location = location
@@ -68,9 +69,36 @@ class OfferBook:
         self._lookahead = lookahead_days
         self._limit = per_query_limit
         self._keep = keep
+        self._favorites = favorite_ids
+        self._featured_all: list[FeaturedOffer] | None = None
+
+    def restricted(self, business_ids: list[str], favorite_ids: tuple[str, ...] = ()) -> OfferBook:
+        """En bog, der kun kigger i nogle af kæderne. Ugens billige varer genbruges."""
+        book = OfferBook(
+            self._provider,
+            self._location,
+            list(business_ids),
+            self._today,
+            use_app_price=self._use_app_price,
+            lookahead_days=self._lookahead,
+            per_query_limit=self._limit,
+            keep=self._keep,
+            favorite_ids=favorite_ids,
+        )
+        if self._featured_all is not None:
+            allowed = set(business_ids)
+            book._featured_all = [
+                f for f in self._featured_all if f.priced.offer.business_id in allowed
+            ]
+        return book
 
     def _evaluate(
-        self, query: str, offers: list[Offer], department: str | None
+        self,
+        query: str,
+        offers: list[Offer],
+        department: str | None,
+        *,
+        keep: int | None = None,
     ) -> list[PricedOffer]:
         good: list[PricedOffer] = []
         seen: set[str] = set()
@@ -86,7 +114,14 @@ class OfferBook:
             if priced.rankable:
                 good.append(priced)
         good.sort(key=lambda p: (p.unit_price or 0.0, p.offer.name))
-        return good[: self._keep]
+        kept = good[: keep or self._keep]
+        # De faste butikkers bedste tilbud skal med, også selvom andre butikker er billigere.
+        for business_id in self._favorites:
+            if not any(p.offer.business_id == business_id for p in kept):
+                best = next((p for p in good if p.offer.business_id == business_id), None)
+                if best is not None:
+                    kept.append(best)
+        return kept
 
     async def lookup(self, ingredients: list[str]) -> dict[str, list[PricedOffer]]:
         """Tilbud for hver ingrediens, billigste enhedspris først. Nøgle: normaliseret navn."""
@@ -106,21 +141,45 @@ class OfferBook:
                 result[normalise_name(name)] = self._evaluate(name, found.get(name, []), department)
         return result
 
+    async def featured_all(self) -> list[FeaturedOffer]:
+        """Billigste vare for hvert søgeord i hver kæde. Hentes én gang pr. bog."""
+        if self._featured_all is not None:
+            return self._featured_all
+        featured: list[FeaturedOffer] = []
+        if self._business_ids:
+            by_department: dict[str, list[str]] = {}
+            for query, department in FEATURED_QUERIES:
+                by_department.setdefault(department, []).append(query)
+            order = {query: i for i, (query, _) in enumerate(FEATURED_QUERIES)}
+            for department, queries in by_department.items():
+                found = await self._provider.search_offers(
+                    self._location, self._business_ids, queries, department, self._limit
+                )
+                for query in queries:
+                    best_per_chain: dict[str, PricedOffer] = {}
+                    for priced in self._evaluate(
+                        query, found.get(query, []), department, keep=self._limit
+                    ):
+                        best_per_chain.setdefault(priced.offer.business_id, priced)
+                    featured.extend(FeaturedOffer(query, p) for p in best_per_chain.values())
+            featured.sort(key=lambda f: (order[f.query], f.priced.unit_price or 0.0))
+        self._featured_all = featured
+        return featured
+
     async def featured(self) -> list[FeaturedOffer]:
         """Billigste vare for hvert af nogle almindelige søgeord, til AI'ens inspiration."""
-        if not self._business_ids:
-            return []
-        by_department: dict[str, list[str]] = {}
-        for query, department in FEATURED_QUERIES:
-            by_department.setdefault(department, []).append(query)
+        best: dict[str, FeaturedOffer] = {}
+        for item in await self.featured_all():
+            current = best.get(item.query)
+            if current is None or (item.priced.unit_price or 0.0, item.priced.offer.name) < (
+                current.priced.unit_price or 0.0,
+                current.priced.offer.name,
+            ):
+                best[item.query] = item
+        order = {query: i for i, (query, _) in enumerate(FEATURED_QUERIES)}
+        return sorted(best.values(), key=lambda f: order[f.query])
 
-        featured: list[FeaturedOffer] = []
-        for department, queries in by_department.items():
-            found = await self._provider.search_offers(
-                self._location, self._business_ids, queries, department, self._limit
-            )
-            for query in queries:
-                best = self._evaluate(query, found.get(query, []), department)
-                if best:
-                    featured.append(FeaturedOffer(query, best[0]))
-        return featured
+    async def featured_for(self, business_id: str, limit: int) -> list[FeaturedOffer]:
+        """Én kædes billige varer i samme rækkefølge som søgeordene (kød først)."""
+        mine = [f for f in await self.featured_all() if f.priced.offer.business_id == business_id]
+        return mine[:limit]

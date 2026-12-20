@@ -19,6 +19,7 @@ from .ingredients import (
 from .matcher import collapse
 from .models import PricedOffer
 from .pantry import Pantry
+from .stores import FAVORITE_MARGIN
 
 # Ca. vægt pr. stykke i kg, så "2 løg" kan sammenlignes med en kilopris.
 AVG_PIECE_KG: dict[str, float] = {
@@ -232,10 +233,18 @@ def _cost(need: Need, offer: PricedOffer) -> tuple[float, int | None] | None:
 
 
 def choose_offer(
-    need: Need, candidates: list[PricedOffer]
+    need: Need,
+    candidates: list[PricedOffer],
+    *,
+    prefer: frozenset[str] = frozenset(),
 ) -> tuple[PricedOffer, float, int | None] | None:
-    """Vælg tilbuddet, der er billigst for den mængde, vi faktisk skal bruge."""
+    """Vælg tilbuddet, der er billigst for den mængde, vi faktisk skal bruge.
+
+    Har brugeren faste butikker (``prefer``, kæde-id'er), vinder deres bedste tilbud, hvis det
+    højst er ``FAVORITE_MARGIN`` dyrere end det billigste.
+    """
     best: tuple[PricedOffer, float, int | None] | None = None
+    best_preferred: tuple[PricedOffer, float, int | None] | None = None
     for offer in candidates:
         if not offer.rankable:
             continue
@@ -243,8 +252,22 @@ def choose_offer(
         if cost is None:
             continue
         total, packages = cost
+        entry = (offer, total, packages)
         if best is None or (total, offer.unit_price or 0) < (best[1], best[0].unit_price or 0):
-            best = (offer, total, packages)
+            best = entry
+        if offer.offer.business_id in prefer and (
+            best_preferred is None
+            or (total, offer.unit_price or 0)
+            < (best_preferred[1], best_preferred[0].unit_price or 0)
+        ):
+            best_preferred = entry
+    if (
+        best is not None
+        and best_preferred is not None
+        and best_preferred is not best
+        and best_preferred[1] <= best[1] * (1 + FAVORITE_MARGIN) + 1e-9
+    ):
+        return best_preferred
     return best
 
 
@@ -254,6 +277,71 @@ def _display(need: Need) -> str:
     return f"{format_amount(need.amount, need.unit)} {need.name}"
 
 
+def _priced_item(
+    rest: Need,
+    note: str,
+    choice: tuple[PricedOffer, float, int | None],
+    *,
+    favorite: bool = False,
+) -> ShoppingItem:
+    offer, total, packages = choice
+    notes = [note] if note else []
+    if offer.uses_app_price:
+        notes.append("Kræver butikkens app")
+    if favorite:
+        notes.append(f"Valgt, fordi {offer.offer.business_name} er en fast butik")
+    return ShoppingItem(
+        name=rest.name,
+        amount=rest.amount,
+        unit=rest.unit,
+        display=_display(rest),
+        business_id=offer.offer.business_id,
+        store=offer.offer.business_name,
+        price=round(total, 2),
+        packages=packages,
+        offer_id=offer.offer.id,
+        offer_name=offer.offer.name,
+        unit_price=offer.unit_price,
+        valid_until=offer.offer.valid_until,
+        link=offer.offer.link,
+        note="; ".join(notes),
+    )
+
+
+def _guarantee_favorites(
+    items: list[ShoppingItem],
+    slots: dict[int, tuple[Need, str, list[PricedOffer]]],
+    prefer: frozenset[str],
+    minimum: int,
+) -> None:
+    """Sørg for mindst ``minimum`` varer fra hver fast butik, hvis den har tilbud, der passer.
+
+    De varer flyttes, hvor det koster mindst ekstra at købe dem i den faste butik.
+    """
+    for favorite in sorted(prefer):
+        have = sum(1 for item in items if item.business_id == favorite)
+        while have < minimum:
+            best: tuple[float, int, tuple[PricedOffer, float, int | None]] | None = None
+            for index, (rest, _note, candidates) in slots.items():
+                current = items[index]
+                if current.business_id in prefer:
+                    continue
+                choice = choose_offer(
+                    rest, [c for c in candidates if c.offer.business_id == favorite]
+                )
+                if choice is None:
+                    continue
+                extra = choice[1] - (current.price or 0.0)
+                if best is None or extra < best[0]:
+                    best = (extra, index, choice)
+            if best is None:
+                break
+            _, index, choice = best
+            rest, note, _ = slots[index]
+            items[index] = _priced_item(rest, note, choice, favorite=True)
+            have += 1
+
+
 def build_shopping_list(
     dishes: list[Dish],
     household_units: float,
@@ -261,10 +349,17 @@ def build_shopping_list(
     offers: dict[str, list[PricedOffer]],
     *,
     staples: tuple[str, ...] | list[str] = DEFAULT_STAPLES,
+    prefer: frozenset[str] = frozenset(),
+    guarantee: int = 0,
 ) -> ShoppingList:
-    """Byg hele indkøbslisten. ``offers`` er nøglet på ingrediensens normaliserede navn."""
+    """Byg hele indkøbslisten. ``offers`` er nøglet på ingrediensens normaliserede navn.
+
+    ``prefer`` er id'erne på brugerens faste butikker, se ``choose_offer``. Med ``guarantee``
+    købes mindst så mange varer i hver fast butik, hvis den har tilbud, der passer, også selvom
+    det bliver lidt dyrere."""
     needs = aggregate_needs(dishes, household_units, staples=staples)
     items: list[ShoppingItem] = []
+    slots: dict[int, tuple[Need, str, list[PricedOffer]]] = {}
 
     for original, rest, note in subtract_pantry(needs, pantry):
         if rest is None:
@@ -281,7 +376,7 @@ def build_shopping_list(
             continue
 
         candidates = offers.get(normalise_name(rest.name), [])
-        choice = choose_offer(rest, candidates)
+        choice = choose_offer(rest, candidates, prefer=prefer)
         if choice is None:
             reason = note or (
                 "Ingen tilbud fundet" if not candidates else "Tilbud kan ikke sammenlignes"
@@ -297,28 +392,11 @@ def build_shopping_list(
             )
             continue
 
-        offer, total, packages = choice
-        notes = [note] if note else []
-        if offer.uses_app_price:
-            notes.append("Kræver butikkens app")
-        items.append(
-            ShoppingItem(
-                name=rest.name,
-                amount=rest.amount,
-                unit=rest.unit,
-                display=_display(rest),
-                business_id=offer.offer.business_id,
-                store=offer.offer.business_name,
-                price=round(total, 2),
-                packages=packages,
-                offer_id=offer.offer.id,
-                offer_name=offer.offer.name,
-                unit_price=offer.unit_price,
-                valid_until=offer.offer.valid_until,
-                link=offer.offer.link,
-                note="; ".join(notes),
-            )
-        )
+        slots[len(items)] = (rest, note, candidates)
+        items.append(_priced_item(rest, note, choice))
+
+    if prefer and guarantee > 0:
+        _guarantee_favorites(items, slots, prefer, guarantee)
 
     items.sort(key=lambda i: (i.covered_by_pantry, (i.store or "~").casefold(), collapse(i.name)))
     return ShoppingList(items)

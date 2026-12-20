@@ -58,6 +58,18 @@ generate_plan:
       required: false
       selector:
         boolean:
+    max_stores:
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 9
+          mode: box
+    favorite_stores:
+      required: false
+      selector:
+        text:
+          multiple: true
 
 replace_dish:
   fields:

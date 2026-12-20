@@ -20,6 +20,13 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
   but not so many of one kind that the week gets dull. Every dish shows its estimated price and
   which items are on offer. Saving mode can be turned off or set to three times as many dishes
   (slower).
+- **Number of stores and favourite stores:** choose that you want to shop in at most, say, 2
+  stores. MenuMate picks the chains that together have the cheapest items in this week's
+  leaflets and keeps the whole shopping list there. You can also pick 1-2 **favourite
+  stores** that are always included: the AI gets the store's offers to build on, dishes with
+  items from there are preferred in saving mode, their offers win if they cost at most 20 %
+  more than the cheapest item, and at least two items are bought there (if the store has
+  offers that fit). If that falls short, a note on the menu says so.
 - **Diet and taste:** kid-friendly, low fat, high protein, low carb, vegetarian, vegan, gluten
   free, lactose free, no pork, one pot and extra vegetables. How spicy the food may be: not
   spicy, mild, medium, hot or very hot. *Vegetarian*, *vegan* and *no pork* are also checked by
@@ -76,7 +83,7 @@ On older Home Assistant versions the same works with [HACS](https://hacs.xyz/): 
 During setup you enter the first person (including adult or child), a town or postcode and the
 radius. **Everything else is on one page** under *Configure* on the integration, and it is
 saved when you press *Submit*: people, diet, spice, number of dinners, time limit, saving mode,
-stores, repeats, AI and the weekly schedule. The pantry is changed with the actions below.
+maximum number of stores, favourite stores, radius, repeats, AI and the weekly schedule. The pantry is changed with the actions below.
 If you leave the town empty, Home Assistant's home location is used.
 
 ## Usage
@@ -114,7 +121,7 @@ walkthrough are in [`docs/dashboard.md`](docs/dashboard.md) (Danish).
 
 | Action | Purpose |
 | --- | --- |
-| `menumate.generate_plan` | Make a new menu. Optional, for this time only: `dinners`, `max_minutes`, `wishes`, `start_date`, `diets` (list), `spice`, `saving` (saving mode on/off) |
+| `menumate.generate_plan` | Make a new menu. Optional, for this time only: `dinners`, `max_minutes`, `wishes`, `start_date`, `diets` (list), `spice`, `saving` (saving mode on/off), `max_stores` (0 = no limit), `favorite_stores` (at most two names) |
 | `menumate.replace_dish` | Swap dishes on the menu. `dishes` (names) and/or `dates`, optional `wishes` for the new dishes |
 | `menumate.rate_dish` | `verdict`: `hit`, `fine` or `dislike`. Optional `dish` (default: today's dish) and `disliked_by` (names; empty = everyone) |
 | `menumate.add_pantry_item` | Add to the pantry (`name`, optional `amount`, `unit`, `use_first`, `expires`) |
@@ -150,7 +157,9 @@ data:
   read the list before you shop. Multi-variant offers, "free choice" deals and unclear
   amounts are skipped or flagged.
 - Aldi is not in the source. Only grocery chains with offers in eTilbudsavis are covered.
-- It picks the cheapest item per ingredient but does not minimise the number of stores.
+- Stores are chosen from this week's cheap staples (meat, vegetables, pasta, rice, eggs) before
+  the menu is made. That is a good rule of thumb, not an optimisation of the whole basket.
+  Items without an offer are on the list without a store and can be bought in any chosen store.
 - **Saving mode takes longer**, because the AI makes more dishes. On a local model without a
   graphics card a menu can take a few minutes. Set *Save money on offers* to *Off* under
   *Configure* if that is too slow. A dish with no prices found is counted with an estimate, so
