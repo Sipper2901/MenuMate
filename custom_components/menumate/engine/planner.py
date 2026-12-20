@@ -120,6 +120,9 @@ def build_prompt(
         lines.append(msg(lang, f"prompt_organic_{request.organic}"))
     if request.detail == "detailed":
         lines.append(msg(lang, "prompt_detailed"))
+    if request.use_first:
+        # Det, brugeren selv har skrevet ind, går forud for alt andet.
+        lines.append(msg(lang, "prompt_use_first", items=", ".join(request.use_first)))
     if request.featured_offers:
         lines.append(
             msg(lang, "prompt_offers_saving" if request.prefer_offers else "prompt_offers")
@@ -130,8 +133,6 @@ def build_prompt(
         lines.append(msg(lang, "prompt_favorites", stores=joiner.join(request.favorite_stores)))
     if request.only_stores:
         lines.append(msg(lang, "prompt_only_stores", stores=", ".join(request.only_stores)))
-    if request.use_first:
-        lines.append(msg(lang, "prompt_use_first", items=", ".join(request.use_first)))
     if request.liked:
         lines.append(msg(lang, "prompt_liked", items=", ".join(request.liked[:6])))
     if avoid:

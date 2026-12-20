@@ -1,6 +1,6 @@
 /* MenuMate-kort til Home Assistant. Ingen afhængigheder, og ingen opsætning er nødvendig:
  *   type: custom:menumate-card
- * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_steps (true). */
+ * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true). */
 
 const CARD_VERSION = "0.3.0";
 
@@ -43,6 +43,16 @@ const TEXT = {
     cancel: "Annullér",
     swapSelected: "Skift valgte",
     shopping: "Indkøb",
+    pantry: "Lager",
+    pantryHint: "Alt, du skriver her, bruges først, når menuen laves.",
+    pantryPlaceholder: "Fx 2 kg kartofler, 6 æg, mælk",
+    pantryAdd: "Læg på lager",
+    pantryEmpty: "Intet på lageret endnu.",
+    pantryRemove: "Fjern",
+    pantryAdded: "Lagt på lageret",
+    pantryStale: "Lageret er ændret, siden indkøbslisten blev lavet.",
+    recalc: "Regn indkøbslisten om",
+    recalculated: "Indkøbslisten er regnet om",
     openList: "Åbn indkøbslisten",
     walk: "Rækkefølge fra indgangen til kassen",
     itemsLeft: "mangler",
@@ -113,6 +123,16 @@ const TEXT = {
     cancel: "Cancel",
     swapSelected: "Swap selected",
     shopping: "Shopping",
+    pantry: "Pantry",
+    pantryHint: "Everything you write here is used first when the menu is made.",
+    pantryPlaceholder: "E.g. 2 kg potatoes, 6 eggs, milk",
+    pantryAdd: "Add to pantry",
+    pantryEmpty: "Nothing in the pantry yet.",
+    pantryRemove: "Remove",
+    pantryAdded: "Added to the pantry",
+    pantryStale: "The pantry changed after the shopping list was made.",
+    recalc: "Recalculate the shopping list",
+    recalculated: "The shopping list was recalculated",
     openList: "Open the shopping list",
     walk: "In walking order, from the entrance to the checkout",
     itemsLeft: "to get",
@@ -274,6 +294,17 @@ ol.steps li { margin-bottom: 5px; }
 .li .txt small { display: block; color: var(--secondary-text-color); font-size: .72rem; }
 .li .price { font-size: .78rem; color: var(--mm-orange-text); white-space: nowrap; }
 .li .price.deal { color: var(--mm-green-text); font-weight: 650; }
+.pantry { margin-top: 10px; border: 1px solid var(--mm-line); border-radius: 16px; padding: 12px; }
+.pantry h3 { margin: 0 0 4px; font-size: .95rem; display: flex; justify-content: space-between; align-items: baseline; }
+.pantry p { margin: 0 0 8px; font-size: .78rem; color: var(--secondary-text-color); }
+.pantry .add { display: flex; gap: 6px; margin-bottom: 8px; }
+.pantry .add input { flex: 1; min-width: 0; padding: 8px 12px; border-radius: 999px; border: 1px solid var(--mm-line); background: var(--card-background-color, #fff); color: var(--primary-text-color); font: inherit; font-size: .86rem; }
+.pantry .items { display: flex; flex-wrap: wrap; gap: 6px; }
+.pantry .it { display: inline-flex; align-items: center; gap: 6px; padding: 4px 4px 4px 10px; border-radius: 999px; background: var(--mm-soft); border: 1px solid var(--mm-line); font-size: .84rem; }
+.pantry .it small { color: var(--secondary-text-color); }
+.pantry .it button { width: 24px; height: 24px; border-radius: 50%; border: 0; background: transparent; color: var(--secondary-text-color); font-size: 1.05rem; line-height: 1; cursor: pointer; }
+.pantry .it button:hover { background: var(--mm-line); }
+.pantry .stale { margin-top: 10px; padding: 8px 10px; border-radius: 12px; background: var(--mm-soft); font-size: .82rem; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: .8rem; color: var(--secondary-text-color); }
 .legend span::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--c); margin-right: 5px; }
 .toast { position: sticky; bottom: 8px; margin: 8px auto 0; width: fit-content; max-width: 100%; padding: 8px 14px; border-radius: 999px; background: #263238; color: #fff; font-size: .84rem; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
@@ -306,7 +337,7 @@ class MenuMateCard extends HTMLElement {
   }
 
   setConfig(config) {
-    this._config = { show_shopping: true, show_steps: true, ...(config || {}) };
+    this._config = { show_shopping: true, show_pantry: true, show_steps: true, ...(config || {}) };
     this._sig = "";
     if (this._hass) this._render();
   }
@@ -326,7 +357,7 @@ class MenuMateCard extends HTMLElement {
   set hass(hass) {
     this._hass = hass;
     const ids = this._ids();
-    const states = [ids.menu, ids.price, ids.todo].map((id) => (id && hass.states[id]) || null);
+    const states = [ids.menu, ids.price, ids.todo, ids.pantry].map((id) => (id && hass.states[id]) || null);
     const sig = JSON.stringify([states.map((s) => s && [s.state, s.attributes]), this._lang()]);
     if (sig !== this._sig) {
       this._sig = sig;
@@ -402,6 +433,7 @@ class MenuMateCard extends HTMLElement {
     const found = {
       menu,
       price: pick("sensor", "shopping_total", (s) => "by_store" in s.attributes),
+      pantry: pick("sensor", "pantry", (s) => Array.isArray(s.attributes.items) && "list_stale" in s.attributes),
       todo: sibling("todo", "shopping", () => false),
       generate: pick("button", "generate", null),
     };
@@ -540,6 +572,7 @@ class MenuMateCard extends HTMLElement {
       : "";
 
     const shop = this._config.show_shopping !== false && (dinners.length || total) ? this._shop(price, todo) : "";
+    const pantry = this._config.show_pantry !== false && ids.pantry && this._hass.states[ids.pantry] ? this._pantry(this._hass.states[ids.pantry]) : "";
     const toast = this._toast ? `<div class="toast ${this._toast.bad ? "bad" : ""}">${esc(this._toast.text)}</div>` : "";
 
     this.shadowRoot.innerHTML = `<style>${STYLE}</style>
@@ -559,7 +592,7 @@ class MenuMateCard extends HTMLElement {
         </div>
         <div class="body">
           ${chips.length ? `<div class="chips">${chips.join("")}</div>` : ""}
-          ${error}${notes}${empty}${tools}${days}${bar}${shop}${toast}
+          ${error}${notes}${empty}${tools}${days}${bar}${shop}${pantry}${toast}
         </div>
       </ha-card>`;
     this._bind();
@@ -676,6 +709,36 @@ class MenuMateCard extends HTMLElement {
     this._call("menumate", "set_day_guests", data, this.t.guestsSaved);
   }
 
+  _pantry(state) {
+    const t = this.t;
+    const items = state.attributes.items || [];
+    const chips = items.length
+      ? items
+          .map(
+            (i) => `<span class="it">${esc(i.text || i.name)}${i.expires ? ` <small>· ${esc(this._fmtDate(i.expires).day + ". " + this._fmtDate(i.expires).month)}</small>` : ""}
+              <button data-act="pantry-remove" data-name="${esc(i.name)}" title="${esc(t.pantryRemove)}" aria-label="${esc(t.pantryRemove)}">×</button></span>`
+          )
+          .join("")
+      : `<span class="sub">${esc(t.pantryEmpty)}</span>`;
+    const stale = state.attributes.list_stale
+      ? `<div class="stale"><span>${esc(t.pantryStale)}</span><button class="btn orange" data-act="recalc" ${this._busy ? "disabled" : ""}>${esc(t.recalc)}</button></div>`
+      : "";
+    return `<div class="pantry">
+        <h3><span>${esc(t.pantry)} · ${items.length}</span></h3>
+        <p>${esc(t.pantryHint)}</p>
+        <div class="add"><input data-pantry placeholder="${esc(t.pantryPlaceholder)}" value="${esc(this._pantryText || "")}">
+          <button class="btn primary" data-act="pantry-add" ${this._busy ? "disabled" : ""}>${esc(t.pantryAdd)}</button></div>
+        <div class="items">${chips}</div>${stale}
+      </div>`;
+  }
+
+  _pantryAdd() {
+    const text = (this._pantryText || "").trim();
+    if (!text) return;
+    this._pantryText = "";
+    this._call("menumate", "add_pantry_item", { name: text }, this.t.pantryAdded);
+  }
+
   _shop(price, todo) {
     const t = this.t;
     const byStore = (price && price.attributes.by_store) || {};
@@ -726,6 +789,12 @@ class MenuMateCard extends HTMLElement {
           const key = input.dataset.wish;
           this._swap(key === "__many" ? [...this._picked] : [key], this._wish[key]);
         }
+      });
+    });
+    root.querySelectorAll("[data-pantry]").forEach((input) => {
+      input.addEventListener("input", () => (this._pantryText = input.value));
+      input.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter") this._pantryAdd();
       });
     });
     root.querySelectorAll("[data-act]").forEach((el) => el.addEventListener("click", () => this._act(el)));
@@ -828,6 +897,15 @@ class MenuMateCard extends HTMLElement {
       case "eat-reset":
         this._eat = { adults: 0, children: 0, absent: new Set() };
         this._eatSave(date);
+        break;
+      case "pantry-add":
+        this._pantryAdd();
+        break;
+      case "pantry-remove":
+        this._call("menumate", "remove_pantry_item", { name }, null);
+        break;
+      case "recalc":
+        this._call("menumate", "recalculate_shopping_list", {}, this.t.recalculated);
         break;
       case "swap":
         this._swap([date], this._wish[date]);

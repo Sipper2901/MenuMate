@@ -6,7 +6,7 @@ MenuMate laver ugens aftensmad til jeres husstand i Home Assistant, regner porti
 for hver enkelt i familien og sætter varerne på en indkøbsliste – gerne dem, der er på
 tilbud i butikkerne i nærheden.
 
-> **Status: tidlig version (0.2).** Virker i testmiljø, men er endnu ikke prøvet i hverdagen.
+> **Status: tidlig version (0.3).** Virker i testmiljø, men er endnu ikke prøvet i hverdagen.
 > Se [Begrænsninger](#begrænsninger).
 
 ## Hvad den kan
@@ -41,11 +41,36 @@ tilbud i butikkerne i nærheden.
 - **Bedøm retten bagefter:** *Hit*, *Ganske fin* eller *Kan ikke lide* – og hvem der ikke
   kunne lide den. Retter, I ikke bryder jer om, kommer ikke igen i en periode (eller aldrig).
 - **Gentagelser:** vælg hvor mange uger der skal gå, før samme ret må komme igen.
-- **Lager:** skriv, hvad I har, så bruges det først og står ikke på indkøbslisten.
+- **Lager, der bruges først:** skriv, hvad I har hjemme, fx `2 kg kartofler, 6 æg, mælk`
+  (i kortet, på en todoliste eller med en handling). AI'en får lageret **øverst i opgaven**,
+  før tilbuddene, med mængder og udløbsdato, og retterne bygges ud fra det. Det, der ikke kom
+  med i menuen, står som en note, og det, der er på lager, står ikke på indkøbslisten. Skrives
+  lageret om efter menuen er lavet, regner *Regn indkøbslisten om* den om uden AI.
+- **Gæster og fravær på en dag:** kommer der gæster, eller er I færre end normalt? Åbn retten i
+  kortet → *Hvem spiser med?* → ekstra voksne/børn og/eller meld en person fra. Mængder, pris og
+  indkøbsliste regnes om for den dag, uden at AI'en laver nye retter.
+- **Økologi og opskrifter i detaljer:** vælg *Helst økologisk* eller *Kun økologisk* (MenuMate
+  leder efter økologiske tilbud og siger det, hvis der ingen er), og *Detaljerede opskrifter*
+  med ovntemperatur, program, tider og mængder i hvert trin.
+- **Dansk eller engelsk:** vælg sproget i indstillingerne, så er alt på det sprog: noter,
+  fejl, indkøbsliste, kortet og opskrifterne fra AI'en. På engelsk står det danske varenavn i
+  parentes på indkøbslisten, så varen kan findes i butikken.
+- **Én indkøbsliste pr. butik, i den rækkefølge man går:** hver butik får sin egen
+  todoliste (fx *Indkøb REMA 1000*), og varerne står fra butikkens start (frugt og grønt, brød)
+  til kassen (kød, mejeri, frost). Rækkefølgen kan ændres i indstillingerne. Varer uden tilbud
+  hører til den butik, der alligevel har flest af ugens varer (eller din faste butik).
+- **Din almindelige indkøbsliste:** vælg en eksisterende todoliste (fx `todo.shopping_list`)
+  under *Lister*. Varerne derfra kommer med på MenuMates lister, sorteret i butikkens
+  rækkefølge, og sætter du flueben i MenuMate, sættes det også på din egen liste. MenuMate
+  skriver aldrig nye ting på din liste.
+- **Tilbud, der kan ses:** under hver ret står det pr. vare, om den er *på tilbud* (grøn,
+  med butikkens navn), *normalpris* eller *på lager*.
+- **Kokken kokkerer:** mens menuen laves, kan du følge med på kortet og se, hvor lang tid den
+  har brugt. Bagefter står der, hvor lang tid det tog.
 - **Indkøbsliste** som almindelig Home Assistant-todoliste med kæde, skønnet pris og
   hvor længe tilbuddet gælder. Den kan krydses af og udvides med egne varer.
-- **Eget kort** til dashboardet med ugens retter, priser, tilbud, opskrifter, bedømmelser og
-  indkøb. Se [MenuMate-kortet](#menumate-kortet).
+- **Eget kort** til dashboardet med ugens retter, priser, tilbud, opskrifter, bedømmelser,
+  gæster, indkøbslister pr. butik og lager. Se [MenuMate-kortet](#menumate-kortet).
 - **Hver søndag** laves en ny menu automatisk (tid og ugedag kan ændres eller slås fra).
 - Alt kører i Home Assistant. AI-delen bruger Home Assistants **AI-opgave**, så den kan
   være en lokal model (fx Ollama) – ingen sky nødvendig.
@@ -96,9 +121,14 @@ Dine personer, lager, bedømmelser og indstillinger bliver, hvor de er.
 
 Under opsætningen angiver du den første person (også om vedkommende er voksen eller barn) samt
 by/postnummer og radius. **Alt det øvrige står på én side** under *Konfigurér* på
-integrationen, og det gemmes, når du trykker *Send*: personer, kost, krydderi, antal retter,
-tidsgrænse, sparemodus, højst antal butikker, faste butikker, radius, gentagelser, AI og ugentlig tid. Lageret ændrer du med
+integrationen, i afsnit, og det gemmes, når du trykker *Send*: personer, kost og krydderi,
+økologi, antal retter, tidsgrænse, detaljerede opskrifter, sprog, sparemodus, højst antal
+butikker, faste butikker, radius, rækkefølgen i butikken, din almindelige indkøbsliste,
+gentagelser, AI og ugentlig tid. Lageret skriver du i kortet, på lager-listen eller med
 handlingerne herunder. Skriver du ingen by, bruges Home Assistants hjemmeposition.
+
+Ændrer du sproget, gælder det fra næste menu. Navnene på entiteter og handlinger følger
+Home Assistants eget sprog.
 
 ## Brug
 
@@ -108,7 +138,9 @@ handlingerne herunder. Skriver du ingen by, bruges Home Assistants hjemmepositio
 | `sensor` Dagens ret | Dagens ret med mængder til jer og fremgangsmåde |
 | `sensor` Skønnet pris | Pris for de varer, der er fundet på tilbud |
 | `sensor` Lager | Hvad I har |
-| `todo` Indkøbsliste | Varer, kæde, skønnet pris og tilbudsperiode |
+| `todo` Indkøbsliste | Alle varer, kæde, skønnet pris og tilbudsperiode |
+| `todo` Indkøb *butik* | Én liste pr. butik, i butikkens rækkefølge. Laves, første gang butikken er med på en menu |
+| `todo` Lager (skriv her) | Skriv `2 kg kartofler`, og det lægges på lageret. Flueben eller slet = brugt op |
 | `button` Lav ugens menu | Laver en ny menu med det samme |
 
 ### MenuMate-kortet
@@ -121,11 +153,13 @@ type: custom:menumate-card
 ```
 
 Kortet viser ugens retter som dagskort med tilberedningstid, skønnet pris og tilbud. Tryk på
-en ret for opskrift, bedømmelse (*Et hit*, *Ganske fin*, *Ikke for mig* – og hvem der ikke
-kunne lide den) og **Byt ret**. *Vælg flere* skifter flere retter på én gang. Nederst ses den
-samlede pris fordelt på butikker, og *Lav menu* laver en ny menu med en statuslinje, mens AI'en
-arbejder. Valgfrit: `title`, `entity` (ugens menu-sensor), `show_shopping: false`,
-`show_steps: false`.
+en ret for opskrift (hver vare er mærket *tilbud*, *normalpris* eller *på lager*),
+**Hvem spiser med?** (gæster og fravær), bedømmelse (*Et hit*, *Ganske fin*, *Ikke for mig* –
+og hvem der ikke kunne lide den) og **Byt ret**. *Vælg flere* skifter flere retter på én gang.
+Nederst ses den samlede pris fordelt på butikker, indkøbslisterne pr. butik (tryk for at krydse
+af) og **Lager**, hvor du skriver, hvad I har. *Lav menu* laver en ny menu med en statuslinje
+og et ur, mens kokken kokkerer. Valgfrit: `title`, `entity` (ugens menu-sensor),
+`show_shopping: false`, `show_pantry: false`, `show_steps: false`.
 
 Et færdigt dashboard med to faner (madplan og test) ligger i
 [`docs/dashboard.yaml`](docs/dashboard.yaml). Se [`docs/dashboard.md`](docs/dashboard.md) for
@@ -138,8 +172,10 @@ opsætning, entitets-id'er og en testguide.
 | `menumate.generate_plan` | Lav en ny menu. Valgfrit, kun for denne gang: `dinners`, `max_minutes`, `wishes`, `start_date`, `diets` (liste), `spice`, `saving` (sparemodus til/fra), `max_stores` (0 = ingen grænse), `favorite_stores` (højst to navne) |
 | `menumate.replace_dish` | Skift retter på menuen. `dishes` (navne) og/eller `dates`, valgfrit `wishes` til de nye retter |
 | `menumate.rate_dish` | `verdict`: `hit`, `fine` eller `dislike`. Valgfrit `dish` (standard: dagens ret) og `disliked_by` (navne; tom = hele husstanden) |
-| `menumate.add_pantry_item` | Læg noget på lageret (`name`, valgfrit `amount`, `unit`, `use_first`, `expires`) |
+| `menumate.set_day_guests` | Gæster og fravær på én dag: `date`, og valgfrit `extra_adults`, `extra_children`, `absent` (navne). Kun de felter, du angiver, ændres. AI'en bruges ikke |
+| `menumate.add_pantry_item` | Læg noget på lageret. `name` kan være en hel tekst som `2 kg kartofler, 6 æg, mælk`. Eller `name` med `amount` og `unit`, og valgfrit `use_first`, `expires` |
 | `menumate.remove_pantry_item` | Fjern fra lageret |
+| `menumate.recalculate_shopping_list` | Regn indkøbslisten og priserne om for den menu, der er (fx efter lageret er ændret). AI'en bruges ikke |
 
 Kostvalg er `kid_friendly`, `low_fat`, `high_protein`, `low_carb`, `vegetarian`, `vegan`,
 `gluten_free`, `lactose_free`, `no_pork`, `one_pot` og `extra_veg`. Krydderi er `none`, `mild`,
@@ -152,6 +188,17 @@ action: menumate.replace_dish
 data:
   dates: ["2026-12-22"]
   wishes: noget uden fisk
+```
+
+Eksempel – fire gæster til middag på fredag, og Emil er hos en ven:
+
+```yaml
+action: menumate.set_day_guests
+data:
+  date: "2026-12-25"
+  extra_adults: 2
+  extra_children: 2
+  absent: [Emil]
 ```
 
 Eksempel – Emil kunne ikke lide aftensmaden:
@@ -183,7 +230,15 @@ data:
 - Aldi indgår ikke i kilden. Kun dagligvarekæder med tilbud i eTilbudsavis.
 - Butikkerne vælges ud fra ugens billige standardvarer (kød, grønt, pasta, ris, æg), før menuen
   laves. Det er en god tommelfingerregel, men ikke en samlet optimering af hele kurven.
-  Varer uden tilbud står på listen uden butik og kan købes i en af de valgte butikker.
+  Varer uden tilbud får den butik, der alligevel har flest varer på listen (eller din faste
+  butik), men kan købes i hvilken som helst af de valgte butikker.
+- **Gangen i butikken er et gæt.** Hver vare sættes i en afdeling ud fra navnet, og afdelingerne
+  går fra frugt og grønt til frost. Butikker er indrettet forskelligt, så ret rækkefølgen under
+  *Lister*, hvis den ikke passer til din butik.
+- **Gæster regnes som gennemsnitlige:** en ekstra voksen som en 30-årig og et ekstra barn som
+  et barn på 8 år. Små gæster må du selv lægge til som ekstra børn.
+- **Økologi** læses ud fra ordene i tilbuddet (fx *økologisk*, *øko*, *Ø-mærket*). Kilden har
+  intet felt for det, så et økologisk tilbud uden de ord bliver ikke fundet.
 - **Sparemodus tager længere tid**, fordi AI'en laver flere retter. På en lokal model uden
   grafikkort kan en menu tage nogle minutter. Sæt *Spar penge på tilbud* til *Fra* under
   *Konfigurér*, hvis det er for langsomt. En ret uden fundne priser tæller med et skøn, så den

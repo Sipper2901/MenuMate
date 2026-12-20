@@ -114,6 +114,9 @@ set_day_guests:
         text:
           multiple: true
 
+recalculate_shopping_list:
+  fields: {}
+
 rate_dish:
   fields:
     dish:

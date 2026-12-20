@@ -63,7 +63,7 @@ from .engine.i18n import msg, valid_language
 from .engine.ingredients import DEFAULT_STAPLES, format_amount, normalise_name, to_base
 from .engine.lists import Row, build_rows, group_by_store, manual_key
 from .engine.models import Person, Verdict
-from .engine.pantry import Pantry, PantryItem
+from .engine.pantry import Pantry, PantryItem, parse_pantry_text, split_pantry_text
 from .engine.planner import PlannedDinner
 from .engine.portions import MAX_GUESTS, day_units, household_portions
 from .engine.providers.base import OfferProvider
@@ -74,6 +74,7 @@ from .engine.service import (
     PlanOutcome,
     PlanSettings,
     make_plan,
+    pantry_notes,
     refresh_menu,
     replace_dishes,
 )
@@ -118,6 +119,7 @@ class MenuMateManager:
         self.manual_stores: dict[str, str] = {}  # nøgle til egen vare -> butik
         self.external_items: list[tuple[str, str]] = []  # (id, tekst) fra den anden liste
         self.main_store: str | None = None  # hvor varer uden tilbud købes
+        self.list_stale = False  # lageret er ændret, siden indkøbslisten blev lavet
         self.notes: list[str] = []
         self.generated_at: datetime | None = None
         self.household_units: float = 0.0
@@ -209,6 +211,7 @@ class MenuMateManager:
         self.manual_items = list(data.get("manual_items", []))
         self.manual_stores = dict(data.get("manual_stores", {}))
         self.main_store = data.get("main_store")
+        self.list_stale = bool(data.get("list_stale", False))
         duration = data.get("last_duration")
         self.last_duration = float(duration) if duration is not None else None
         self.notes = list(data.get("notes", []))
@@ -239,6 +242,7 @@ class MenuMateManager:
                 "manual_items": self.manual_items,
                 "manual_stores": self.manual_stores,
                 "main_store": self.main_store,
+                "list_stale": self.list_stale,
                 "last_duration": self.last_duration,
                 "notes": self.notes,
                 "household_units": self.household_units,
@@ -459,23 +463,7 @@ class MenuMateManager:
         if day_units(portions, extra_adults=adults, extra_children=children, absent=away) <= 0:
             raise ServiceValidationError(self.tr("guests_nobody"))
         dinners = [changed if d.day == day else d for d in self.dinners]
-
-        async def work() -> PlanOutcome:
-            return await refresh_menu(
-                provider=self.provider(),
-                location=self.location,
-                persons=self.persons,
-                pantry=self.pantry,
-                settings=self.settings,
-                today=today,
-                current=dinners,
-            )
-
-        outcome = await self._locked(work)
-        self._apply(outcome, refresh=True)
-        await self.async_save()
-        self.notify()
-        return outcome
+        return await self._refresh(dinners)
 
     def _person_ids(self, names: list[str]) -> tuple[str, ...]:
         """Id'er på de personer, der er nævnt med navn (eller id)."""
@@ -503,6 +491,7 @@ class MenuMateManager:
             self.notes = outcome.notes
             self.generated_at = dt_util.now()
         self.household_units = outcome.household.total_units
+        self.list_stale = False
         self.chains = [c.business.name for c in outcome.chains]
         self.dish_costs = dict(outcome.dish_costs)
         self.main_store = outcome.main_store
@@ -552,17 +541,76 @@ class MenuMateManager:
 
     async def async_add_pantry(self, item: PantryItem) -> None:
         self.pantry.add(item)
+        self._pantry_changed()
         await self.async_save()
         self.notify()
+
+    async def async_add_pantry_text(
+        self, text: str, *, use_first: bool = True, expires: date | None = None
+    ) -> list[PantryItem]:
+        """Læg ting på lageret ud fra fri tekst: "2 kg kartofler, 6 æg, mælk"."""
+        parts = split_pantry_text(text)
+        try:
+            items = [parse_pantry_text(part) for part in parts]
+        except ValueError as err:
+            raise ServiceValidationError(self.tr("pantry_parse", text=text)) from err
+        if not items:
+            raise ServiceValidationError(self.tr("pantry_parse", text=text))
+        items = [replace(i, use_first=use_first, expires=expires) for i in items]
+        for item in items:
+            self.pantry.add(item)
+        self._pantry_changed()
+        await self.async_save()
+        self.notify()
+        return items
 
     async def async_remove_pantry(self, name: str) -> bool:
         removed = self.pantry.remove(name)
         if removed:
+            self._pantry_changed()
             await self.async_save()
             self.notify()
         return removed
 
+    def _pantry_changed(self) -> None:
+        """Indkøbslisten er lavet med det gamle lager. Den kan regnes om uden at spørge AI'en."""
+        if self.dinners:
+            self.list_stale = True
+
+    async def async_refresh_list(self) -> PlanOutcome:
+        """Regn indkøbslisten og priserne om for den menu, der er. AI'en bruges ikke."""
+        if not self.dinners:
+            raise ServiceValidationError(self.tr("no_menu_to_change"))
+        return await self._refresh(self.dinners)
+
+    async def _refresh(self, dinners: list[PlannedDinner]) -> PlanOutcome:
+        today = dt_util.now().date()
+
+        async def work() -> PlanOutcome:
+            return await refresh_menu(
+                provider=self.provider(),
+                location=self.location,
+                persons=self.persons,
+                pantry=self.pantry,
+                settings=self.settings,
+                today=today,
+                current=dinners,
+            )
+
+        outcome = await self._locked(work)
+        self._apply(outcome, refresh=True)
+        await self.async_save()
+        self.notify()
+        return outcome
+
     # --- visning -------------------------------------------------------------
+
+    def all_notes(self) -> list[str]:
+        """Noterne fra menuen og det, der er nyt om lageret siden."""
+        today = dt_util.now().date()
+        dishes = [d.dish for d in self.dinners]
+        extra = pantry_notes(self.pantry, dishes, today, self.language) if dishes else []
+        return [*self.notes, *extra]
 
     def day_units(self, dinner: PlannedDinner) -> float:
         """Voksenportioner til en dag: hele husstanden, eller flere/færre, hvis dagen er ændret."""

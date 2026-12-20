@@ -14,7 +14,9 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import MenuMateConfigEntry
+from .engine.ingredients import normalise_name
 from .engine.lists import Row, slug
+from .engine.pantry import PantryItem, parse_pantry_text, split_pantry_text
 from .entity import MenuMateEntity
 from .manager import MenuMateManager, signal
 
@@ -32,7 +34,7 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     manager = entry.runtime_data
-    async_add_entities([ShoppingTodo(manager)])
+    async_add_entities([ShoppingTodo(manager), PantryTodo(manager)])
 
     known: set[str] = set()
 
@@ -136,3 +138,79 @@ class StoreTodo(_BaseTodo):
     @property
     def extra_state_attributes(self) -> dict[str, str]:
         return {"store": self.store}
+
+
+class PantryTodo(MenuMateEntity, TodoListEntity):
+    """Lageret som liste: skriv "2 kg kartofler", og AI'en bruger det først.
+
+    At sætte flueben (eller slette) betyder, at det er brugt op, og så fjernes det fra lageret.
+    """
+
+    _attr_icon = "mdi:fridge-outline"
+    _attr_supported_features = FEATURES
+
+    def __init__(self, manager: MenuMateManager) -> None:
+        super().__init__(manager, "pantry_list")
+
+    @property
+    def todo_items(self) -> list[TodoItem]:
+        language = self.manager.language
+        items = []
+        for item in self.manager.pantry.items:
+            details = []
+            if item.expires:
+                details.append(
+                    self.manager.tr("pantry_expires", date=item.expires.strftime("%d.%m"))
+                )
+            if not item.use_first:
+                details.append(self.manager.tr("pantry_keep"))
+            items.append(
+                TodoItem(
+                    uid=normalise_name(item.name),
+                    summary=item.text(language),
+                    status=TodoItemStatus.NEEDS_ACTION,
+                    description=" · ".join(details) or None,
+                )
+            )
+        return items
+
+    def _parse(self, text: str) -> list[PantryItem]:
+        try:
+            parsed = [parse_pantry_text(part) for part in split_pantry_text(text)]
+        except ValueError as err:
+            raise ServiceValidationError(self.manager.tr("pantry_parse", text=text)) from err
+        if not parsed:
+            raise ServiceValidationError(self.manager.tr("pantry_parse", text=text))
+        return parsed
+
+    async def async_create_todo_item(self, item: TodoItem) -> None:
+        await self.manager.async_add_pantry_text((item.summary or "").strip())
+
+    async def async_update_todo_item(self, item: TodoItem) -> None:
+        if item.uid is None:
+            return
+        current = next(
+            (i for i in self.manager.pantry.items if normalise_name(i.name) == item.uid), None
+        )
+        if current is None:
+            return
+        if item.status == TodoItemStatus.COMPLETED:
+            await self.manager.async_remove_pantry(current.name)  # brugt op
+            return
+        text = (item.summary or "").strip()
+        if text and text != current.text(self.manager.language):
+            # Ny tekst betyder, at tingen er rettet: den gamle erstattes af den nye.
+            parsed = self._parse(text)
+            await self.manager.async_remove_pantry(current.name)
+            for new in parsed:
+                await self.manager.async_add_pantry(
+                    PantryItem(new.name, new.amount, new.unit, current.use_first, current.expires)
+                )
+
+    async def async_delete_todo_items(self, uids: list[str]) -> None:
+        for uid in uids:
+            match = next(
+                (i for i in self.manager.pantry.items if normalise_name(i.name) == uid), None
+            )
+            if match is not None:
+                await self.manager.async_remove_pantry(match.name)

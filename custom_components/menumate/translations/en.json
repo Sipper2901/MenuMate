@@ -252,6 +252,9 @@
       },
       "store_list": {
         "name": "Shopping {store}"
+      },
+      "pantry_list": {
+        "name": "Pantry (write here)"
       }
     }
   },
@@ -322,7 +325,7 @@
       "fields": {
         "name": {
           "name": "Item",
-          "description": "For example potatoes."
+          "description": "The name, or a whole text like \"2 kg potatoes, 6 eggs, milk\" if you leave amount and unit empty."
         },
         "amount": {
           "name": "Amount",
@@ -391,6 +394,11 @@
           "description": "Names of household members who are away that day. An empty list means everyone is eating."
         }
       }
+    },
+    "recalculate_shopping_list": {
+      "name": "Recalculate the shopping list",
+      "description": "Recalculates the shopping list and prices for the current menu, for example after the pantry changed. The AI is not used.",
+      "fields": {}
     }
   }
 }

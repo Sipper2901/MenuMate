@@ -48,6 +48,7 @@ async def test_setup_creates_entities(hass: HomeAssistant, setup: MockConfigEntr
         "rate_dish",
         "add_pantry_item",
         "remove_pantry_item",
+        "recalculate_shopping_list",
     ):
         assert hass.services.has_service(DOMAIN, service)
 
@@ -626,3 +627,271 @@ async def test_guests_survive_swapping_another_dish(
     )
     assert manager.dinners[0].extra_adults == 3
     assert manager.dinners[0].dish.name == "Laks i ovn"
+
+
+def pantry_list(hass: HomeAssistant, entry: MockConfigEntry) -> str:
+    found = er.async_get(hass).async_get_entity_id("todo", DOMAIN, f"{entry.entry_id}_pantry_list")
+    assert found
+    return found
+
+
+async def test_pantry_can_be_filled_with_free_text(
+    hass: HomeAssistant, setup: MockConfigEntry, ai_calls: list
+) -> None:
+    await hass.services.async_call(
+        DOMAIN,
+        "add_pantry_item",
+        {"name": "2 kg kartofler, 6 æg, mælk, 3 dåser hakkede tomater"},
+        blocking=True,
+    )
+    manager = setup.runtime_data
+    by_name = {i.name: i for i in manager.pantry.items}
+    assert set(by_name) == {"kartofler", "æg", "mælk", "hakkede tomater"}
+    assert (by_name["kartofler"].amount, by_name["kartofler"].unit) == (2.0, "kg")
+    assert all(i.use_first for i in manager.pantry.items)
+    attrs = hass.states.get(entity_id(hass, setup, "pantry")).attributes
+    assert {"text": "2 kg kartofler"}.items() <= next(
+        i for i in attrs["items"] if i["name"] == "kartofler"
+    ).items()
+
+    # Det, man har skrevet, står øverst i opgaven til AI'en med mængder
+    await hass.services.async_call(DOMAIN, "generate_plan", {}, blocking=True)
+    prompt = ai_calls[0].data["instructions"]
+    assert "VIGTIGT" in prompt and "kartofler (2 kg)" in prompt and "æg (6 stk)" in prompt
+
+    with pytest.raises(ServiceValidationError, match="Kunne ikke forstå"):
+        await hass.services.async_call(DOMAIN, "add_pantry_item", {"name": "12"}, blocking=True)
+
+
+async def test_pantry_todo_list(hass: HomeAssistant, setup: MockConfigEntry) -> None:
+    todo_id = pantry_list(hass, setup)
+    manager = setup.runtime_data
+    await hass.services.async_call(
+        "todo", "add_item", {"entity_id": todo_id, "item": "2 kg kartofler"}, blocking=True
+    )
+    await hass.services.async_call(
+        "todo", "add_item", {"entity_id": todo_id, "item": "rødkål, 1 pose ris"}, blocking=True
+    )
+    assert hass.states.get(todo_id).state == "3"
+    assert {i.name for i in manager.pantry.items} == {"kartofler", "rødkål", "ris"}
+
+    # Ret teksten: tingen erstattes af den nye
+    await hass.services.async_call(
+        "todo",
+        "update_item",
+        {"entity_id": todo_id, "item": "kartofler", "rename": "3 kg kartofler"},
+        blocking=True,
+    )
+    potatoes = next(i for i in manager.pantry.items if i.name == "kartofler")
+    assert potatoes.amount == 3.0
+    assert len(manager.pantry.items) == 3
+
+    # Flueben = brugt op, og så er det væk fra lageret
+    await hass.services.async_call(
+        "todo",
+        "update_item",
+        {"entity_id": todo_id, "item": "rødkål", "status": "completed"},
+        blocking=True,
+    )
+    assert {i.name for i in manager.pantry.items} == {"kartofler", "ris"}
+    await hass.services.async_call(
+        "todo", "remove_item", {"entity_id": todo_id, "item": ["kartofler"]}, blocking=True
+    )
+    assert {i.name for i in manager.pantry.items} == {"ris"}
+    assert hass.states.get(entity_id(hass, setup, "pantry")).state == "1"
+
+    with pytest.raises(ServiceValidationError, match="Kunne ikke forstå"):
+        await hass.services.async_call(
+            "todo", "add_item", {"entity_id": todo_id, "item": "42"}, blocking=True
+        )
+
+
+async def test_changed_pantry_marks_the_list_and_it_can_be_recalculated(
+    hass: HomeAssistant, setup: MockConfigEntry, ai_calls: list
+) -> None:
+    manager = setup.runtime_data
+    pantry_id = entity_id(hass, setup, "pantry")
+    # Uden en menu er der ingen liste at regne om
+    with pytest.raises(ServiceValidationError, match="ingen menu"):
+        await hass.services.async_call(DOMAIN, "recalculate_shopping_list", {}, blocking=True)
+    await hass.services.async_call(DOMAIN, "add_pantry_item", {"name": "mælk"}, blocking=True)
+    assert hass.states.get(pantry_id).attributes["list_stale"] is False
+
+    await hass.services.async_call(
+        DOMAIN, "generate_plan", {"start_date": today(hass)}, blocking=True
+    )
+    shopping = entity_id(hass, setup, "shopping")
+    open_before = int(hass.states.get(shopping).state)
+    calls = len(ai_calls)
+
+    # De ting, retterne bruger, lægges på lageret efter menuen er lavet
+    names = [i.name for i in manager.shopping.to_buy][:2]
+    for name in names:
+        await hass.services.async_call(DOMAIN, "add_pantry_item", {"name": name}, blocking=True)
+    assert hass.states.get(pantry_id).attributes["list_stale"] is True
+
+    await hass.services.async_call(DOMAIN, "recalculate_shopping_list", {}, blocking=True)
+    await hass.async_block_till_done()
+    assert len(ai_calls) == calls  # AI'en er ikke brugt
+    assert hass.states.get(pantry_id).attributes["list_stale"] is False
+    assert int(hass.states.get(shopping).state) < open_before
+    # Noterne om lageret regnes ud hver gang, så de passer til det, der er nu
+    notes = hass.states.get(entity_id(hass, setup, "menu")).attributes["notes"]
+    assert isinstance(notes, list)
+
+
+def store_lists(hass: HomeAssistant, entry: MockConfigEntry) -> dict[str, str]:
+    """Butikkernes lister: unik nøgle -> entitets-id."""
+    registry = er.async_get(hass)
+    prefix = f"{entry.entry_id}_store_"
+    return {
+        e.unique_id.removeprefix(prefix): e.entity_id
+        for e in registry.entities.values()
+        if e.platform == DOMAIN and e.unique_id.startswith(prefix)
+    }
+
+
+async def test_one_shopping_list_per_store_in_walking_order(
+    hass: HomeAssistant, setup: MockConfigEntry
+) -> None:
+    assert store_lists(hass, setup) == {}  # ingen menu, ingen butikslister endnu
+    await hass.services.async_call(
+        DOMAIN, "generate_plan", {"start_date": today(hass)}, blocking=True
+    )
+    await hass.async_block_till_done()
+    manager = setup.runtime_data
+    lists = store_lists(hass, setup)
+    assert lists and set(lists) <= {"rema_1000", "365discount", "lidl", "netto"} | set(lists)
+    assert "rema_1000" in lists
+    # Hver vare står på præcis én butiksliste, og den samlede liste har alle
+    everything = await hass.services.async_call(
+        "todo",
+        "get_items",
+        {"entity_id": entity_id(hass, setup, "shopping")},
+        blocking=True,
+        return_response=True,
+    )
+    total = len(everything[entity_id(hass, setup, "shopping")]["items"])
+    seen = 0
+    for entity in lists.values():
+        result = await hass.services.async_call(
+            "todo", "get_items", {"entity_id": entity}, blocking=True, return_response=True
+        )
+        seen += len(result[entity]["items"])
+    assert seen == total > 0
+
+    # I REMA-listen kommer grønt før kød og tørvarer før frost (standardrækkefølgen)
+    rema = await hass.services.async_call(
+        "todo", "get_items", {"entity_id": lists["rema_1000"]}, blocking=True, return_response=True
+    )
+    names = [i["summary"] for i in rema[lists["rema_1000"]]["items"]]
+    assert any("kartofler" in n for n in names)
+    rows = manager.rows_by_store()["REMA 1000"]
+    order = [r.aisle for r in rows]
+    from custom_components.menumate.engine.aisles import DEFAULT_ORDER, position
+
+    assert order == sorted(order, key=lambda a: position(a, DEFAULT_ORDER))
+
+    # En ny ting på en butiksliste hører til den butik, og kortet får listerne at se
+    await hass.services.async_call(
+        "todo",
+        "add_item",
+        {"entity_id": lists["rema_1000"], "item": "Havregryn"},
+        blocking=True,
+    )
+    assert any(r.text == "Havregryn" for r in manager.rows_by_store()["REMA 1000"])
+    price_attrs = hass.states.get(entity_id(hass, setup, "shopping_total")).attributes
+    shown = {entry["store"]: entry for entry in price_attrs["lists"]}
+    assert "REMA 1000" in shown and shown["REMA 1000"]["items"]
+    assert {"key", "text", "done", "aisle"} <= set(shown["REMA 1000"]["items"][0])
+
+
+async def test_own_walking_order_is_used(
+    hass: HomeAssistant, entry: MockConfigEntry, ai_calls: list
+) -> None:
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, "store_order": "frost, mejeri, frugt og grønt"}
+    )
+    hass.config.latitude, hass.config.longitude = 55.3959, 10.3883
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    entry.runtime_data._provider = FakeProvider()
+    assert entry.runtime_data.store_order[:3] == ("frozen", "dairy", "produce")
+
+
+async def test_the_ordinary_shopping_list_is_read_and_ticked_off(
+    hass: HomeAssistant, setup: MockConfigEntry, tmp_path
+) -> None:
+    from homeassistant.setup import async_setup_component
+
+    # Den almindelige liste gemmer i en fil i konfigurationsmappen; brug en tom mappe
+    hass.config.config_dir = str(tmp_path)
+
+    shopping = MockConfigEntry(domain="shopping_list", data={})
+    shopping.add_to_hass(hass)
+    assert await async_setup_component(hass, "shopping_list", {})
+    await hass.async_block_till_done()
+    regular = "todo.shopping_list"
+    for item in ("Toiletpapir", "Bananer"):
+        await hass.services.async_call(
+            "todo", "add_item", {"entity_id": regular, "item": item}, blocking=True
+        )
+
+    manager = setup.runtime_data
+    hass.config_entries.async_update_entry(
+        setup, options={**setup.options, "external_list": regular}
+    )
+    await hass.config_entries.async_reload(setup.entry_id)
+    await hass.async_block_till_done()
+    manager = setup.runtime_data
+    manager._provider = FakeProvider()
+    await manager.async_refresh_external()
+    assert {text for _, text in manager.external_items} == {"Toiletpapir", "Bananer"}
+    texts = [r.text for r in manager.rows()]
+    assert "Toiletpapir" in texts and "Bananer" in texts
+
+    # De dukker op på MenuMates samlede liste, og bananer (frugt) kommer før toiletpapir
+    combined = entity_id(hass, setup, "shopping")
+    result = await hass.services.async_call(
+        "todo", "get_items", {"entity_id": combined}, blocking=True, return_response=True
+    )
+    summaries = [i["summary"] for i in result[combined]["items"]]
+    assert summaries.index("Bananer") < summaries.index("Toiletpapir")
+    uid = next(i["uid"] for i in result[combined]["items"] if i["summary"] == "Bananer")
+
+    # Sættes flueben i MenuMate, er det også sat på den almindelige liste
+    await hass.services.async_call(
+        "todo",
+        "update_item",
+        {"entity_id": combined, "item": uid, "status": "completed"},
+        blocking=True,
+    )
+    await hass.async_block_till_done()
+    left = await hass.services.async_call(
+        "todo",
+        "get_items",
+        {"entity_id": regular, "status": ["needs_action"]},
+        blocking=True,
+        return_response=True,
+    )
+    assert [i["summary"] for i in left[regular]["items"]] == ["Toiletpapir"]
+
+    # MenuMate skriver intet nyt på den almindelige liste
+    await hass.services.async_call(DOMAIN, "generate_plan", {}, blocking=True)
+    both = await hass.services.async_call(
+        "todo", "get_items", {"entity_id": regular}, blocking=True, return_response=True
+    )
+    assert {i["summary"] for i in both[regular]["items"]} == {"Toiletpapir", "Bananer"}
+
+
+async def test_the_menu_can_be_made_in_english(
+    hass: HomeAssistant, entry: MockConfigEntry, ai_calls: list
+) -> None:
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "language": "en"})
+    hass.config.latitude, hass.config.longitude = 55.3959, 10.3883
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    entry.runtime_data._provider = FakeProvider()
+    manager = entry.runtime_data
+    assert manager.language == "en"
+    with pytest.raises(ServiceValidationError, match="no menu to change"):
+        await hass.services.async_call(DOMAIN, "replace_dish", {"dishes": ["x"]}, blocking=True)
+    assert manager.preferences()["language"] == "en"

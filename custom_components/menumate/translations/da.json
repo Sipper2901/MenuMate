@@ -252,6 +252,9 @@
       },
       "store_list": {
         "name": "Indkøb {store}"
+      },
+      "pantry_list": {
+        "name": "Lager (skriv her)"
       }
     }
   },
@@ -322,7 +325,7 @@
       "fields": {
         "name": {
           "name": "Vare",
-          "description": "Fx kartofler."
+          "description": "Navnet, eller en hel tekst som \"2 kg kartofler, 6 æg, mælk\", hvis du ikke udfylder mængde og enhed."
         },
         "amount": {
           "name": "Mængde",
@@ -391,6 +394,11 @@
           "description": "Navne på personer i husstanden, der ikke er med den dag. Tom liste = alle er med."
         }
       }
+    },
+    "recalculate_shopping_list": {
+      "name": "Regn indkøbslisten om",
+      "description": "Regner indkøbslisten og priserne om for den menu, der er, fx efter at lageret er ændret. AI'en bruges ikke.",
+      "fields": {}
     }
   }
 }

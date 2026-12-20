@@ -221,7 +221,7 @@ def _request(
         max_minutes=settings.max_minutes,
         adults=max(portions.adults, 1),
         children_ages=children,
-        use_first=tuple(i.name for i in pantry.use_first(today))[:12],
+        use_first=tuple(pantry.prompt_items(today, settings.language)),
         liked=tuple(history.liked_dishes())[:6],
         featured_offers=tuple(f.line() for f in market.featured[:limit]),
         wishes=wishes,
@@ -359,6 +359,17 @@ def _finish_list(shopping: ShoppingList, market: _Market) -> tuple[ShoppingList,
     if chosen is None:
         return shopping, None
     return shopping.assign_store(chosen[0], chosen[1]), chosen[1]
+
+
+def pantry_notes(
+    pantry: Pantry, dishes: list[Dish], today: date, language: str = DEFAULT_LANGUAGE
+) -> list[str]:
+    """Fortæl, hvilke ting fra lageret der ikke kom med i menuen. Regnes ud, hver gang den vises."""
+    names = [i.match_name for d in dishes for i in d.ingredients]
+    unused = pantry.unused(today, names)
+    if not unused or (len(unused) == len(pantry.use_first(today)) and not dishes):
+        return []
+    return [msg(language, "pantry_unused", items=", ".join(i.text(language) for i in unused[:12]))]
 
 
 def _forget_unrated(history: History, dinners: list[PlannedDinner], start: date) -> None:

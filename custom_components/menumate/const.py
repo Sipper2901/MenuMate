@@ -45,6 +45,7 @@ SERVICE_GENERATE = "generate_plan"
 SERVICE_RATE = "rate_dish"
 SERVICE_REPLACE = "replace_dish"
 SERVICE_GUESTS = "set_day_guests"
+SERVICE_REFRESH = "recalculate_shopping_list"
 SERVICE_ADD_PANTRY = "add_pantry_item"
 SERVICE_REMOVE_PANTRY = "remove_pantry_item"
 

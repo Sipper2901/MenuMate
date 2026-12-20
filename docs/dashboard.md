@@ -3,7 +3,7 @@
 Filen [`dashboard.yaml`](dashboard.yaml) er et færdigt dashboard med to faner. Det kræver
 Home Assistant 2026.5 eller nyere, fordi det bruger kortet *shortcut* til knapperne.
 
-> **Vil du have det flotte?** Fra version 0.2 følger et eget kort med: `type: custom:menumate-card`.
+> **Vil du have det flotte?** Fra version 0.2 følger et eget kort med: `type: custom:menumate-card` (fra 0.3 også med gæster pr. dag, indkøbslister pr. butik og lager).
 > Det viser ugens retter med pris og tilbud, opskrifter, bedømmelser, *Byt ret* og indkøb i ét
 > kort, uden at du skal rette entitets-id'er. Dashboardet her er stadig godt til test og status.
 
