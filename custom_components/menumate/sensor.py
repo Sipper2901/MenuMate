@@ -32,7 +32,9 @@ async def async_setup_entry(
 class MenuSensor(MenuMateEntity, SensorEntity):
     """Antal retter på ugens menu. Selve retterne ligger i attributten ``dinners``."""
 
-    _unrecorded_attributes = frozenset({"dinners", "notes", "household", "stores"})
+    _unrecorded_attributes = frozenset(
+        {"dinners", "notes", "household", "stores", "preferences", "progress"}
+    )
     _attr_icon = "mdi:silverware-fork-knife"
 
     def __init__(self, manager) -> None:
@@ -49,6 +51,8 @@ class MenuSensor(MenuMateEntity, SensorEntity):
             "dinners": [manager.dinner_attributes(d) for d in manager.dinners],
             "notes": list(manager.notes),
             "generating": manager.generating,
+            "progress": manager.progress,
+            "preferences": manager.preferences(),
             "last_error": manager.last_error,
             "generated_at": manager.generated_at.isoformat() if manager.generated_at else None,
             "household": manager.household_summary(),

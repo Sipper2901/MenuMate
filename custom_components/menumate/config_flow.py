@@ -14,6 +14,7 @@ from homeassistant.config_entries import (
     OptionsFlow,
 )
 from homeassistant.core import callback
+from homeassistant.data_entry_flow import section
 from homeassistant.helpers import selector
 
 from .const import (
@@ -21,14 +22,17 @@ from .const import (
     CONF_AUTO,
     CONF_AUTO_HOUR,
     CONF_AUTO_WEEKDAY,
+    CONF_DIETS,
     CONF_DINNERS,
     CONF_DISLIKE_FOREVER,
     CONF_DISLIKE_WEEKS,
     CONF_INCLUDE_ONLINE,
     CONF_MAX_MINUTES,
     CONF_PERSONS,
+    CONF_POOL_FACTOR,
     CONF_RADIUS,
     CONF_REPEAT_WEEKS,
+    CONF_SPICE,
     CONF_STAPLES,
     CONF_TOWN,
     CONF_USE_APP_PRICE,
@@ -38,17 +42,48 @@ from .const import (
     DEFAULT_DINNERS,
     DEFAULT_DISLIKE_WEEKS,
     DEFAULT_MAX_MINUTES,
+    DEFAULT_POOL_FACTOR,
     DEFAULT_RADIUS_KM,
     DEFAULT_REPEAT_WEEKS,
     DOMAIN,
 )
+from .engine.diet import Diet, Spice, valid_diets, valid_spice
 from .engine.ingredients import DEFAULT_STAPLES
-from .engine.models import Person, Sex
+from .engine.models import Kind, Person, Sex
 
 SEX_SELECTOR = selector.SelectSelector(
     selector.SelectSelectorConfig(
         options=[s.value for s in Sex],
         translation_key="sex",
+        mode=selector.SelectSelectorMode.DROPDOWN,
+    )
+)
+KIND_SELECTOR = selector.SelectSelector(
+    selector.SelectSelectorConfig(
+        options=[k.value for k in Kind],
+        translation_key="kind",
+        mode=selector.SelectSelectorMode.DROPDOWN,
+    )
+)
+DIET_SELECTOR = selector.SelectSelector(
+    selector.SelectSelectorConfig(
+        options=[d.value for d in Diet],
+        translation_key="diet",
+        multiple=True,
+        mode=selector.SelectSelectorMode.LIST,
+    )
+)
+SPICE_SELECTOR = selector.SelectSelector(
+    selector.SelectSelectorConfig(
+        options=[s.value for s in Spice],
+        translation_key="spice",
+        mode=selector.SelectSelectorMode.DROPDOWN,
+    )
+)
+POOL_SELECTOR = selector.SelectSelector(
+    selector.SelectSelectorConfig(
+        options=["1", "2", "3"],
+        translation_key="pool",
         mode=selector.SelectSelectorMode.DROPDOWN,
     )
 )
@@ -66,6 +101,7 @@ def _person_fields(defaults: dict[str, Any] | None = None) -> dict[Any, Any]:
     defaults = defaults or {}
     return {
         vol.Required("name", default=defaults.get("name", "")): selector.TextSelector(),
+        vol.Required("kind", default=defaults.get("kind", Kind.ADULT.value)): KIND_SELECTOR,
         vol.Required("sex", default=defaults.get("sex", Sex.OTHER.value)): SEX_SELECTOR,
         vol.Required("age", default=defaults.get("age", 30)): AGE_SELECTOR,
     }
@@ -75,9 +111,10 @@ def _make_person(user_input: dict[str, Any]) -> dict[str, Any]:
     return Person(
         id=uuid.uuid4().hex[:8],
         name=str(user_input["name"]).strip(),
-        sex=Sex(user_input["sex"]),
+        sex=Sex(user_input.get("sex", Sex.OTHER.value)),
         age=int(user_input["age"]),
         age_as_of=date.today(),
+        kind=Kind(user_input["kind"]) if user_input.get("kind") else None,
     ).to_dict()
 
 
@@ -124,209 +161,255 @@ class MenuMateConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
 
 
+SECTION_KEYS = ("people", "change", "food", "menu", "shop", "rules", "ai", "schedule")
+
+
+def _label(person: Person, today: date) -> str:
+    kind = "voksen" if person.is_adult_on(today) else "barn"
+    return f"{person.name} ({kind}, {person.age_on(today)} år)"
+
+
 class MenuMateOptionsFlow(OptionsFlow):
-    """Indstillinger. Ændringer gemmes først, når man vælger "Gem og luk"."""
-
-    def __init__(self) -> None:
-        self._options: dict[str, Any] | None = None
-
-    @property
-    def options(self) -> dict[str, Any]:
-        if self._options is None:
-            self._options = dict(self.config_entry.options)
-        return self._options
+    """Indstillinger på én side. Alt gemmes, når man trykker Send."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        return self.async_show_menu(
-            step_id="init",
-            menu_options=[
-                "add_person",
-                "remove_person",
-                "plan",
-                "stores",
-                "ai",
-                "schedule",
-                "finish",
-            ],
-        )
-
-    async def async_step_finish(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        return self.async_create_entry(data=self.options)
-
-    # --- personer ------------------------------------------------------------
-
-    async def async_step_add_person(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
         errors: dict[str, str] = {}
-        persons: list[dict[str, Any]] = list(self.options.get(CONF_PERSONS, []))
         if user_input is not None:
-            errors = _validate_person(user_input, persons)
+            options, errors = self._apply(user_input)
             if not errors:
-                persons.append(_make_person(user_input))
-                self.options[CONF_PERSONS] = persons
-                return await self.async_step_init()
-        return self.async_show_form(
-            step_id="add_person",
-            data_schema=vol.Schema(_person_fields(user_input)),
-            errors=errors,
-        )
+                if user_input.get("change", {}).get("add_more"):
+                    # Gem nu, og vis siden igen, så der kan tilføjes flere personer.
+                    self.hass.config_entries.async_update_entry(self.config_entry, options=options)
+                    return self._form({})
+                return self.async_create_entry(data=options)
+        return self._form(user_input or {}, errors)
 
-    async def async_step_remove_person(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        persons: list[dict[str, Any]] = list(self.options.get(CONF_PERSONS, []))
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            chosen = set(user_input.get("persons", []))
-            remaining = [p for p in persons if p["id"] not in chosen]
-            if chosen and not remaining:
-                errors["persons"] = "last_person"
-            else:
-                self.options[CONF_PERSONS] = remaining
-                return await self.async_step_init()
+    # --- læs og gem ------------------------------------------------------------
 
-        choices = [
-            selector.SelectOptionDict(value=p["id"], label=f"{p['name']} ({p['age']} år)")
-            for p in persons
-        ]
-        schema = vol.Schema(
-            {
-                vol.Optional("persons", default=[]): selector.SelectSelector(
-                    selector.SelectSelectorConfig(
-                        options=choices, multiple=True, mode=selector.SelectSelectorMode.LIST
-                    )
+    @property
+    def _lang(self) -> str:
+        return "da" if self.hass.config.language.startswith("da") else "en"
+
+    def _age_key(self, person: Person) -> str:
+        return f"{person.name} – {'alder' if self._lang == 'da' else 'age'}"
+
+    def _persons(self) -> list[Person]:
+        return [Person.from_dict(p) for p in self.config_entry.options.get(CONF_PERSONS, [])]
+
+    def _apply(self, ui: dict[str, Any]) -> tuple[dict[str, Any], dict[str, str]]:
+        today = date.today()
+        options = dict(self.config_entry.options)
+        people_in = ui.get("people", {})
+        change = ui.get("change", {})
+
+        remove = set(change.get("remove") or [])
+        updated: list[dict[str, Any]] = []
+        for person in self._persons():
+            if person.id in remove:
+                continue
+            data = person.to_dict()
+            chosen = people_in.get(person.name)
+            if chosen in ("adult", "child") and chosen != (
+                "adult" if person.is_adult_on(today) else "child"
+            ):
+                data["kind"] = chosen
+            age = people_in.get(self._age_key(person))
+            if age is not None and int(age) != person.age_on(today):
+                data["age"] = int(age)
+                data["age_as_of"] = today.isoformat()
+            updated.append(data)
+
+        new_name = str(change.get("new_name") or "").strip()
+        if new_name:
+            errors = _validate_person(
+                {"name": new_name}, updated
+            )  # navn mangler ikke, men kan være en dublet
+            if errors:
+                return options, {"base": errors["name"]}
+            if change.get("new_age") is None:
+                return options, {"base": "age_required"}
+            updated.append(
+                _make_person(
+                    {
+                        "name": new_name,
+                        "kind": change.get("new_kind") or Kind.ADULT.value,
+                        "sex": change.get("new_sex") or Sex.OTHER.value,
+                        "age": change["new_age"],
+                    }
                 )
-            }
-        )
-        return self.async_show_form(step_id="remove_person", data_schema=schema, errors=errors)
-
-    # --- indstillinger -------------------------------------------------------
-
-    async def async_step_plan(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        if user_input is not None:
-            self.options.update(
-                {
-                    CONF_DINNERS: int(user_input[CONF_DINNERS]),
-                    CONF_MAX_MINUTES: int(user_input[CONF_MAX_MINUTES]),
-                    CONF_REPEAT_WEEKS: int(user_input[CONF_REPEAT_WEEKS]),
-                    CONF_DISLIKE_WEEKS: int(user_input[CONF_DISLIKE_WEEKS]),
-                    CONF_DISLIKE_FOREVER: bool(user_input[CONF_DISLIKE_FOREVER]),
-                    CONF_WISHES: str(user_input.get(CONF_WISHES, "")).strip(),
-                }
             )
-            return await self.async_step_init()
+        if not updated:
+            return options, {"base": "last_person"}
+        options[CONF_PERSONS] = updated
 
-        o = self.options
-        schema = vol.Schema(
+        food = ui.get("food", {})
+        menu = ui.get("menu", {})
+        shop = ui.get("shop", {})
+        rules = ui.get("rules", {})
+        ai = ui.get("ai", {})
+        schedule = ui.get("schedule", {})
+        options.update(
             {
-                vol.Required(CONF_DINNERS, default=o.get(CONF_DINNERS, DEFAULT_DINNERS)): _number(
-                    1, 14, "retter"
-                ),
-                vol.Required(
-                    CONF_MAX_MINUTES, default=o.get(CONF_MAX_MINUTES, DEFAULT_MAX_MINUTES)
-                ): _number(5, 240, "min", step=5),
-                vol.Required(
-                    CONF_REPEAT_WEEKS, default=o.get(CONF_REPEAT_WEEKS, DEFAULT_REPEAT_WEEKS)
-                ): _number(0, 26, "uger"),
-                vol.Required(
-                    CONF_DISLIKE_WEEKS, default=o.get(CONF_DISLIKE_WEEKS, DEFAULT_DISLIKE_WEEKS)
-                ): _number(0, 104, "uger"),
-                vol.Required(
-                    CONF_DISLIKE_FOREVER, default=o.get(CONF_DISLIKE_FOREVER, False)
-                ): selector.BooleanSelector(),
-                vol.Optional(
-                    CONF_WISHES, description={"suggested_value": o.get(CONF_WISHES, "")}
-                ): selector.TextSelector(selector.TextSelectorConfig(multiline=True)),
+                CONF_DIETS: list(valid_diets(food.get(CONF_DIETS) or [])),
+                CONF_SPICE: valid_spice(food.get(CONF_SPICE)),
+                CONF_WISHES: str(food.get(CONF_WISHES) or "").strip(),
+                CONF_DINNERS: int(menu.get(CONF_DINNERS, DEFAULT_DINNERS)),
+                CONF_MAX_MINUTES: int(menu.get(CONF_MAX_MINUTES, DEFAULT_MAX_MINUTES)),
+                CONF_POOL_FACTOR: int(shop.get(CONF_POOL_FACTOR, DEFAULT_POOL_FACTOR)),
+                CONF_TOWN: str(shop.get(CONF_TOWN) or "").strip(),
+                CONF_RADIUS: float(shop.get(CONF_RADIUS, DEFAULT_RADIUS_KM)),
+                CONF_INCLUDE_ONLINE: bool(shop.get(CONF_INCLUDE_ONLINE, False)),
+                CONF_USE_APP_PRICE: bool(shop.get(CONF_USE_APP_PRICE, True)),
+                CONF_REPEAT_WEEKS: int(rules.get(CONF_REPEAT_WEEKS, DEFAULT_REPEAT_WEEKS)),
+                CONF_DISLIKE_WEEKS: int(rules.get(CONF_DISLIKE_WEEKS, DEFAULT_DISLIKE_WEEKS)),
+                CONF_DISLIKE_FOREVER: bool(rules.get(CONF_DISLIKE_FOREVER, False)),
+                CONF_AI_ENTITY: ai.get(CONF_AI_ENTITY) or "",
+                CONF_STAPLES: str(ai.get(CONF_STAPLES) or "").strip(),
+                CONF_AUTO: bool(schedule.get(CONF_AUTO, True)),
+                CONF_AUTO_WEEKDAY: int(schedule.get(CONF_AUTO_WEEKDAY, DEFAULT_AUTO_WEEKDAY)),
+                CONF_AUTO_HOUR: int(schedule.get(CONF_AUTO_HOUR, DEFAULT_AUTO_HOUR)),
             }
         )
-        return self.async_show_form(step_id="plan", data_schema=schema)
+        return options, {}
 
-    async def async_step_stores(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        if user_input is not None:
-            self.options.update(
-                {
-                    CONF_TOWN: str(user_input.get(CONF_TOWN, "")).strip(),
-                    CONF_RADIUS: float(user_input[CONF_RADIUS]),
-                    CONF_INCLUDE_ONLINE: bool(user_input[CONF_INCLUDE_ONLINE]),
-                    CONF_USE_APP_PRICE: bool(user_input[CONF_USE_APP_PRICE]),
-                }
-            )
-            return await self.async_step_init()
+    # --- siden ---------------------------------------------------------------
 
-        o = self.options
-        schema = vol.Schema(
-            {
-                vol.Optional(
-                    CONF_TOWN, description={"suggested_value": o.get(CONF_TOWN, "")}
-                ): selector.TextSelector(),
-                vol.Required(
-                    CONF_RADIUS, default=o.get(CONF_RADIUS, DEFAULT_RADIUS_KM)
-                ): RADIUS_SELECTOR,
-                vol.Required(
-                    CONF_INCLUDE_ONLINE, default=o.get(CONF_INCLUDE_ONLINE, False)
-                ): selector.BooleanSelector(),
-                vol.Required(
-                    CONF_USE_APP_PRICE, default=o.get(CONF_USE_APP_PRICE, True)
-                ): selector.BooleanSelector(),
-            }
-        )
-        return self.async_show_form(step_id="stores", data_schema=schema)
-
-    async def async_step_ai(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        if user_input is not None:
-            self.options[CONF_AI_ENTITY] = user_input.get(CONF_AI_ENTITY) or ""
-            self.options[CONF_STAPLES] = str(user_input.get(CONF_STAPLES, "")).strip()
-            return await self.async_step_init()
-
-        o = self.options
-        schema = vol.Schema(
-            {
-                vol.Optional(
-                    CONF_AI_ENTITY, description={"suggested_value": o.get(CONF_AI_ENTITY) or None}
-                ): selector.EntitySelector(selector.EntitySelectorConfig(domain="ai_task")),
-                vol.Optional(
-                    CONF_STAPLES,
-                    description={
-                        "suggested_value": o.get(CONF_STAPLES) or ", ".join(DEFAULT_STAPLES)
-                    },
-                ): selector.TextSelector(selector.TextSelectorConfig(multiline=True)),
-            }
-        )
-        return self.async_show_form(step_id="ai", data_schema=schema)
-
-    async def async_step_schedule(
-        self, user_input: dict[str, Any] | None = None
+    def _form(
+        self, entered: dict[str, Any], errors: dict[str, str] | None = None
     ) -> ConfigFlowResult:
-        if user_input is not None:
-            self.options.update(
-                {
-                    CONF_AUTO: bool(user_input[CONF_AUTO]),
-                    CONF_AUTO_WEEKDAY: int(user_input[CONF_AUTO_WEEKDAY]),
-                    CONF_AUTO_HOUR: int(user_input[CONF_AUTO_HOUR]),
-                }
-            )
-            return await self.async_step_init()
+        today = date.today()
+        o = self.config_entry.options
+        persons = self._persons()
 
-        o = self.options
+        def val(group: str, key: str, default: Any) -> Any:
+            """Det, brugeren lige har skrevet, ellers det gemte, ellers standard."""
+            typed = entered.get(group, {})
+            if key in typed and typed[key] is not None:
+                return typed[key]
+            return o.get(key, default)
+
+        people_fields: dict[Any, Any] = {}
+        for person in persons:
+            typed = entered.get("people", {})
+            kind = typed.get(person.name) or ("adult" if person.is_adult_on(today) else "child")
+            age = typed.get(self._age_key(person), person.age_on(today))
+            people_fields[vol.Required(person.name, default=kind)] = KIND_SELECTOR
+            people_fields[vol.Required(self._age_key(person), default=age)] = AGE_SELECTOR
+
+        change_fields: dict[Any, Any] = {
+            vol.Optional("remove", default=[]): selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=[
+                        selector.SelectOptionDict(value=p.id, label=_label(p, today))
+                        for p in persons
+                    ],
+                    multiple=True,
+                    mode=selector.SelectSelectorMode.LIST,
+                )
+            ),
+            vol.Optional("new_name"): selector.TextSelector(),
+            vol.Optional("new_kind", default=Kind.ADULT.value): KIND_SELECTOR,
+            vol.Optional("new_sex", default=Sex.OTHER.value): SEX_SELECTOR,
+            vol.Optional("new_age"): AGE_SELECTOR,
+            vol.Optional("add_more", default=False): selector.BooleanSelector(),
+        }
+
+        food_fields: dict[Any, Any] = {
+            vol.Optional(CONF_DIETS, default=val("food", CONF_DIETS, [])): DIET_SELECTOR,
+            vol.Required(CONF_SPICE, default=val("food", CONF_SPICE, Spice.NONE.value)): (
+                SPICE_SELECTOR
+            ),
+            vol.Optional(
+                CONF_WISHES, description={"suggested_value": val("food", CONF_WISHES, "")}
+            ): selector.TextSelector(selector.TextSelectorConfig(multiline=True)),
+        }
+        menu_fields: dict[Any, Any] = {
+            vol.Required(CONF_DINNERS, default=val("menu", CONF_DINNERS, DEFAULT_DINNERS)): (
+                _number(1, 14, "retter")
+            ),
+            vol.Required(
+                CONF_MAX_MINUTES, default=val("menu", CONF_MAX_MINUTES, DEFAULT_MAX_MINUTES)
+            ): _number(5, 240, "min", step=5),
+        }
+        shop_fields: dict[Any, Any] = {
+            vol.Required(
+                CONF_POOL_FACTOR,
+                default=str(val("shop", CONF_POOL_FACTOR, DEFAULT_POOL_FACTOR)),
+            ): POOL_SELECTOR,
+            vol.Optional(
+                CONF_TOWN, description={"suggested_value": val("shop", CONF_TOWN, "")}
+            ): selector.TextSelector(),
+            vol.Required(
+                CONF_RADIUS, default=val("shop", CONF_RADIUS, DEFAULT_RADIUS_KM)
+            ): RADIUS_SELECTOR,
+            vol.Required(
+                CONF_INCLUDE_ONLINE, default=val("shop", CONF_INCLUDE_ONLINE, False)
+            ): selector.BooleanSelector(),
+            vol.Required(
+                CONF_USE_APP_PRICE, default=val("shop", CONF_USE_APP_PRICE, True)
+            ): selector.BooleanSelector(),
+        }
+        rules_fields: dict[Any, Any] = {
+            vol.Required(
+                CONF_REPEAT_WEEKS, default=val("rules", CONF_REPEAT_WEEKS, DEFAULT_REPEAT_WEEKS)
+            ): _number(0, 26, "uger"),
+            vol.Required(
+                CONF_DISLIKE_WEEKS,
+                default=val("rules", CONF_DISLIKE_WEEKS, DEFAULT_DISLIKE_WEEKS),
+            ): _number(0, 104, "uger"),
+            vol.Required(
+                CONF_DISLIKE_FOREVER, default=val("rules", CONF_DISLIKE_FOREVER, False)
+            ): selector.BooleanSelector(),
+        }
+        ai_fields: dict[Any, Any] = {
+            vol.Optional(
+                CONF_AI_ENTITY,
+                description={"suggested_value": val("ai", CONF_AI_ENTITY, "") or None},
+            ): selector.EntitySelector(selector.EntitySelectorConfig(domain="ai_task")),
+            vol.Optional(
+                CONF_STAPLES,
+                description={
+                    "suggested_value": val("ai", CONF_STAPLES, "") or ", ".join(DEFAULT_STAPLES)
+                },
+            ): selector.TextSelector(selector.TextSelectorConfig(multiline=True)),
+        }
+        schedule_fields: dict[Any, Any] = {
+            vol.Required(CONF_AUTO, default=val("schedule", CONF_AUTO, True)): (
+                selector.BooleanSelector()
+            ),
+            vol.Required(
+                CONF_AUTO_WEEKDAY,
+                default=str(val("schedule", CONF_AUTO_WEEKDAY, DEFAULT_AUTO_WEEKDAY)),
+            ): selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=[str(i) for i in range(7)],
+                    translation_key="weekday",
+                    mode=selector.SelectSelectorMode.DROPDOWN,
+                )
+            ),
+            vol.Required(
+                CONF_AUTO_HOUR, default=val("schedule", CONF_AUTO_HOUR, DEFAULT_AUTO_HOUR)
+            ): _number(0, 23, "kl."),
+        }
+
         schema = vol.Schema(
             {
-                vol.Required(CONF_AUTO, default=o.get(CONF_AUTO, True)): selector.BooleanSelector(),
-                vol.Required(
-                    CONF_AUTO_WEEKDAY, default=str(o.get(CONF_AUTO_WEEKDAY, DEFAULT_AUTO_WEEKDAY))
-                ): selector.SelectSelector(
-                    selector.SelectSelectorConfig(
-                        options=[str(i) for i in range(7)],
-                        translation_key="weekday",
-                        mode=selector.SelectSelectorMode.DROPDOWN,
-                    )
-                ),
-                vol.Required(
-                    CONF_AUTO_HOUR, default=o.get(CONF_AUTO_HOUR, DEFAULT_AUTO_HOUR)
-                ): _number(0, 23, "kl."),
+                vol.Required("people"): section(vol.Schema(people_fields), {"collapsed": False}),
+                vol.Required("change"): section(vol.Schema(change_fields), {"collapsed": False}),
+                vol.Required("food"): section(vol.Schema(food_fields), {"collapsed": False}),
+                vol.Required("menu"): section(vol.Schema(menu_fields), {"collapsed": False}),
+                vol.Required("shop"): section(vol.Schema(shop_fields), {"collapsed": False}),
+                vol.Required("rules"): section(vol.Schema(rules_fields), {"collapsed": True}),
+                vol.Required("ai"): section(vol.Schema(ai_fields), {"collapsed": True}),
+                vol.Required("schedule"): section(vol.Schema(schedule_fields), {"collapsed": True}),
             }
         )
-        return self.async_show_form(step_id="schedule", data_schema=schema)
+        return self.async_show_form(
+            step_id="init",
+            data_schema=schema,
+            errors=errors or {},
+            description_placeholders={"persons": ", ".join(_label(p, today) for p in persons)},
+        )
 
 
 def _number(low: int, high: int, unit: str, step: int = 1) -> selector.NumberSelector:

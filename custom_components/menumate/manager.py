@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from datetime import date, datetime, timedelta
 from typing import Any
@@ -19,14 +20,17 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_AI_ENTITY,
+    CONF_DIETS,
     CONF_DINNERS,
     CONF_DISLIKE_FOREVER,
     CONF_DISLIKE_WEEKS,
     CONF_INCLUDE_ONLINE,
     CONF_MAX_MINUTES,
     CONF_PERSONS,
+    CONF_POOL_FACTOR,
     CONF_RADIUS,
     CONF_REPEAT_WEEKS,
+    CONF_SPICE,
     CONF_STAPLES,
     CONF_TOWN,
     CONF_USE_APP_PRICE,
@@ -34,12 +38,14 @@ from .const import (
     DEFAULT_DINNERS,
     DEFAULT_DISLIKE_WEEKS,
     DEFAULT_MAX_MINUTES,
+    DEFAULT_POOL_FACTOR,
     DEFAULT_RADIUS_KM,
     DEFAULT_REPEAT_WEEKS,
     DOMAIN,
     STORAGE_VERSION,
     WEEKDAYS,
 )
+from .engine.diet import valid_diets, valid_spice
 from .engine.geo import Location
 from .engine.history import History, RepeatRules, same_dish
 from .engine.ingredients import DEFAULT_STAPLES, format_amount, normalise_name, to_base
@@ -49,7 +55,8 @@ from .engine.planner import PlannedDinner
 from .engine.portions import household_portions
 from .engine.providers.base import OfferProvider
 from .engine.providers.tjek_mcp import HttpResponse, McpClient, TjekMcpProvider
-from .engine.service import PlanError, PlanOutcome, PlanSettings, make_plan
+from .engine.savings import DishCost
+from .engine.service import PlanError, PlanOutcome, PlanSettings, make_plan, replace_dishes
 from .engine.shopping import ShoppingItem, ShoppingList
 
 _LOGGER = logging.getLogger(__name__)
@@ -91,8 +98,11 @@ class MenuMateManager:
         self.generated_at: datetime | None = None
         self.household_units: float = 0.0
         self.chains: list[str] = []
+        self.dish_costs: dict[str, DishCost] = {}
         self.generating = False
+        self.progress: str | None = None
         self.last_error: str | None = None
+        self._ai_calls = 0
 
     # --- indstillinger -------------------------------------------------------
 
@@ -140,6 +150,9 @@ class MenuMateManager:
                 else int(opts.get(CONF_DISLIKE_WEEKS, DEFAULT_DISLIKE_WEEKS)),
             ),
             staples=staples,
+            pool_factor=max(1, min(3, int(opts.get(CONF_POOL_FACTOR, DEFAULT_POOL_FACTOR)))),
+            diets=valid_diets(opts.get(CONF_DIETS) or []),
+            spice=valid_spice(opts.get(CONF_SPICE)),
         )
 
     # --- lagring -------------------------------------------------------------
@@ -156,6 +169,8 @@ class MenuMateManager:
         self.notes = list(data.get("notes", []))
         self.household_units = float(data.get("household_units", 0.0))
         self.chains = list(data.get("chains", []))
+        costs = (DishCost.from_dict(d) for d in data.get("dish_costs", []))
+        self.dish_costs = {c.name: c for c in costs}
         generated = data.get("generated_at")
         self.generated_at = dt_util.parse_datetime(generated) if generated else None
 
@@ -180,6 +195,7 @@ class MenuMateManager:
                 "notes": self.notes,
                 "household_units": self.household_units,
                 "chains": self.chains,
+                "dish_costs": [c.to_dict() for c in self.dish_costs.values()],
                 "generated_at": self.generated_at.isoformat() if self.generated_at else None,
             }
         )
@@ -208,6 +224,9 @@ class MenuMateManager:
 
     async def ask_ai(self, prompt: str) -> str:
         """Send en opgave til Home Assistants AI-opgave og returnér svaret som tekst."""
+        self._ai_calls += 1
+        self.progress = f"Spørger AI'en (svar nr. {self._ai_calls})"
+        self.notify()
         data: dict[str, Any] = {"task_name": "MenuMate madplan", "instructions": prompt}
         entity = self.options.get(CONF_AI_ENTITY)
         if not entity:
@@ -236,6 +255,26 @@ class MenuMateManager:
 
     # --- handlinger ----------------------------------------------------------
 
+    async def _locked(self, work: Callable[[], Awaitable[PlanOutcome]]) -> PlanOutcome:
+        """Kør noget, der bruger AI'en, så der kun sker én ting ad gangen."""
+        if self._lock.locked():
+            raise ServiceValidationError("Der laves allerede en menu. Vent et øjeblik.")
+        async with self._lock:
+            self.generating = True
+            self.last_error = None
+            self.progress = "Henter butikker og tilbud"
+            self._ai_calls = 0
+            self.notify()
+            try:
+                return await work()
+            except PlanError as err:
+                self.last_error = str(err)
+                raise ServiceValidationError(str(err)) from err
+            finally:
+                self.generating = False
+                self.progress = None
+                self.notify()
+
     async def async_generate(
         self,
         *,
@@ -243,57 +282,103 @@ class MenuMateManager:
         max_minutes: int | None = None,
         wishes: str | None = None,
         start: date | None = None,
+        diets: list[str] | None = None,
+        spice: str | None = None,
+        saving: bool | None = None,
     ) -> PlanOutcome:
         """Lav en ny menu og indkøbsliste."""
-        if self._lock.locked():
-            raise ServiceValidationError("Der laves allerede en menu. Vent et øjeblik.")
-        async with self._lock:
-            self.generating = True
-            self.last_error = None
-            self.notify()
-            try:
-                settings = self.settings
-                overrides: dict[str, Any] = {}
-                if dinners is not None:
-                    overrides["dinners"] = dinners
-                if max_minutes is not None:
-                    overrides["max_minutes"] = max_minutes
-                if wishes is not None:
-                    overrides["wishes"] = wishes
-                if overrides:
-                    settings = replace(settings, **overrides)
 
-                today = dt_util.now().date()
-                outcome = await make_plan(
-                    ask=self.ask_ai,
-                    provider=self.provider(),
-                    location=self.location,
-                    persons=self.persons,
-                    pantry=self.pantry,
-                    history=self.history,
-                    settings=settings,
-                    today=today,
-                    start=start or default_start(today),
-                    previous=self.dinners,
-                )
-            except PlanError as err:
-                self.last_error = str(err)
-                raise ServiceValidationError(str(err)) from err
-            finally:
-                self.generating = False
-                self.notify()
+        async def work() -> PlanOutcome:
+            settings = self.settings
+            overrides: dict[str, Any] = {}
+            if dinners is not None:
+                overrides["dinners"] = dinners
+            if max_minutes is not None:
+                overrides["max_minutes"] = max_minutes
+            if wishes is not None:
+                overrides["wishes"] = wishes
+            if diets is not None:
+                overrides["diets"] = valid_diets(diets)
+            if spice is not None:
+                overrides["spice"] = valid_spice(spice)
+            if saving is not None:
+                overrides["pool_factor"] = max(settings.pool_factor, 2) if saving else 1
+            if overrides:
+                settings = replace(settings, **overrides)
 
-            self.dinners = outcome.dinners
-            self.shopping = outcome.shopping
-            self.notes = outcome.notes
-            self.generated_at = dt_util.now()
-            self.household_units = outcome.household.total_units
-            self.chains = [c.business.name for c in outcome.chains]
-            self.checked = set()
-            self.removed = set()
-            await self.async_save()
-            self.notify()
-            return outcome
+            today = dt_util.now().date()
+            return await make_plan(
+                ask=self.ask_ai,
+                provider=self.provider(),
+                location=self.location,
+                persons=self.persons,
+                pantry=self.pantry,
+                history=self.history,
+                settings=settings,
+                today=today,
+                start=start or default_start(today),
+                previous=self.dinners,
+            )
+
+        outcome = await self._locked(work)
+        self._apply(outcome)
+        self.checked = set()
+        self.removed = set()
+        await self.async_save()
+        self.notify()
+        return outcome
+
+    async def async_replace(
+        self,
+        *,
+        dates: list[date] | None = None,
+        dishes: list[str] | None = None,
+        wishes: str | None = None,
+    ) -> PlanOutcome:
+        """Skift en eller flere retter på menuen ud med nye. De øvrige røres ikke."""
+        if not self.dinners:
+            raise ServiceValidationError("Der er ingen menu at ændre endnu")
+        days: list[date] = list(dates or [])
+        for name in dishes or []:
+            match = next((d for d in self.dinners if same_dish(d.dish.name, name)), None)
+            if match is None:
+                known = ", ".join(d.dish.name for d in self.dinners)
+                raise ServiceValidationError(f"'{name}' står ikke på menuen. Retter: {known}")
+            days.append(match.day)
+        if not days:
+            raise ServiceValidationError("Angiv, hvilke retter eller dage der skal skiftes")
+        if not any(d.day in days for d in self.dinners):
+            raise ServiceValidationError("Ingen af de valgte dage har en ret på menuen")
+
+        async def work() -> PlanOutcome:
+            return await replace_dishes(
+                ask=self.ask_ai,
+                provider=self.provider(),
+                location=self.location,
+                persons=self.persons,
+                pantry=self.pantry,
+                history=self.history,
+                settings=self.settings,
+                today=dt_util.now().date(),
+                current=self.dinners,
+                days=days,
+                wishes=wishes or "",
+            )
+
+        outcome = await self._locked(work)
+        self._apply(outcome)
+        await self.async_save()
+        self.notify()
+        return outcome
+
+    def _apply(self, outcome: PlanOutcome) -> None:
+        self.dinners = outcome.dinners
+        self.shopping = outcome.shopping
+        self.notes = outcome.notes
+        self.generated_at = dt_util.now()
+        self.household_units = outcome.household.total_units
+        self.chains = [c.business.name for c in outcome.chains]
+        self.dish_costs = dict(outcome.dish_costs)
 
     def current_dinner(self, today: date | None = None) -> PlannedDinner | None:
         """Dagens ret, eller den seneste, der har været, hvis der ikke er en i dag."""
@@ -363,6 +448,8 @@ class MenuMateManager:
                 lines.append(f"{format_amount(base.value, base.unit)} {ingredient.name}")
             else:
                 lines.append(f"{ingredient.name} ({ingredient.unit})")
+        cost = self.dish_costs.get(dinner.dish.name)
+        entry = self.history.latest_for(dinner.dish.name)
         return {
             "date": dinner.day.isoformat(),
             "weekday": names[dinner.day.weekday()],
@@ -371,6 +458,12 @@ class MenuMateManager:
             "description": dinner.dish.description,
             "ingredients": lines,
             "steps": list(dinner.dish.steps),
+            "estimated_cost": cost.estimated if cost else None,
+            "known_cost": cost.cost if cost else None,
+            "items_without_price": cost.unpriced if cost else None,
+            "on_offer": list(cost.on_offer) if cost else [],
+            "stores": list(cost.stores) if cost else [],
+            "verdict": entry.verdict.value if entry and entry.verdict else None,
         }
 
     def shopping_rows(self) -> list[tuple[str, ShoppingItem | None, str]]:
@@ -385,6 +478,18 @@ class MenuMateManager:
             rows.append((f"manual:{normalise_name(text)}", None, text))
         return rows
 
+    def preferences(self) -> dict[str, Any]:
+        """Kort overblik over valg, der påvirker menuen. Bruges af kortet."""
+        settings = self.settings
+        return {
+            "dinners": settings.dinners,
+            "max_minutes": settings.max_minutes,
+            "diets": list(settings.diets),
+            "spice": settings.spice,
+            "saving": settings.pool_factor > 1,
+            "pool_factor": settings.pool_factor,
+        }
+
     def household_summary(self) -> list[dict[str, Any]]:
         today = dt_util.now().date()
         result = household_portions(self.persons, today)
@@ -392,6 +497,7 @@ class MenuMateManager:
             {
                 "name": p.name,
                 "age": p.age,
+                "adult": p.is_adult,
                 "portion": p.factor,
                 "share_percent": round(p.share * 100),
             }

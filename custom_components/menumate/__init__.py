@@ -25,7 +25,9 @@ from .const import (
     SERVICE_GENERATE,
     SERVICE_RATE,
     SERVICE_REMOVE_PANTRY,
+    SERVICE_REPLACE,
 )
+from .engine.diet import Diet, Spice
 from .engine.models import Verdict
 from .engine.pantry import PantryItem
 from .engine.service import PlanError
@@ -43,6 +45,16 @@ GENERATE_SCHEMA = vol.Schema(
         vol.Optional("max_minutes"): vol.All(vol.Coerce(int), vol.Range(min=5, max=240)),
         vol.Optional("wishes"): cv.string,
         vol.Optional("start_date"): cv.date,
+        vol.Optional("diets"): vol.All(cv.ensure_list, [vol.In([d.value for d in Diet])]),
+        vol.Optional("spice"): vol.In([s.value for s in Spice]),
+        vol.Optional("saving"): cv.boolean,
+    }
+)
+REPLACE_SCHEMA = vol.Schema(
+    {
+        vol.Optional("dishes"): vol.All(cv.ensure_list, [cv.string]),
+        vol.Optional("dates"): vol.All(cv.ensure_list, [cv.date]),
+        vol.Optional("wishes"): cv.string,
     }
 )
 RATE_SCHEMA = vol.Schema(
@@ -78,6 +90,16 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             max_minutes=call.data.get("max_minutes"),
             wishes=call.data.get("wishes"),
             start=call.data.get("start_date"),
+            diets=call.data.get("diets"),
+            spice=call.data.get("spice"),
+            saving=call.data.get("saving"),
+        )
+
+    async def replace(call: ServiceCall) -> None:
+        await _manager(hass).async_replace(
+            dates=call.data.get("dates"),
+            dishes=call.data.get("dishes"),
+            wishes=call.data.get("wishes"),
         )
 
     async def rate(call: ServiceCall) -> None:
@@ -108,6 +130,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
     hass.services.async_register(DOMAIN, SERVICE_GENERATE, generate, schema=GENERATE_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_RATE, rate, schema=RATE_SCHEMA)
+    hass.services.async_register(DOMAIN, SERVICE_REPLACE, replace, schema=REPLACE_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_ADD_PANTRY, add_pantry, schema=ADD_PANTRY_SCHEMA)
     hass.services.async_register(
         DOMAIN, SERVICE_REMOVE_PANTRY, remove_pantry, schema=REMOVE_PANTRY_SCHEMA
