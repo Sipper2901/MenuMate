@@ -93,7 +93,11 @@ def household_portions(
     raw: list[tuple[Person, int, float]] = []
     for person in persons:
         age = person.age_on(today)
-        raw.append((person, age, daily_kcal(person.sex, age)))
+        kcal = daily_kcal(person.sex, age)
+        if person.is_adult_on(today) and age > 0:
+            # En ung, der er valgt som voksen, får mindst en almindelig voksenportion.
+            kcal = max(kcal, daily_kcal(person.sex, 18))
+        raw.append((person, age, kcal))
 
     total_kcal = sum(kcal for _, _, kcal in raw)
     portions: list[PersonPortion] = []
@@ -105,7 +109,7 @@ def household_portions(
                 person_id=person.id,
                 name=person.name,
                 age=age,
-                is_adult=age >= 18,
+                is_adult=person.is_adult_on(today),
                 kcal_day=kcal,
                 dinner_kcal=round(kcal * dinner_share),
                 factor=round(factor, 2),
