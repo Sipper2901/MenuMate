@@ -100,7 +100,8 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
 - **Things you do not want:** write e.g. *svampe, koriander* under *Avoid* on the card (or under
   *Food and taste*). The AI is told, and MenuMate itself rejects dishes with them and makes new
   ones. Some words cover several items: *svampe* (mushrooms) also covers champignon, *fisk*
-  (fish) also salmon and cod, *nødder* (nuts) also almonds and cashews.
+  (fish) also salmon and cod, *nødder* (nuts) also almonds and cashews, and *løg* (onions)
+  also red onions and shallots – but not garlic (*hvidløg*), which is written on its own.
 - **Hits give more of the same kind:** the chef is told which dishes were *A hit* and makes a
   couple in the same style – but not the same dishes. *Pretty good* changes nothing. With *Not
   for me* you tap the names of those who did not like it, or *Everyone*.
@@ -344,7 +345,7 @@ The code is split in two: `custom_components/menumate/engine/` is plain Python w
 Assistant dependencies, and the rest is a thin Home Assistant layer on top.
 
 **New version:** bump `version` in `manifest.json` (and `CARD_VERSION` in the card and `pyproject.toml` – a test checks they match) and merge
-to `main`. GitHub then makes the release (e.g. v0.7.2) by itself, and the Home Assistant
+to `main`. GitHub then makes the release (e.g. v0.7.3) by itself, and the Home Assistant
 Marketplace shows the version number instead of a commit id.
 
 License: [MIT](LICENSE).

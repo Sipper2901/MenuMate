@@ -61,6 +61,12 @@ GROUPS: dict[str, tuple[str, ...]] = {
 }
 
 
+# Ord, der ligner, men er noget andet: "løg" er ikke hvidløg. Hvidløg skrives for sig.
+EXCLUDE: dict[str, tuple[str, ...]] = {
+    "løg": ("hvidløg",),
+}
+
+
 def parse_avoid(text: str | Iterable[str] | None) -> tuple[str, ...]:
     """Listen som tekst (komma eller linjer) eller som liste. Dubletter fjernes."""
     if text is None:
@@ -86,21 +92,22 @@ def _terms(item: str) -> tuple[str, ...]:
     return tuple(dict.fromkeys([key, stem, *extra]))
 
 
-def _hit(name: str, term: str) -> bool:
-    text = normalise_name(name)
+def _hit(name: str, term: str, exclude: tuple[str, ...] = ()) -> bool:
     if not term:
         return False
+    words = [w for w in normalise_name(name).split() if not any(x in w for x in exclude)]
     if len(term) <= 3:  # korte ord som "løg" og "tun": hele ord eller sidst i et sammensat ord
-        return any(w == term or w.endswith(term) for w in text.split())
-    return term in text
+        return any(w == term or w.endswith(term) for w in words)
+    return term in " ".join(words)
 
 
 def avoided_in(dish: Dish, avoid: Iterable[str]) -> str | None:
     """Det første fra listen, retten indeholder, ellers None."""
     for item in avoid:
         terms = _terms(item)
+        exclude = EXCLUDE.get(normalise_name(item), ())
         for ingredient in dish.ingredients:
             names = [ingredient.name, ingredient.match_name]
-            if any(_hit(n, t) for n in names for t in terms):
+            if any(_hit(n, t, exclude) for n in names for t in terms):
                 return item
     return None
