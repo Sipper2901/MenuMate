@@ -471,6 +471,12 @@ def _priced_item(
     offer, total, packages = choice
     notes = [note] if note else []
     bought = _offer_bought(rest, offer, packages)
+    display = _buy_display(rest, offer, packages, language)
+    if display != _display(rest, language) and rest.amount is not None and rest.unit:
+        # Listen viser det, der købes; noten siger, hvad menuen bruger.
+        notes.append(
+            msg(language, "menu_uses", amount=format_amount(rest.amount, rest.unit, language))
+        )
     if bought is not None and rest.amount is not None and rest.unit:
         rest_text = _rest_note(bought - rest.amount, rest.unit, language)
         if rest_text:
@@ -483,7 +489,7 @@ def _priced_item(
         name=rest.name,
         amount=rest.amount,
         unit=rest.unit,
-        display=_display(rest, language),
+        display=display,
         label=rest.label,
         aisle=classify(rest.name),
         on_offer=offer.offer.source == "publication",
@@ -502,6 +508,19 @@ def _priced_item(
     )
 
 
+def _buy_display(rest: Need, offer: PricedOffer, packages: int | None, language: str = "da") -> str:
+    """Det, der skal i kurven: "2 × 400 g hakket oksekød", "5 stk broccoli" eller "1 × 1 kg ..."
+
+    Uden hele pakker (løs vægt) er det den mængde, menuen bruger."""
+    name = f"{rest.label} ({rest.name})" if rest.label else rest.name
+    size, unit = offer.package_amount, offer.unit
+    if not packages or not size or unit is None:
+        return _display(rest, language)
+    if unit == "stk" and abs(size - 1) < 1e-9:
+        return f"{format_amount(packages, 'stk', language)} {name}"
+    return f"{packages} × {format_amount(size, unit, language)} {name}"
+
+
 def _offer_bought(rest: Need, offer: PricedOffer, packages: int | None) -> float | None:
     """Hvor meget der købes med tilbuddet, i behovets enhed, når det er hele pakker."""
     if not packages or not offer.package_amount or rest.amount is None:
@@ -510,6 +529,15 @@ def _offer_bought(rest: Need, offer: PricedOffer, packages: int | None) -> float
         return None
     bought = round(packages * offer.package_amount, 4)
     return bought if bought > rest.amount else None
+
+
+def _packs_text(packs: tuple[float, ...], unit: str, language: str) -> str:
+    """ "2 × 450 g" eller "800 g + 450 g": det, der skal i kurven."""
+    sizes = sorted(packs, reverse=True)
+    if len(set(sizes)) == 1:
+        one = format_amount(sizes[0], unit, language)
+        return one if len(sizes) == 1 else f"{len(sizes)} × {one}"
+    return " + ".join(format_amount(p, unit, language) for p in sizes)
 
 
 def _rest_note(rest: float, unit: str, language: str) -> str:
@@ -527,13 +555,14 @@ def _unpriced_item(rest: Need, note: str, prices: PriceBook, language: str = "da
     plan = pack_plan(rest.name, rest.amount, rest.unit)
     bought = None
     notes = [note] if note else []
-    shown = rest
+    shown_text = ""
     if plan is not None and rest.amount is not None and rest.unit:
         left = plan.rest(rest.amount)
         if left > 0:
             bought = plan.total
-            shown = Need(rest.name, bought, rest.unit, rest.label)
-            sizes = " + ".join(format_amount(p, plan.unit, language) for p in plan.packs)
+            sizes = _packs_text(plan.packs, plan.unit, language)
+            name = f"{rest.label} ({rest.name})" if rest.label else rest.name
+            shown_text = f"{sizes} {name}"
             notes.append(
                 msg(
                     language,
@@ -548,7 +577,7 @@ def _unpriced_item(rest: Need, note: str, prices: PriceBook, language: str = "da
         name=rest.name,
         amount=rest.amount,
         unit=rest.unit,
-        display=_display(shown, language),
+        display=shown_text or _display(rest, language),
         label=rest.label,
         aisle=aisle,
         note="; ".join(notes),

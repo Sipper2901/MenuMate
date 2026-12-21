@@ -14,7 +14,9 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
 ## Features
 
 - **Meat in whole trays:** meat is bought in 450, 700 or 800 g trays, so if the menu needs 500 g
-  minced beef, the list says *700 g* with a note that 200 g goes to the pantry. Milk, cream,
+  minced beef, the list says *700 g* with a note that 200 g goes to the pantry. The list always
+  shows what goes in the basket (e.g. *2 × 400 g hakket oksekød* or *5 stk broccoli*), with how
+  much the menu uses underneath. Milk, cream,
   pasta and other items in fixed packs work the same way. When you tick the item, the whole
   tray goes to the pantry, and once the dish is cooked the rest is left for another dish. The
   price estimate is for what you actually pay.

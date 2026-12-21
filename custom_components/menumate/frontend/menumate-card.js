@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry" eller "economy": vis kun den ene fane, fx et rent lagerkort). */
 
-const CARD_VERSION = "0.13.0";
+const CARD_VERSION = "0.13.1";
 
 const TEXT = {
   da: {
@@ -2332,7 +2332,7 @@ class MenuMateCard extends HTMLElement {
         const aisle = item.aisle ? `<small>${esc(item.aisle)}</small>` : "";
         return `<div class="li ${item.done ? "done" : ""}" data-act="tick" data-key="${esc(item.key)}" data-done="${item.done ? "1" : ""}">
             <span class="n">${n + 1}</span><span class="box">${item.done ? "✓" : ""}</span>
-            <span class="txt">${esc(item.text)}${aisle}${item.price_text ? `<span class="ptxt">${esc(item.price_text)}</span>` : ""}${ends}</span>${cost}</div>`;
+            <span class="txt">${esc(item.text)}${aisle}${item.uses ? `<span class="ptxt">${esc(item.uses)}</span>` : ""}${item.price_text ? `<span class="ptxt">${esc(item.price_text)}</span>` : ""}${ends}</span>${cost}</div>`;
       })
       .join("");
     const total = list.total ? `${esc(this._fmtPrice(list.total))} · ` : "";

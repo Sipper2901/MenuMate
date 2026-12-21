@@ -14,7 +14,9 @@ tilbud i butikkerne i nærheden.
 ## Hvad den kan
 
 - **Kød i hele bakker:** kød købes i bakker på 450, 700 eller 800 g, så skal menuen bruge 500 g
-  hakket oksekød, står der *700 g* på listen med en note om, at 200 g kommer på lageret. Det
+  hakket oksekød, står der *700 g* på listen med en note om, at 200 g kommer på lageret. Listen
+  viser altid det, der skal i kurven (fx *2 × 400 g hakket oksekød* eller *5 stk broccoli*), og
+  under varen står, hvor meget menuen bruger. Det
   samme gælder mælk, fløde, pasta og andre varer i faste pakker. Krydser du varen af, kommer
   hele bakken på lageret, og når retten er lavet, står resten tilbage til en anden ret. Skønnet
   over prisen er for det, du faktisk betaler.

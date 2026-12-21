@@ -274,3 +274,14 @@ async def test_a_whole_meat_tray_goes_to_the_pantry_and_the_rest_stays(
     await manager.async_mark_cooked(day)
     left = manager.pantry.get("hakket svinekød")
     assert left is not None and left.amount == pytest.approx(item.bought_amount - item.amount)
+
+
+async def test_the_list_shows_what_to_buy(hass: HomeAssistant, setup: MockConfigEntry) -> None:
+    await make_menu(hass)
+    manager = setup.runtime_data
+    items = [i for lst in manager.store_lists() for i in lst["items"]]
+    packed = [r for r in manager.rows() if r.item and r.item.packages and r.item.packages > 1]
+    for row in packed:
+        assert "×" in row.text or " stk " in row.text
+        shown = next(i for i in items if i["key"] == row.key)
+        assert shown["uses"].startswith("menuen bruger")

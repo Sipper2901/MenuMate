@@ -161,7 +161,7 @@ from .engine.service import (
     refresh_menu,
     replace_dishes,
 )
-from .engine.shopping import ShoppingList, offer_end_text
+from .engine.shopping import ShoppingItem, ShoppingList, offer_end_text
 from .engine.stores import (
     COMMON_CHAINS,
     MAX_FAVORITES,
@@ -2755,6 +2755,7 @@ class MenuMateManager:
                             "aisle": names.get(r.aisle or classify(r.text), ""),
                             "price": r.item.price if r.item else None,
                             "price_text": r.item.price_text(self.language) if r.item else "",
+                            "uses": self.uses_text(r.item) if r.item else "",
                             "offer": bool(r.item and r.item.offer_id),
                             "on_offer": bool(r.item and r.item.on_offer),
                             "offer_ends": r.item.offer_ends.isoformat()
@@ -2772,6 +2773,19 @@ class MenuMateManager:
                 }
             )
         return result
+
+    def uses_text(self, item: ShoppingItem) -> str:
+        """ "menuen bruger 420 g, 380 g kommer på lageret", når der købes mere end menuen bruger."""
+        if item.amount is None or not item.unit or item.covered_by_pantry:
+            return ""
+        used = format_amount(item.amount, item.unit, self.language)
+        if item.display.startswith(f"{used} "):
+            return ""
+        text = self.tr("menu_uses", amount=used)
+        if item.leftover > 0:
+            rest = format_amount(item.leftover, item.unit, self.language)
+            text += " · " + self.tr("pack_rest", amount=rest)
+        return text
 
     def store_names(self) -> list[str]:
         """Butikkerne, der skal have en liste. Hovedbutikken først."""

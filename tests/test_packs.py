@@ -47,7 +47,7 @@ def test_the_list_buys_a_whole_tray_and_notes_the_rest():
     assert meat.amount == pytest.approx(0.5)
     assert meat.bought_amount == pytest.approx(0.7)
     assert meat.leftover == pytest.approx(0.2)
-    assert meat.display.startswith("700 g")
+    assert meat.display == "700 g hakket oksekød"
     assert "200 g kommer på lageret" in meat.note
     # skønnet er for hele bakken
     assert meat.guess == pytest.approx(0.7 * 95)
@@ -61,3 +61,48 @@ def test_an_exact_tray_has_no_rest():
     )
     meat = next(i for i in shopping.items if i.name == "hakket oksekød")
     assert meat.bought_amount is None and meat.leftover == 0
+
+
+def test_two_trays_are_written_as_trays():
+    shopping = build_shopping_list(
+        [dish(Ingredient("hakket oksekød", 850, "g"))], 1.0, Pantry(), {}
+    )
+    meat = next(i for i in shopping.items if i.name == "hakket oksekød")
+    assert meat.display == "2 × 450 g hakket oksekød"
+
+
+def _offer(name: str, price: float, size: float, unit: str):
+    from dataclasses import replace
+
+    from engine.models import Offer
+    from engine.units import price_offer
+
+    offer = Offer(
+        f"o-{name}", name, "", "rema", "REMA 1000", price, None, price / size, "kilogram",
+        None, None, "publication",
+    )  # fmt: skip
+    base = price_offer(offer, use_app_price=True, department="meat-and-fish")
+    return replace(
+        base, price=price, unit_price=price / size, unit=unit, package_amount=size,
+        multi=False, suspicious=False,
+    )  # fmt: skip
+
+
+def test_offers_show_what_goes_in_the_basket():
+    offers = {
+        "hakket oksekød": [_offer("Hakket oksekød 400 g", 35.0, 0.4, "kg")],
+        "broccoli": [_offer("Broccoli", 15.0, 1.0, "stk")],
+    }
+    shopping = build_shopping_list(
+        [dish(Ingredient("hakket oksekød", 420, "g"), Ingredient("broccoli", 5, "stk"))],
+        1.0,
+        Pantry(),
+        offers,
+    )
+    meat = next(i for i in shopping.items if i.name == "hakket oksekød")
+    assert meat.display == "2 × 400 g hakket oksekød"
+    assert "menuen bruger 420 g" in meat.note
+    assert "380 g tilovers" in meat.note
+    assert meat.bought_amount == pytest.approx(0.8)
+    broccoli = next(i for i in shopping.items if i.name == "broccoli")
+    assert broccoli.display == "5 stk broccoli"
