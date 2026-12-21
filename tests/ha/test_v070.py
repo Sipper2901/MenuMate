@@ -239,3 +239,76 @@ async def test_skipped_dish_does_not_use_the_pantry(
     assert await manager.async_auto_consume(today(hass) + timedelta(days=2)) == []
     assert pantry(setup)["kartofler"].amount == pytest.approx(5)
     assert not any(e.served_on.isoformat() == second["date"] for e in manager.history.entries)
+
+
+async def test_milk_choice_and_notice(hass: HomeAssistant, setup: MockConfigEntry) -> None:
+    import json as _json
+
+    from homeassistant.core import SupportsResponse as _SR
+    from pytest_homeassistant_custom_component.common import async_mock_service
+
+    from ..fakes import dish_json
+
+    body = _json.dumps(
+        {
+            "dishes": [
+                dish_json("Grød", 15, [{"name": "mælk", "amount": 5, "unit": "dl"}]),
+                dish_json("Pandekager", 25, [{"name": "sødmælk", "amount": 5, "unit": "dl"}]),
+                dish_json("Kokossuppe", 30, [{"name": "kokosmælk", "amount": 4, "unit": "dl"}]),
+            ]
+        }
+    )
+    async_mock_service(
+        hass,
+        "ai_task",
+        "generate_data",
+        response={"conversation_id": "x", "data": body},
+        supports_response=_SR.ONLY,
+    )
+    manager = setup.runtime_data
+    await call(hass, "set_milk", {"milk": "letmaelk"})
+    assert manager is setup.runtime_data
+    await make_menu(hass)
+    menu = {d["dish"]: d for d in dinners(hass, setup)}
+    assert "letmælk" in menu["Grød"]["ingredients"][0]
+    assert menu["Kokossuppe"]["milk_notice"] == []
+    assert menu["Pandekager"]["milk_notice"] == [{"recipe": "sødmælk", "usual": "letmælk"}]
+    notes = hass.states.get(entity_id(hass, setup, "menu")).attributes["notes"]
+    assert any("sødmælk" in n and "letmælk" in n for n in notes)
+
+    pancakes = menu["Pandekager"]["date"]
+    await call(hass, "milk_choice", {"date": pancakes, "item": "sødmælk"})
+    menu = {d["dish"]: d for d in dinners(hass, setup)}
+    assert menu["Pandekager"]["milk_notice"] == []
+    assert "letmælk" in menu["Pandekager"]["ingredients"][0]
+
+
+async def test_keeping_the_recipes_milk_removes_the_notice(
+    hass: HomeAssistant, setup: MockConfigEntry
+) -> None:
+    import json as _json
+
+    from homeassistant.core import SupportsResponse as _SR
+    from pytest_homeassistant_custom_component.common import async_mock_service
+
+    from ..fakes import dish_json
+
+    body = _json.dumps(
+        {"dishes": [dish_json("Pandekager", 25, [{"name": "sødmælk", "amount": 5, "unit": "dl"}])]}
+    )
+    async_mock_service(
+        hass,
+        "ai_task",
+        "generate_data",
+        response={"conversation_id": "x", "data": body},
+        supports_response=_SR.ONLY,
+    )
+    await call(hass, "set_milk", {"milk": "skummaelk"})
+    await hass.services.async_call(
+        DOMAIN, "generate_plan", {"start_date": today(hass), "dinners": 1}, blocking=True
+    )
+    first = dinners(hass, setup)[0]
+    assert first["milk_notice"]
+    await call(hass, "milk_choice", {"date": first["date"], "item": "sødmælk", "use_usual": False})
+    first = dinners(hass, setup)[0]
+    assert first["milk_notice"] == [] and "sødmælk" in first["ingredients"][0]

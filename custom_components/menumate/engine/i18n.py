@@ -225,6 +225,9 @@ MESSAGES: dict[str, dict[str, str]] = {
         "step_prices": "finder priser på {items} varer til {dishes} retter",
         "step_cheapest": "vælger de {n} billigste af {total} retter",
         "step_list": "skriver indkøbslisten",
+        "milk_note": "{day}: {dish} bruger {recipe}, men I plejer at bruge {usual}",
+        "no_milk_chosen": "Vælg først, hvilken mælk I plejer at bruge",
+        "milk_not_in_dish": "{recipe} står ikke i retten den dag",
         "leftovers_wish": (
             "Én af retterne laves i dobbelt portion, så resterne kan spises dagen efter. Lav "
             "mindst én ret, der er god som rester og kan varmes op, fx en gryderet eller lasagne."
@@ -496,6 +499,9 @@ MESSAGES: dict[str, dict[str, str]] = {
         "step_prices": "finding prices for {items} items for {dishes} dishes",
         "step_cheapest": "picking the {n} cheapest of {total} dishes",
         "step_list": "writing the shopping list",
+        "milk_note": "{day}: {dish} uses {recipe}, but you usually use {usual}",
+        "no_milk_chosen": "First choose which milk you usually use",
+        "milk_not_in_dish": "{recipe} is not in the dish that day",
         "leftovers_wish": (
             "One of the dishes is made as a double portion, so the leftovers can be eaten the "
             "next day. Make at least one dish that is good as leftovers and can be reheated, "

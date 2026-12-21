@@ -41,6 +41,7 @@ from .const import (
     CONF_MAX_MINUTES,
     CONF_MAX_STORES,
     CONF_MENU_DAYS,
+    CONF_MILK,
     CONF_NOTIFY,
     CONF_NOTIFY_TARGET,
     CONF_ORGANIC,
@@ -76,6 +77,7 @@ from .engine.history import History, RepeatRules, same_dish
 from .engine.i18n import msg, valid_language
 from .engine.ingredients import DEFAULT_STAPLES, format_amount, normalise_name, to_base
 from .engine.lists import Row, build_rows, group_by_store, looks_like_ours, manual_key
+from .engine.milk import milk_name, other_milks, swap_milk, valid_milk
 from .engine.mirror import (
     ListItem,
     Mirrored,
@@ -191,6 +193,8 @@ class MenuMateManager:
         self.cooked: dict[str, list[PantryItem]] = {}
         # Dage før denne dato trækkes ikke automatisk (så en opdatering ikke trækker gamle dage).
         self.consume_from: date | None = None
+        # Anden mælk i en ret, som I har sagt ja til at beholde (dato -> navne i opskriften).
+        self.milk_ok: dict[str, list[str]] = {}
         self.skipped: set[str] = set()  # dage, hvor retten blev sprunget over (dato)
         # Varer fra menuen, der er krydset af og derfor lagt på lageret (nøgle -> det lagte).
         self.bought: dict[str, PantryItem] = {}
@@ -227,6 +231,49 @@ class MenuMateManager:
         """De valgte ugedage (0 = mandag). Tom, når der laves mad hver dag."""
         days = sorted({int(d) for d in self.options.get(CONF_MENU_DAYS) or [] if 0 <= int(d) <= 6})
         return () if len(days) in (0, 7) else tuple(days)
+
+    @property
+    def milk(self) -> str:
+        return valid_milk(self.options.get(CONF_MILK))
+
+    async def async_set_milk(self, choice: str) -> None:
+        self._set_options(**{CONF_MILK: valid_milk(choice)})
+        if self.dinners:
+            self.list_stale = (
+                True  # "mælk" i opskrifterne bliver til jeres mælk, når listen regnes om
+            )
+            await self.async_save()
+        self.notify()
+
+    def milk_notice(self, dinner: PlannedDinner) -> list[str]:
+        """Anden frisk mælk i retten end jeres, som I ikke har taget stilling til."""
+        if dinner.is_leftovers:
+            return []
+        accepted = set(self.milk_ok.get(dinner.day.isoformat(), []))
+        return [m for m in other_milks(dinner.dish, self.milk) if m not in accepted]
+
+    async def async_milk_choice(self, day: date, recipe: str, use_usual: bool) -> None:
+        """Svar på en mælk-besked: brug jeres mælk i retten, eller behold opskriftens."""
+        if self.milk == "none":
+            raise ServiceValidationError(self.tr("no_milk_chosen"))
+        dinner = next((d for d in self.dinners if d.day == day), None)
+        if dinner is None:
+            known = ", ".join(d.day.isoformat() for d in self.dinners) or "-"
+            raise ServiceValidationError(self.tr("no_such_day", day=day.isoformat(), known=known))
+        if recipe not in other_milks(dinner.dish, self.milk):
+            raise ServiceValidationError(self.tr("milk_not_in_dish", recipe=recipe))
+        if not use_usual:
+            self.milk_ok.setdefault(day.isoformat(), []).append(recipe)
+            await self.async_save()
+            self.notify()
+            return
+        new_dish = swap_milk(dinner.dish, recipe, self.milk, self.language)
+        # Restedagen bruger samme ret, så den skal også have den nye udgave.
+        dinners = [
+            replace(d, dish=new_dish) if d.day == day or d.leftovers_from == day else d
+            for d in self.dinners
+        ]
+        await self._refresh(dinners)
 
     @property
     def leftovers_day(self) -> str:
@@ -310,6 +357,7 @@ class MenuMateManager:
             preferred=self.preferred,
             weekdays=self.weekdays,
             leftovers=self.leftovers_day,
+            milk=self.milk,
         )
 
     # --- lagring -------------------------------------------------------------
@@ -346,6 +394,7 @@ class MenuMateManager:
             str(k): PantryItem.from_dict(v) for k, v in (data.get("bought") or {}).items()
         }
         self.skipped = set(data.get("skipped") or [])
+        self.milk_ok = {str(k): list(v) for k, v in (data.get("milk_ok") or {}).items()}
         start = data.get("consume_from")
         self.consume_from = date.fromisoformat(start) if start else None
         if self.consume_from is None:
@@ -386,6 +435,7 @@ class MenuMateManager:
                 "cooked": {day: [i.to_dict() for i in items] for day, items in self.cooked.items()},
                 "bought": {k: i.to_dict() for k, i in self.bought.items()},
                 "skipped": sorted(self.skipped),
+                "milk_ok": self.milk_ok,
                 "consume_from": self.consume_from.isoformat() if self.consume_from else None,
             }
         )
@@ -612,6 +662,7 @@ class MenuMateManager:
         self.skipped = {
             k for k in self.skipped if any(d.day.isoformat() == k for d in self.dinners)
         }
+        self.milk_ok = {}
         await self.async_save()
         self.notify()
         self.hass.bus.async_fire(
@@ -1203,7 +1254,20 @@ class MenuMateManager:
         today = dt_util.now().date()
         dishes = [d.dish for d in self.dinners]
         extra = pantry_notes(self.pantry, dishes, today, self.language) if dishes else []
-        return [*self.notes, *extra]
+        names = WEEKDAYS[self.language]
+        milk = [
+            self.tr(
+                "milk_note",
+                day=names[d.day.weekday()],
+                dish=d.dish.name,
+                recipe=m,
+                usual=milk_name(self.milk, self.language),
+            )
+            for d in self.dinners
+            if d.day >= today
+            for m in self.milk_notice(d)
+        ]
+        return [*self.notes, *extra, *milk]
 
     def day_units(self, dinner: PlannedDinner) -> float:
         """Voksenportioner til en dag: hele husstanden, eller flere/færre, hvis dagen er ændret."""
@@ -1280,6 +1344,10 @@ class MenuMateManager:
             "cook_portions": cook,
             "cooked": dinner.day.isoformat() in self.cooked,
             "skipped": dinner.day.isoformat() in self.skipped,
+            "milk_notice": [
+                {"recipe": m, "usual": milk_name(self.milk, self.language)}
+                for m in self.milk_notice(dinner)
+            ],
         }
 
     # --- indkøbslister -------------------------------------------------------

@@ -97,6 +97,10 @@ tilbud i butikkerne i nærheden.
 - **Basisvarer, du kan se:** ting, I altid har hjemme (salt, olie, mælk …), står på kortets
   *Lager*-fane. Tryk på en, når den slipper op, så kommer den på indkøbslisten i din faste
   butik. Tilføj nye med et felt i kortet eller med ☆ ud for en ting på lageret.
+- **Mælk, I bruger:** vælg sødmælk, letmælk, minimælk eller skummælk i en rullemenu (på kortets
+  *Lager*-fane eller under *Kost og smag*). Står der bare *mælk* i en opskrift, bruges jeres mælk.
+  Står der en anden frisk mælk, fx *sødmælk*, får du besked på retten og vælger selv: *Brug
+  letmælk* eller *Behold sødmælk*. Kokosmælk, kærnemælk, havremælk osv. røres ikke.
 - **Foretrukne varer:** fx *mælk = skummælk*. Opskrifter, tilbud og indkøbsliste bruger så
   skummælk, og AI'en får det at vide. *Kokosmælk* er stadig kokosmælk.
 - **Egne varer under hver butik:** skriv en vare under en butik i kortets *Indkøb*-fane. Den
@@ -240,6 +244,8 @@ opsætning, entitets-id'er og en testguide.
 | `menumate.set_menu_days` | `days` (fx `[mon, tue, wed, thu, fri]`) og/eller `leftovers` (`off`, `random` eller en ugedag) |
 | `menumate.set_wishes` | `next_menu` (kun næste menu) og/eller `always` (faste ønsker) |
 | `menumate.stop_generation` | Stop kokken. Den gamle menu bliver stående |
+| `menumate.set_milk` | Jeres mælk: `none`, `soedmaelk`, `letmaelk`, `minimaelk` eller `skummaelk` |
+| `menumate.milk_choice` | Svar på en mælk-besked: `date`, `item` (fx `sødmælk`) og `use_usual` (`false` = behold opskriftens) |
 
 `menumate.generate_plan` tager også `days` og `leftovers` for denne ene gang.
 
@@ -340,7 +346,7 @@ Assistant-afhængigheder (portioner, historik, planlægning, tilbud, indkøbslis
 et tyndt Home Assistant-lag ovenpå.
 
 **Ny version:** ret `version` i `manifest.json` (og `CARD_VERSION` i kortet og `pyproject.toml` – en test tjekker, at de er ens) og flet ind på
-`main`. Så laver GitHub selv udgivelsen (fx v0.7.0), og Marketplace i Home Assistant viser
+`main`. Så laver GitHub selv udgivelsen (fx v0.7.1), og Marketplace i Home Assistant viser
 versionsnummeret i stedet for et commit-id.
 
 Licens: [MIT](LICENSE).

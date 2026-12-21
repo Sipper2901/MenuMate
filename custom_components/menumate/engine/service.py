@@ -12,6 +12,7 @@ from .geo import Location, NearbyChain, nearby_chains
 from .history import History, RepeatRules, same_dish
 from .i18n import DEFAULT_LANGUAGE, msg
 from .ingredients import DEFAULT_STAPLES, SMALL_UNITS, is_staple, normalise_name
+from .milk import apply_milk
 from .models import Person, PricedOffer
 from .offerbook import FeaturedOffer, OfferBook
 from .pantry import Pantry
@@ -74,6 +75,11 @@ class PlanSettings:
     preferred: tuple[Preference, ...] = ()  # "mælk = skummælk": de udgaver, I altid køber
     weekdays: tuple[int, ...] = ()  # de ugedage, der skal laves mad (0 = mandag); tom = alle
     leftovers: str = "off"  # en stor ret med rester dagen efter: "off", "random" eller "0"-"6"
+    milk: str = "none"  # den mælk, I plejer at bruge, se ``milk.MILKS``
+
+    def adapt(self, dish: Dish) -> Dish:
+        """Retten med jeres mælk og jeres foretrukne varer."""
+        return apply_preferences(apply_milk(dish, self.milk, self.language), self.preferred)
 
     @property
     def count(self) -> int:
@@ -313,7 +319,7 @@ async def _select_dishes(
         extra_avoid=avoid_extra,
         batch_size=batch,
     )
-    dishes = [apply_preferences(d, settings.preferred) for d in generation.dishes]
+    dishes = [settings.adapt(d) for d in generation.dishes]
     if not dishes:
         detail = generation.last_error or msg(lang, "no_usable_dishes")
         raise PlanError(msg(lang, "menu_failed", detail=detail))
@@ -666,7 +672,7 @@ async def refresh_menu(
 
     # Er der kommet nye foretrukne varer til, gælder de også for den menu, der er.
     planned = sorted(
-        (replace(p, dish=apply_preferences(p.dish, settings.preferred)) for p in current),
+        (replace(p, dish=settings.adapt(p.dish)) for p in current),
         key=lambda x: x.day,
     )
     dishes, units = _cooking(planned, portions)

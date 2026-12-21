@@ -152,6 +152,7 @@ class PantrySensor(MenuMateEntity, SensorEntity):
             "list_stale": manager.list_stale and bool(manager.dinners),
             "staples": manager.staples_state(),
             "staple_store": manager.staple_store(),
+            "milk": manager.milk,
             "preferred": [
                 {"item": ", ".join(p.generic), "preferred": p.preferred} for p in manager.preferred
             ],

@@ -36,6 +36,8 @@ from .const import (
     SERVICE_GUESTS,
     SERVICE_LEFTOVERS,
     SERVICE_MENU_DAYS,
+    SERVICE_MILK,
+    SERVICE_MILK_CHOICE,
     SERVICE_RATE,
     SERVICE_REFRESH,
     SERVICE_REMOVE_PANTRY,
@@ -51,6 +53,7 @@ from .const import (
 )
 from .engine.diet import Diet, Spice
 from .engine.i18n import msg
+from .engine.milk import MILK_CHOICES
 from .engine.models import Verdict
 from .engine.pantry import PantryItem
 from .engine.service import PlanError
@@ -148,6 +151,14 @@ SKIP_SCHEMA = vol.Schema(
     {
         vol.Optional("date"): cv.date,
         vol.Optional("skipped", default=True): cv.boolean,
+    }
+)
+MILK_SCHEMA = vol.Schema({vol.Required("milk"): vol.In(MILK_CHOICES)})
+MILK_CHOICE_SCHEMA = vol.Schema(
+    {
+        vol.Required("date"): cv.date,
+        vol.Required("item"): cv.string,
+        vol.Optional("use_usual", default=True): cv.boolean,
     }
 )
 NAME_SCHEMA = vol.Schema({vol.Required("name"): cv.string})
@@ -317,6 +328,14 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             day = current.day
         await manager.async_skip(day, call.data["skipped"])
 
+    async def set_milk(call: ServiceCall) -> None:
+        await _manager(hass).async_set_milk(call.data["milk"])
+
+    async def milk_choice(call: ServiceCall) -> None:
+        await _manager(hass).async_milk_choice(
+            call.data["date"], call.data["item"], call.data["use_usual"]
+        )
+
     async def add_staple(call: ServiceCall) -> None:
         await _manager(hass).async_add_staple(call.data["name"])
 
@@ -380,6 +399,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         (SERVICE_CANCEL, stop, vol.Schema({})),
         (SERVICE_WISHES, set_wishes, WISHES_SCHEMA),
         (SERVICE_MENU_DAYS, set_menu_days, DAYS_SCHEMA),
+        (SERVICE_MILK, set_milk, MILK_SCHEMA),
+        (SERVICE_MILK_CHOICE, milk_choice, MILK_CHOICE_SCHEMA),
     ):
         hass.services.async_register(DOMAIN, name, handler, schema=schema)
     return True

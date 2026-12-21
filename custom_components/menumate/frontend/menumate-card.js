@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "shopping" eller "pantry": vis kun den ene fane, fx et rent lagerkort). */
 
-const CARD_VERSION = "0.7.0";
+const CARD_VERSION = "0.7.1";
 
 const TEXT = {
   da: {
@@ -153,6 +153,15 @@ const TEXT = {
     addItem: "Tilføj vare",
     addItemPlaceholder: "Tilføj vare til {store}",
     itemAdded: "Sat på listen",
+    milk: "Mælk, vi bruger",
+    milkHint: "Bruges, hvor opskriften bare skriver «mælk». Kokosmælk, kærnemælk osv. røres ikke.",
+    milkNames: { none: "Ingen bestemt", soedmaelk: "Sødmælk", letmaelk: "Letmælk", minimaelk: "Minimælk", skummaelk: "Skummælk" },
+    milkSaved: "Gemt – regn indkøbslisten om for at bruge den nu",
+    milkNotice: "Opskriften bruger {recipe}, men I plejer at bruge {usual}.",
+    milkUse: "Brug {usual}",
+    milkKeep: "Behold {recipe}",
+    milkSwapped: "Retten bruger nu jeres mælk",
+    milkKept: "Opskriftens mælk beholdes",
   },
   en: {
     title: "MenuMate",
@@ -301,6 +310,15 @@ const TEXT = {
     addItem: "Add item",
     addItemPlaceholder: "Add item to {store}",
     itemAdded: "Added to the list",
+    milk: "Milk we use",
+    milkHint: "Used where the recipe just says «milk». Coconut milk, buttermilk etc. are not touched.",
+    milkNames: { none: "No particular", soedmaelk: "Whole milk", letmaelk: "Semi-skimmed", minimaelk: "1% milk", skummaelk: "Skimmed milk" },
+    milkSaved: "Saved – recalculate the shopping list to use it now",
+    milkNotice: "The recipe uses {recipe}, but you usually use {usual}.",
+    milkUse: "Use {usual}",
+    milkKeep: "Keep {recipe}",
+    milkSwapped: "The dish now uses your milk",
+    milkKept: "The recipe's milk is kept",
   },
 };
 
@@ -478,7 +496,7 @@ ol.steps li { margin-bottom: 5px; }
 .prefs .dayb { width: 32px; height: 28px; border-radius: 8px; border: 1px solid var(--mm-line); font-size: .78rem; font-weight: 650; color: var(--primary-text-color); }
 .prefs .dayb.on { background: var(--mm-green); border-color: var(--mm-green); color: #fff; }
 .prefs .link { font-size: .78rem; }
-.prefs select, .mini input, .prefs input { padding: 6px 10px; border-radius: 999px; border: 1px solid var(--mm-line); background: var(--card-background-color, #fff); color: var(--primary-text-color); font: inherit; font-size: .82rem; }
+.prefs select, .mini select, .mini input, .prefs input { padding: 6px 10px; border-radius: 999px; border: 1px solid var(--mm-line); background: var(--card-background-color, #fff); color: var(--primary-text-color); font: inherit; font-size: .82rem; }
 .prefs input { flex: 1; min-width: 0; }
 .mini { display: flex; gap: 6px; margin-top: 8px; }
 .mini input { flex: 1; min-width: 0; }
@@ -495,6 +513,8 @@ ol.steps li { margin-bottom: 5px; }
 .pref { display: flex; align-items: center; gap: 8px; padding: 5px 4px 5px 10px; border-radius: 10px; background: var(--card-background-color, #fff); border: 1px solid var(--mm-line); font-size: .84rem; margin-bottom: 4px; }
 .pref span { flex: 1; }
 .pref button { width: 26px; height: 26px; border-radius: 50%; color: var(--secondary-text-color); }
+.milkbox { margin: 10px 0 4px; padding: 9px 12px; border-radius: 12px; background: color-mix(in srgb, #3b82f6 10%, transparent); border: 1px solid color-mix(in srgb, #3b82f6 30%, transparent); font-size: .86rem; }
+.milkbox .acts { margin-top: 6px; }
 .pill.cooked { background: color-mix(in srgb, var(--mm-green) 14%, transparent); color: var(--mm-green-text); }
 .pill.skipped { background: var(--mm-soft); text-decoration: line-through; }
 .day.skipped .dish { text-decoration: line-through; opacity: .6; }
@@ -949,6 +969,7 @@ class MenuMateCard extends HTMLElement {
     return `<div class="detail">
         ${d.description ? `<p>${esc(d.description)}</p>` : ""}
         ${this._eatPanel(d)}${leftovers}
+        ${this._milkNotice(d)}
         ${this._nutrition(d)}
         <h4>${esc(t.ingredients)}</h4>${(d.on_offer || []).length ? `<div class="dealkey">${esc(t.legendDeal)}</div>` : ""}<ul class="ing">${ingredients}</ul>${steps}
         <h4>${esc(t.rate)}</h4>
@@ -959,6 +980,18 @@ class MenuMateCard extends HTMLElement {
         <div class="swap"><input data-wish="${esc(d.date)}" placeholder="${esc(t.wishPlaceholder)}" value="${esc(this._wish[d.date] || "")}">
           <button class="btn orange" data-act="swap" data-date="${esc(d.date)}" ${this._busy ? "disabled" : ""}>${this._icon("swap-horizontal")}${esc(t.swapOne)}</button></div>
       </div>`;
+  }
+
+  _milkNotice(d) {
+    const t = this.t;
+    return (d.milk_notice || [])
+      .map((m) => {
+        const fill = (text) => text.replace("{recipe}", m.recipe).replace("{usual}", m.usual);
+        return `<div class="milkbox">🥛 ${esc(fill(t.milkNotice))}<div class="acts">
+          <button class="btn primary" data-act="milk-use" data-date="${esc(d.date)}" data-name="${esc(m.recipe)}" ${this._busy ? "disabled" : ""}>${esc(fill(t.milkUse))}</button>
+          <button class="btn" data-act="milk-keep" data-date="${esc(d.date)}" data-name="${esc(m.recipe)}" ${this._busy ? "disabled" : ""}>${esc(fill(t.milkKeep))}</button></div></div>`;
+      })
+      .join("");
   }
 
   _nutrition(d) {
@@ -1015,6 +1048,16 @@ class MenuMateCard extends HTMLElement {
   _step(unit) {
     const u = String(unit || "stk").toLowerCase();
     return { kg: 0.1, g: 100, l: 0.1, dl: 1, ml: 100 }[u] ?? 1;
+  }
+
+  _milk(state) {
+    const t = this.t;
+    const current = state.attributes.milk || "none";
+    const options = Object.entries(t.milkNames)
+      .map(([key, label]) => `<option value="${key}" ${key === current ? "selected" : ""}>${esc(label)}</option>`)
+      .join("");
+    return `<div class="sub-h"><span>🥛 ${esc(t.milk)}</span></div><p>${esc(t.milkHint)}</p>
+      <div class="mini"><select data-select="milk" ${this._busy ? "disabled" : ""}>${options}</select></div>`;
   }
 
   _staples(state) {
@@ -1083,6 +1126,7 @@ class MenuMateCard extends HTMLElement {
         <div class="add"><input data-pantry placeholder="${esc(t.pantryPlaceholder)}" value="${esc(this._pantryText || "")}">
           <button class="btn primary" data-act="pantry-add" ${this._busy ? "disabled" : ""}>${esc(t.pantryAdd)}</button></div>
         ${rows}${stale}
+        ${this._milk(state)}
         ${this._staples(state)}
         ${this._preferred(state)}
       </div>`;
@@ -1167,6 +1211,7 @@ class MenuMateCard extends HTMLElement {
     });
     root.querySelectorAll("[data-select]").forEach((sel) =>
       sel.addEventListener("change", () => {
+        if (sel.dataset.select === "milk") this._call("menumate", "set_milk", { milk: sel.value }, this.t.milkSaved);
         if (sel.dataset.select === "leftovers") this._call("menumate", "set_menu_days", { leftovers: this._leftoverKey(sel.value) }, this.t.daysSaved);
       })
     );
@@ -1396,6 +1441,12 @@ class MenuMateCard extends HTMLElement {
         this._call("menumate", "set_preferred_product", { item, preferred: buy }, this.t.preferredSaved);
         break;
       }
+      case "milk-use":
+        this._call("menumate", "milk_choice", { date, item: name, use_usual: true }, this.t.milkSwapped);
+        break;
+      case "milk-keep":
+        this._call("menumate", "milk_choice", { date, item: name, use_usual: false }, this.t.milkKept);
+        break;
       case "pref-remove":
         this._call("menumate", "remove_preferred_product", { item: name }, null);
         break;

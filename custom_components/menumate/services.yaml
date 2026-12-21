@@ -387,3 +387,31 @@ set_menu_days:
             - fri
             - sat
             - sun
+set_milk:
+  fields:
+    milk:
+      required: true
+      selector:
+        select:
+          translation_key: milk
+          options:
+            - none
+            - soedmaelk
+            - letmaelk
+            - minimaelk
+            - skummaelk
+milk_choice:
+  fields:
+    date:
+      required: true
+      selector:
+        date:
+    item:
+      required: true
+      selector:
+        text:
+    use_usual:
+      required: false
+      default: true
+      selector:
+        boolean:

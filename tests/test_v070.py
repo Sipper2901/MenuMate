@@ -146,3 +146,40 @@ def test_progress_only_reaches_a_listener():
         report("got", have=2, want=7)
     report("list")
     assert seen == [("got", {"have": 2, "want": 7})]
+
+
+# --- mælk (0.7.1) -----------------------------------------------------------------
+
+
+def test_plain_milk_becomes_your_milk_and_others_are_left_alone():
+    from engine.milk import apply_milk, other_milks
+
+    d = dish(
+        "Pandekager",
+        20,
+        Ingredient("mælk", 5, "dl"),
+        Ingredient("kokosmælk", 2, "dl"),
+        Ingredient("kærnemælk", 1, "dl"),
+        Ingredient("Økologisk sødmælk", 1, "dl"),
+    )
+    changed = apply_milk(d, "letmaelk")
+    assert [i.name for i in changed.ingredients] == [
+        "letmælk",
+        "kokosmælk",
+        "kærnemælk",
+        "Økologisk sødmælk",
+    ]
+    # Sødmælk skiftes ikke af sig selv: den gives besked om
+    assert other_milks(changed, "letmaelk") == ["Økologisk sødmælk"]
+    assert other_milks(changed, "soedmaelk") == ["letmælk"]
+    assert apply_milk(d, "none") is d and other_milks(d, "none") == []
+
+
+def test_other_milk_can_be_swapped_in_one_dish():
+    from engine.milk import apply_milk, swap_milk
+
+    d = dish("Grød", 10, Ingredient("skummælk", 5, "dl"))
+    assert swap_milk(d, "skummælk", "letmaelk").ingredients[0].name == "letmælk"
+    english = dish("Porridge", 10, Ingredient("milk", 5, "dl", name_da="mælk"))
+    milk = apply_milk(english, "skummaelk", "en").ingredients[0]
+    assert milk.name == "skimmed milk" and milk.name_da == "skummælk"

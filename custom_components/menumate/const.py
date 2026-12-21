@@ -35,6 +35,7 @@ CONF_NOTIFY = "notify"  # besked, når den automatiske menu er klar eller fejled
 CONF_NOTIFY_TARGET = "notify_target"  # fx notify.mobile_app_telefon; tom = notifikation i HA
 CONF_MENU_DAYS = "menu_days"  # ugedage med mad, fx [0, 1, 2, 3, 4]; tom/alle 7 = hver dag
 CONF_LEFTOVERS_DAY = "leftovers_day"  # stor ret med rester: "off", "random" eller "0"-"6"
+CONF_MILK = "milk"  # den mælk, I plejer at bruge: "none", "soedmaelk", "letmaelk" …
 CONF_CHEF_NAME = "chef_name"  # kokkens navn, fx "Bent"; tom = "Kokken"
 CONF_PREFERRED = "preferred_products"  # "mælk = skummælk", én pr. linje
 CONF_AUTO_CONSUME = "auto_consume"  # træk menuens varer fra lageret, når dagen er gået
@@ -55,6 +56,7 @@ LIGHT_OPTIONS = frozenset(
         CONF_BOUGHT_TO_PANTRY,
         CONF_MENU_DAYS,
         CONF_LEFTOVERS_DAY,
+        CONF_MILK,
     }
 )
 LEFTOVERS_CHOICES = ("off", "random", *DAY_KEYS)
@@ -91,6 +93,8 @@ SERVICE_ADD_SHOPPING = "add_shopping_item"
 SERVICE_CANCEL = "stop_generation"
 SERVICE_WISHES = "set_wishes"
 SERVICE_MENU_DAYS = "set_menu_days"
+SERVICE_MILK = "set_milk"
+SERVICE_MILK_CHOICE = "milk_choice"
 
 EVENT_PLAN_READY = "menumate_plan_ready"
 EVENT_PLAN_FAILED = "menumate_plan_failed"
