@@ -13,6 +13,17 @@ tilbud i butikkerne i nærheden.
 
 ## Hvad den kan
 
+- **Egne opskrifter:** gem jeres egne retter (navn, tid, ingredienser og fremgangsmåde) i
+  kortet, eller gem en ret fra menuen, I kunne lide. Vælg, hvor mange af dem der højst kommer på
+  en ny menu (standard 2); AI'en laver resten. Hits kommer først, og spist-for-nylig, kost og
+  undgå-listen gælder også for jeres egne retter.
+- **Spisetid og besked om at gå i gang:** skriv, hvornår I spiser (fx 18:00). Så får I besked
+  med aftenens ret og hvornår I skal starte, og dagen viser *Start kl. …*.
+- **Betalt pris:** tryk på prisen ved en vare, I har købt, og skriv, hvad den kostede. Økonomien
+  bruger beløbet, og prisen huskes, så skønnet over normalprisen passer bedre næste gang.
+- **Navnet skal passe med ingredienserne:** en ret, der hedder «… med pasta», men ikke har pasta
+  i ingredienserne, afvises. Står sådan en ret allerede på menuen, vises en advarsel med *Byt ret*.
+- **Beskeder til flere telefoner:** vælg modtagerne i en rulleliste i indstillingerne.
 - **Hele husstanden:** navn, køn og alder på alle, og for hver person om vedkommende spiser som
   **voksen eller barn**. Portionerne regnes ud fra det – et barn på 7 spiser mindre end en
   voksen mand, og en teenager, du vælger som voksen, får mindst en voksenportion. Alderen
@@ -324,6 +335,12 @@ opsætning, entitets-id'er og en testguide.
 | `menumate.set_budget` | Madbudget pr. måned (`amount` i kr.; 0 = intet budget) |
 | `menumate.add_receipt` / `remove_receipt` | Hvad en tur faktisk kostede: `amount`, valgfrit `date`, `store`, `note`. Slet med `id` (står i sensoren) |
 | `menumate.easy_evening` | Skift dagens ret (eller `date`) ud med noget hurtigt og nemt, helst af lageret |
+| `menumate.set_paid_price` | Skriv, hvad en vare (`key`) fra menuen kostede (`price`); uden `price` glemmes den |
+| `menumate.add_recipe` | Gem en egen opskrift: `name`, `minutes`, `ingredients` (én pr. linje), `steps` |
+| `menumate.remove_recipe` | Slet en egen opskrift (`name`) |
+| `menumate.save_as_recipe` | Gem retten på `date` som egen opskrift |
+| `menumate.set_own_recipe_count` | Højst så mange egne opskrifter pr. menu (`count`, 0-7) |
+| `menumate.set_dinner_time` | Spisetid (`time`, fx 18:00; tom = fra) og `lead`: beskeden så mange minutter før |
 | `menumate.clear_shopping_list` | Ryd MenuMates indkøbslister. Menuen og lageret bliver |
 | `menumate.reset_memory` | Glem `what`: `dishes` (retter, historik og bedømmelser), `prices` (prishukommelse) og/eller `economy` |
 | `menumate.check_expiring` | Send påmindelsen om lager, der snart udløber, nu |

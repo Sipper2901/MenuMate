@@ -13,6 +13,17 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
 
 ## Features
 
+- **Own recipes:** save your own dishes (name, time, ingredients and method) in the card, or
+  save a dish from the menu you liked. Choose how many of them at most go on a new menu
+  (default 2); the AI makes the rest. Hits come first, and recently eaten, diets and the avoid
+  list also apply to your own dishes.
+- **Dinner time and a message to start cooking:** write when you eat (e.g. 18:00). You then get
+  a message with tonight's dish and when to start, and the day shows *Start at …*.
+- **Price paid:** tap the price next to an item you bought and write what it cost. The economy
+  uses the amount, and the price is remembered so the regular-price estimate fits better.
+- **The name must match the ingredients:** a dish called “… with pasta” with no pasta in the
+  ingredients is rejected. If such a dish is already on the menu, a warning with *Swap* shows.
+- **Messages to several phones:** choose the receivers from a dropdown in the settings.
 - **Everyone in the household:** name, sex and age, and for each person whether they eat as an
   **adult or a child**. Portions are calculated from that – a 7-year-old eats less than an
   adult man, and a teenager you mark as an adult gets at least an adult portion. Ages count up
@@ -327,6 +338,12 @@ walkthrough are in [`docs/dashboard.md`](docs/dashboard.md) (Danish).
 | `menumate.set_budget` | Food budget per month (`amount` in DKK; 0 = no budget) |
 | `menumate.add_receipt` / `remove_receipt` | What a trip actually cost: `amount`, optional `date`, `store`, `note`. Delete with `id` (shown in the sensor) |
 | `menumate.easy_evening` | Swap today's dish (or `date`) for something quick and easy, preferably from the pantry |
+| `menumate.set_paid_price` | Write what a menu item (`key`) cost (`price`); without `price` it is forgotten |
+| `menumate.add_recipe` | Save an own recipe: `name`, `minutes`, `ingredients` (one per line), `steps` |
+| `menumate.remove_recipe` | Delete an own recipe (`name`) |
+| `menumate.save_as_recipe` | Save the dish on `date` as an own recipe |
+| `menumate.set_own_recipe_count` | At most this many own recipes per menu (`count`, 0-7) |
+| `menumate.set_dinner_time` | Dinner time (`time`, e.g. 18:00; empty = off) and `lead`: the message this many minutes before |
 | `menumate.clear_shopping_list` | Clear MenuMate's shopping lists. The menu and pantry stay |
 | `menumate.reset_memory` | Forget `what`: `dishes` (dishes, history and ratings), `prices` (price memory) and/or `economy` |
 | `menumate.check_expiring` | Send the reminder about pantry items that expire soon now |

@@ -21,7 +21,7 @@ from datetime import date, timedelta
 from typing import Any
 
 from .aisles import classify
-from .ingredients import normalise_name
+from .ingredients import normalise_name, to_base
 from .models import PricedOffer
 
 # Avispriser er typisk en del under normalprisen.
@@ -322,10 +322,12 @@ class SeenPrice:
     offer: float | None = None  # laveste avispris (kr. pr. enhed)
     offer_seen: date | None = None
     store: str = ""
+    paid: float | None = None  # det, I selv har betalt (kr. pr. enhed); vejer tungest
+    paid_seen: date | None = None
 
     @property
     def last_seen(self) -> date:
-        dates = [d for d in (self.regular_seen, self.offer_seen) if d is not None]
+        dates = [d for d in (self.regular_seen, self.offer_seen, self.paid_seen) if d is not None]
         return max(dates) if dates else date.min
 
     def to_dict(self) -> dict[str, Any]:
@@ -336,6 +338,8 @@ class SeenPrice:
             "offer": self.offer,
             "offer_seen": self.offer_seen.isoformat() if self.offer_seen else None,
             "store": self.store,
+            "paid": self.paid,
+            "paid_seen": self.paid_seen.isoformat() if self.paid_seen else None,
         }
 
     @classmethod
@@ -359,6 +363,8 @@ class SeenPrice:
             offer=_num(data.get("offer")),
             offer_seen=_date(data.get("offer_seen")),
             store=str(data.get("store") or ""),
+            paid=_num(data.get("paid")),
+            paid_seen=_date(data.get("paid_seen")),
         )
 
 
@@ -416,6 +422,33 @@ class PriceBook:
         self.prune(today)
         return changed
 
+    def learn_paid(
+        self, name: str, amount: float | None, unit: str | None, total: float, today: date
+    ) -> bool:
+        """Husk, hvad I betalte for ``amount`` ``unit`` af en vare. Bruges før butikkens priser,
+        når varen skal skønnes næste gang. Returnerer False, hvis mængden ikke kan regnes om."""
+        if total <= 0 or amount is None or not unit or amount <= 0:
+            return False
+        if unit not in ("kg", "l", "stk"):
+            base = to_base(amount, unit)
+            if base is None:
+                return False
+            amount, unit = base.value, base.unit
+        key = normalise_name(name)
+        entry = self.seen.get(key)
+        wanted = entry.unit if entry is not None else unit
+        qty = _convert(name, amount, unit, wanted)
+        if qty is None or qty <= 0:
+            # Enheden passer ikke med det, der er set før: start forfra i varens egen enhed.
+            entry, wanted, qty = None, unit, amount
+        if entry is None:
+            entry = SeenPrice(unit=wanted)
+            self.seen[key] = entry
+        entry.paid = round(total / qty, 2)
+        entry.paid_seen = today
+        self.prune(today)
+        return True
+
     def prune(self, today: date) -> None:
         oldest = today - timedelta(days=MEMORY_DAYS)
         self.seen = {k: v for k, v in self.seen.items() if v.last_seen >= oldest}
@@ -429,6 +462,10 @@ class PriceBook:
         if entry is None:
             return None
         oldest = self.today - timedelta(days=MEMORY_DAYS) if self.today else None
+        if entry.paid is not None and (
+            oldest is None or (entry.paid_seen and entry.paid_seen >= oldest)
+        ):
+            return entry.paid, entry.unit
         if entry.regular is not None and (
             oldest is None or (entry.regular_seen and entry.regular_seen >= oldest)
         ):

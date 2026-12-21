@@ -9,6 +9,7 @@ import time
 from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import replace
 from datetime import date, datetime, timedelta
+from datetime import time as clock
 from typing import Any
 
 from aiohttp import ClientTimeout
@@ -32,6 +33,7 @@ from .const import (
     CONF_DAY_MINUTES,
     CONF_DETAIL,
     CONF_DIETS,
+    CONF_DINNER_TIME,
     CONF_DINNERS,
     CONF_DISLIKE_FOREVER,
     CONF_DISLIKE_WEEKS,
@@ -52,6 +54,7 @@ from .const import (
     CONF_NOTIFY,
     CONF_NOTIFY_TARGET,
     CONF_ORGANIC,
+    CONF_OWN_COUNT,
     CONF_PERSONS,
     CONF_POOL_FACTOR,
     CONF_PREFERRED,
@@ -60,6 +63,7 @@ from .const import (
     CONF_SEASONING,
     CONF_SPICE,
     CONF_STAPLES,
+    CONF_START_LEAD,
     CONF_STORE_ORDER,
     CONF_TOWN,
     CONF_USE_APP_PRICE,
@@ -69,9 +73,11 @@ from .const import (
     DEFAULT_EASY_MINUTES,
     DEFAULT_EXPIRY_DAYS,
     DEFAULT_MAX_MINUTES,
+    DEFAULT_OWN_COUNT,
     DEFAULT_POOL_FACTOR,
     DEFAULT_RADIUS_KM,
     DEFAULT_REPEAT_WEEKS,
+    DEFAULT_START_LEAD,
     DOMAIN,
     EVENT_PLAN_FAILED,
     EVENT_PLAN_READY,
@@ -83,6 +89,7 @@ from .const import (
     STORAGE_VERSION,
     WEEKDAYS,
 )
+from .engine.ai_output import Dish
 from .engine.aisles import NAMES, classify, parse_order
 from .engine.archive import Archive, ArchivedDinner, valid_keep_days
 from .engine.avoid import format_avoid, parse_avoid
@@ -135,6 +142,7 @@ from .engine.pricebook import PriceBook
 from .engine.progress import PHASES, listening
 from .engine.providers.base import OfferProvider
 from .engine.providers.tjek_mcp import HttpResponse, McpClient, TjekMcpProvider
+from .engine.recipes import MAX_RECIPES, make_recipe, recipe_from_dict, recipe_to_dict
 from .engine.savings import DishCost
 from .engine.service import (
     PlanError,
@@ -154,6 +162,8 @@ from .engine.stores import (
     same_store,
     store_choices,
 )
+from .engine.title_check import missing_from_title
+from .targets import notify_targets
 
 MAX_FAVORITE_ITEMS = 30
 
@@ -238,6 +248,10 @@ class MenuMateManager:
         self.skipped: set[str] = set()  # dage, hvor retten blev sprunget over (dato)
         # Varer fra menuen, der er krydset af og derfor lagt på lageret (nøgle -> det lagte).
         self.bought: dict[str, PantryItem] = {}
+        # Det, I selv har skrevet, at en vare fra menuen kostede (nøgle -> kr.).
+        self.paid: dict[str, float] = {}
+        self.recipes: list[Dish] = []  # jeres egne opskrifter
+        self.start_notified: date | None = None  # dagen, beskeden om at starte sidst blev sendt
         self.prices = PriceBook()  # priser, MenuMate har set, til skøn over normalpriser
         self.ledger = Ledger()  # køb, kvitteringer og hvad måltiderne kostede
         self.archive = Archive()  # tidligere menuer, så man kan kigge tilbage
@@ -493,6 +507,8 @@ class MenuMateManager:
             favorites=tuple(f["name"] for f in self.favorites if not f["always"]),
             always=tuple(f["name"] for f in self.favorites if f["always"]),
             seasoning=self.seasoning,
+            own_recipes=tuple(self.recipes),
+            own_count=self.own_count,
         )
 
     @property
@@ -570,6 +586,20 @@ class MenuMateManager:
             str(k): PantryItem.from_dict(v) for k, v in (data.get("bought") or {}).items()
         }
         self.skipped = set(data.get("skipped") or [])
+        self.recipes = [
+            r for r in (recipe_from_dict(d) for d in data.get("recipes") or []) if r is not None
+        ]
+        started = data.get("start_notified")
+        try:
+            self.start_notified = date.fromisoformat(started) if started else None
+        except (TypeError, ValueError):
+            self.start_notified = None
+        self.paid = {}
+        for key, value in (data.get("paid") or {}).items():
+            try:
+                self.paid[str(key)] = float(value)
+            except (TypeError, ValueError):
+                continue
         self.milk_ok = {str(k): list(v) for k, v in (data.get("milk_ok") or {}).items()}
         self.prices = PriceBook.from_dict(data.get("prices"))
         self.ledger = Ledger.from_dict(data.get("ledger"))
@@ -619,6 +649,11 @@ class MenuMateManager:
                 "cooked": {day: [i.to_dict() for i in items] for day, items in self.cooked.items()},
                 "bought": {k: i.to_dict() for k, i in self.bought.items()},
                 "skipped": sorted(self.skipped),
+                "paid": self.paid,
+                "recipes": [recipe_to_dict(r) for r in self.recipes],
+                "start_notified": (
+                    self.start_notified.isoformat() if self.start_notified else None
+                ),
                 "milk_ok": self.milk_ok,
                 "consume_from": self.consume_from.isoformat() if self.consume_from else None,
                 "prices": self.prices.to_dict(),
@@ -886,6 +921,7 @@ class MenuMateManager:
         self.checked = set()
         self.removed = set()
         self.bought = {}  # det købte bliver på lageret; det hører bare ikke til en række mere
+        self.paid = {}
         if used_wishes and self.next_wishes.strip() == used_wishes:
             self.next_wishes = ""
         self._prune_cooked()
@@ -922,17 +958,26 @@ class MenuMateManager:
         """Send en besked. Uden valgt modtager vises den som notifikation i Home Assistant."""
         if not self.options.get(CONF_NOTIFY, True):
             return
-        target = str(self.options.get(CONF_NOTIFY_TARGET) or "").strip()
-        name = target.removeprefix("notify.")
-        try:
-            if not target:
+        targets = notify_targets(self.options.get(CONF_NOTIFY_TARGET))
+        if not targets:
+            try:
                 await self.hass.services.async_call(
                     "persistent_notification",
                     "create",
                     {"title": title, "message": message, "notification_id": notification_id},
                     blocking=True,
                 )
-            elif self.hass.services.has_service("notify", name):
+            except HomeAssistantError as err:
+                _LOGGER.warning("Beskeden kunne ikke vises i Home Assistant: %s", err)
+            return
+        for target in targets:
+            await self._send_to(target, title, message)
+
+    async def _send_to(self, target: str, title: str, message: str) -> None:
+        """Send til én modtager. En fejl hos én stopper ikke de andre."""
+        name = target.removeprefix("notify.")
+        try:
+            if self.hass.services.has_service("notify", name):
                 # En klassisk notify-tjeneste, fx notify.mobile_app_simons_iphone
                 await self.hass.services.async_call(
                     "notify", name, {"title": title, "message": message}, blocking=True
@@ -948,7 +993,7 @@ class MenuMateManager:
             else:
                 _LOGGER.warning("Fandt ikke %s, så beskeden blev ikke sendt", target)
         except HomeAssistantError as err:
-            _LOGGER.warning("Beskeden kunne ikke sendes til %s: %s", target or "HA", err)
+            _LOGGER.warning("Beskeden kunne ikke sendes til %s: %s", target, err)
 
     async def async_replace(
         self,
@@ -1569,7 +1614,10 @@ class MenuMateManager:
             if row is None or row.item is None or row.item.covered_by_pantry:
                 continue
             item = row.item
-            amount = item.price if item.price is not None else item.guess
+            paid = self.paid.get(key)
+            amount = (
+                paid if paid is not None else item.price if item.price is not None else item.guess
+            )
             if not amount:
                 continue
             self.ledger.record_purchase(
@@ -1579,9 +1627,41 @@ class MenuMateManager:
                     name=item.display,
                     amount=float(amount),
                     store=item.store or row.store or "",
-                    estimated=item.price is None,
+                    estimated=paid is None and item.price is None,
                 )
             )
+
+    async def async_set_paid(self, key: str, price: float | None) -> None:
+        """Skriv, hvad en vare fra menuen faktisk kostede (None = glem det igen).
+
+        Varen krydses af, økonomien bruger beløbet, og prisen huskes, så skønnet over
+        normalprisen passer bedre næste gang."""
+        rows = {r.key: r for r in self.rows()}
+        row = rows.get(key)
+        if row is None or row.item is None:
+            raise ServiceValidationError(self.tr("paid_unknown"))
+        if price is None:
+            self.paid.pop(key, None)
+        else:
+            if price <= 0:
+                raise ServiceValidationError(self.tr("paid_positive"))
+            price = round(float(price), 2)
+            self.paid[key] = price
+            today = dt_util.now().date()
+            item = row.item
+            self.prices.learn_paid(item.name, item.amount, item.unit, price, today)
+        if key in self.checked:
+            # Købet er allerede talt med: skift beløbet ud (samme dag som før).
+            old = self.ledger.purchases.get(f"{self.menu_id}|{key}")
+            self._record_purchases(rows, set(), {key})
+            self._record_purchases(rows, {key}, set())
+            new = self.ledger.purchases.get(f"{self.menu_id}|{key}")
+            if old is not None and new is not None:
+                new.day = old.day
+            await self.async_save()
+            self.notify()
+        else:
+            await self.async_set_done([key], True)
 
     def _record_meal(self, dinner: PlannedDinner) -> None:
         """Husk, hvad retten kostede, da den blev lavet (også det, der kom fra lageret)."""
@@ -1765,6 +1845,170 @@ class MenuMateManager:
         )
         return items
 
+    # --- egne opskrifter -----------------------------------------------------------
+
+    @property
+    def own_count(self) -> int:
+        try:
+            return max(0, min(int(self.options.get(CONF_OWN_COUNT, DEFAULT_OWN_COUNT)), 7))
+        except (TypeError, ValueError):
+            return DEFAULT_OWN_COUNT
+
+    async def async_set_own_count(self, count: int) -> None:
+        self._set_options(**{CONF_OWN_COUNT: max(0, min(int(count), 7))})
+        self.notify()
+
+    def find_recipe(self, name: str) -> Dish | None:
+        return next((r for r in self.recipes if same_dish(r.name, name)), None)
+
+    async def async_add_recipe(
+        self,
+        name: str,
+        minutes: int,
+        ingredients: str,
+        steps: str = "",
+        description: str = "",
+        *,
+        overwrite: bool = False,
+    ) -> Dish:
+        """Gem en egen opskrift. Ingredienserne skrives én pr. linje, fx "400 g pasta"."""
+        name = " ".join(str(name).split())
+        if len(name) < 2:
+            raise ServiceValidationError(self.tr("recipe_parse"))
+        try:
+            recipe = make_recipe(name, minutes, ingredients, steps, description)
+        except ValueError as err:
+            raise ServiceValidationError(self.tr("recipe_parse")) from err
+        await self._store_recipe(recipe, overwrite=overwrite)
+        return recipe
+
+    async def _store_recipe(self, recipe: Dish, *, overwrite: bool) -> None:
+        existing = self.find_recipe(recipe.name)
+        if existing is not None and not overwrite:
+            raise ServiceValidationError(self.tr("recipe_exists", name=recipe.name))
+        if existing is None and len(self.recipes) >= MAX_RECIPES:
+            raise ServiceValidationError(self.tr("recipe_full", n=MAX_RECIPES))
+        self.recipes = [r for r in self.recipes if r is not existing] + [recipe]
+        self.recipes.sort(key=lambda r: r.name.casefold())
+        await self.async_save()
+        self.notify()
+
+    async def async_remove_recipe(self, name: str) -> None:
+        recipe = self.find_recipe(name)
+        if recipe is None:
+            raise ServiceValidationError(self.tr("recipe_unknown", name=name))
+        self.recipes = [r for r in self.recipes if r is not recipe]
+        await self.async_save()
+        self.notify()
+
+    async def async_save_as_recipe(self, day: date) -> Dish:
+        """Gem dagens ret fra menuen som egen opskrift, så den kan komme igen."""
+        dinner = next((d for d in self.dinners if d.day == day), None)
+        if dinner is None:
+            known = ", ".join(d.day.isoformat() for d in self.dinners) or "-"
+            raise ServiceValidationError(self.tr("no_such_day", day=day.isoformat(), known=known))
+        recipe = replace(dinner.dish, own=True)
+        await self._store_recipe(recipe, overwrite=True)
+        return recipe
+
+    def recipes_state(self) -> list[dict[str, Any]]:
+        return [
+            {
+                "name": r.name,
+                "minutes": r.minutes,
+                "description": r.description,
+                "ingredients": [
+                    f"{i.amount:g} {i.unit} {i.name}"
+                    if i.unit != "stk" or i.amount != 1
+                    else i.name
+                    for i in r.ingredients
+                ],
+                "steps": list(r.steps),
+            }
+            for r in self.recipes
+        ]
+
+    # --- spisetid og besked om at starte ---------------------------------------------
+
+    @property
+    def dinner_time(self) -> clock | None:
+        raw = str(self.options.get(CONF_DINNER_TIME) or "").strip()
+        if not raw:
+            return None
+        try:
+            hour, minute = (int(x) for x in raw.split(":")[:2])
+            return clock(hour, minute)
+        except (TypeError, ValueError):
+            return None
+
+    @property
+    def start_lead(self) -> int:
+        try:
+            return max(0, min(int(self.options.get(CONF_START_LEAD, DEFAULT_START_LEAD)), 120))
+        except (TypeError, ValueError):
+            return DEFAULT_START_LEAD
+
+    async def async_set_dinner_time(self, value: str | None, lead: int | None = None) -> None:
+        """Sæt spisetiden ("18:00"); tom slår beskeden fra."""
+        text = str(value or "").strip()
+        if text:
+            try:
+                hour, minute = (int(x) for x in text.split(":")[:2])
+                text = clock(hour, minute).strftime("%H:%M")
+            except (TypeError, ValueError) as err:
+                raise ServiceValidationError(self.tr("dinner_time_bad")) from err
+        changes: dict[str, Any] = {CONF_DINNER_TIME: text}
+        if lead is not None:
+            changes[CONF_START_LEAD] = max(0, min(int(lead), 120))
+        self._set_options(**changes)
+        self.notify()
+
+    def start_time(self, dinner: PlannedDinner) -> datetime | None:
+        """Hvornår man skal gå i gang for at spise til spisetiden."""
+        eat = self.dinner_time
+        if eat is None or dinner.is_leftovers:
+            return None
+        at = datetime.combine(dinner.day, eat, tzinfo=dt_util.get_default_time_zone())
+        return at - timedelta(minutes=dinner.dish.minutes)
+
+    async def async_check_start(self, now: datetime | None = None) -> bool:
+        """Send beskeden om aftenens ret, når det er tid (én gang om dagen)."""
+        now = now or dt_util.now()
+        today = now.date()
+        if self.dinner_time is None or self.start_notified == today:
+            return False
+        dinner = next((d for d in self.dinners if d.day == today), None)
+        if dinner is None or dinner.is_leftovers:
+            return False
+        key = today.isoformat()
+        if key in self.cooked or key in self.skipped:
+            return False
+        start = self.start_time(dinner)
+        if start is None or now < start - timedelta(minutes=self.start_lead):
+            return False
+        eat = datetime.combine(today, self.dinner_time, tzinfo=start.tzinfo)
+        if now >= eat:
+            return False  # for sent til at være nyttig
+        self.start_notified = today
+        await self.async_save()
+        fmt = "%H:%M"
+        body = (
+            self.tr("start_body_late", eat=eat.strftime(fmt), minutes=dinner.dish.minutes)
+            if now >= start
+            else self.tr(
+                "start_body",
+                start=start.strftime(fmt),
+                eat=eat.strftime(fmt),
+                minutes=dinner.dish.minutes,
+            )
+        )
+        await self.async_send_notification(
+            self.tr("start_title", dish=dinner.dish.name),
+            body,
+            notification_id=f"{DOMAIN}_start",
+        )
+        return True
+
     # --- ryd og nulstil ---------------------------------------------------------------
 
     async def async_clear_shopping(self) -> None:
@@ -1779,6 +2023,7 @@ class MenuMateManager:
         self.checked = {k for k in self.checked if k.startswith("ext:")}
         self.removed = set()
         self.bought = {}
+        self.paid = {}
         self.list_stale = bool(self.dinners)
         await self.async_save()
         self.notify()
@@ -2025,6 +2270,15 @@ class MenuMateManager:
             "skipped": dinner.day.isoformat() in self.skipped,
             "meal_cost": meal.cost if (meal := self.ledger.meal_on(dinner.day)) else None,
             "meal_per_portion": meal.per_portion if meal else None,
+            "own": dinner.dish.own,
+            "start_at": start.strftime("%H:%M") if (start := self.start_time(dinner)) else None,
+            # Ord i navnet, som ingredienserne ikke har (fx "pasta" uden pasta)
+            "title_missing": []
+            if dinner.is_leftovers
+            else missing_from_title(
+                dinner.dish.name,
+                [n for i in dinner.dish.ingredients for n in (i.name, i.name_da)],
+            ),
             "milk_notice": [
                 {"recipe": m, "usual": milk_name(self.milk, self.language)}
                 for m in self.milk_notice(dinner)
@@ -2086,6 +2340,8 @@ class MenuMateManager:
                                 r.item.offer_ends if r.item else None, today, self.language
                             ),
                             "guess": r.item.guess if r.item and r.item.price is None else None,
+                            "paid": self.paid.get(r.key),
+                            "can_pay": r.item is not None and not r.item.covered_by_pantry,
                         }
                         for r in rows
                     ],
@@ -2421,6 +2677,10 @@ class MenuMateManager:
             "budget": self.budget,
             "expiry_days": self.expiry_days,
             "easy_minutes": self.easy_minutes,
+            "own_count": self.own_count,
+            "recipes": self.recipes_state(),
+            "dinner_time": self.dinner_time.strftime("%H:%M") if self.dinner_time else "",
+            "start_lead": self.start_lead,
         }
 
     def household_summary(self) -> list[dict[str, Any]]:

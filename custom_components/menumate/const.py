@@ -48,6 +48,9 @@ CONF_BUDGET = "monthly_budget"  # madbudget pr. måned i kr.; 0 = intet budget
 CONF_EXPIRY_DAYS = "expiry_days"  # påmind om lager, der udløber inden for så mange dage; -1 = fra
 CONF_EXPIRY_HOUR = "expiry_hour"  # hvornår på dagen påmindelsen sendes
 CONF_HISTORY_DAYS = "history_days"  # så mange dage gemmes tidligere menuer (90, 182, 365, 730)
+CONF_OWN_COUNT = "own_count"  # så mange egne opskrifter kommer højst på en ny menu
+CONF_DINNER_TIME = "dinner_time"  # "HH:MM", hvornår I spiser; tom = ingen besked om start
+CONF_START_LEAD = "start_lead"  # beskeden kommer så mange minutter før, man skal starte
 CONF_EASY_MINUTES = "easy_minutes"  # "Nem aften": så lang tid må retten højst tage
 
 DAY_KEYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")  # i handlinger: 0 = mandag
@@ -75,6 +78,9 @@ LIGHT_OPTIONS = frozenset(
         CONF_EXPIRY_DAYS,
         CONF_EASY_MINUTES,
         CONF_HISTORY_DAYS,
+        CONF_OWN_COUNT,
+        CONF_DINNER_TIME,
+        CONF_START_LEAD,
     }
 )
 LEFTOVERS_CHOICES = ("off", "random", *DAY_KEYS)
@@ -92,6 +98,8 @@ DEFAULT_AUTO_HOUR = 7
 DEFAULT_EXPIRY_DAYS = 2
 DEFAULT_EXPIRY_HOUR = 15
 DEFAULT_EASY_MINUTES = 20
+DEFAULT_OWN_COUNT = 2
+DEFAULT_START_LEAD = 10
 MAX_BUDGET = 100_000
 RESET_PARTS = ("dishes", "prices", "economy")  # det, "Nulstil hukommelse" kan glemme
 DEFAULT_POOL_FACTOR = 2  # sparemodus: lav dobbelt så mange retter og vælg de billigste
@@ -133,6 +141,12 @@ SERVICE_BUDGET = "set_budget"
 SERVICE_ADD_RECEIPT = "add_receipt"
 SERVICE_REMOVE_RECEIPT = "remove_receipt"
 SERVICE_EASY_EVENING = "easy_evening"
+SERVICE_SET_PAID = "set_paid_price"
+SERVICE_ADD_RECIPE = "add_recipe"
+SERVICE_REMOVE_RECIPE = "remove_recipe"
+SERVICE_SAVE_RECIPE = "save_as_recipe"
+SERVICE_OWN_COUNT = "set_own_recipe_count"
+SERVICE_DINNER_TIME = "set_dinner_time"
 SERVICE_CLEAR_SHOPPING = "clear_shopping_list"
 SERVICE_RESET_MEMORY = "reset_memory"
 SERVICE_CHECK_EXPIRY = "check_expiring"

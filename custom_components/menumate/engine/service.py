@@ -34,6 +34,7 @@ from .preferences import Preference, apply_preferences
 from .pricebook import PriceBook
 from .progress import report
 from .providers.base import OfferProvider, ProviderError
+from .recipes import pick_own
 from .savings import DishCost, any_prices, apply_final_list, choose_cheapest, price_dishes
 from .shopping import ShoppingList, build_shopping_list
 from .stores import (
@@ -87,6 +88,8 @@ class PlanSettings:
     seasoning: str = "normal"  # hvor krydret (smag), for sig fra chili-styrken
     # Anden tid end ``max_minutes`` på nogle ugedage: ((ugedag, minutter), ...), 0 = mandag
     day_minutes: tuple[tuple[int, int], ...] = ()
+    own_recipes: tuple[Dish, ...] = ()  # jeres egne opskrifter, se ``recipes``
+    own_count: int = 0  # så mange af dem kommer højst på en ny menu
 
     def limit_for(self, day: date) -> int:
         """Hvor lang tid retten den dag højst må tage."""
@@ -352,6 +355,32 @@ async def _select_dishes(
     Returnerer retterne, resultatet fra AI'en, de tilbud der blev slået op, og priserne.
     """
     lang = settings.language
+    # Egne opskrifter først; AI'en laver resten.
+    own = pick_own(
+        list(settings.own_recipes),
+        min(settings.own_count, count),
+        history=history,
+        rules=settings.rules,
+        today=today,
+        max_minutes=max(limits) if limits else settings.max_minutes,
+        diets=settings.diets,
+        avoid=settings.avoid,
+        exclude=avoid_extra,
+        language=lang,
+    )
+    if own:
+        notes.append(msg(lang, "own_used", n=len(own)))
+        if limits:
+            limits = list(limits)
+            for dish in own:
+                fits = [x for x in limits if x >= dish.minutes]
+                if fits:
+                    limits.remove(min(fits))
+        avoid_extra = avoid_extra + [d.name for d in own]
+    count -= len(own)
+    if count <= 0:
+        dishes = [settings.adapt(d) for d in own]
+        return await _price_only(dishes, settings, portions, market, pantry, notes, prices)
     saving = settings.pool_factor > 1 and bool(market.chains)
     pool = count * settings.pool_factor if saving else count
     request = _request(
@@ -383,7 +412,7 @@ async def _select_dishes(
         batch_size=batch,
     )
     dishes = [settings.adapt(d) for d in generation.dishes]
-    if not dishes:
+    if not dishes and not own:
         detail = generation.last_error or msg(lang, "no_usable_dishes")
         raise PlanError(msg(lang, "menu_failed", detail=detail))
     if len(dishes) < count:
@@ -430,6 +459,59 @@ async def _select_dishes(
             dishes = dishes[:count]
     elif len(dishes) > count:
         dishes = dishes[:count]
+    if own:
+        dishes = [settings.adapt(d) for d in own] + dishes
+        missing = [d for d in dishes if d.name not in costs]
+        if missing:
+            costs.update(
+                price_dishes(
+                    missing,
+                    portions.total_units,
+                    pantry,
+                    offers,
+                    staples=settings.staples,
+                    prefer=market.prefer,
+                    language=lang,
+                    prices=prices,
+                )
+            )
+    return dishes, generation, offers, {d.name: costs[d.name] for d in dishes}
+
+
+async def _price_only(
+    dishes: list[Dish],
+    settings: PlanSettings,
+    portions: HouseholdPortions,
+    market: _Market,
+    pantry: Pantry,
+    notes: list[str],
+    prices: PriceBook | None,
+) -> tuple[list[Dish], GenerationResult, dict, dict[str, DishCost]]:
+    """Kun egne opskrifter: slå priserne op uden at spørge AI'en."""
+    lang = settings.language
+    offers: dict = {}
+    if market.chains:
+        wanted = _wanted(dishes, settings.staples)
+        if wanted:
+            report("prices", dishes=len(dishes), items=len(set(wanted)))
+            try:
+                offers = await market.book.lookup(wanted)
+            except ProviderError as err:
+                notes.append(msg(lang, "offers_failed", err=err))
+            else:
+                await _fill_gaps(market, wanted, offers)
+    costs = price_dishes(
+        dishes,
+        portions.total_units,
+        pantry,
+        offers,
+        staples=settings.staples,
+        prefer=market.prefer,
+        language=lang,
+        prices=prices,
+    )
+    generation = GenerationResult()
+    generation.complete = True
     return dishes, generation, offers, {d.name: costs[d.name] for d in dishes}
 
 
@@ -691,6 +773,8 @@ async def replace_dishes(
         raise PlanError(msg(settings.language, "nobody_eats"))
 
     removed = [p for p in current if p.day in chosen_days]
+    # At bytte en ret er et ønske om noget nyt fra kokken: egne opskrifter vælges ikke her.
+    settings = replace(settings, own_count=0)
     if max_minutes is not None:
         settings = replace(
             settings, max_minutes=min(max_minutes, settings.max_minutes), day_minutes=()

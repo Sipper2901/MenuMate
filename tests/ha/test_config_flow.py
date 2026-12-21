@@ -2,7 +2,11 @@ from datetime import date, timedelta
 
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
-from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+    async_mock_service,
+)
 
 from custom_components.menumate.const import DOMAIN
 from custom_components.menumate.manager import default_start
@@ -427,3 +431,26 @@ async def test_settings_labels_follow_the_language(
     hass.config.language = "da"
     result = await open_options(hass, setup)
     assert "Emil (barn, 7 år)" in result["description_placeholders"]["persons"]
+
+
+async def test_options_choose_several_phones_for_messages(
+    hass: HomeAssistant, setup: MockConfigEntry
+) -> None:
+    async_mock_service(hass, "notify", "mobile_app_simon")
+    async_mock_service(hass, "notify", "mobile_app_simone")
+    result = await open_options(hass, setup)
+    result = await submit(
+        hass,
+        result["flow_id"],
+        schedule={
+            "auto_generate": False,
+            "auto_weekday": "6",
+            "auto_hour": 9,
+            "notify_target": ["notify.mobile_app_simon", "notify.mobile_app_simone"],
+        },
+    )
+    await hass.async_block_till_done()
+    assert setup.options["notify_target"] == [
+        "notify.mobile_app_simon",
+        "notify.mobile_app_simone",
+    ]

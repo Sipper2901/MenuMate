@@ -157,10 +157,10 @@
               "auto_weekday": "Ugedag",
               "auto_hour": "Klokkeslæt (hel time)",
               "notify": "Giv besked, når den automatiske menu er klar eller fejlede",
-              "notify_target": "Send besked til (valgfrit)"
+              "notify_target": "Send beskeder til (vælg en eller flere)"
             },
             "data_description": {
-              "notify_target": "Fx notify.mobile_app_simons_iphone. Tom = en notifikation i Home Assistant."
+              "notify_target": "Vælg telefoner eller andre modtagere på listen. Ingen valgt = en notifikation i Home Assistant."
             }
           }
         }
@@ -954,6 +954,94 @@
         "days": {
           "name": "Dage",
           "description": "90, 182, 365 eller 730."
+        }
+      }
+    },
+    "set_paid_price": {
+      "name": "Skriv betalt pris",
+      "description": "Skriv, hvad en vare fra menuen faktisk kostede. Varen krydses af, og prisen huskes til næste skøn.",
+      "fields": {
+        "key": {
+          "name": "Vare",
+          "description": "Varens nøgle fra indkøbslisten (key i kortets data)."
+        },
+        "price": {
+          "name": "Pris",
+          "description": "Det, I betalte i alt. Tom = glem prisen igen."
+        }
+      }
+    },
+    "add_recipe": {
+      "name": "Tilføj egen opskrift",
+      "description": "Gem en egen opskrift, som kokken kan blande med sine egne retter.",
+      "fields": {
+        "name": {
+          "name": "Navn",
+          "description": "Rettens navn."
+        },
+        "minutes": {
+          "name": "Minutter",
+          "description": "Hvor lang tid retten tager."
+        },
+        "ingredients": {
+          "name": "Ingredienser",
+          "description": "Én pr. linje til 4 voksne, fx «400 g pasta»."
+        },
+        "steps": {
+          "name": "Fremgangsmåde",
+          "description": "Ét trin pr. linje."
+        },
+        "description": {
+          "name": "Beskrivelse",
+          "description": "Kort tekst om retten."
+        },
+        "overwrite": {
+          "name": "Overskriv",
+          "description": "Erstat en opskrift med samme navn."
+        }
+      }
+    },
+    "remove_recipe": {
+      "name": "Slet egen opskrift",
+      "description": "Slet en af jeres egne opskrifter.",
+      "fields": {
+        "name": {
+          "name": "Navn",
+          "description": "Opskriftens navn."
+        }
+      }
+    },
+    "save_as_recipe": {
+      "name": "Gem som egen opskrift",
+      "description": "Gem en ret fra menuen som egen opskrift.",
+      "fields": {
+        "date": {
+          "name": "Dato",
+          "description": "Dagen med retten."
+        }
+      }
+    },
+    "set_own_recipe_count": {
+      "name": "Egne opskrifter pr. menu",
+      "description": "Hvor mange egne opskrifter der højst kommer på en ny menu.",
+      "fields": {
+        "count": {
+          "name": "Antal",
+          "description": "0 = ingen."
+        }
+      }
+    },
+    "set_dinner_time": {
+      "name": "Spisetid",
+      "description": "Hvornår I spiser. MenuMate giver besked, når det er tid til at gå i gang.",
+      "fields": {
+        "time": {
+          "name": "Spisetid",
+          "description": "TT:MM, fx 18:00. Tom = ingen besked."
+        },
+        "lead": {
+          "name": "Minutter før",
+          "description": "Beskeden kommer så mange minutter før, I skal starte."
         }
       }
     }

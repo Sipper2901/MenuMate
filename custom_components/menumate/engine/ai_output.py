@@ -75,9 +75,10 @@ class Dish:
     ingredients: tuple[Ingredient, ...]
     steps: tuple[str, ...]
     base_servings: float = BASE_SERVINGS
+    own: bool = False  # en af jeres egne opskrifter, ikke lavet af AI'en
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        data: dict[str, Any] = {
             "name": self.name,
             "minutes": self.minutes,
             "description": self.description,
@@ -85,6 +86,9 @@ class Dish:
             "steps": list(self.steps),
             "base_servings": self.base_servings,
         }
+        if self.own:
+            data["own"] = True
+        return data
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Dish:
@@ -95,6 +99,7 @@ class Dish:
             ingredients=tuple(Ingredient.from_dict(i) for i in data["ingredients"]),
             steps=tuple(str(s) for s in data.get("steps", [])),
             base_servings=float(data.get("base_servings", BASE_SERVINGS)),
+            own=bool(data.get("own", False)),
         )
 
 

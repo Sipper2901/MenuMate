@@ -16,6 +16,7 @@ from homeassistant.config_entries import (
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import section
 from homeassistant.helpers import selector
+from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_AI_ENTITY,
@@ -82,6 +83,7 @@ from .engine.ingredients import DEFAULT_STAPLES
 from .engine.milk import MILK_CHOICES, valid_milk
 from .engine.models import Kind, Person, Sex
 from .engine.stores import MAX_FAVORITES, clean_favorites, store_choices
+from .targets import notify_options, notify_targets
 
 SEX_SELECTOR = selector.SelectSelector(
     selector.SelectSelectorConfig(
@@ -182,7 +184,7 @@ def _make_person(user_input: dict[str, Any]) -> dict[str, Any]:
         name=str(user_input["name"]).strip(),
         sex=Sex(user_input.get("sex", Sex.OTHER.value)),
         age=int(user_input["age"]),
-        age_as_of=date.today(),
+        age_as_of=dt_util.now().date(),
         kind=Kind(user_input["kind"])
         if user_input.get("kind") in (Kind.ADULT.value, Kind.CHILD.value)
         else None,
@@ -294,7 +296,7 @@ class MenuMateOptionsFlow(OptionsFlow):
         return [Person.from_dict(p) for p in self.config_entry.options.get(CONF_PERSONS, [])]
 
     def _apply(self, ui: dict[str, Any]) -> tuple[dict[str, Any], dict[str, str]]:
-        today = date.today()
+        today = dt_util.now().date()
         options = dict(self.config_entry.options)
         people_in = ui.get("people", {})
         change = ui.get("change", {})
@@ -397,7 +399,7 @@ class MenuMateOptionsFlow(OptionsFlow):
                 CONF_AUTO_WEEKDAY: int(schedule.get(CONF_AUTO_WEEKDAY, DEFAULT_AUTO_WEEKDAY)),
                 CONF_AUTO_HOUR: int(schedule.get(CONF_AUTO_HOUR, DEFAULT_AUTO_HOUR)),
                 CONF_NOTIFY: bool(schedule.get(CONF_NOTIFY, True)),
-                CONF_NOTIFY_TARGET: str(schedule.get(CONF_NOTIFY_TARGET) or "").strip(),
+                CONF_NOTIFY_TARGET: notify_targets(schedule.get(CONF_NOTIFY_TARGET)),
             }
         )
         return options, {}
@@ -407,7 +409,7 @@ class MenuMateOptionsFlow(OptionsFlow):
     def _form(
         self, entered: dict[str, Any], errors: dict[str, str] | None = None
     ) -> ConfigFlowResult:
-        today = date.today()
+        today = dt_util.now().date()
         o = self.config_entry.options
         persons = self._persons()
         words = _UNITS.get(self._lang, _UNITS["en"])
@@ -636,8 +638,19 @@ class MenuMateOptionsFlow(OptionsFlow):
             ),
             vol.Optional(
                 CONF_NOTIFY_TARGET,
-                description={"suggested_value": val("schedule", CONF_NOTIFY_TARGET, "")},
-            ): selector.TextSelector(),
+                description={
+                    "suggested_value": notify_targets(val("schedule", CONF_NOTIFY_TARGET, []))
+                },
+            ): selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=notify_options(
+                        self.hass, notify_targets(val("schedule", CONF_NOTIFY_TARGET, []))
+                    ),
+                    multiple=True,
+                    custom_value=True,
+                    mode=selector.SelectSelectorMode.DROPDOWN,
+                )
+            ),
         }
 
         schema = vol.Schema(

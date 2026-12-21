@@ -157,10 +157,10 @@
               "auto_weekday": "Weekday",
               "auto_hour": "Time (whole hour)",
               "notify": "Notify when the automatic menu is ready or failed",
-              "notify_target": "Send the message to (optional)"
+              "notify_target": "Send messages to (choose one or more)"
             },
             "data_description": {
-              "notify_target": "E.g. notify.mobile_app_simons_iphone. Empty = a notification in Home Assistant."
+              "notify_target": "Choose phones or other receivers from the list. None chosen = a notification in Home Assistant."
             }
           }
         }
@@ -954,6 +954,94 @@
         "days": {
           "name": "Days",
           "description": "90, 182, 365 or 730."
+        }
+      }
+    },
+    "set_paid_price": {
+      "name": "Enter price paid",
+      "description": "Write what an item from the menu actually cost. The item is ticked off and the price is remembered for the next estimate.",
+      "fields": {
+        "key": {
+          "name": "Item",
+          "description": "The item's key from the shopping list (key in the card's data)."
+        },
+        "price": {
+          "name": "Price",
+          "description": "What you paid in total. Empty = forget the price."
+        }
+      }
+    },
+    "add_recipe": {
+      "name": "Add own recipe",
+      "description": "Save an own recipe that the chef can mix with its own dishes.",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "The dish's name."
+        },
+        "minutes": {
+          "name": "Minutes",
+          "description": "How long the dish takes."
+        },
+        "ingredients": {
+          "name": "Ingredients",
+          "description": "One per line for 4 adults, e.g. “400 g pasta”."
+        },
+        "steps": {
+          "name": "Method",
+          "description": "One step per line."
+        },
+        "description": {
+          "name": "Description",
+          "description": "A short text about the dish."
+        },
+        "overwrite": {
+          "name": "Overwrite",
+          "description": "Replace a recipe with the same name."
+        }
+      }
+    },
+    "remove_recipe": {
+      "name": "Delete own recipe",
+      "description": "Delete one of your own recipes.",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "The recipe's name."
+        }
+      }
+    },
+    "save_as_recipe": {
+      "name": "Save as own recipe",
+      "description": "Save a dish from the menu as an own recipe.",
+      "fields": {
+        "date": {
+          "name": "Date",
+          "description": "The day with the dish."
+        }
+      }
+    },
+    "set_own_recipe_count": {
+      "name": "Own recipes per menu",
+      "description": "How many own recipes at most go on a new menu.",
+      "fields": {
+        "count": {
+          "name": "Count",
+          "description": "0 = none."
+        }
+      }
+    },
+    "set_dinner_time": {
+      "name": "Dinner time",
+      "description": "When you eat. MenuMate tells you when it is time to start cooking.",
+      "fields": {
+        "time": {
+          "name": "Dinner time",
+          "description": "HH:MM, e.g. 18:00. Empty = no message."
+        },
+        "lead": {
+          "name": "Minutes before",
+          "description": "The message comes this many minutes before you should start."
         }
       }
     }
