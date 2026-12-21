@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "shopping" eller "pantry": vis kun den ene fane, fx et rent lagerkort). */
 
-const CARD_VERSION = "0.7.1";
+const CARD_VERSION = "0.7.2";
 
 const TEXT = {
   da: {
@@ -46,7 +46,10 @@ const TEXT = {
     hit: "Et hit",
     fine: "Ganske fin",
     dislike: "Ikke for mig",
-    who: "Hvem kunne ikke lide den? (ingen valgt = alle)",
+    who: "Hvem kunne ikke lide den? Tryk på navnene, eller vælg Alle.",
+    everyone: "Alle",
+    saveAll: "Gem for alle",
+    saveSome: "Gem for {n}",
     save: "Gem",
     eating: "Hvem spiser med?",
     eatingHint: "Kommer der gæster, eller er I færre end normalt? Mængderne og indkøbslisten regnes om for den dag.",
@@ -162,6 +165,12 @@ const TEXT = {
     milkKeep: "Behold {recipe}",
     milkSwapped: "Retten bruger nu jeres mælk",
     milkKept: "Opskriftens mælk beholdes",
+    avoid: "Undgå",
+    avoidPlaceholder: "Fx svampe, koriander",
+    avoidAdd: "Tilføj",
+    avoidAdded: "Retter med det bliver afvist fra næste menu",
+    chefName: "Kokkens navn",
+    chefSaved: "Kokken har fået nyt navn",
   },
   en: {
     title: "MenuMate",
@@ -184,7 +193,10 @@ const TEXT = {
     hit: "A hit",
     fine: "Pretty good",
     dislike: "Not for me",
-    who: "Who did not like it? (none selected = everyone)",
+    who: "Who did not like it? Tap the names, or pick Everyone.",
+    everyone: "Everyone",
+    saveAll: "Save for everyone",
+    saveSome: "Save for {n}",
     save: "Save",
     eating: "Who is eating?",
     eatingHint: "Guests coming, or fewer people than usual? The amounts and shopping list are recalculated for that day.",
@@ -319,6 +331,12 @@ const TEXT = {
     milkKeep: "Keep {recipe}",
     milkSwapped: "The dish now uses your milk",
     milkKept: "The recipe's milk is kept",
+    avoid: "Avoid",
+    avoidPlaceholder: "E.g. mushrooms, coriander",
+    avoidAdd: "Add",
+    avoidAdded: "Dishes with it are rejected from the next menu",
+    chefName: "Chef's name",
+    chefSaved: "The chef has a new name",
   },
 };
 
@@ -862,6 +880,10 @@ class MenuMateCard extends HTMLElement {
       .map(([v, label]) => `<option value="${v}" ${v === lo ? "selected" : ""}>${esc(label)}</option>`)
       .join("");
     const wish = this._in.wishes !== undefined ? this._in.wishes : prefs.next_wishes || "";
+    const chef = this._in.chef !== undefined ? this._in.chef : prefs.chef_name || "";
+    const avoid = (prefs.avoid || [])
+      .map((x) => `<span class="staple"><span>${esc(x)}</span><button class="x" data-act="avoid-remove" data-name="${esc(x)}" aria-label="${esc(t.pantryRemove)}">×</button></span>`)
+      .join("");
     return `<div class="prefs">
         <div class="line"><span>${esc(t.days)}</span>${days}
           <button class="link" data-act="days-preset" data-days="0,1,2,3,4">${esc(t.workdays)}</button>
@@ -870,6 +892,12 @@ class MenuMateCard extends HTMLElement {
         <div class="line"><span>${esc(t.wishesNext)}</span>
           <input data-input="wishes" data-enter="wishes-save" placeholder="${esc(t.wishesPlaceholder)}" value="${esc(wish)}">
           <button class="btn primary" data-act="wishes-save" ${this._busy ? "disabled" : ""}>${esc(t.save)}</button></div>
+        <div class="line"><span>🚫 ${esc(t.avoid)}</span>${avoid}
+          <input data-input="avoid" data-enter="avoid-add" placeholder="${esc(t.avoidPlaceholder)}" value="${esc(this._in.avoid || "")}">
+          <button class="btn" data-act="avoid-add" ${this._busy ? "disabled" : ""}>${esc(t.avoidAdd)}</button></div>
+        <div class="line"><span>👨‍🍳 ${esc(t.chefName)}</span>
+          <input data-input="chef" data-enter="chef-save" placeholder="${esc(t.chefDefault)}" value="${esc(chef)}">
+          <button class="btn" data-act="chef-save" ${this._busy ? "disabled" : ""}>${esc(t.save)}</button></div>
       </div>`;
   }
 
@@ -943,9 +971,11 @@ class MenuMateCard extends HTMLElement {
     let who = "";
     if (this._whoFor === d.date) {
       const names = (this._hass.states[this._ids().menu].attributes.household || []).map((p) => p.name);
+      const none = this._whoPicked.size === 0;
       who = `<div class="who">${esc(t.who)}<div class="acts" style="margin-top:6px">
-        ${names.map((n) => `<button class="btn ${this._whoPicked.has(n) ? "on warn" : ""}" data-act="who" data-name="${esc(n)}">${esc(n)}</button>`).join("")}
-        <button class="btn primary" data-act="dislike-save" data-date="${esc(d.date)}">${esc(t.save)}</button></div></div>`;
+        <button class="btn ${none ? "on warn" : ""}" data-act="who-all">${esc(t.everyone)}</button>
+        ${names.map((n) => `<button class="btn ${this._whoPicked.has(n) ? "on warn" : ""}" data-act="who" data-name="${esc(n)}">${this._icon(this._whoPicked.has(n) ? "check" : "account-outline")}${esc(n)}</button>`).join("")}
+        <button class="btn primary" data-act="dislike-save" data-date="${esc(d.date)}">${esc(none ? t.saveAll : t.saveSome.replace("{n}", this._whoPicked.size))}</button></div></div>`;
     }
     const all = this._hass.states[this._ids().menu].attributes.dinners || [];
     const next = all.find((x) => x.date === this._addDay(d.date));
@@ -1296,6 +1326,10 @@ class MenuMateCard extends HTMLElement {
         else this._whoPicked.add(name);
         this._render();
         break;
+      case "who-all":
+        this._whoPicked.clear();
+        this._render();
+        break;
       case "dislike-save":
         this._rate(date, "dislike", [...this._whoPicked]);
         this._whoFor = null;
@@ -1439,6 +1473,22 @@ class MenuMateCard extends HTMLElement {
         delete this._in.prefItem;
         delete this._in.prefBuy;
         this._call("menumate", "set_preferred_product", { item, preferred: buy }, this.t.preferredSaved);
+        break;
+      }
+      case "avoid-add": {
+        const text = this._take("avoid");
+        if (this.shadowRoot.activeElement) this.shadowRoot.activeElement.blur();
+        if (text) this._call("menumate", "add_avoid_item", { name: text }, this.t.avoidAdded);
+        break;
+      }
+      case "avoid-remove":
+        this._call("menumate", "remove_avoid_item", { name }, null);
+        break;
+      case "chef-save": {
+        const text = (this._in.chef ?? "").trim();
+        delete this._in.chef;
+        if (this.shadowRoot.activeElement) this.shadowRoot.activeElement.blur();
+        this._call("menumate", "set_chef_name", { name: text }, this.t.chefSaved);
         break;
       }
       case "milk-use":

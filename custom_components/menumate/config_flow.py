@@ -23,6 +23,7 @@ from .const import (
     CONF_AUTO_CONSUME,
     CONF_AUTO_HOUR,
     CONF_AUTO_WEEKDAY,
+    CONF_AVOID,
     CONF_BOUGHT_TO_PANTRY,
     CONF_CHEF_NAME,
     CONF_DETAIL,
@@ -65,6 +66,7 @@ from .const import (
     DOMAIN,
 )
 from .engine.aisles import format_order, parse_order
+from .engine.avoid import format_avoid, parse_avoid
 from .engine.diet import Diet, Spice, valid_diets, valid_spice
 from .engine.ingredients import DEFAULT_STAPLES
 from .engine.milk import MILK_CHOICES, valid_milk
@@ -348,6 +350,7 @@ class MenuMateOptionsFlow(OptionsFlow):
                 CONF_WISHES: str(food.get(CONF_WISHES) or "").strip(),
                 CONF_PREFERRED: str(food.get(CONF_PREFERRED) or "").strip(),
                 CONF_MILK: valid_milk(food.get(CONF_MILK)),
+                CONF_AVOID: format_avoid(parse_avoid(food.get(CONF_AVOID))),
                 CONF_MENU_DAYS: sorted(
                     {str(d) for d in menu.get(CONF_MENU_DAYS) or []} or {str(d) for d in range(7)}
                 ),
@@ -436,6 +439,9 @@ class MenuMateOptionsFlow(OptionsFlow):
             vol.Optional(
                 CONF_WISHES, description={"suggested_value": val("food", CONF_WISHES, "")}
             ): selector.TextSelector(selector.TextSelectorConfig(multiline=True)),
+            vol.Optional(
+                CONF_AVOID, description={"suggested_value": val("food", CONF_AVOID, "")}
+            ): selector.TextSelector(),
             vol.Required(CONF_MILK, default=valid_milk(val("food", CONF_MILK, "none"))): (
                 selector.SelectSelector(
                     selector.SelectSelectorConfig(

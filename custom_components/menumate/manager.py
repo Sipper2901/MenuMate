@@ -25,6 +25,7 @@ from homeassistant.util import dt as dt_util
 from .const import (
     CONF_AI_ENTITY,
     CONF_AUTO_CONSUME,
+    CONF_AVOID,
     CONF_BOUGHT_TO_PANTRY,
     CONF_CHEF_NAME,
     CONF_DETAIL,
@@ -69,7 +70,8 @@ from .const import (
     WEEKDAYS,
 )
 from .engine.aisles import NAMES, classify, parse_order
-from .engine.chef import chef_name, phrase
+from .engine.avoid import format_avoid, parse_avoid
+from .engine.chef import MAX_NAME, chef_name, phrase
 from .engine.diet import valid_diets, valid_spice
 from .engine.doneness import core_temps
 from .engine.geo import Location
@@ -186,6 +188,7 @@ class MenuMateManager:
         self.progress: str | None = None
         self.last_error: str | None = None
         self._ai_calls = 0
+        self._target: tuple[int, int] = (0, 0)  # (retter, forslag) i den menu, der laves nu
         self._work_task: asyncio.Task[PlanOutcome] | None = None
         self._cancel_requested = False
         self.next_wishes = ""  # ønsker til den næste menu; ryddes, når den er lavet
@@ -231,6 +234,35 @@ class MenuMateManager:
         """De valgte ugedage (0 = mandag). Tom, når der laves mad hver dag."""
         days = sorted({int(d) for d in self.options.get(CONF_MENU_DAYS) or [] if 0 <= int(d) <= 6})
         return () if len(days) in (0, 7) else tuple(days)
+
+    @property
+    def avoid(self) -> tuple[str, ...]:
+        return parse_avoid(self.options.get(CONF_AVOID))
+
+    async def async_add_avoid(self, name: str) -> None:
+        items = parse_avoid(name)
+        if not items:
+            raise ServiceValidationError(self.tr("item_needs_name"))
+        current = list(self.avoid)
+        known = {normalise_name(i) for i in current}
+        new = [i for i in items if normalise_name(i) not in known]
+        if not new:
+            raise ServiceValidationError(self.tr("avoid_exists", name=name))
+        self._set_options(**{CONF_AVOID: format_avoid([*current, *new])})
+        self.notify()
+
+    async def async_remove_avoid(self, name: str) -> None:
+        key = normalise_name(name)
+        current = list(self.avoid)
+        kept = [i for i in current if normalise_name(i) != key]
+        if len(kept) == len(current):
+            raise ServiceValidationError(self.tr("avoid_missing", name=name))
+        self._set_options(**{CONF_AVOID: format_avoid(kept)})
+        self.notify()
+
+    async def async_set_chef_name(self, name: str) -> None:
+        self._set_options(**{CONF_CHEF_NAME: " ".join(name.split())[:MAX_NAME]})
+        self.notify()
 
     @property
     def milk(self) -> str:
@@ -358,6 +390,7 @@ class MenuMateManager:
             weekdays=self.weekdays,
             leftovers=self.leftovers_day,
             milk=self.milk,
+            avoid=self.avoid,
         )
 
     # --- lagring -------------------------------------------------------------
@@ -541,17 +574,32 @@ class MenuMateManager:
     @callback
     def _on_progress(self, step: str, values: dict[str, Any]) -> None:
         """Vis, hvad kokken laver nu, fx "Kokken smager på saucen · har 3 af 7 retter"."""
+        if step == "target":
+            self._target = (int(values.get("count") or 0), int(values.get("pool") or 0))
+            return
         phase = PHASES.get(step, "ai")
         n = values.get("attempt") if phase == "ai" else None
         if step == "got":
             n = self._ai_calls or None
+        count, pool = self._target
+        saving = pool > count > 0
         if step == "ask":
-            key = "step_ask_first" if not values.get("have") else "step_ask"
+            first = not values.get("have")
+            if saving:
+                key = "step_ask_saving_first" if first else "step_ask_saving"
+            else:
+                key = "step_ask_first" if first else "step_ask"
         elif step == "got":
-            key = "step_got_rejected" if values.get("rejected") else "step_got"
+            if saving:
+                key = "step_got_saving"
+            else:
+                key = "step_got_rejected" if values.get("rejected") else "step_got"
         else:
             key = f"step_{step}"
         detail = self.tr(key, **values)
+        if saving and step in ("ask", "got"):
+            extra = "step_saving_one" if count == 1 else "step_saving_many"
+            detail = f"{detail} · {self.tr(extra, count=count)}"
         self.progress = f"{phrase(phase, self.chef, self.language, n)} · {detail}"
         self._push()
 
@@ -1713,6 +1761,7 @@ class MenuMateManager:
             "next_wishes": self.next_wishes,
             "auto_consume": bool(self.options.get(CONF_AUTO_CONSUME, True)),
             "bought_to_pantry": self.bought_to_pantry,
+            "avoid": list(self.avoid),
         }
 
     def household_summary(self) -> list[dict[str, Any]]:

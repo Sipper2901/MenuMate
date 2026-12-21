@@ -183,3 +183,54 @@ def test_other_milk_can_be_swapped_in_one_dish():
     english = dish("Porridge", 10, Ingredient("milk", 5, "dl", name_da="mælk"))
     milk = apply_milk(english, "skummaelk", "en").ingredients[0]
     assert milk.name == "skimmed milk" and milk.name_da == "skummælk"
+
+
+# --- undgå-listen (0.7.2) ---------------------------------------------------------
+
+
+def test_avoided_things_are_found_also_by_their_group():
+    from engine.avoid import avoided_in, parse_avoid
+
+    avoid = parse_avoid("svampe, Koriander ,svampe")
+    assert avoid == ("svampe", "Koriander")
+    assert avoided_in(dish("Pasta", 20, Ingredient("champignon", 200, "g")), avoid) == "svampe"
+    assert avoided_in(dish("Suppe", 20, Ingredient("frisk koriander", 1, "bundt")), avoid)
+    assert avoided_in(dish("Gryde", 20, Ingredient("kartofler", 500, "g")), avoid) is None
+    # Korte ord tæller kun som hele ord eller sidst i et sammensat ord
+    onions = parse_avoid("løg")
+    assert avoided_in(dish("A", 10, Ingredient("rødløg", 1, "stk")), onions) == "løg"
+    assert avoided_in(dish("B", 10, Ingredient("løgpulver", 1, "tsk")), onions) is None
+
+
+def test_dishes_with_avoided_things_are_rejected():
+    import asyncio
+    import json
+
+    from engine.history import History, RepeatRules
+    from engine.planner import PlanRequest, generate_dishes
+
+    from .fakes import dish_json
+
+    answer = json.dumps(
+        {
+            "dishes": [
+                dish_json(
+                    "Champignonsuppe", 20, [{"name": "champignon", "amount": 300, "unit": "g"}]
+                ),
+                dish_json("Kartoffelmos", 20),
+            ]
+        }
+    )
+    prompts = []
+
+    async def ask(prompt: str) -> str:
+        prompts.append(prompt)
+        return answer
+
+    request = PlanRequest(dinners=1, avoid=("svampe",))
+    result = asyncio.run(
+        generate_dishes(ask, request, History(), RepeatRules(), MONDAY, max_attempts=1)
+    )
+    assert [d.name for d in result.dishes] == ["Kartoffelmos"]
+    assert any("svampe" in why for _, why in result.rejected)
+    assert "svampe" in prompts[0]

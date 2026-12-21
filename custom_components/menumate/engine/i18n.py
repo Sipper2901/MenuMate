@@ -111,7 +111,11 @@ MESSAGES: dict[str, dict[str, str]] = {
         "pantry_parse": (
             "Kunne ikke forstå '{text}'. Skriv fx '2 kg kartofler', '6 æg' eller 'mælk'."
         ),
-        "prompt_liked": "Retter af denne slags er faldet i god smag: {items}.",
+        "prompt_liked": (
+            "Disse retter var et hit: {items}. Lav gerne et par af retterne i samme stil (samme "
+            "slags smag, køkken eller tilberedning), men ikke de samme retter og ikke bare små "
+            "ændringer af dem. Resten af menuen skal være noget andet."
+        ),
         "prompt_avoid": "Foreslå IKKE disse retter, eller noget der ligner dem: {items}.",
         "prompt_already": "Disse retter er allerede valgt, så foreslå noget andet: {items}.",
         "prompt_variety": (
@@ -225,6 +229,17 @@ MESSAGES: dict[str, dict[str, str]] = {
         "step_prices": "finder priser på {items} varer til {dishes} retter",
         "step_cheapest": "vælger de {n} billigste af {total} retter",
         "step_list": "skriver indkøbslisten",
+        "step_ask_saving_first": "beder AI'en om {asked} forslag",
+        "step_ask_saving": "beder AI'en om {asked} forslag mere – har {have} af {want}",
+        "step_got_saving": "har {have} af {want} forslag",
+        "step_saving_one": "sparemodus vælger det billigste til 1 ret",
+        "step_saving_many": "sparemodus vælger de {count} billigste",
+        "prompt_avoid_items": (
+            "Brug aldrig disse ting, heller ikke som pynt eller i saucen: {items}."
+        ),
+        "rej_avoid": "indeholder {item}, som I ikke vil have",
+        "avoid_exists": "'{name}' står allerede på listen over ting, I ikke vil have",
+        "avoid_missing": "'{name}' står ikke på listen over ting, I ikke vil have",
         "milk_note": "{day}: {dish} bruger {recipe}, men I plejer at bruge {usual}",
         "no_milk_chosen": "Vælg først, hvilken mælk I plejer at bruge",
         "milk_not_in_dish": "{recipe} står ikke i retten den dag",
@@ -391,7 +406,11 @@ MESSAGES: dict[str, dict[str, str]] = {
         "pantry_parse": (
             "Could not understand '{text}'. Write for example '2 kg potatoes', '6 eggs' or 'milk'."
         ),
-        "prompt_liked": "Dishes of this kind went down well: {items}.",
+        "prompt_liked": (
+            "These dishes were a hit: {items}. Make a couple of the dishes in the same style "
+            "(similar flavours, cuisine or cooking method), but not the same dishes and not just "
+            "small changes to them. The rest of the menu should be something else."
+        ),
         "prompt_avoid": "Do NOT suggest these dishes, or anything similar: {items}.",
         "prompt_already": "These dishes are already chosen, so suggest something else: {items}.",
         "prompt_variety": (
@@ -499,6 +518,17 @@ MESSAGES: dict[str, dict[str, str]] = {
         "step_prices": "finding prices for {items} items for {dishes} dishes",
         "step_cheapest": "picking the {n} cheapest of {total} dishes",
         "step_list": "writing the shopping list",
+        "step_ask_saving_first": "asking the AI for {asked} suggestions",
+        "step_ask_saving": "asking the AI for {asked} more suggestions – has {have} of {want}",
+        "step_got_saving": "has {have} of {want} suggestions",
+        "step_saving_one": "saving mode picks the cheapest for 1 dish",
+        "step_saving_many": "saving mode picks the {count} cheapest",
+        "prompt_avoid_items": (
+            "Never use these things, not even as garnish or in the sauce: {items}."
+        ),
+        "rej_avoid": "contains {item}, which you do not want",
+        "avoid_exists": "'{name}' is already on the list of things you do not want",
+        "avoid_missing": "'{name}' is not on the list of things you do not want",
         "milk_note": "{day}: {dish} uses {recipe}, but you usually use {usual}",
         "no_milk_chosen": "First choose which milk you usually use",
         "milk_not_in_dish": "{recipe} is not in the dish that day",

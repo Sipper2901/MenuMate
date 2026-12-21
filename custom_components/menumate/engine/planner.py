@@ -9,6 +9,7 @@ from datetime import date, timedelta
 from typing import Any
 
 from .ai_output import BASE_SERVINGS, Dish, parse_dishes
+from .avoid import avoided_in
 from .diet import Diet, prompt_lines
 from .diet import violation as diet_violation
 from .history import History, RepeatRules, same_dish
@@ -37,6 +38,7 @@ class PlanRequest:
     language: str = "da"  # sprog for hele menuen, også AI'ens svar
     organic: str = "off"  # "off" | "prefer" | "only"
     detail: str = "normal"  # "normal" | "detailed"
+    avoid: tuple[str, ...] = ()  # ting, der ikke må være i maden, fx "svampe"
 
 
 @dataclass(frozen=True, slots=True)
@@ -135,6 +137,8 @@ def build_prompt(
         lines.append(msg(lang, f"prompt_organic_{request.organic}"))
     if request.detail == "detailed":
         lines.append(msg(lang, "prompt_detailed"))
+    if request.avoid:
+        lines.append(msg(lang, "prompt_avoid_items", items=", ".join(request.avoid)))
     if request.use_first:
         # Det, brugeren selv har skrevet ind, går forud for alt andet.
         lines.append(msg(lang, "prompt_use_first", items=", ".join(request.use_first)))
@@ -227,6 +231,9 @@ async def generate_dishes(
                 )
                 continue
             problem = diet_violation(dish, request.diets, request.language)
+            unwanted = avoided_in(dish, request.avoid) if not problem else None
+            if unwanted:
+                problem = msg(request.language, "rej_avoid", item=unwanted)
             if problem:
                 result.rejected.append((dish.name, problem))
                 continue

@@ -175,13 +175,13 @@ class History:
         return result
 
     def liked_dishes(self) -> list[str]:
-        """Retter, som senest blev bedømt som hit."""
+        """Retter, som senest blev bedømt som hit. De nyeste først."""
         result: list[str] = []
         for entry in self.entries:
             latest = self.latest_for(entry.dish)
             if latest is entry and entry.verdict is Verdict.HIT:
                 result.append(entry.dish)
-        return result
+        return result[::-1]
 
     def dislikes_of(self, person_id: str, household_ids: set[str]) -> list[str]:
         """Retter, som en bestemt person ikke kan lide (mest til visning)."""

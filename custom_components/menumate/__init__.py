@@ -27,10 +27,12 @@ from .const import (
     DOMAIN,
     LEFTOVERS_CHOICES,
     LIGHT_OPTIONS,
+    SERVICE_ADD_AVOID,
     SERVICE_ADD_PANTRY,
     SERVICE_ADD_SHOPPING,
     SERVICE_ADD_STAPLE,
     SERVICE_CANCEL,
+    SERVICE_CHEF_NAME,
     SERVICE_COOKED,
     SERVICE_GENERATE,
     SERVICE_GUESTS,
@@ -40,6 +42,7 @@ from .const import (
     SERVICE_MILK_CHOICE,
     SERVICE_RATE,
     SERVICE_REFRESH,
+    SERVICE_REMOVE_AVOID,
     SERVICE_REMOVE_PANTRY,
     SERVICE_REMOVE_PREFERRED,
     SERVICE_REMOVE_STAPLE,
@@ -161,6 +164,7 @@ MILK_CHOICE_SCHEMA = vol.Schema(
         vol.Optional("use_usual", default=True): cv.boolean,
     }
 )
+CHEF_SCHEMA = vol.Schema({vol.Required("name", default=""): vol.Any(None, cv.string)})
 NAME_SCHEMA = vol.Schema({vol.Required("name"): cv.string})
 STAPLE_MISSING_SCHEMA = vol.Schema(
     {
@@ -336,6 +340,15 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             call.data["date"], call.data["item"], call.data["use_usual"]
         )
 
+    async def add_avoid(call: ServiceCall) -> None:
+        await _manager(hass).async_add_avoid(call.data["name"])
+
+    async def remove_avoid(call: ServiceCall) -> None:
+        await _manager(hass).async_remove_avoid(call.data["name"])
+
+    async def set_chef_name(call: ServiceCall) -> None:
+        await _manager(hass).async_set_chef_name(call.data.get("name") or "")
+
     async def add_staple(call: ServiceCall) -> None:
         await _manager(hass).async_add_staple(call.data["name"])
 
@@ -400,6 +413,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         (SERVICE_WISHES, set_wishes, WISHES_SCHEMA),
         (SERVICE_MENU_DAYS, set_menu_days, DAYS_SCHEMA),
         (SERVICE_MILK, set_milk, MILK_SCHEMA),
+        (SERVICE_ADD_AVOID, add_avoid, NAME_SCHEMA),
+        (SERVICE_REMOVE_AVOID, remove_avoid, NAME_SCHEMA),
+        (SERVICE_CHEF_NAME, set_chef_name, CHEF_SCHEMA),
         (SERVICE_MILK_CHOICE, milk_choice, MILK_CHOICE_SCHEMA),
     ):
         hass.services.async_register(DOMAIN, name, handler, schema=schema)

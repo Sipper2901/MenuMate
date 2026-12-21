@@ -7,7 +7,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import MenuMateConfigEntry
-from .const import CONF_WISHES
+from .const import CONF_CHEF_NAME, CONF_WISHES
+from .engine.chef import MAX_NAME
 from .entity import MenuMateEntity
 from .manager import MAX_WISHES, MenuMateManager
 
@@ -18,7 +19,9 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     manager = entry.runtime_data
-    async_add_entities([NextWishesText(manager), StandingWishesText(manager)])
+    async_add_entities(
+        [NextWishesText(manager), StandingWishesText(manager), ChefNameText(manager)]
+    )
 
 
 class _WishesText(MenuMateEntity, TextEntity):
@@ -56,3 +59,22 @@ class StandingWishesText(_WishesText):
 
     async def async_set_value(self, value: str) -> None:
         await self.manager.async_set_wishes(always=value)
+
+
+class ChefNameText(MenuMateEntity, TextEntity):
+    """Kokkens navn, fx "Svend". Tomt = "Kokken"."""
+
+    _attr_mode = TextMode.TEXT
+    _attr_native_min = 0
+    _attr_native_max = MAX_NAME
+    _attr_icon = "mdi:account-tie-hat"
+
+    def __init__(self, manager: MenuMateManager) -> None:
+        super().__init__(manager, "chef_name")
+
+    @property
+    def native_value(self) -> str:
+        return str(self.manager.options.get(CONF_CHEF_NAME) or "")[:MAX_NAME]
+
+    async def async_set_value(self, value: str) -> None:
+        await self.manager.async_set_chef_name(value)

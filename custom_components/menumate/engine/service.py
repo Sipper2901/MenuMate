@@ -76,6 +76,7 @@ class PlanSettings:
     weekdays: tuple[int, ...] = ()  # de ugedage, der skal laves mad (0 = mandag); tom = alle
     leftovers: str = "off"  # en stor ret med rester dagen efter: "off", "random" eller "0"-"6"
     milk: str = "none"  # den mælk, I plejer at bruge, se ``milk.MILKS``
+    avoid: tuple[str, ...] = ()  # ting, der ikke må være i maden, fx "svampe"
 
     def adapt(self, dish: Dish) -> Dish:
         """Retten med jeres mælk og jeres foretrukne varer."""
@@ -269,6 +270,7 @@ def _request(
         language=settings.language,
         organic=settings.organic,
         detail=settings.detail,
+        avoid=settings.avoid,
     )
 
 
@@ -304,6 +306,7 @@ async def _select_dishes(
         saving=saving,
         extra_wishes=extra_wishes,
     )
+    report("target", count=count, pool=pool)
     attempts = settings.max_attempts
     batch = None
     if saving:

@@ -97,6 +97,13 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
 - **Staples you can see:** things you always have (salt, oil, milk …) are on the card's
   *Pantry* tab. Tap one when it runs out, and it goes on the shopping list in your favourite
   store. Add new ones on the card or with ☆ next to a pantry item.
+- **Things you do not want:** write e.g. *svampe, koriander* under *Avoid* on the card (or under
+  *Food and taste*). The AI is told, and MenuMate itself rejects dishes with them and makes new
+  ones. Some words cover several items: *svampe* (mushrooms) also covers champignon, *fisk*
+  (fish) also salmon and cod, *nødder* (nuts) also almonds and cashews.
+- **Hits give more of the same kind:** the chef is told which dishes were *A hit* and makes a
+  couple in the same style – but not the same dishes. *Pretty good* changes nothing. With *Not
+  for me* you tap the names of those who did not like it, or *Everyone*.
 - **The milk you use:** pick whole, semi-skimmed, 1% or skimmed milk in a dropdown (on the
   card's *Pantry* tab or under *Food and taste*). When a recipe just says *milk*, yours is used.
   If it says another fresh milk, e.g. *whole milk*, you are told on the dish and choose: use
@@ -244,6 +251,8 @@ walkthrough are in [`docs/dashboard.md`](docs/dashboard.md) (Danish).
 | `menumate.set_menu_days` | `days` (e.g. `[mon, tue, wed, thu, fri]`) and/or `leftovers` (`off`, `random` or a weekday) |
 | `menumate.set_wishes` | `next_menu` (next menu only) and/or `always` (standing requests) |
 | `menumate.stop_generation` | Stop the chef. The old menu stays |
+| `menumate.add_avoid_item` / `remove_avoid_item` | Things that must not be in the food (`name`, several with commas) |
+| `menumate.set_chef_name` | The chef's name (`name`; empty = The chef). Also a text entity and a field on the card |
 | `menumate.set_milk` | Your milk: `none`, `soedmaelk`, `letmaelk`, `minimaelk` or `skummaelk` |
 | `menumate.milk_choice` | Answer a milk notice: `date`, `item` (e.g. `sødmælk`) and `use_usual` (`false` = keep the recipe's) |
 
@@ -335,7 +344,7 @@ The code is split in two: `custom_components/menumate/engine/` is plain Python w
 Assistant dependencies, and the rest is a thin Home Assistant layer on top.
 
 **New version:** bump `version` in `manifest.json` (and `CARD_VERSION` in the card and `pyproject.toml` – a test checks they match) and merge
-to `main`. GitHub then makes the release (e.g. v0.7.1) by itself, and the Home Assistant
+to `main`. GitHub then makes the release (e.g. v0.7.2) by itself, and the Home Assistant
 Marketplace shows the version number instead of a commit id.
 
 License: [MIT](LICENSE).

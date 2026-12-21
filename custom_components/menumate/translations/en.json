@@ -50,12 +50,14 @@
               "wishes": "Other requests to the AI (e.g. no mushrooms)",
               "organic": "Organic",
               "preferred_products": "Preferred items (e.g. milk = skimmed milk)",
-              "milk": "The milk you usually use"
+              "milk": "The milk you usually use",
+              "avoid_items": "We do not want this in the food"
             },
             "data_description": {
               "organic": "Choose whether the items should be organic. \"Prefer\" uses organic offers when there are any. \"Only\" takes organic offers only and says so when there are none.",
               "preferred_products": "One per line. On the left what the recipe says (several with commas), on the right what you buy. Used in recipes, offers and the shopping list. Can also be changed on the card's Pantry tab.",
-              "milk": "When a recipe just says «milk», this one is used. If it says another fresh milk (e.g. whole milk), you are told on the dish and choose yourself. Coconut milk, buttermilk, oat milk etc. are not touched."
+              "milk": "When a recipe just says «milk», this one is used. If it says another fresh milk (e.g. whole milk), you are told on the dish and choose yourself. Coconut milk, buttermilk, oat milk etc. are not touched.",
+              "avoid_items": "Separated by commas, e.g. mushrooms, coriander, raisins. The AI is told, and MenuMate itself rejects dishes with it (svampe also covers champignon etc.). Can also be changed on the card."
             }
           },
           "menu": {
@@ -344,6 +346,9 @@
       },
       "wishes": {
         "name": "Standing requests"
+      },
+      "chef_name": {
+        "name": "Chef's name"
       }
     }
   },
@@ -708,6 +713,36 @@
         "use_usual": {
           "name": "Use our milk",
           "description": "Off keeps the recipe's milk and removes the notice."
+        }
+      }
+    },
+    "add_avoid_item": {
+      "name": "Avoid in the food",
+      "description": "Something that must not be in the food, e.g. mushrooms. Dishes with it are rejected.",
+      "fields": {
+        "name": {
+          "name": "Item",
+          "description": "E.g. svampe or «koriander, rosiner»."
+        }
+      }
+    },
+    "remove_avoid_item": {
+      "name": "Remove from the avoid list",
+      "description": "May be used in the food again.",
+      "fields": {
+        "name": {
+          "name": "Item",
+          "description": "E.g. svampe."
+        }
+      }
+    },
+    "set_chef_name": {
+      "name": "Chef's name",
+      "description": "The name in the status line while the menu is made. Empty = The chef.",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "E.g. Bob."
         }
       }
     }

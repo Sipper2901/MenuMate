@@ -415,3 +415,21 @@ milk_choice:
       default: true
       selector:
         boolean:
+add_avoid_item:
+  fields:
+    name:
+      required: true
+      selector:
+        text:
+remove_avoid_item:
+  fields:
+    name:
+      required: true
+      selector:
+        text:
+set_chef_name:
+  fields:
+    name:
+      required: false
+      selector:
+        text:

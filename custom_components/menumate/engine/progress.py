@@ -25,6 +25,7 @@ PHASES = {
     "prices": "shop",
     "cheapest": "shop",
     "list": "shop",
+    "target": "ai",
 }
 
 

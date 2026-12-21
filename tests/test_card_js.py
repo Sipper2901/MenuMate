@@ -50,6 +50,9 @@ def test_every_service_the_card_calls_exists():
         "stop_generation",
         "set_milk",
         "milk_choice",
+        "add_avoid_item",
+        "remove_avoid_item",
+        "set_chef_name",
     ):
         assert f'"{name}"' in text
         assert f"\n{name}:" in "\n" + services

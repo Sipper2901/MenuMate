@@ -312,3 +312,55 @@ async def test_keeping_the_recipes_milk_removes_the_notice(
     await call(hass, "milk_choice", {"date": first["date"], "item": "sødmælk", "use_usual": False})
     first = dinners(hass, setup)[0]
     assert first["milk_notice"] == [] and "sødmælk" in first["ingredients"][0]
+
+
+async def test_avoid_list_and_chef_name_from_the_card(
+    hass: HomeAssistant, setup: MockConfigEntry, ai_calls: list
+) -> None:
+    manager = setup.runtime_data
+    await call(hass, "add_avoid_item", {"name": "svampe, koriander"})
+    assert manager is setup.runtime_data
+    assert manager.avoid == ("svampe", "koriander")
+    with pytest.raises(ServiceValidationError):
+        await call(hass, "add_avoid_item", {"name": "Svampe"})
+    await make_menu(hass)
+    assert "svampe, koriander" in ai_calls[-1].data["instructions"]
+    await call(hass, "remove_avoid_item", {"name": "koriander"})
+    assert manager.avoid == ("svampe",)
+    prefs = hass.states.get(entity_id(hass, setup, "menu")).attributes["preferences"]
+    assert prefs["avoid"] == ["svampe"]
+
+    await call(hass, "set_chef_name", {"name": "  Svend  "})
+    assert manager.chef == "Svend"
+    from homeassistant.helpers import entity_registry as er
+
+    chef_text = er.async_get(hass).async_get_entity_id(
+        "text", DOMAIN, f"{setup.entry_id}_chef_name"
+    )
+    await hass.services.async_call(
+        "text", "set_value", {"entity_id": chef_text, "value": "Bent"}, blocking=True
+    )
+    assert manager.chef == "Bent"
+
+
+async def test_saving_mode_is_explained_in_the_status(
+    hass: HomeAssistant, setup: MockConfigEntry
+) -> None:
+    manager = setup.runtime_data
+    hass.config_entries.async_update_entry(setup, options={**setup.options, "pool_factor": 3})
+    await hass.async_block_till_done()
+    manager = setup.runtime_data
+    manager._provider = __import__("tests.fakes", fromlist=["FakeProvider"]).FakeProvider()
+    seen: list[str | None] = []
+    original = manager._push
+
+    def spy() -> None:
+        seen.append(manager.progress)
+        original()
+
+    manager._push = spy  # type: ignore[method-assign]
+    await hass.services.async_call(
+        DOMAIN, "generate_plan", {"start_date": today(hass), "dinners": 1}, blocking=True
+    )
+    shown = [p for p in seen if p]
+    assert any("forslag" in p and "sparemodus vælger det billigste til 1 ret" in p for p in shown)

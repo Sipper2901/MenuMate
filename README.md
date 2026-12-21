@@ -97,6 +97,14 @@ tilbud i butikkerne i nærheden.
 - **Basisvarer, du kan se:** ting, I altid har hjemme (salt, olie, mælk …), står på kortets
   *Lager*-fane. Tryk på en, når den slipper op, så kommer den på indkøbslisten i din faste
   butik. Tilføj nye med et felt i kortet eller med ☆ ud for en ting på lageret.
+- **Det vil vi ikke have:** skriv fx *svampe, koriander* under *Undgå* i kortet (eller under
+  *Kost og smag*). AI'en får det at vide, og MenuMate afviser selv retter med det og laver nye.
+  Nogle ord dækker flere varer: *svampe* er også champignon og kantareller, *fisk* er også laks
+  og torsk, *nødder* er også mandler og cashew.
+- **Hits giver mere af samme slags:** retter, I har givet *Et hit*, får kokken at vide, så han
+  laver et par retter i samme stil – men ikke de samme retter. *Ganske fin* er fint og ændrer
+  ingenting. Ved *Ikke for mig* trykker du på navnene på dem, der ikke kunne lide den, eller
+  *Alle*.
 - **Mælk, I bruger:** vælg sødmælk, letmælk, minimælk eller skummælk i en rullemenu (på kortets
   *Lager*-fane eller under *Kost og smag*). Står der bare *mælk* i en opskrift, bruges jeres mælk.
   Står der en anden frisk mælk, fx *sødmælk*, får du besked på retten og vælger selv: *Brug
@@ -244,6 +252,8 @@ opsætning, entitets-id'er og en testguide.
 | `menumate.set_menu_days` | `days` (fx `[mon, tue, wed, thu, fri]`) og/eller `leftovers` (`off`, `random` eller en ugedag) |
 | `menumate.set_wishes` | `next_menu` (kun næste menu) og/eller `always` (faste ønsker) |
 | `menumate.stop_generation` | Stop kokken. Den gamle menu bliver stående |
+| `menumate.add_avoid_item` / `remove_avoid_item` | Ting, der ikke må være i maden (`name`, gerne flere med komma) |
+| `menumate.set_chef_name` | Kokkens navn (`name`; tomt = Kokken). Findes også som tekstfeltet *Kokkens navn* og i kortet |
 | `menumate.set_milk` | Jeres mælk: `none`, `soedmaelk`, `letmaelk`, `minimaelk` eller `skummaelk` |
 | `menumate.milk_choice` | Svar på en mælk-besked: `date`, `item` (fx `sødmælk`) og `use_usual` (`false` = behold opskriftens) |
 
@@ -346,7 +356,7 @@ Assistant-afhængigheder (portioner, historik, planlægning, tilbud, indkøbslis
 et tyndt Home Assistant-lag ovenpå.
 
 **Ny version:** ret `version` i `manifest.json` (og `CARD_VERSION` i kortet og `pyproject.toml` – en test tjekker, at de er ens) og flet ind på
-`main`. Så laver GitHub selv udgivelsen (fx v0.7.1), og Marketplace i Home Assistant viser
+`main`. Så laver GitHub selv udgivelsen (fx v0.7.2), og Marketplace i Home Assistant viser
 versionsnummeret i stedet for et commit-id.
 
 Licens: [MIT](LICENSE).

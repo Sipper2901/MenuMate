@@ -50,12 +50,14 @@
               "wishes": "Andre ønsker til AI'en (fx: ingen svampe)",
               "organic": "Økologi",
               "preferred_products": "Foretrukne varer (fx: mælk = skummælk)",
-              "milk": "Den mælk, I plejer at bruge"
+              "milk": "Den mælk, I plejer at bruge",
+              "avoid_items": "Det vil vi ikke have i maden"
             },
             "data_description": {
               "organic": "Vælg, om varerne skal være økologiske. «Helst» bruger økologiske tilbud, når der er nogen. «Kun» tager kun økologiske tilbud og siger det, hvis der ikke er noget.",
               "preferred_products": "Én pr. linje. Til venstre det, opskriften skriver (flere med komma), til højre det, I køber. Bruges i opskrifter, tilbud og indkøbsliste. Kan også rettes på kortets Lager-fane.",
-              "milk": "Står der bare «mælk» i en opskrift, bruges denne. Står der en anden frisk mælk (fx sødmælk), får du besked på retten og vælger selv. Kokosmælk, kærnemælk, havremælk osv. røres ikke."
+              "milk": "Står der bare «mælk» i en opskrift, bruges denne. Står der en anden frisk mælk (fx sødmælk), får du besked på retten og vælger selv. Kokosmælk, kærnemælk, havremælk osv. røres ikke.",
+              "avoid_items": "Adskilt med komma, fx svampe, koriander, rosiner. AI'en får det at vide, og MenuMate afviser selv retter med det (svampe dækker også champignon osv.). Kan også rettes i kortet."
             }
           },
           "menu": {
@@ -344,6 +346,9 @@
       },
       "wishes": {
         "name": "Faste ønsker"
+      },
+      "chef_name": {
+        "name": "Kokkens navn"
       }
     }
   },
@@ -708,6 +713,36 @@
         "use_usual": {
           "name": "Brug vores mælk",
           "description": "Fra beholder opskriftens mælk og fjerner beskeden."
+        }
+      }
+    },
+    "add_avoid_item": {
+      "name": "Undgå i maden",
+      "description": "Noget, der ikke må være i maden, fx svampe. Retter med det afvises.",
+      "fields": {
+        "name": {
+          "name": "Vare",
+          "description": "Fx svampe eller «koriander, rosiner»."
+        }
+      }
+    },
+    "remove_avoid_item": {
+      "name": "Fjern fra undgå-listen",
+      "description": "Må gerne bruges i maden igen.",
+      "fields": {
+        "name": {
+          "name": "Vare",
+          "description": "Fx svampe."
+        }
+      }
+    },
+    "set_chef_name": {
+      "name": "Kokkens navn",
+      "description": "Navnet i statuslinjen, mens menuen laves. Tomt = Kokken.",
+      "fields": {
+        "name": {
+          "name": "Navn",
+          "description": "Fx Svend."
         }
       }
     }
