@@ -2,11 +2,13 @@
 
 *[Dansk version](README.md)*
 
+[![Version](https://img.shields.io/github/v/release/Sipper2901/MenuMate?label=version)](https://github.com/Sipper2901/MenuMate/releases/latest)
+
 MenuMate plans the week's dinners for your household in Home Assistant, works out a portion
 for each person, and puts the groceries on a shopping list – preferably the ones on offer in
 nearby stores. The offers come from Danish supermarkets, so the app is for Denmark.
 
-> **Status: early version (0.5).** It works in a test environment but has not been
+> **Status: early version.** It works in a test environment but has not been
 > used day to day yet. See [Limitations](#limitations).
 
 ## Features
@@ -289,7 +291,7 @@ python3 scripts/live_check.py --near "5000 Odense C" --radius 5 --plan   # a ful
 The code is split in two: `custom_components/menumate/engine/` is plain Python without Home
 Assistant dependencies, and the rest is a thin Home Assistant layer on top.
 
-**New version:** bump `version` in `manifest.json` (and `CARD_VERSION` in the card) and merge
+**New version:** bump `version` in `manifest.json` (and `CARD_VERSION` in the card and `pyproject.toml` – a test checks they match) and merge
 to `main`. GitHub then makes the release (e.g. v0.6.0) by itself, and the Home Assistant
 Marketplace shows the version number instead of a commit id.
 

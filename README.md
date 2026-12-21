@@ -2,11 +2,13 @@
 
 *[English version](README.en.md)*
 
+[![Version](https://img.shields.io/github/v/release/Sipper2901/MenuMate?label=version)](https://github.com/Sipper2901/MenuMate/releases/latest)
+
 MenuMate laver ugens aftensmad til jeres husstand i Home Assistant, regner portionerne ud
 for hver enkelt i familien og sætter varerne på en indkøbsliste – gerne dem, der er på
 tilbud i butikkerne i nærheden.
 
-> **Status: tidlig version (0.5).** Virker i testmiljø, men er endnu ikke prøvet i hverdagen.
+> **Status: tidlig version.** Virker i testmiljø, men er endnu ikke prøvet i hverdagen.
 > Se [Begrænsninger](#begrænsninger).
 
 ## Hvad den kan
@@ -298,7 +300,7 @@ Koden er delt i to: `custom_components/menumate/engine/` er ren Python uden Home
 Assistant-afhængigheder (portioner, historik, planlægning, tilbud, indkøbsliste), og resten er
 et tyndt Home Assistant-lag ovenpå.
 
-**Ny version:** ret `version` i `manifest.json` (og `CARD_VERSION` i kortet) og flet ind på
+**Ny version:** ret `version` i `manifest.json` (og `CARD_VERSION` i kortet og `pyproject.toml` – en test tjekker, at de er ens) og flet ind på
 `main`. Så laver GitHub selv udgivelsen (fx v0.6.0), og Marketplace i Home Assistant viser
 versionsnummeret i stedet for et commit-id.
 
