@@ -16,6 +16,7 @@ from .aisles import DEFAULT_ORDER, classify, position
 from .ingredients import normalise_name
 from .matcher import collapse
 from .shopping import ShoppingItem
+from .stores import same_store
 
 MANUAL_PREFIX = "manual:"
 EXTERNAL_PREFIX = "ext:"
@@ -61,6 +62,40 @@ def slug(store: str) -> str:
     return re.sub(r"[^a-z0-9]+", "_", text).strip("_") or "store"
 
 
+_STORE_SUFFIX = re.compile(r"^(?P<text>.*\S)\s*\((?P<store>[^()]+)\)\s*$")
+
+
+def split_store(text: str, stores: Iterable[str]) -> tuple[str | None, str]:
+    """En vare fra den anden liste, der slutter på "(butik)": hvilken af ``stores`` er det?
+
+    Returnerer (butik eller None, teksten uden butik)."""
+    match = _STORE_SUFFIX.match(text.strip())
+    if not match:
+        return None, text
+    wanted = match.group("store")
+    for store in stores:
+        if same_store(wanted, store):
+            return store, match.group("text")
+    return None, text
+
+
+_MENUMATE_LINE = re.compile(
+    r"^\d+(?:[.,]\d+)?\s*(?:g|kg|ml|dl|l|stk|pcs)\s+\S.*\([^()]+\)$|^[¼½¾]\s*(?:stk|pcs)\s",
+    re.IGNORECASE,
+)
+
+
+def looks_like_ours(text: str, chains: Iterable[str]) -> bool:
+    """Ligner en vare på den anden liste en, MenuMate selv har skrevet ("520 g broccoli (Lidl)")?
+
+    Bruges til at rydde op i varer, MenuMate har mistet styr på (fx fra en tidligere menu)."""
+    text = text.strip()
+    if not _MENUMATE_LINE.match(text):
+        return False
+    match = _STORE_SUFFIX.match(text)
+    return bool(match) and any(same_store(match.group("store"), c) for c in chains)
+
+
 def build_rows(
     items: Iterable[ShoppingItem],
     *,
@@ -70,23 +105,42 @@ def build_rows(
     external: Iterable[tuple[str, str]] = (),
     main_store: str | None = None,
     order: tuple[str, ...] = DEFAULT_ORDER,
+    stores: Iterable[str] = (),
 ) -> list[Row]:
     """Alle rækker, sorteret: først hovedbutikken, så de andre butikker, og i hver butik fra
     starten af butikken til kassen."""
     gone = set(removed)
-    stores = manual_stores or {}
+    by_manual = manual_stores or {}
     default = main_store or ""
     rows: list[Row] = []
+    used: set[str] = set()
+
+    def unique(key: str, unit: str | None) -> str:
+        # Samme vare to gange (fx i to enheder) må aldrig dele nøgle: så forveksles de, når de
+        # krydses af eller skrives over på den anden liste.
+        base = key if key not in used else f"{key}|{unit or ''}"
+        candidate, n = base, 2
+        while candidate in used:
+            candidate, n = f"{base}#{n}", n + 1
+        used.add(candidate)
+        return candidate
+
     for item in items:
-        key = item_key(item)
-        if key in gone or item.covered_by_pantry:
+        if item.covered_by_pantry:
+            continue
+        key = unique(item_key(item), item.unit)
+        if key in gone:
             continue
         rows.append(Row(key, item.display, item.store or default, item.aisle or "", item))
     for text in manual:
         key = manual_key(text)
-        rows.append(Row(key, text, stores.get(key) or default, classify(text)))
+        rows.append(Row(unique(key, None), text, by_manual.get(key) or default, classify(text)))
+    # Butikker, som en vare fra den anden liste må sorteres ind under: dem på menuen og de faste.
+    known = sorted({r.store for r in rows if r.store} | ({default} if default else set()))
+    known += [s for s in stores if s and not any(same_store(s, k) for k in known)]
     for uid, text in external:
-        rows.append(Row(external_key(uid), text, default, classify(text), uid=uid))
+        store, plain = split_store(text, known)
+        rows.append(Row(external_key(uid), text, store or default, classify(plain), uid=uid))
 
     names = sorted({r.store for r in rows}, key=lambda s: (s != default, s.casefold()))
     rank = {name: i for i, name in enumerate(names)}

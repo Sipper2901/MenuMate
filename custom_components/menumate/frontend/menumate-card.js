@@ -1,12 +1,29 @@
 /* MenuMate-kort til Home Assistant. Ingen afhængigheder, og ingen opsætning er nødvendig:
  *   type: custom:menumate-card
- * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true). */
+ * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
+ * view ("menu", "shopping" eller "pantry": vis kun den ene fane, fx et rent lagerkort). */
 
-const CARD_VERSION = "0.5.0";
+const CARD_VERSION = "0.6.0";
 
 const TEXT = {
   da: {
     title: "MenuMate",
+    tabMenu: "Menu",
+    tabShop: "Indkøb",
+    tabPantry: "Lager",
+    nutrition: "Næringsindhold",
+    per100: "pr. 100 g",
+    perPortion: "pr. portion",
+    kcal: "kcal",
+    protein: "Protein",
+    fat: "Fedt",
+    carbs: "Kulhydrat",
+    nutritionNote: "Skønnet ud fra råvarerne",
+    coreTemp: "Kernetemperatur",
+    coreTempHint: "Mål i den tykkeste del med et stegetermometer.",
+    useFirst: "bruges først",
+    expires: "holdbar til",
+    expiresSoon: "snart for gammel",
     week: "Uge",
     dinners: "Retter",
     price: "Ca. pris",
@@ -148,6 +165,22 @@ const TEXT = {
     openList: "Open the shopping list",
     walk: "In walking order, from the entrance to the checkout",
     itemsLeft: "to get",
+    tabMenu: "Menu",
+    tabShop: "Shopping",
+    tabPantry: "Pantry",
+    nutrition: "Nutrition",
+    per100: "per 100 g",
+    perPortion: "per portion",
+    kcal: "kcal",
+    protein: "Protein",
+    fat: "Fat",
+    carbs: "Carbs",
+    nutritionNote: "Estimated from the ingredients",
+    coreTemp: "Core temperature",
+    coreTempHint: "Measure in the thickest part with a meat thermometer.",
+    useFirst: "use first",
+    expires: "best before",
+    expiresSoon: "use soon",
     noPrice: "without a price",
     stores: "Stores",
     estimated: "Estimated price",
@@ -214,7 +247,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .make { background: #fff; color: var(--mm-green-dark); font-weight: 700; padding: 9px 14px; border-radius: 999px; display: inline-flex; gap: 6px; align-items: center; box-shadow: 0 2px 8px rgba(0,0,0,.18); white-space: nowrap; }
 .make.arm { background: var(--mm-orange); color: #fff; }
 .make[disabled] { opacity: .65; cursor: default; }
-.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; position: relative; z-index: 1; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 14px; position: relative; z-index: 1; }
 .stat { background: rgba(255,255,255,.15); border-radius: 12px; padding: 8px 10px; backdrop-filter: blur(2px); }
 .stat b { display: block; font-size: 1.15rem; line-height: 1.2; }
 .stat span { font-size: .72rem; opacity: .9; text-transform: uppercase; letter-spacing: .5px; }
@@ -227,6 +260,27 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .chip { font-size: .74rem; padding: 3px 9px; border-radius: 999px; background: var(--mm-soft); color: var(--secondary-text-color); border: 1px solid var(--mm-line); }
 .chip.green { background: color-mix(in srgb, var(--mm-green) 14%, transparent); color: var(--mm-green-text); border-color: color-mix(in srgb, var(--mm-green) 35%, transparent); }
 .chip.orange { background: color-mix(in srgb, var(--mm-orange) 16%, transparent); color: var(--mm-orange-text); border-color: color-mix(in srgb, var(--mm-orange) 40%, transparent); }
+.tabs { display: flex; gap: 6px; margin-bottom: 12px; padding: 4px; border-radius: 14px; background: var(--mm-soft); }
+.tabs button { flex: 1; padding: 8px 6px; border-radius: 10px; font-weight: 650; font-size: .88rem; color: var(--secondary-text-color); display: inline-flex; gap: 6px; justify-content: center; align-items: center; }
+.tabs button.on { background: var(--card-background-color, #fff); color: var(--primary-text-color); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.tabs .count { min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--mm-line); font-size: .75rem; line-height: 20px; }
+.stat.click { cursor: pointer; }
+.nutri { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 4px 0 2px; }
+.nutri div { background: var(--mm-soft); border-radius: 12px; padding: 7px 6px; text-align: center; }
+.nutri b { display: block; font-size: 1rem; }
+.nutri span { font-size: .72rem; color: var(--secondary-text-color); }
+.nutri-sub { font-size: .76rem; color: var(--secondary-text-color); margin: 4px 2px 0; }
+.temps { margin: 4px 0 0; padding: 8px 12px; border-radius: 12px; background: color-mix(in srgb, #e53935 9%, transparent); border: 1px solid color-mix(in srgb, #e53935 25%, transparent); font-size: .86rem; list-style: none; }
+.temps li { padding: 2px 0; }
+.temps small { display: block; color: var(--secondary-text-color); font-size: .74rem; margin-top: 3px; }
+.plist { display: flex; flex-direction: column; gap: 6px; }
+.prow { display: flex; align-items: center; gap: 10px; padding: 8px 6px 8px 12px; border-radius: 12px; background: var(--mm-soft); border: 1px solid var(--mm-line); }
+.prow .pn { flex: 1; min-width: 0; font-size: .92rem; }
+.prow .pn small { display: block; font-size: .74rem; color: var(--secondary-text-color); }
+.prow .pn small.soon { color: #c62828; font-weight: 650; }
+.prow button { width: 30px; height: 30px; border-radius: 50%; border: 0; background: transparent; color: var(--secondary-text-color); font-size: 1.15rem; cursor: pointer; }
+.prow button:hover { background: var(--mm-line); }
+.li .ptxt { display: block; font-size: .72rem; color: var(--secondary-text-color); }
 .note, .error { border-radius: 12px; padding: 9px 12px; font-size: .84rem; margin-bottom: 10px; line-height: 1.35; }
 .note { background: color-mix(in srgb, var(--mm-green) 10%, transparent); border: 1px solid color-mix(in srgb, var(--mm-green) 28%, transparent); }
 .error { background: color-mix(in srgb, #e53935 12%, transparent); border: 1px solid color-mix(in srgb, #e53935 35%, transparent); }
@@ -331,6 +385,7 @@ class MenuMateCard extends HTMLElement {
     super();
     this.attachShadow({ mode: "open" });
     this._open = new Set();
+    this._tab = "menu";
     this._selecting = false;
     this._picked = new Set();
     this._whoFor = null;
@@ -594,8 +649,25 @@ class MenuMateCard extends HTMLElement {
       ? `<div class="progress"><i></i></div><div class="progress-text">${esc(a.progress || t.making)}…${clock}</div>`
       : "";
 
-    const shop = this._config.show_shopping !== false && (dinners.length || total) ? this._shop(price, todo) : "";
-    const pantry = this._config.show_pantry !== false && ids.pantry && this._hass.states[ids.pantry] ? this._pantry(this._hass.states[ids.pantry]) : "";
+    const pantryState = ids.pantry && this._hass.states[ids.pantry];
+    const pantryCount = pantryState ? (pantryState.attributes.items || []).length : 0;
+    const shopOn = this._config.show_shopping !== false;
+    const pantryOn = this._config.show_pantry !== false && !!pantryState;
+    const fixed = ["menu", "shopping", "pantry"].includes(this._config.view) ? this._config.view : null;
+    let tab = fixed || this._tab;
+    if ((tab === "shopping" && !shopOn) || (tab === "pantry" && !pantryOn)) tab = "menu";
+    const openItems = todo ? Number(todo.state) : NaN;
+    const tabBtn = (key, icon, label, count) =>
+      `<button class="${tab === key ? "on" : ""}" data-act="tab" data-tab="${key}">${this._icon(icon)}${esc(label)}${
+        count !== null && !Number.isNaN(count) ? `<span class="count">${count}</span>` : ""}</button>`;
+    const tabs = fixed || (!shopOn && !pantryOn)
+      ? ""
+      : `<div class="tabs">${tabBtn("menu", "silverware-fork-knife", t.tabMenu, dinners.length)}${
+          shopOn ? tabBtn("shopping", "cart-outline", t.tabShop, openItems) : ""}${
+          pantryOn ? tabBtn("pantry", "fridge-outline", t.tabPantry, pantryCount) : ""}</div>`;
+    const shop = tab === "shopping" && (dinners.length || total) ? this._shop(price, todo) : "";
+    const pantry = tab === "pantry" ? this._pantry(pantryState) : "";
+    const menuPart = tab === "menu" ? `${chips.length ? `<div class="chips">${chips.join("")}</div>` : ""}${error}${notes}${empty}${tools}${days}${bar}` : "";
     const toast = this._toast ? `<div class="toast ${this._toast.bad ? "bad" : ""}">${esc(this._toast.text)}</div>` : "";
 
     this.shadowRoot.innerHTML = `<style>${STYLE}</style>
@@ -610,12 +682,12 @@ class MenuMateCard extends HTMLElement {
             <div class="stat"><b>${dinners.length}</b><span>${esc(t.dinners)}</span></div>
             <div class="stat"><b>${esc(this._fmtPrice(total))}</b><span>${esc(t.price)}</span></div>
             <div class="stat"><b>${dealCount}</b><span>${esc(t.deals)}</span></div>
+            <div class="stat ${pantryOn ? "click" : ""}" ${pantryOn ? 'data-act="tab" data-tab="pantry"' : ""}><b>${pantryCount}</b><span>${esc(t.tabPantry)}</span></div>
           </div>
           ${progress}
         </div>
         <div class="body">
-          ${chips.length ? `<div class="chips">${chips.join("")}</div>` : ""}
-          ${error}${notes}${empty}${tools}${days}${bar}${shop}${pantry}${toast}
+          ${tabs}${menuPart}${shop}${pantry}${toast}
         </div>
       </ha-card>`;
     this._bind();
@@ -678,8 +750,11 @@ class MenuMateCard extends HTMLElement {
         return `<li class="${cls}">${esc(line)}${tag ? `<small>${esc(tag)}</small>` : ""}</li>`;
       })
       .join("");
+    const temps = (d.core_temps || []).length
+      ? `<h4>${esc(t.coreTemp)}</h4><ul class="temps">${d.core_temps.map((x) => `<li>🌡️ ${esc(x)}</li>`).join("")}<small>${esc(t.coreTempHint)}</small></ul>`
+      : "";
     const steps = this._config.show_steps !== false && (d.steps || []).length
-      ? `<h4>${esc(t.steps)}</h4><ol class="steps">${d.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>`
+      ? `${temps}<h4>${esc(t.steps)}</h4><ol class="steps">${d.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>`
       : "";
     const verdictBtn = (key, icon, cls = "") =>
       `<button class="btn ${cls} ${d.verdict === key ? "on" : ""}" data-act="rate" data-date="${esc(d.date)}" data-verdict="${key}">${this._icon(icon)}${esc(t[key])}</button>`;
@@ -709,12 +784,30 @@ class MenuMateCard extends HTMLElement {
     return `<div class="detail">
         ${d.description ? `<p>${esc(d.description)}</p>` : ""}
         ${this._eatPanel(d)}${leftovers}
+        ${this._nutrition(d)}
         <h4>${esc(t.ingredients)}</h4>${(d.on_offer || []).length ? `<div class="dealkey">${esc(t.legendDeal)}</div>` : ""}<ul class="ing">${ingredients}</ul>${steps}
         <h4>${esc(t.rate)}</h4>
         <div class="acts">${verdictBtn("hit", "thumb-up-outline")}${verdictBtn("fine", "emoticon-neutral-outline")}${verdictBtn("dislike", "thumb-down-outline", "warn")}</div>${who}
         <div class="swap"><input data-wish="${esc(d.date)}" placeholder="${esc(t.wishPlaceholder)}" value="${esc(this._wish[d.date] || "")}">
           <button class="btn orange" data-act="swap" data-date="${esc(d.date)}" ${this._busy ? "disabled" : ""}>${this._icon("swap-horizontal")}${esc(t.swapOne)}</button></div>
       </div>`;
+  }
+
+  _nutrition(d) {
+    const n = d.nutrition;
+    if (!n || !n.per_100g) return "";
+    const t = this.t;
+    const v = n.per_100g;
+    const p = n.per_portion || {};
+    const num = (x) => (x === null || x === undefined ? "–" : Number(x).toLocaleString(this._lang() === "da" ? "da-DK" : "en-GB", { maximumFractionDigits: 1 }));
+    return `<h4>${esc(t.nutrition)} · ${esc(t.per100)}</h4>
+      <div class="nutri">
+        <div><b>${num(v.kcal)}</b><span>${esc(t.kcal)}</span></div>
+        <div><b>${num(v.protein)} g</b><span>${esc(t.protein)}</span></div>
+        <div><b>${num(v.fat)} g</b><span>${esc(t.fat)}</span></div>
+        <div><b>${num(v.carbs)} g</b><span>${esc(t.carbs)}</span></div>
+      </div>
+      <div class="nutri-sub">${esc(t.perPortion)}: ${num(p.kcal)} ${esc(t.kcal)} · ${num(p.protein)} g ${esc(t.protein.toLowerCase())} · ${num(p.fat)} g ${esc(t.fat.toLowerCase())} · ${num(p.carbs)} g ${esc(t.carbs.toLowerCase())}${n.portion_g ? ` (ca. ${n.portion_g} g)` : ""} · ${esc(t.nutritionNote)}</div>`;
   }
 
   _eatPanel(d) {
@@ -753,14 +846,25 @@ class MenuMateCard extends HTMLElement {
 
   _pantry(state) {
     const t = this.t;
-    const items = state.attributes.items || [];
-    const chips = items.length
-      ? items
-          .map(
-            (i) => `<span class="it">${esc(i.text || i.name)}${i.expires ? ` <small>· ${esc(this._fmtDate(i.expires).day + ". " + this._fmtDate(i.expires).month)}</small>` : ""}
-              <button data-act="pantry-remove" data-name="${esc(i.name)}" title="${esc(t.pantryRemove)}" aria-label="${esc(t.pantryRemove)}">×</button></span>`
-          )
-          .join("")
+    const today = this._todayIso();
+    const soon = this._addDay(this._addDay(today));
+    const items = [...(state.attributes.items || [])].sort(
+      (a, b) => (a.expires || "9999").localeCompare(b.expires || "9999") || String(a.name).localeCompare(String(b.name))
+    );
+    const rows = items.length
+      ? `<div class="plist">${items
+          .map((i) => {
+            const info = [];
+            if (i.expires) {
+              const d = this._fmtDate(i.expires);
+              info.push(`${i.expires <= soon ? t.expiresSoon + " · " : ""}${t.expires} ${d.day}. ${d.month}`);
+            }
+            if (i.use_first) info.push(t.useFirst);
+            const cls = i.expires && i.expires <= soon ? "soon" : "";
+            return `<div class="prow"><span class="pn">${esc(i.text || i.name)}${info.length ? `<small class="${cls}">${esc(info.join(" · "))}</small>` : ""}</span>
+              <button data-act="pantry-remove" data-name="${esc(i.name)}" title="${esc(t.pantryRemove)}" aria-label="${esc(t.pantryRemove)}">×</button></div>`;
+          })
+          .join("")}</div>`
       : `<span class="sub">${esc(t.pantryEmpty)}</span>`;
     const stale = state.attributes.list_stale
       ? `<div class="stale"><span>${esc(t.pantryStale)}</span><button class="btn orange" data-act="recalc" ${this._busy ? "disabled" : ""}>${esc(t.recalc)}</button></div>`
@@ -770,7 +874,7 @@ class MenuMateCard extends HTMLElement {
         <p>${esc(t.pantryHint)}</p>
         <div class="add"><input data-pantry placeholder="${esc(t.pantryPlaceholder)}" value="${esc(this._pantryText || "")}">
           <button class="btn primary" data-act="pantry-add" ${this._busy ? "disabled" : ""}>${esc(t.pantryAdd)}</button></div>
-        <div class="items">${chips}</div>${stale}
+        ${rows}${stale}
       </div>`;
   }
 
@@ -813,7 +917,7 @@ class MenuMateCard extends HTMLElement {
         const aisle = item.aisle ? `<small>${esc(item.aisle)}</small>` : "";
         return `<div class="li ${item.done ? "done" : ""}" data-act="tick" data-key="${esc(item.key)}" data-done="${item.done ? "1" : ""}">
             <span class="n">${n + 1}</span><span class="box">${item.done ? "✓" : ""}</span>
-            <span class="txt">${esc(item.text)}${aisle}</span>${cost}</div>`;
+            <span class="txt">${esc(item.text)}${aisle}${item.price_text ? `<span class="ptxt">${esc(item.price_text)}</span>` : ""}</span>${cost}</div>`;
       })
       .join("");
     const total = list.total ? `${esc(this._fmtPrice(list.total))} · ` : "";
@@ -846,6 +950,10 @@ class MenuMateCard extends HTMLElement {
     const { act, date, verdict, name, field, delta } = el.dataset;
     const ids = this._ids();
     switch (act) {
+      case "tab":
+        this._tab = el.dataset.tab || "menu";
+        this._render();
+        break;
       case "toggle":
         if (this._open.has(date)) this._open.delete(date);
         else this._open.add(date);

@@ -154,7 +154,7 @@ Home Assistants eget sprog.
 | `sensor` Lager | Hvad I har |
 | `todo` Indkøbsliste | Alle varer, kæde, skønnet pris og tilbudsperiode |
 | `todo` Indkøb *butik* | Én liste pr. butik, i butikkens rækkefølge. Laves, første gang butikken er med på en menu |
-| `todo` Lager (skriv her) | Skriv `2 kg kartofler`, og det lægges på lageret. Flueben eller slet = brugt op |
+| `todo` Lagerliste | Viser alt på lageret (med holdbarhed), og du kan skrive fx `2 kg kartofler` for at lægge noget på. Flueben eller slet = brugt op |
 | `button` Lav ugens menu | Laver en ny menu med det samme |
 
 ### MenuMate-kortet
@@ -166,14 +166,24 @@ eller skrives i YAML. Der er ingen opsætning:
 type: custom:menumate-card
 ```
 
-Kortet viser ugens retter som dagskort med tilberedningstid, skønnet pris og tilbud. Tryk på
+Kortet har tre faner: **Menu**, **Indkøb** og **Lager** (tallet i fanen er antal ting).
+*Menu* viser ugens retter som dagskort med tilberedningstid, skønnet pris og tilbud. Tryk på
 en ret for opskrift (hver vare er mærket *tilbud*, *normalpris* eller *på lager*),
-**Hvem spiser med?** (gæster og fravær), bedømmelse (*Et hit*, *Ganske fin*, *Ikke for mig* –
-og hvem der ikke kunne lide den) og **Byt ret**. *Vælg flere* skifter flere retter på én gang.
-Nederst ses den samlede pris fordelt på butikker, indkøbslisterne pr. butik (tryk for at krydse
-af) og **Lager**, hvor du skriver, hvad I har. *Lav menu* laver en ny menu med en statuslinje
-og et ur, mens kokken kokkerer. Valgfrit: `title`, `entity` (ugens menu-sensor),
-`show_shopping: false`, `show_pantry: false`, `show_steps: false`.
+**næringsindhold** pr. 100 g og pr. portion (kcal, protein, fedt, kulhydrat – skønnet ud fra
+råvarerne), **kernetemperatur** for kød, fjerkræ og fisk, **Hvem spiser med?** (gæster og
+fravær), bedømmelse (*Et hit*, *Ganske fin*, *Ikke for mig* – og hvem der ikke kunne lide den)
+og **Byt ret**. *Vælg flere* skifter flere retter på én gang. *Indkøb* viser den samlede pris
+fordelt på butikker og indkøbslisterne pr. butik med stykpris (tryk for at krydse af). *Lager*
+viser alt, I har, med holdbarhed (det, der snart er for gammelt, øverst), og her skriver du
+også nye ting ind. Feltet *Lager* øverst i kortet hopper direkte til fanen. *Lav menu* laver en
+ny menu med en statuslinje og et ur, mens kokken kokkerer. Valgfrit: `title`, `entity` (ugens
+menu-sensor), `show_shopping: false`, `show_pantry: false`, `show_steps: false` og `view`
+(`menu`, `shopping` eller `pantry`), der viser én fane uden faneblade – fx et rent lagerkort:
+
+```yaml
+type: custom:menumate-card
+view: pantry
+```
 
 Et færdigt dashboard med to faner (madplan og test) ligger i
 [`docs/dashboard.yaml`](docs/dashboard.yaml). Se [`docs/dashboard.md`](docs/dashboard.md) for
@@ -287,5 +297,9 @@ python3 scripts/live_check.py --near "5000 Odense C" --radius 5 --plan   # hel m
 Koden er delt i to: `custom_components/menumate/engine/` er ren Python uden Home
 Assistant-afhængigheder (portioner, historik, planlægning, tilbud, indkøbsliste), og resten er
 et tyndt Home Assistant-lag ovenpå.
+
+**Ny version:** ret `version` i `manifest.json` (og `CARD_VERSION` i kortet), flet ind på `main`
+og skub et mærke, fx `git tag v0.6.0 && git push origin v0.6.0`. Så laver GitHub en udgivelse,
+og markedspladsen i Home Assistant viser versionsnummeret i stedet for et commit-id.
 
 Licens: [MIT](LICENSE).

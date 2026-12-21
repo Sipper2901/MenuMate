@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 from homeassistant.components.todo import (
     TodoItem,
     TodoItemStatus,
@@ -72,8 +74,9 @@ def _description(manager: MenuMateManager, row: Row) -> str | None:
     if item is None:
         return None
     parts = []
-    if item.price is not None:
-        parts.append(manager.tr("approx_price", price=f"{item.price:.0f}"))
+    price = item.price_text(manager.language)
+    if price:
+        parts.append(price)
     if item.offer_name:
         parts.append(item.offer_name)
     if item.valid_until:
@@ -169,7 +172,12 @@ class PantryTodo(MenuMateEntity, TodoListEntity):
     def todo_items(self) -> list[TodoItem]:
         language = self.manager.language
         items = []
-        for item in self.manager.pantry.items:
+        # Det, der snart er for gammelt, øverst; så resten i alfabetisk rækkefølge.
+        ordered = sorted(
+            self.manager.pantry.items,
+            key=lambda i: (i.expires is None, i.expires or date.max, i.name.casefold()),
+        )
+        for item in ordered:
             details = []
             if item.expires:
                 details.append(
