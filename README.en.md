@@ -76,8 +76,31 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
   the old list again.
 - **Offers you can see:** under every dish each item is marked *on offer* (green, with the
   store name), *regular price* or *in the pantry*.
-- **The chef is cooking:** while the menu is being made the card shows how long it has taken,
-  and afterwards how long it took.
+- **The chef is cooking – and can be stopped:** while the menu is made, the card says what the
+  chef is doing, e.g. *The chef is tasting the sauce · asking the AI for 4 more dishes – has 3
+  of 7* or *finding prices for 24 items for 7 dishes*, and how long it has taken. Give the chef
+  a name under *The menu* (e.g. *Bob*). **Stop** on the card (or `menumate.stop_generation`)
+  stops it, and the old menu stays.
+- **Pick the days:** weekdays only, all 7 days, or the days you choose (on the card or under
+  *The menu*). There is one dish per chosen day.
+- **Big dish with leftovers (off by default):** turn it on, and one dish a week is made as a
+  double portion and the leftovers are eaten the next day. Pick the day, or let it be random.
+- **Requests for the next menu:** write e.g. *something with salmon and a soup* on the card (or
+  in the text entity). It is used once and cleared when the menu is made. Standing requests
+  have their own field.
+- **The pantry keeps itself up to date:** change amounts with **−/+** or tap the amount and type
+  a new one. Press **Cooked** on a dish, and what it used is subtracted from the pantry (also
+  when the recipe counts pieces and the pantry grams). If you forget, MenuMate does it just after
+  midnight. **Skipped** means the dish was not made: nothing is subtracted, and it does not count
+  as eaten. Ticking a menu item on the shopping list puts it in the pantry (and unticking takes
+  it out again). Both can be turned off under *Pantry*.
+- **Staples you can see:** things you always have (salt, oil, milk …) are on the card's
+  *Pantry* tab. Tap one when it runs out, and it goes on the shopping list in your favourite
+  store. Add new ones on the card or with ☆ next to a pantry item.
+- **Preferred items:** e.g. *milk = skimmed milk*. Recipes, offers and the shopping list then
+  use skimmed milk, and the AI is told. *Coconut milk* is still coconut milk.
+- **Your own items under each store:** add an item under a store on the card's *Shopping* tab.
+  It stays when a new menu is made, until it is ticked off.
 - **Shopping list** as a normal Home Assistant to-do list with store, estimated price and how
   long the offer lasts. Items can be checked off, and you can add your own.
 - **Its own dashboard card** with the week's dishes, prices, offers, recipes, ratings, guests,
@@ -159,6 +182,8 @@ follow Home Assistant's own language.
 | `todo` Shopping *store* | One list per store, in the store's walking order. Created the first time the store is on a menu |
 | `todo` Pantry list | Shows everything in the pantry (with best-before dates), and you can write e.g. `2 kg potatoes` to add something. Ticking or deleting = used up |
 | `button` Make this week's menu | Makes a new menu right away |
+| `text` Requests for the next menu | Used once in the next menu, then cleared |
+| `text` Standing requests | Requests for every menu, e.g. *no mushrooms* |
 
 ### The MenuMate card
 
@@ -205,6 +230,18 @@ walkthrough are in [`docs/dashboard.md`](docs/dashboard.md) (Danish).
 | `menumate.remove_pantry_item` | Remove from the pantry |
 | `menumate.set_leftovers` | Cook enough on `date` for leftovers the next day. `leftovers: false` turns it off again, and the next day gets a new dish |
 | `menumate.recalculate_shopping_list` | Recalculate the shopping list and prices for the current menu (e.g. after the pantry changed). No AI is used |
+| `menumate.update_pantry_item` | Change a pantry item: `name` and `amount` (new amount, 0 removes), `change` (e.g. `-1`), `unit`, `use_first`, `expires` |
+| `menumate.mark_cooked` | The dish was cooked: subtract it from the pantry. Optional `date` (default: today's dish); `cooked: false` puts it back |
+| `menumate.skip_dish` | The dish was not made: nothing is subtracted and it does not count as eaten. `skipped: false` undoes it |
+| `menumate.add_staple` / `remove_staple` | Add or remove a staple (`name`) |
+| `menumate.staple_missing` | A staple ran out: it goes on the shopping list. `missing: false` takes it off |
+| `menumate.set_preferred_product` / `remove_preferred_product` | `item: mælk`, `preferred: skummælk` |
+| `menumate.add_shopping_item` | Put an item on the list: `item`, optional `store` |
+| `menumate.set_menu_days` | `days` (e.g. `[mon, tue, wed, thu, fri]`) and/or `leftovers` (`off`, `random` or a weekday) |
+| `menumate.set_wishes` | `next_menu` (next menu only) and/or `always` (standing requests) |
+| `menumate.stop_generation` | Stop the chef. The old menu stays |
+
+`menumate.generate_plan` also takes `days` and `leftovers`, for that one time.
 
 Diets are `kid_friendly`, `low_fat`, `high_protein`, `low_carb`, `vegetarian`, `vegan`,
 `gluten_free`, `lactose_free`, `no_pork`, `one_pot` and `extra_veg`. Spice is `none`, `mild`,
@@ -292,7 +329,7 @@ The code is split in two: `custom_components/menumate/engine/` is plain Python w
 Assistant dependencies, and the rest is a thin Home Assistant layer on top.
 
 **New version:** bump `version` in `manifest.json` (and `CARD_VERSION` in the card and `pyproject.toml` – a test checks they match) and merge
-to `main`. GitHub then makes the release (e.g. v0.6.0) by itself, and the Home Assistant
+to `main`. GitHub then makes the release (e.g. v0.7.0) by itself, and the Home Assistant
 Marketplace shows the version number instead of a commit id.
 
 License: [MIT](LICENSE).

@@ -58,6 +58,35 @@ generate_plan:
       required: false
       selector:
         boolean:
+    days:
+      required: false
+      selector:
+        select:
+          multiple: true
+          translation_key: day
+          options:
+            - mon
+            - tue
+            - wed
+            - thu
+            - fri
+            - sat
+            - sun
+    leftovers:
+      required: false
+      selector:
+        select:
+          translation_key: leftovers
+          options:
+            - "off"
+            - random
+            - mon
+            - tue
+            - wed
+            - thu
+            - fri
+            - sat
+            - sun
     max_stores:
       required: false
       selector:
@@ -202,3 +231,159 @@ set_spice:
             - medium
             - hot
             - very_hot
+update_pantry_item:
+  fields:
+    name:
+      required: true
+      selector:
+        text:
+    amount:
+      required: false
+      selector:
+        number:
+          min: 0
+          step: any
+          mode: box
+    unit:
+      required: false
+      selector:
+        select:
+          custom_value: true
+          options:
+            - kg
+            - g
+            - l
+            - dl
+            - stk
+    change:
+      required: false
+      selector:
+        number:
+          min: -1000
+          max: 1000
+          step: any
+          mode: box
+    use_first:
+      required: false
+      selector:
+        boolean:
+    expires:
+      required: false
+      selector:
+        date:
+mark_cooked:
+  fields:
+    date:
+      required: false
+      selector:
+        date:
+    cooked:
+      required: false
+      default: true
+      selector:
+        boolean:
+skip_dish:
+  fields:
+    date:
+      required: false
+      selector:
+        date:
+    skipped:
+      required: false
+      default: true
+      selector:
+        boolean:
+add_staple:
+  fields:
+    name:
+      required: true
+      selector:
+        text:
+remove_staple:
+  fields:
+    name:
+      required: true
+      selector:
+        text:
+staple_missing:
+  fields:
+    name:
+      required: true
+      selector:
+        text:
+    missing:
+      required: false
+      default: true
+      selector:
+        boolean:
+set_preferred_product:
+  fields:
+    item:
+      required: true
+      selector:
+        text:
+    preferred:
+      required: true
+      selector:
+        text:
+remove_preferred_product:
+  fields:
+    item:
+      required: true
+      selector:
+        text:
+add_shopping_item:
+  fields:
+    item:
+      required: true
+      selector:
+        text:
+    store:
+      required: false
+      selector:
+        text:
+stop_generation:
+  fields: {}
+set_wishes:
+  fields:
+    next_menu:
+      required: false
+      selector:
+        text:
+          multiline: true
+    always:
+      required: false
+      selector:
+        text:
+          multiline: true
+set_menu_days:
+  fields:
+    days:
+      required: false
+      selector:
+        select:
+          multiple: true
+          translation_key: day
+          options:
+            - mon
+            - tue
+            - wed
+            - thu
+            - fri
+            - sat
+            - sun
+    leftovers:
+      required: false
+      selector:
+        select:
+          translation_key: leftovers
+          options:
+            - "off"
+            - random
+            - mon
+            - tue
+            - wed
+            - thu
+            - fri
+            - sat
+            - sun

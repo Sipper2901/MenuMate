@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "shopping" eller "pantry": vis kun den ene fane, fx et rent lagerkort). */
 
-const CARD_VERSION = "0.6.0";
+const CARD_VERSION = "0.7.0";
 
 const TEXT = {
   da: {
@@ -110,6 +110,49 @@ const TEXT = {
     swapped: "Retterne er skiftet",
     rated: "Tak, det er noteret",
     started: "Kokken er gået i gang",
+    chefDefault: "Kokken",
+    inKitchen: "er i køkkenet",
+    stop: "Stop",
+    confirmStop: "Tryk igen for at stoppe",
+    stopped: "Stoppet – den gamle menu er der stadig",
+    days: "Dage",
+    weekdaysShort: ["Ma", "Ti", "On", "To", "Fr", "Lø", "Sø"],
+    workdays: "Hverdage",
+    allDays: "Alle 7",
+    daysSaved: "Gemt – gælder fra næste menu",
+    bigDish: "Stor ret med rester",
+    bigOff: "Fra",
+    bigRandom: "Tilfældig dag",
+    wishesNext: "Ønsker til næste menu",
+    wishesPlaceholder: "Fx noget med laks og en suppe",
+    wishesSaved: "Ønsket er gemt til næste menu",
+    cooked: "Lavet",
+    cookedSaved: "Trukket fra lageret",
+    cookedUndo: "Lagt tilbage på lageret",
+    skipped: "Sprunget over",
+    skipSaved: "Sprunget over – lageret er ikke rørt",
+    skipUndo: "Ikke sprunget over alligevel",
+    less: "Mindre",
+    more: "Mere",
+    editAmount: "Ret mængde (fx 6 eller 500 g)",
+    makeStaple: "Gør til basisvare",
+    staples: "Basisvarer",
+    staplesHint: "Ting, I altid har hjemme. Tryk på en, når den mangler, så kommer den på indkøbslisten.",
+    stapleMissing: "mangler",
+    stapleAdd: "Tilføj basisvare",
+    staplePlaceholder: "Fx mælk",
+    stapleAdded: "Basisvaren er tilføjet",
+    staplesEmpty: "Ingen basisvarer.",
+    preferred: "Foretrukne varer",
+    preferredHint: "Den udgave, I altid køber. Opskrifter og indkøbsliste bruger den.",
+    preferredItem: "Opskriften skriver (fx mælk)",
+    preferredBuy: "I køber (fx skummælk)",
+    preferredAdd: "Gem",
+    preferredSaved: "Gemt",
+    preferredEmpty: "Ingen endnu.",
+    addItem: "Tilføj vare",
+    addItemPlaceholder: "Tilføj vare til {store}",
+    itemAdded: "Sat på listen",
   },
   en: {
     title: "MenuMate",
@@ -215,6 +258,49 @@ const TEXT = {
     swapped: "The dishes were swapped",
     rated: "Thanks, noted",
     started: "The chef has started",
+    chefDefault: "The chef",
+    inKitchen: "is in the kitchen",
+    stop: "Stop",
+    confirmStop: "Tap again to stop",
+    stopped: "Stopped – the old menu is still there",
+    days: "Days",
+    weekdaysShort: ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"],
+    workdays: "Weekdays",
+    allDays: "All 7",
+    daysSaved: "Saved – applies from the next menu",
+    bigDish: "Big dish with leftovers",
+    bigOff: "Off",
+    bigRandom: "Random day",
+    wishesNext: "Requests for the next menu",
+    wishesPlaceholder: "E.g. something with salmon and a soup",
+    wishesSaved: "Saved for the next menu",
+    cooked: "Cooked",
+    cookedSaved: "Subtracted from the pantry",
+    cookedUndo: "Put back in the pantry",
+    skipped: "Skipped",
+    skipSaved: "Skipped – the pantry is untouched",
+    skipUndo: "Not skipped after all",
+    less: "Less",
+    more: "More",
+    editAmount: "Change amount (e.g. 6 or 500 g)",
+    makeStaple: "Make it a staple",
+    staples: "Staples",
+    staplesHint: "Things you always have at home. Tap one when it runs out, and it goes on the shopping list.",
+    stapleMissing: "missing",
+    stapleAdd: "Add staple",
+    staplePlaceholder: "E.g. milk",
+    stapleAdded: "The staple was added",
+    staplesEmpty: "No staples.",
+    preferred: "Preferred items",
+    preferredHint: "The version you always buy. Recipes and the shopping list use it.",
+    preferredItem: "The recipe says (e.g. milk)",
+    preferredBuy: "You buy (e.g. skimmed milk)",
+    preferredAdd: "Save",
+    preferredSaved: "Saved",
+    preferredEmpty: "None yet.",
+    addItem: "Add item",
+    addItemPlaceholder: "Add item to {store}",
+    itemAdded: "Added to the list",
   },
 };
 
@@ -386,6 +472,32 @@ ol.steps li { margin-bottom: 5px; }
 .toast.bad { background: #c62828; }
 .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: turn .8s linear infinite; display: inline-block; }
 @keyframes turn { to { transform: rotate(360deg); } }
+.prefs { margin: 0 2px 12px; padding: 10px 12px; border-radius: 14px; background: var(--mm-soft); display: flex; flex-direction: column; gap: 8px; font-size: .8rem; color: var(--secondary-text-color); }
+.prefs .line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.prefs .line > span:first-child { min-width: 4.5em; }
+.prefs .dayb { width: 32px; height: 28px; border-radius: 8px; border: 1px solid var(--mm-line); font-size: .78rem; font-weight: 650; color: var(--primary-text-color); }
+.prefs .dayb.on { background: var(--mm-green); border-color: var(--mm-green); color: #fff; }
+.prefs .link { font-size: .78rem; }
+.prefs select, .mini input, .prefs input { padding: 6px 10px; border-radius: 999px; border: 1px solid var(--mm-line); background: var(--card-background-color, #fff); color: var(--primary-text-color); font: inherit; font-size: .82rem; }
+.prefs input { flex: 1; min-width: 0; }
+.mini { display: flex; gap: 6px; margin-top: 8px; }
+.mini input { flex: 1; min-width: 0; }
+.prow .amt { display: inline-flex; align-items: center; gap: 2px; }
+.prow .amt button { width: 28px; height: 28px; font-size: 1rem; border: 1px solid var(--mm-line); }
+.prow .pn .tap { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.prow input.edit { flex: 1; min-width: 0; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--mm-green); background: var(--card-background-color, #fff); color: var(--primary-text-color); font: inherit; }
+.sub-h { margin: 14px 2px 4px; font-size: .9rem; font-weight: 650; display: flex; justify-content: space-between; }
+.staples { display: flex; flex-wrap: wrap; gap: 6px; }
+.staple { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border-radius: 999px; background: var(--card-background-color, #fff); border: 1px solid var(--mm-line); font-size: .82rem; }
+.staple.missing { background: color-mix(in srgb, var(--mm-orange) 16%, transparent); border-color: var(--mm-orange); color: var(--mm-orange-text); font-weight: 650; }
+.staple button { padding: 0 4px; border-radius: 999px; color: inherit; }
+.staple .x { width: 22px; height: 22px; color: var(--secondary-text-color); }
+.pref { display: flex; align-items: center; gap: 8px; padding: 5px 4px 5px 10px; border-radius: 10px; background: var(--card-background-color, #fff); border: 1px solid var(--mm-line); font-size: .84rem; margin-bottom: 4px; }
+.pref span { flex: 1; }
+.pref button { width: 26px; height: 26px; border-radius: 50%; color: var(--secondary-text-color); }
+.pill.cooked { background: color-mix(in srgb, var(--mm-green) 14%, transparent); color: var(--mm-green-text); }
+.pill.skipped { background: var(--mm-soft); text-decoration: line-through; }
+.day.skipped .dish { text-decoration: line-through; opacity: .6; }
 .icon { --mdc-icon-size: 18px; width: 18px; height: 18px; display: inline-block; }
 `;
 
@@ -407,6 +519,9 @@ class MenuMateCard extends HTMLElement {
     this._seen = null;
     this._pendingRender = false;
     this._wish = {};
+    this._in = {}; // tekst i de øvrige felter, nøglet på data-input
+    this._edit = null; // varen på lageret, hvis mængde rettes lige nu
+    this._armStop = false;
     this.shadowRoot.addEventListener("focusout", () => {
       if (this._pendingRender) setTimeout(() => this._render(), 0);
     });
@@ -610,8 +725,10 @@ class MenuMateCard extends HTMLElement {
       ? ` <span data-elapsed="${esc(a.started_at)}">${esc(this._dur(this._elapsed(a.started_at)))}</span>`
       : "";
     const took = a.duration_seconds != null ? ` · ${t.took} ${this._dur(a.duration_seconds)}` : "";
+    const prefsA = a.preferences || {};
+    const chef = prefsA.chef_name || t.chefDefault;
     const sub = generating
-      ? `${esc(t.making)}…${clock}`
+      ? `${esc(chef)} ${esc(t.inKitchen)}…${clock}`
       : first
         ? esc(`${t.week} ${this._weekNumber(first.date)} · ${dinners.length} ${t.dinners.toLowerCase()}${took}`)
         : esc(t.empty.split(".")[0]);
@@ -651,8 +768,10 @@ class MenuMateCard extends HTMLElement {
            <button class="btn orange" data-act="swap-selected" ${this._picked.size && !this._busy ? "" : "disabled"}>${esc(t.swapSelected)} (${this._picked.size})</button></div>`
       : "";
 
-    const makeLabel = generating ? t.making : dinners.length ? (this._arm ? t.confirmNew : t.newMenu) : t.makeMenu;
-    const makeIcon = generating ? `<span class="spin"></span>` : this._icon("auto-fix");
+    const makeLabel = generating
+      ? (this._armStop ? t.confirmStop : t.stop)
+      : dinners.length ? (this._arm ? t.confirmNew : t.newMenu) : t.makeMenu;
+    const makeIcon = generating ? (this._armStop ? this._icon("stop") : `<span class="spin"></span>`) : this._icon("auto-fix");
     const progress = generating
       ? `<div class="progress"><i></i></div><div class="progress-text">${esc(a.progress || t.making)}…${clock}</div>`
       : "";
@@ -679,7 +798,7 @@ class MenuMateCard extends HTMLElement {
     const chili = `<div class="chili">🌶️ ${esc(t.chili)}:${levels
       .map((l) => `<button class="${(prefs.spice || "none") === l ? "on" : ""}" data-act="chili" data-level="${l}" ${this._busy ? "disabled" : ""}>${esc(t.chiliLevels[l])}</button>`)
       .join("")}</div>`;
-    const menuPart = tab === "menu" ? `${chips.length ? `<div class="chips">${chips.join("")}</div>` : ""}${chili}${error}${notes}${empty}${tools}${days}${bar}` : "";
+    const menuPart = tab === "menu" ? `${chips.length ? `<div class="chips">${chips.join("")}</div>` : ""}${chili}${this._prefsPanel(prefs)}${error}${notes}${empty}${tools}${days}${bar}` : "";
     const toast = this._toast ? `<div class="toast ${this._toast.bad ? "bad" : ""}">${esc(this._toast.text)}</div>` : "";
 
     this.shadowRoot.innerHTML = `<style>${STYLE}</style>
@@ -688,7 +807,7 @@ class MenuMateCard extends HTMLElement {
           <div class="top">
             ${LOGO}
             <div class="name"><h2>${esc(this._config.title || t.title)}</h2><div class="sub">${sub}</div></div>
-            <button class="make ${this._arm ? "arm" : ""}" data-act="make" ${generating ? "disabled" : ""}>${makeIcon}${esc(makeLabel)}</button>
+            <button class="make ${this._arm || this._armStop ? "arm" : ""}" data-act="${generating ? "stop" : "make"}">${makeIcon}${esc(makeLabel)}</button>
           </div>
           <div class="stats">
             <div class="stat"><b>${dinners.length}</b><span>${esc(t.dinners)}</span></div>
@@ -703,6 +822,35 @@ class MenuMateCard extends HTMLElement {
         </div>
       </ha-card>`;
     this._bind();
+  }
+
+  _input(key, placeholder, extra = "") {
+    return `<input data-input="${esc(key)}" placeholder="${esc(placeholder)}" value="${esc(this._in[key] || "")}" ${extra}>`;
+  }
+
+  _prefsPanel(prefs) {
+    const t = this.t;
+    const on = new Set((prefs.weekdays || [0, 1, 2, 3, 4, 5, 6]).map(Number));
+    const days = t.weekdaysShort
+      .map((n, i) => `<button class="dayb ${on.has(i) ? "on" : ""}" data-act="day" data-day="${i}" ${this._busy ? "disabled" : ""}>${esc(n)}</button>`)
+      .join("");
+    const lo = String(prefs.leftovers_day || "off");
+    const names = this._lang() === "da"
+      ? ["mandag", "tirsdag", "onsdag", "torsdag", "fredag", "lørdag", "søndag"]
+      : ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+    const options = [["off", t.bigOff], ["random", t.bigRandom], ...names.map((n, i) => [String(i), n])]
+      .map(([v, label]) => `<option value="${v}" ${v === lo ? "selected" : ""}>${esc(label)}</option>`)
+      .join("");
+    const wish = this._in.wishes !== undefined ? this._in.wishes : prefs.next_wishes || "";
+    return `<div class="prefs">
+        <div class="line"><span>${esc(t.days)}</span>${days}
+          <button class="link" data-act="days-preset" data-days="0,1,2,3,4">${esc(t.workdays)}</button>
+          <button class="link" data-act="days-preset" data-days="0,1,2,3,4,5,6">${esc(t.allDays)}</button></div>
+        <div class="line"><span>${esc(t.bigDish)}</span><select data-select="leftovers" ${this._busy ? "disabled" : ""}>${options}</select></div>
+        <div class="line"><span>${esc(t.wishesNext)}</span>
+          <input data-input="wishes" data-enter="wishes-save" placeholder="${esc(t.wishesPlaceholder)}" value="${esc(wish)}">
+          <button class="btn primary" data-act="wishes-save" ${this._busy ? "disabled" : ""}>${esc(t.save)}</button></div>
+      </div>`;
   }
 
   _day(d, today) {
@@ -729,6 +877,8 @@ class MenuMateCard extends HTMLElement {
         : "",
       deals.length ? `<span class="pill deal">${this._icon("tag-outline")}${deals.length} ${esc(t.onOffer.toLowerCase())}</span>` : "",
       d.verdict ? `<span class="pill verdict">${esc(t[d.verdict] || d.verdict)}</span>` : "",
+      d.cooked ? `<span class="pill cooked">${this._icon("check")}${esc(t.cooked)}</span>` : "",
+      d.skipped ? `<span class="pill skipped">${esc(t.skipped)}</span>` : "",
     ].join("");
     const lead = this._selecting
       ? `<span class="check">${picked ? this._icon("check") : ""}</span>`
@@ -737,7 +887,7 @@ class MenuMateCard extends HTMLElement {
         <span class="date"><b>${esc(date.weekday)}</b><span>${date.day}</span></span>
         <span class="main"><span class="dish">${esc(d.dish)}</span><span class="meta">${meta}</span></span>${lead}</button>`;
     const detail = isOpen && !this._selecting ? this._detail(d) : "";
-    return `<div class="day ${isToday ? "today" : ""} ${picked ? "picked" : ""} ${isOpen && !this._selecting ? "open" : ""}">${row}${detail}</div>`;
+    return `<div class="day ${isToday ? "today" : ""} ${d.skipped ? "skipped" : ""} ${picked ? "picked" : ""} ${isOpen && !this._selecting ? "open" : ""}">${row}${detail}</div>`;
   }
 
   _detail(d) {
@@ -791,6 +941,9 @@ class MenuMateCard extends HTMLElement {
       return `<div class="detail">${leftovers}${this._eatPanel(d)}
         <h4>${esc(t.rate)}</h4>
         <div class="acts">${verdictBtn("hit", "thumb-up-outline")}${verdictBtn("fine", "emoticon-neutral-outline")}${verdictBtn("dislike", "thumb-down-outline", "warn")}</div>${who}
+        <div class="acts" style="margin-top:8px">
+          <button class="btn ${d.cooked ? "on" : ""}" data-act="cooked" data-date="${esc(d.date)}" ${this._busy ? "disabled" : ""}>${this._icon("pot-steam-outline")}${esc(t.cooked)}</button>
+          <button class="btn ${d.skipped ? "on warn" : ""}" data-act="skip" data-date="${esc(d.date)}" ${this._busy ? "disabled" : ""}>${this._icon("debug-step-over")}${esc(t.skipped)}</button></div>
       </div>`;
     }
     return `<div class="detail">
@@ -800,6 +953,9 @@ class MenuMateCard extends HTMLElement {
         <h4>${esc(t.ingredients)}</h4>${(d.on_offer || []).length ? `<div class="dealkey">${esc(t.legendDeal)}</div>` : ""}<ul class="ing">${ingredients}</ul>${steps}
         <h4>${esc(t.rate)}</h4>
         <div class="acts">${verdictBtn("hit", "thumb-up-outline")}${verdictBtn("fine", "emoticon-neutral-outline")}${verdictBtn("dislike", "thumb-down-outline", "warn")}</div>${who}
+        <div class="acts" style="margin-top:8px">
+          <button class="btn ${d.cooked ? "on" : ""}" data-act="cooked" data-date="${esc(d.date)}" ${this._busy ? "disabled" : ""}>${this._icon("pot-steam-outline")}${esc(t.cooked)}</button>
+          <button class="btn ${d.skipped ? "on warn" : ""}" data-act="skip" data-date="${esc(d.date)}" ${this._busy ? "disabled" : ""}>${this._icon("debug-step-over")}${esc(t.skipped)}</button></div>
         <div class="swap"><input data-wish="${esc(d.date)}" placeholder="${esc(t.wishPlaceholder)}" value="${esc(this._wish[d.date] || "")}">
           <button class="btn orange" data-act="swap" data-date="${esc(d.date)}" ${this._busy ? "disabled" : ""}>${this._icon("swap-horizontal")}${esc(t.swapOne)}</button></div>
       </div>`;
@@ -856,8 +1012,37 @@ class MenuMateCard extends HTMLElement {
     this._call("menumate", "set_day_guests", data, this.t.guestsSaved);
   }
 
+  _step(unit) {
+    const u = String(unit || "stk").toLowerCase();
+    return { kg: 0.1, g: 100, l: 0.1, dl: 1, ml: 100 }[u] ?? 1;
+  }
+
+  _staples(state) {
+    const t = this.t;
+    const list = state.attributes.staples || [];
+    const chips = list.length
+      ? `<div class="staples">${list
+          .map((x) => `<span class="staple ${x.missing ? "missing" : ""}"><button data-act="staple-toggle" data-name="${esc(x.name)}" data-missing="${x.missing ? "1" : ""}">${esc(x.name)}${x.missing ? ` · ${esc(t.stapleMissing)}` : ""}</button><button class="x" data-act="staple-remove" data-name="${esc(x.name)}" aria-label="${esc(t.pantryRemove)}">×</button></span>`)
+          .join("")}</div>`
+      : `<span class="sub">${esc(t.staplesEmpty)}</span>`;
+    return `<div class="sub-h"><span>${esc(t.staples)} · ${list.length}</span></div>
+      <p>${esc(t.staplesHint)}</p>${chips}
+      <div class="mini">${this._input("staple", t.staplePlaceholder, 'data-enter="staple-add"')}<button class="btn" data-act="staple-add" ${this._busy ? "disabled" : ""}>${esc(t.stapleAdd)}</button></div>`;
+  }
+
+  _preferred(state) {
+    const t = this.t;
+    const list = state.attributes.preferred || [];
+    const rows = list.length
+      ? list.map((x) => `<div class="pref"><span>${esc(x.item)} → <b>${esc(x.preferred)}</b></span><button data-act="pref-remove" data-name="${esc(x.item)}" aria-label="${esc(t.pantryRemove)}">×</button></div>`).join("")
+      : `<span class="sub">${esc(t.preferredEmpty)}</span>`;
+    return `<div class="sub-h"><span>${esc(t.preferred)}</span></div><p>${esc(t.preferredHint)}</p>${rows}
+      <div class="mini">${this._input("prefItem", t.preferredItem)}${this._input("prefBuy", t.preferredBuy, 'data-enter="pref-add"')}<button class="btn" data-act="pref-add" ${this._busy ? "disabled" : ""}>${esc(t.preferredAdd)}</button></div>`;
+  }
+
   _pantry(state) {
     const t = this.t;
+    const staples = new Set((state.attributes.staples || []).map((x) => String(x.name).toLowerCase()));
     const today = this._todayIso();
     const soon = this._addDay(this._addDay(today));
     const items = [...(state.attributes.items || [])].sort(
@@ -873,7 +1058,18 @@ class MenuMateCard extends HTMLElement {
             }
             if (i.use_first) info.push(t.useFirst);
             const cls = i.expires && i.expires <= soon ? "soon" : "";
-            return `<div class="prow"><span class="pn">${esc(i.text || i.name)}${info.length ? `<small class="${cls}">${esc(info.join(" · "))}</small>` : ""}</span>
+            const editing = this._edit === i.name;
+            const label = editing
+              ? `<input class="edit" data-input="edit" data-enter="edit-save" data-name="${esc(i.name)}" placeholder="${esc(t.editAmount)}" value="${esc(this._in.edit ?? (i.amount != null ? `${i.amount} ${i.unit || ""}`.trim() : ""))}">`
+              : `<span class="pn"><span class="tap" data-act="edit" data-name="${esc(i.name)}" title="${esc(t.editAmount)}">${esc(i.text || i.name)}</span>${info.length ? `<small class="${cls}">${esc(info.join(" · "))}</small>` : ""}</span>`;
+            const steps = i.amount != null && !editing
+              ? `<span class="amt"><button data-act="pantry-step" data-name="${esc(i.name)}" data-delta="-${this._step(i.unit)}" title="${esc(t.less)}" aria-label="${esc(t.less)}">−</button>
+                 <button data-act="pantry-step" data-name="${esc(i.name)}" data-delta="${this._step(i.unit)}" title="${esc(t.more)}" aria-label="${esc(t.more)}">+</button></span>`
+              : "";
+            const star = staples.has(String(i.name).toLowerCase())
+              ? ""
+              : `<button data-act="make-staple" data-name="${esc(i.name)}" title="${esc(t.makeStaple)}" aria-label="${esc(t.makeStaple)}">☆</button>`;
+            return `<div class="prow">${label}${steps}${editing ? "" : star}
               <button data-act="pantry-remove" data-name="${esc(i.name)}" title="${esc(t.pantryRemove)}" aria-label="${esc(t.pantryRemove)}">×</button></div>`;
           })
           .join("")}</div>`
@@ -887,6 +1083,8 @@ class MenuMateCard extends HTMLElement {
         <div class="add"><input data-pantry placeholder="${esc(t.pantryPlaceholder)}" value="${esc(this._pantryText || "")}">
           <button class="btn primary" data-act="pantry-add" ${this._busy ? "disabled" : ""}>${esc(t.pantryAdd)}</button></div>
         ${rows}${stale}
+        ${this._staples(state)}
+        ${this._preferred(state)}
       </div>`;
   }
 
@@ -935,7 +1133,8 @@ class MenuMateCard extends HTMLElement {
     const total = list.total ? `${esc(this._fmtPrice(list.total))} · ` : "";
     return `<div class="store" style="--c:${color}">
         <h4><span>${esc(list.store)}</span><small>${total}${left} ${esc(t.itemsLeft)}</small></h4>
-        <div class="hint">${esc(t.walk)}</div>${rows}</div>`;
+        <div class="hint">${esc(t.walk)}</div>${rows}
+        <div class="mini">${this._input(`add:${list.store}`, t.addItemPlaceholder.replace("{store}", list.store), `data-enter="shop-add" data-store="${esc(list.store)}"`)}<button class="btn" data-act="shop-add" data-store="${esc(list.store)}" ${this._busy ? "disabled" : ""}>${esc(t.addItem)}</button></div></div>`;
   }
 
   _bind() {
@@ -955,6 +1154,28 @@ class MenuMateCard extends HTMLElement {
         if (ev.key === "Enter") this._pantryAdd();
       });
     });
+    root.querySelectorAll("[data-input]").forEach((input) => {
+      input.addEventListener("input", () => (this._in[input.dataset.input] = input.value));
+      input.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter" && input.dataset.enter) this._act({ dataset: { ...input.dataset, act: input.dataset.enter } });
+        if (ev.key === "Escape" && input.dataset.input === "edit") {
+          this._edit = null;
+          delete this._in.edit;
+          input.blur();
+        }
+      });
+    });
+    root.querySelectorAll("[data-select]").forEach((sel) =>
+      sel.addEventListener("change", () => {
+        if (sel.dataset.select === "leftovers") this._call("menumate", "set_menu_days", { leftovers: this._leftoverKey(sel.value) }, this.t.daysSaved);
+      })
+    );
+    const editing = root.querySelector('input[data-input="edit"]');
+    if (editing && this._focusEdit) {
+      this._focusEdit = false;
+      editing.focus();
+      editing.select();
+    }
     root.querySelectorAll("[data-act]").forEach((el) => el.addEventListener("click", () => this._act(el)));
   }
 
@@ -1086,10 +1307,125 @@ class MenuMateCard extends HTMLElement {
       case "swap-selected":
         this._swap([...this._picked], this._wish.__many);
         break;
+      case "stop":
+        if (!this._armStop) {
+          this._armStop = true;
+          clearTimeout(this._armStopTimer);
+          this._armStopTimer = setTimeout(() => {
+            this._armStop = false;
+            this._render();
+          }, 4000);
+          this._render();
+          return;
+        }
+        this._armStop = false;
+        this._call("menumate", "stop_generation", {}, this.t.stopped);
+        break;
+      case "day": {
+        const prefs = this._hass.states[ids.menu].attributes.preferences || {};
+        const on = new Set((prefs.weekdays || [0, 1, 2, 3, 4, 5, 6]).map(Number));
+        const d = Number(el.dataset.day);
+        if (on.has(d)) on.delete(d);
+        else on.add(d);
+        this._saveDays([...on]);
+        break;
+      }
+      case "days-preset":
+        this._saveDays(el.dataset.days.split(",").map(Number));
+        break;
+      case "wishes-save": {
+        const text = (this._in.wishes ?? "").trim();
+        delete this._in.wishes;
+        if (this.shadowRoot.activeElement) this.shadowRoot.activeElement.blur();
+        this._call("menumate", "set_wishes", { next_menu: text }, this.t.wishesSaved);
+        break;
+      }
+      case "cooked": {
+        const dinner = (this._hass.states[ids.menu].attributes.dinners || []).find((x) => x.date === date) || {};
+        this._call("menumate", "mark_cooked", { date, cooked: !dinner.cooked }, dinner.cooked ? this.t.cookedUndo : this.t.cookedSaved);
+        break;
+      }
+      case "skip": {
+        const dinner = (this._hass.states[ids.menu].attributes.dinners || []).find((x) => x.date === date) || {};
+        this._call("menumate", "skip_dish", { date, skipped: !dinner.skipped }, dinner.skipped ? this.t.skipUndo : this.t.skipSaved);
+        break;
+      }
+      case "pantry-step":
+        this._call("menumate", "update_pantry_item", { name, change: Number(delta) }, null);
+        break;
+      case "edit":
+        this._edit = name;
+        delete this._in.edit;
+        this._focusEdit = true;
+        this._render();
+        break;
+      case "edit-save": {
+        const raw = this._take("edit");
+        this._edit = null;
+        if (this.shadowRoot.activeElement) this.shadowRoot.activeElement.blur();
+        const m = raw.replace(",", ".").match(/^(\d+(?:\.\d+)?)\s*([a-zA-ZæøåÆØÅ.]*)$/);
+        if (!m) {
+          this._render();
+          break;
+        }
+        const data = { name, amount: Number(m[1]) };
+        if (m[2]) data.unit = m[2];
+        this._call("menumate", "update_pantry_item", data, null);
+        break;
+      }
+      case "make-staple":
+        this._call("menumate", "add_staple", { name }, this.t.stapleAdded);
+        break;
+      case "staple-add": {
+        const text = this._take("staple");
+        if (text) this._call("menumate", "add_staple", { name: text }, this.t.stapleAdded);
+        break;
+      }
+      case "staple-toggle":
+        this._call("menumate", "staple_missing", { name, missing: !el.dataset.missing }, el.dataset.missing ? null : this.t.itemAdded);
+        break;
+      case "staple-remove":
+        this._call("menumate", "remove_staple", { name }, null);
+        break;
+      case "pref-add": {
+        const item = (this._in.prefItem || "").trim();
+        const buy = (this._in.prefBuy || "").trim();
+        if (!item || !buy) break;
+        delete this._in.prefItem;
+        delete this._in.prefBuy;
+        this._call("menumate", "set_preferred_product", { item, preferred: buy }, this.t.preferredSaved);
+        break;
+      }
+      case "pref-remove":
+        this._call("menumate", "remove_preferred_product", { item: name }, null);
+        break;
+      case "shop-add": {
+        const store = el.dataset.store;
+        const text = this._take(`add:${store}`);
+        if (text) this._call("menumate", "add_shopping_item", { item: text, store }, this.t.itemAdded);
+        break;
+      }
       case "list":
         this.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: ids.todo } }));
         break;
     }
+  }
+
+  _leftoverKey(value) {
+    const keys = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+    return /^[0-6]$/.test(value) ? keys[Number(value)] : value;
+  }
+
+  _saveDays(days) {
+    const keys = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+    if (!days.length) return;
+    this._call("menumate", "set_menu_days", { days: [...days].sort().map((d) => keys[d]) }, this.t.daysSaved);
+  }
+
+  _take(key) {
+    const value = (this._in[key] || "").trim();
+    delete this._in[key];
+    return value;
   }
 
   _dishOn(date) {

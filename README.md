@@ -74,8 +74,33 @@ tilbud i butikkerne i nærheden.
   MenuMate sine varer af den gamle liste igen.
 - **Tilbud, der kan ses:** under hver ret står det pr. vare, om den er *på tilbud* (grøn,
   med butikkens navn), *normalpris* eller *på lager*.
-- **Kokken kokkerer:** mens menuen laves, kan du følge med på kortet og se, hvor lang tid den
-  har brugt. Bagefter står der, hvor lang tid det tog.
+- **Kokken kokkerer – og kan stoppes:** mens menuen laves, står der, hvad kokken laver, fx
+  *Kokken smager på saucen · beder AI'en om 4 retter mere – har 3 af 7* eller *finder priser på
+  24 varer til 7 retter*. Giv kokken et navn under *Menuen* (fx *Bent*), så står der det i
+  stedet. **Stop** i kortet (eller `menumate.stop_generation`) stopper den, og den gamle menu
+  bliver stående.
+- **Vælg dagene:** kun hverdage, alle 7 dage eller de dage, du vælger (i kortet eller under
+  *Menuen*). Der laves én ret pr. valgt dag.
+- **Stor ret med rester (fra som standard):** slå det til, så laves én ret om ugen i dobbelt
+  portion, og resterne spises dagen efter. Vælg dagen, eller lad det være en tilfældig dag. AI'en
+  bliver bedt om mindst én ret, der er god som rester, og der købes ind til begge dage.
+- **Ønsker til næste menu:** skriv fx *noget med laks og en suppe* i kortet (eller i
+  tekstfeltet *Ønsker til næste menu*). Det bruges én gang og ryddes, når menuen er lavet. Faste
+  ønsker, der gælder alle menuer, har sit eget felt.
+- **Lageret holder sig selv opdateret:** ret antallet med **−/+** eller tryk på mængden og skriv
+  en ny (10 æg → 9). Tryk **Lavet** på en ret, så trækkes det, den brugte, fra lageret (fx 4 æg
+  og 520 g kartofler, også når opskriften tæller stk og lageret gram). Glemmer du det, gør
+  MenuMate det selv lige efter midnat. **Sprunget over** betyder, at retten ikke blev lavet: så
+  trækkes intet, og retten tæller ikke som spist. Krydser du en vare fra menuen af på
+  indkøbslisten, lægges den på lageret (og tages af igen, hvis krydset fjernes). Begge dele kan
+  slås fra under *Lager*.
+- **Basisvarer, du kan se:** ting, I altid har hjemme (salt, olie, mælk …), står på kortets
+  *Lager*-fane. Tryk på en, når den slipper op, så kommer den på indkøbslisten i din faste
+  butik. Tilføj nye med et felt i kortet eller med ☆ ud for en ting på lageret.
+- **Foretrukne varer:** fx *mælk = skummælk*. Opskrifter, tilbud og indkøbsliste bruger så
+  skummælk, og AI'en får det at vide. *Kokosmælk* er stadig kokosmælk.
+- **Egne varer under hver butik:** skriv en vare under en butik i kortets *Indkøb*-fane. Den
+  bliver stående, når der laves en ny menu, indtil den er krydset af.
 - **Indkøbsliste** som almindelig Home Assistant-todoliste med kæde, skønnet pris og
   hvor længe tilbuddet gælder. Den kan krydses af og udvides med egne varer.
 - **Eget kort** til dashboardet med ugens retter, priser, tilbud, opskrifter, bedømmelser,
@@ -158,6 +183,8 @@ Home Assistants eget sprog.
 | `todo` Indkøb *butik* | Én liste pr. butik, i butikkens rækkefølge. Laves, første gang butikken er med på en menu |
 | `todo` Lagerliste | Viser alt på lageret (med holdbarhed), og du kan skrive fx `2 kg kartofler` for at lægge noget på. Flueben eller slet = brugt op |
 | `button` Lav ugens menu | Laver en ny menu med det samme |
+| `text` Ønsker til næste menu | Bruges én gang i næste menu og ryddes bagefter |
+| `text` Faste ønsker | Ønsker til alle menuer, fx *ingen svampe* |
 
 ### MenuMate-kortet
 
@@ -203,6 +230,18 @@ opsætning, entitets-id'er og en testguide.
 | `menumate.remove_pantry_item` | Fjern fra lageret |
 | `menumate.set_leftovers` | Lav nok på `date` til rester dagen efter. `leftovers: false` slår det fra igen, og dagen efter får en ny ret |
 | `menumate.recalculate_shopping_list` | Regn indkøbslisten og priserne om for den menu, der er (fx efter lageret er ændret). AI'en bruges ikke |
+| `menumate.update_pantry_item` | Ret en ting på lageret: `name` og `amount` (ny mængde, 0 fjerner), `change` (fx `-1`), `unit`, `use_first`, `expires` |
+| `menumate.mark_cooked` | Retten er lavet: træk den fra lageret. Valgfrit `date` (standard: dagens ret); `cooked: false` lægger det tilbage |
+| `menumate.skip_dish` | Retten blev ikke lavet: intet trækkes fra lageret, og den tæller ikke som spist. `skipped: false` fortryder |
+| `menumate.add_staple` / `remove_staple` | Tilføj eller fjern en basisvare (`name`) |
+| `menumate.staple_missing` | En basisvare er sluppet op: den kommer på indkøbslisten. `missing: false` tager den af igen |
+| `menumate.set_preferred_product` / `remove_preferred_product` | `item: mælk`, `preferred: skummælk` |
+| `menumate.add_shopping_item` | Sæt en vare på listen: `item`, valgfrit `store` |
+| `menumate.set_menu_days` | `days` (fx `[mon, tue, wed, thu, fri]`) og/eller `leftovers` (`off`, `random` eller en ugedag) |
+| `menumate.set_wishes` | `next_menu` (kun næste menu) og/eller `always` (faste ønsker) |
+| `menumate.stop_generation` | Stop kokken. Den gamle menu bliver stående |
+
+`menumate.generate_plan` tager også `days` og `leftovers` for denne ene gang.
 
 Kostvalg er `kid_friendly`, `low_fat`, `high_protein`, `low_carb`, `vegetarian`, `vegan`,
 `gluten_free`, `lactose_free`, `no_pork`, `one_pot` og `extra_veg`. Krydderi er `none`, `mild`,
@@ -301,7 +340,7 @@ Assistant-afhængigheder (portioner, historik, planlægning, tilbud, indkøbslis
 et tyndt Home Assistant-lag ovenpå.
 
 **Ny version:** ret `version` i `manifest.json` (og `CARD_VERSION` i kortet og `pyproject.toml` – en test tjekker, at de er ens) og flet ind på
-`main`. Så laver GitHub selv udgivelsen (fx v0.6.0), og Marketplace i Home Assistant viser
+`main`. Så laver GitHub selv udgivelsen (fx v0.7.0), og Marketplace i Home Assistant viser
 versionsnummeret i stedet for et commit-id.
 
 Licens: [MIT](LICENSE).

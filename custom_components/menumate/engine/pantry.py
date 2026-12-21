@@ -9,7 +9,7 @@ from datetime import date
 from typing import Any
 
 from .i18n import msg
-from .ingredients import UNIT_TABLE, Amount, format_amount, normalise_name, to_base
+from .ingredients import SMALL_UNITS, UNIT_TABLE, Amount, format_amount, normalise_name, to_base
 from .matcher import name_matches
 
 MAX_PROMPT_ITEMS = 30  # så mange ting på lageret fortæller vi AI'en om
@@ -135,6 +135,24 @@ class Pantry:
             return
         self.items.append(item)
 
+    def get(self, name: str) -> PantryItem | None:
+        """Tingen med præcis dette navn (store/små bogstaver er ligegyldige)."""
+        key = normalise_name(name)
+        return next((i for i in self.items if normalise_name(i.name) == key), None)
+
+    def set_item(self, name: str, item: PantryItem | None) -> None:
+        """Erstat tingen ``name`` med ``item``, eller fjern den, hvis ``item`` er None."""
+        key = normalise_name(name)
+        for i, existing in enumerate(self.items):
+            if normalise_name(existing.name) == key:
+                if item is None:
+                    del self.items[i]
+                else:
+                    self.items[i] = item
+                return
+        if item is not None:
+            self.items.append(item)
+
     def remove(self, name: str) -> bool:
         key = normalise_name(name)
         before = len(self.items)
@@ -180,3 +198,71 @@ class Pantry:
     @classmethod
     def from_list(cls, data: list[dict[str, Any]] | None) -> Pantry:
         return cls([PantryItem.from_dict(d) for d in data or []])
+
+
+# Under så meget regnes en ting for brugt op og fjernes fra lageret.
+_EMPTY = {"kg": 0.005, "l": 0.005, "stk": 0.05}
+
+
+@dataclass(frozen=True, slots=True)
+class Use:
+    """Noget, en ret bruger: navnet, som varen hedder, og mængden i opskriftens enhed."""
+
+    name: str
+    amount: float
+    unit: str
+
+
+def _in_unit(name: str, value: float, unit: str, wanted: str) -> float | None:
+    """``value`` i ``unit`` omregnet til ``wanted`` (kg, l eller stk). None, hvis det ikke går."""
+    if unit == wanted:
+        return value
+    from .shopping import piece_weight  # shopping bruger lageret: undgå ring-import
+
+    weight = piece_weight(name)
+    if weight:
+        if unit == "stk" and wanted == "kg":
+            return value * weight
+        if unit == "kg" and wanted == "stk":
+            return value / weight
+    return None
+
+
+def scale_item(item: PantryItem, base_left: float) -> PantryItem | None:
+    """``item`` med ``base_left`` tilbage (i grundenhed). None, hvis den er brugt op."""
+    base = item.base_amount()
+    if base is None or item.amount is None:
+        return item
+    if base_left <= _EMPTY.get(base.unit, 0.0):
+        return None
+    ratio = base_left / base.value if base.value else 0.0
+    return replace(item, amount=round(item.amount * ratio, 3))
+
+
+def consume(pantry: Pantry, uses: Iterable[Use]) -> list[PantryItem]:
+    """Træk det, der er brugt, fra lageret. Returnerer det, der blev trukket (så det kan lægges
+    tilbage igen med ``Pantry.add``).
+
+    Kun ting med en kendt mængde trækkes fra. "Vi har noget mel" bliver ved med at stå der,
+    for vi ved ikke, hvornår det slipper op. Det samme gælder små mængder som "1 tsk salt".
+    """
+    taken: list[PantryItem] = []
+    for use in uses:
+        if use.unit.casefold() in SMALL_UNITS or use.amount <= 0:
+            continue
+        need = to_base(use.amount, use.unit)
+        item = pantry.find(use.name)
+        if need is None or item is None:
+            continue
+        have = item.base_amount()
+        if have is None:
+            continue
+        wanted = _in_unit(use.name, need.value, need.unit, have.unit)
+        if wanted is None:
+            continue
+        used = min(wanted, have.value)
+        if used <= 0:
+            continue
+        pantry.set_item(item.name, scale_item(item, have.value - used))
+        taken.append(replace(item, amount=round(used, 4), unit=have.unit))
+    return taken

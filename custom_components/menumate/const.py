@@ -33,6 +33,32 @@ CONF_EXTERNAL_LIST = "external_list"  # en to-do-liste, MenuMate læser og kan a
 CONF_EXTERNAL_WRITE = "external_write"  # skriv også menuens varer på den liste
 CONF_NOTIFY = "notify"  # besked, når den automatiske menu er klar eller fejlede
 CONF_NOTIFY_TARGET = "notify_target"  # fx notify.mobile_app_telefon; tom = notifikation i HA
+CONF_MENU_DAYS = "menu_days"  # ugedage med mad, fx [0, 1, 2, 3, 4]; tom/alle 7 = hver dag
+CONF_LEFTOVERS_DAY = "leftovers_day"  # stor ret med rester: "off", "random" eller "0"-"6"
+CONF_CHEF_NAME = "chef_name"  # kokkens navn, fx "Bent"; tom = "Kokken"
+CONF_PREFERRED = "preferred_products"  # "mælk = skummælk", én pr. linje
+CONF_AUTO_CONSUME = "auto_consume"  # træk menuens varer fra lageret, når dagen er gået
+CONF_BOUGHT_TO_PANTRY = "bought_to_pantry"  # afkrydset på indkøbslisten lægges på lager
+
+DAY_KEYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")  # i handlinger: 0 = mandag
+
+# Indstillinger, der kan ændres, uden at MenuMate skal genstartes (fx fra kortet). Alt andet
+# genindlæser integrationen, når det ændres.
+LIGHT_OPTIONS = frozenset(
+    {
+        "staples",
+        "wishes",
+        "spice",
+        CONF_CHEF_NAME,
+        CONF_PREFERRED,
+        CONF_AUTO_CONSUME,
+        CONF_BOUGHT_TO_PANTRY,
+        CONF_MENU_DAYS,
+        CONF_LEFTOVERS_DAY,
+    }
+)
+LEFTOVERS_CHOICES = ("off", "random", *DAY_KEYS)
+
 
 DEFAULT_RADIUS_KM = 5
 DEFAULT_DINNERS = 7
@@ -53,6 +79,18 @@ SERVICE_ADD_PANTRY = "add_pantry_item"
 SERVICE_REMOVE_PANTRY = "remove_pantry_item"
 SERVICE_LEFTOVERS = "set_leftovers"
 SERVICE_SPICE = "set_spice"
+SERVICE_UPDATE_PANTRY = "update_pantry_item"
+SERVICE_COOKED = "mark_cooked"
+SERVICE_SKIP = "skip_dish"
+SERVICE_ADD_STAPLE = "add_staple"
+SERVICE_REMOVE_STAPLE = "remove_staple"
+SERVICE_STAPLE_MISSING = "staple_missing"
+SERVICE_SET_PREFERRED = "set_preferred_product"
+SERVICE_REMOVE_PREFERRED = "remove_preferred_product"
+SERVICE_ADD_SHOPPING = "add_shopping_item"
+SERVICE_CANCEL = "stop_generation"
+SERVICE_WISHES = "set_wishes"
+SERVICE_MENU_DAYS = "set_menu_days"
 
 EVENT_PLAN_READY = "menumate_plan_ready"
 EVENT_PLAN_FAILED = "menumate_plan_failed"

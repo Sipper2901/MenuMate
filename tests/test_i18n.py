@@ -37,8 +37,8 @@ def test_english_texts_are_in_english():
     # Et par stikprøver på, at den engelske version ikke er en kopi af den danske
     for key in ("busy", "no_persons", "prompt_role", "pantry_unused", "progress_ai"):
         assert MESSAGES["en"][key] != MESSAGES["da"][key]
-    assert "The chef is cooking" in msg("en", "progress_ai", n=2)
-    assert "Kokken kokkerer" in msg("da", "progress_ai", n=2)
+    assert "The chef is cooking" in msg("en", "progress_market")
+    assert "Kokken kokkerer" in msg("da", "progress_market")
 
 
 @pytest.mark.parametrize("lang", ["da", "en"])

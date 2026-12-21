@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import time
 from collections.abc import Awaitable, Callable
@@ -23,6 +24,9 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_AI_ENTITY,
+    CONF_AUTO_CONSUME,
+    CONF_BOUGHT_TO_PANTRY,
+    CONF_CHEF_NAME,
     CONF_DETAIL,
     CONF_DIETS,
     CONF_DINNERS,
@@ -33,13 +37,16 @@ from .const import (
     CONF_FAVORITE_STORES,
     CONF_INCLUDE_ONLINE,
     CONF_LANGUAGE,
+    CONF_LEFTOVERS_DAY,
     CONF_MAX_MINUTES,
     CONF_MAX_STORES,
+    CONF_MENU_DAYS,
     CONF_NOTIFY,
     CONF_NOTIFY_TARGET,
     CONF_ORGANIC,
     CONF_PERSONS,
     CONF_POOL_FACTOR,
+    CONF_PREFERRED,
     CONF_RADIUS,
     CONF_REPEAT_WEEKS,
     CONF_SPICE,
@@ -61,6 +68,7 @@ from .const import (
     WEEKDAYS,
 )
 from .engine.aisles import NAMES, classify, parse_order
+from .engine.chef import chef_name, phrase
 from .engine.diet import valid_diets, valid_spice
 from .engine.doneness import core_temps
 from .engine.geo import Location
@@ -79,9 +87,24 @@ from .engine.mirror import (
 )
 from .engine.models import Person, Verdict
 from .engine.nutrition import dish_nutrition
-from .engine.pantry import Pantry, PantryItem, parse_pantry_text, split_pantry_text
+from .engine.pantry import (
+    Pantry,
+    PantryItem,
+    Use,
+    consume,
+    parse_pantry_text,
+    split_pantry_text,
+)
 from .engine.planner import PlannedDinner
 from .engine.portions import MAX_GUESTS, day_units, household_portions
+from .engine.preferences import (
+    Preference,
+    parse_preferences,
+    prompt_line,
+    remove_preference,
+    set_preference,
+)
+from .engine.progress import PHASES, listening
 from .engine.providers.base import OfferProvider
 from .engine.providers.tjek_mcp import HttpResponse, McpClient, TjekMcpProvider
 from .engine.savings import DishCost
@@ -96,11 +119,18 @@ from .engine.service import (
     replace_dishes,
 )
 from .engine.shopping import ShoppingList
-from .engine.stores import COMMON_CHAINS, MAX_FAVORITES, clean_favorites
+from .engine.stores import COMMON_CHAINS, MAX_FAVORITES, clean_favorites, same_store
 
 _LOGGER = logging.getLogger(__name__)
 
 HTTP_TIMEOUT = ClientTimeout(total=30)
+MAX_WISHES = 255  # tegn i ønskefeltet
+NO_STAPLES = "-"  # gemt, når man har fjernet alle basisvarer (tom betyder standardlisten)
+KEEP_COOKED_DAYS = 21  # så længe huskes det, hvad en ret har brugt fra lageret
+
+
+class CancelledByUser(ServiceValidationError):
+    """Kokken blev stoppet. Det er ikke en fejl, og der gives ingen besked om det."""
 
 
 def signal(entry_id: str) -> str:
@@ -154,6 +184,17 @@ class MenuMateManager:
         self.progress: str | None = None
         self.last_error: str | None = None
         self._ai_calls = 0
+        self._work_task: asyncio.Task[PlanOutcome] | None = None
+        self._cancel_requested = False
+        self.next_wishes = ""  # ønsker til den næste menu; ryddes, når den er lavet
+        # Hvad hver dags ret har brugt fra lageret (dato -> ting), så det kan lægges tilbage.
+        self.cooked: dict[str, list[PantryItem]] = {}
+        # Dage før denne dato trækkes ikke automatisk (så en opdatering ikke trækker gamle dage).
+        self.consume_from: date | None = None
+        self.skipped: set[str] = set()  # dage, hvor retten blev sprunget over (dato)
+        # Varer fra menuen, der er krydset af og derfor lagt på lageret (nøgle -> det lagte).
+        self.bought: dict[str, PantryItem] = {}
+        self.options_snapshot: dict[str, Any] = dict(entry.options)
 
     # --- indstillinger -------------------------------------------------------
 
@@ -177,6 +218,56 @@ class MenuMateManager:
         return msg(self.language, key, **values)
 
     @property
+    def chef(self) -> str:
+        """Kokkens navn: det, man har valgt, ellers "Kokken"."""
+        return chef_name(self.options.get(CONF_CHEF_NAME), self.language)
+
+    @property
+    def weekdays(self) -> tuple[int, ...]:
+        """De valgte ugedage (0 = mandag). Tom, når der laves mad hver dag."""
+        days = sorted({int(d) for d in self.options.get(CONF_MENU_DAYS) or [] if 0 <= int(d) <= 6})
+        return () if len(days) in (0, 7) else tuple(days)
+
+    @property
+    def leftovers_day(self) -> str:
+        """En stor ret med rester dagen efter: "off", "random" eller en ugedag ("0" = mandag)."""
+        value = str(self.options.get(CONF_LEFTOVERS_DAY) or "off")
+        return value if value in {"off", "random", *(str(d) for d in range(7))} else "off"
+
+    async def async_set_menu_days(
+        self, days: list[int] | None = None, leftovers: str | None = None
+    ) -> None:
+        changes: dict[str, Any] = {}
+        if days is not None:
+            clean = sorted({int(d) for d in days if 0 <= int(d) <= 6})
+            if not clean:
+                raise ServiceValidationError(self.tr("dinners_min"))
+            changes[CONF_MENU_DAYS] = [str(d) for d in clean]
+        if leftovers is not None:
+            changes[CONF_LEFTOVERS_DAY] = leftovers
+        self._set_options(**changes)
+        self.notify()
+
+    @property
+    def preferred(self) -> tuple[Preference, ...]:
+        return parse_preferences(self.options.get(CONF_PREFERRED))
+
+    @property
+    def staples(self) -> tuple[str, ...]:
+        raw = str(self.options.get(CONF_STAPLES) or "")
+        if raw.strip() == NO_STAPLES:
+            return ()
+        return tuple(s.strip() for s in raw.split(",") if s.strip()) or DEFAULT_STAPLES
+
+    def _wishes(self) -> str:
+        """De faste ønsker og jeres foretrukne varer, som tekst til AI'en."""
+        parts = [
+            str(self.options.get(CONF_WISHES) or "").strip(),
+            prompt_line(self.preferred, self.language),
+        ]
+        return " ".join(p for p in parts if p)
+
+    @property
     def location(self) -> Location:
         town = (self.options.get(CONF_TOWN) or "").strip()
         if town:
@@ -190,10 +281,7 @@ class MenuMateManager:
     def settings(self) -> PlanSettings:
         opts = self.options
         forever = bool(opts.get(CONF_DISLIKE_FOREVER, False))
-        staples = (
-            tuple(s.strip() for s in (opts.get(CONF_STAPLES) or "").split(",") if s.strip())
-            or DEFAULT_STAPLES
-        )
+        staples = self.staples
         organic = str(opts.get(CONF_ORGANIC) or "off")
         if organic not in ("prefer", "only"):
             organic = "off"
@@ -203,7 +291,7 @@ class MenuMateManager:
             radius_km=float(opts.get(CONF_RADIUS, DEFAULT_RADIUS_KM)),
             include_online=bool(opts.get(CONF_INCLUDE_ONLINE, False)),
             use_app_price=bool(opts.get(CONF_USE_APP_PRICE, True)),
-            wishes=str(opts.get(CONF_WISHES) or ""),
+            wishes=self._wishes(),
             rules=RepeatRules(
                 repeat_weeks=int(opts.get(CONF_REPEAT_WEEKS, DEFAULT_REPEAT_WEEKS)),
                 dislike_block_weeks=None
@@ -219,6 +307,9 @@ class MenuMateManager:
             language=valid_language(self.language),
             organic=organic,
             detail="detailed" if opts.get(CONF_DETAIL) == "detailed" else "normal",
+            preferred=self.preferred,
+            weekdays=self.weekdays,
+            leftovers=self.leftovers_day,
         )
 
     # --- lagring -------------------------------------------------------------
@@ -246,6 +337,21 @@ class MenuMateManager:
         self.dish_costs = {c.name: c for c in costs}
         generated = data.get("generated_at")
         self.generated_at = dt_util.parse_datetime(generated) if generated else None
+        self.next_wishes = str(data.get("next_wishes") or "")
+        self.cooked = {
+            str(day): [PantryItem.from_dict(i) for i in items]
+            for day, items in (data.get("cooked") or {}).items()
+        }
+        self.bought = {
+            str(k): PantryItem.from_dict(v) for k, v in (data.get("bought") or {}).items()
+        }
+        self.skipped = set(data.get("skipped") or [])
+        start = data.get("consume_from")
+        self.consume_from = date.fromisoformat(start) if start else None
+        if self.consume_from is None:
+            # Første gang med denne version: kun dage fra i dag og frem trækkes automatisk.
+            self.consume_from = dt_util.now().date()
+            await self.async_save()
 
         # Personer, der er slettet i indstillingerne, må ikke hænge ved i bedømmelserne.
         known = {p.id for p in self.persons}
@@ -276,6 +382,11 @@ class MenuMateManager:
                 "chains": self.chains,
                 "dish_costs": [c.to_dict() for c in self.dish_costs.values()],
                 "generated_at": self.generated_at.isoformat() if self.generated_at else None,
+                "next_wishes": self.next_wishes,
+                "cooked": {day: [i.to_dict() for i in items] for day, items in self.cooked.items()},
+                "bought": {k: i.to_dict() for k, i in self.bought.items()},
+                "skipped": sorted(self.skipped),
+                "consume_from": self.consume_from.isoformat() if self.consume_from else None,
             }
         )
 
@@ -310,8 +421,6 @@ class MenuMateManager:
     async def ask_ai(self, prompt: str) -> str:
         """Send en opgave til Home Assistants AI-opgave og returnér svaret som tekst."""
         self._ai_calls += 1
-        self.progress = self.tr("progress_ai", n=self._ai_calls)
-        self.notify()
         data: dict[str, Any] = {"task_name": "MenuMate", "instructions": prompt}
         entity = self.options.get(CONF_AI_ENTITY)
         if not entity:
@@ -345,24 +454,67 @@ class MenuMateManager:
         async with self._lock:
             self.generating = True
             self.last_error = None
-            self.progress = self.tr("progress_market")
+            self.progress = phrase("market", self.chef, self.language, 1)
             self._ai_calls = 0
+            self._cancel_requested = False
             self.started_at = dt_util.now()
             began = time.monotonic()
             self.notify()
+
+            async def run() -> PlanOutcome:
+                with listening(self._on_progress):
+                    return await work()
+
+            # Arbejdet kører i sin egen opgave, så det kan stoppes uden at stoppe den, der kaldte.
+            task = self.hass.async_create_task(run(), name="menumate work")
+            self._work_task = task
             try:
-                outcome = await work()
+                outcome = await task
                 if timed:  # kun en hel ny menu, ikke når enkelte retter skiftes
                     self.last_duration = round(time.monotonic() - began, 1)
                 return outcome
+            except asyncio.CancelledError:
+                current = asyncio.current_task()
+                if self._cancel_requested and not (current and current.cancelling()):
+                    raise CancelledByUser(self.tr("cancelled", chef=self.chef)) from None
+                raise
             except PlanError as err:
                 self.last_error = str(err)
                 raise ServiceValidationError(str(err)) from err
             finally:
+                self._work_task = None
                 self.generating = False
                 self.progress = None
                 self.started_at = None
                 self.notify()
+
+    @callback
+    def _on_progress(self, step: str, values: dict[str, Any]) -> None:
+        """Vis, hvad kokken laver nu, fx "Kokken smager på saucen · har 3 af 7 retter"."""
+        phase = PHASES.get(step, "ai")
+        n = values.get("attempt") if phase == "ai" else None
+        if step == "got":
+            n = self._ai_calls or None
+        if step == "ask":
+            key = "step_ask_first" if not values.get("have") else "step_ask"
+        elif step == "got":
+            key = "step_got_rejected" if values.get("rejected") else "step_got"
+        else:
+            key = f"step_{step}"
+        detail = self.tr(key, **values)
+        self.progress = f"{phrase(phase, self.chef, self.language, n)} · {detail}"
+        self._push()
+
+    async def async_cancel(self) -> None:
+        """Stop kokken: den menu, der laves nu, droppes, og den gamle bliver stående."""
+        task = self._work_task
+        if task is None or task.done():
+            raise ServiceValidationError(self.tr("not_generating"))
+        self._cancel_requested = True
+        task.cancel()
+        # Vent, til arbejdet er stoppet, så tilstanden er ryddet op, når kaldet er færdigt.
+        with contextlib.suppress(asyncio.CancelledError, Exception):
+            await asyncio.wait({task}, timeout=10)
 
     async def async_generate(
         self,
@@ -376,6 +528,8 @@ class MenuMateManager:
         saving: bool | None = None,
         max_stores: int | None = None,
         favorite_stores: list[str] | None = None,
+        weekdays: list[int] | None = None,
+        leftovers: str | None = None,
         automatic: bool = False,
     ) -> PlanOutcome:
         """Lav en ny menu og indkøbsliste.
@@ -388,10 +542,19 @@ class MenuMateManager:
             overrides: dict[str, Any] = {}
             if dinners is not None:
                 overrides["dinners"] = dinners
+                overrides["weekdays"] = ()  # et antal retter betyder dage i træk
+            if weekdays is not None:
+                days = tuple(sorted({int(d) for d in weekdays if 0 <= int(d) <= 6}))
+                overrides["weekdays"] = () if len(days) == 7 else days
+            if leftovers is not None:
+                overrides["leftovers"] = leftovers
             if max_minutes is not None:
                 overrides["max_minutes"] = max_minutes
             if wishes is not None:
                 overrides["wishes"] = wishes
+            elif used_wishes:
+                extra = self.tr("next_wishes_prompt", wishes=used_wishes)
+                overrides["wishes"] = " ".join(w for w in (settings.wishes, extra) if w)
             if diets is not None:
                 overrides["diets"] = valid_diets(diets)
             if spice is not None:
@@ -419,8 +582,14 @@ class MenuMateManager:
                 previous=self.dinners,
             )
 
+        used_wishes = self.next_wishes.strip() if wishes is None else ""
         try:
             outcome = await self._locked(work, timed=True)
+        except CancelledByUser as err:
+            self.hass.bus.async_fire(
+                EVENT_PLAN_FAILED, {"error": str(err), "automatic": automatic, "cancelled": True}
+            )
+            raise
         except ServiceValidationError as err:
             if self.generating:  # en anden menu er i gang: det er ikke en fejl i denne
                 raise
@@ -431,8 +600,18 @@ class MenuMateManager:
                 )
             raise
         self._apply(outcome)
+        # Egne varer, der er købt (krydset af), hører til den gamle tur og ryger med den.
+        self.manual_items = [t for t in self.manual_items if manual_key(t) not in self.checked]
+        self.manual_stores = {k: v for k, v in self.manual_stores.items() if k not in self.checked}
         self.checked = set()
         self.removed = set()
+        self.bought = {}  # det købte bliver på lageret; det hører bare ikke til en række mere
+        if used_wishes and self.next_wishes.strip() == used_wishes:
+            self.next_wishes = ""
+        self._prune_cooked()
+        self.skipped = {
+            k for k in self.skipped if any(d.day.isoformat() == k for d in self.dinners)
+        }
         await self.async_save()
         self.notify()
         self.hass.bus.async_fire(
@@ -731,6 +910,292 @@ class MenuMateManager:
         self.notify()
         return outcome
 
+    # --- lageret: antal og forbrug ---------------------------------------------
+
+    async def async_update_pantry(
+        self,
+        name: str,
+        *,
+        amount: float | None = None,
+        unit: str | None = None,
+        delta: float | None = None,
+        use_first: bool | None = None,
+        expires: date | None = None,
+        clear_expires: bool = False,
+    ) -> PantryItem | None:
+        """Ret en ting på lageret: sæt mængden, læg til eller træk fra, eller ret resten.
+
+        Kommer mængden ned på 0, fjernes tingen. Returnerer tingen, som den er nu (None = væk).
+        """
+        current = self.pantry.get(name) or self.pantry.find(name)
+        if current is None:
+            raise ServiceValidationError(self.tr("not_in_pantry", name=name))
+        if all(v is None for v in (amount, delta, use_first, expires, unit)) and not clear_expires:
+            raise ServiceValidationError(self.tr("pantry_amount"))
+        item = current
+        if amount is not None:
+            item = replace(item, amount=float(amount), unit=unit or item.unit or "stk")
+        elif unit is not None and item.amount is not None:
+            item = replace(item, unit=unit)
+        if delta is not None:
+            if item.amount is None:
+                raise ServiceValidationError(self.tr("pantry_no_amount", name=current.name))
+            item = replace(item, amount=round(item.amount + float(delta), 3))
+        if use_first is not None:
+            item = replace(item, use_first=use_first)
+        if expires is not None or clear_expires:
+            item = replace(item, expires=expires)
+        result: PantryItem | None = item
+        if item.amount is not None and item.amount <= 0:
+            result = None
+        self.pantry.set_item(current.name, result)
+        self._pantry_changed()
+        await self.async_save()
+        self.notify()
+        return result
+
+    def _uses(self, dinner: PlannedDinner) -> list[Use]:
+        """Det, retten bruger den dag, i den mængde, der laves (med rester, gæster osv.)."""
+        if dinner.is_leftovers:
+            return []
+        cook = self.cook_units(dinner)
+        factor = cook / dinner.dish.base_servings if dinner.dish.base_servings else 1.0
+        return [
+            Use(i.match_name, i.amount * factor, i.unit)
+            for i in dinner.dish.ingredients
+            if i.amount > 0
+        ]
+
+    async def async_mark_cooked(self, day: date, cooked: bool = True) -> list[PantryItem]:
+        """Retten på ``day`` er lavet: træk det, den brugte, fra lageret. Eller fortryd det.
+
+        Returnerer det, der blev trukket fra (eller lagt tilbage).
+        """
+        key = day.isoformat()
+        dinner = next((d for d in self.dinners if d.day == day), None)
+        if cooked:
+            if dinner is None:
+                known = ", ".join(d.day.isoformat() for d in self.dinners) or "-"
+                raise ServiceValidationError(self.tr("no_such_day", day=key, known=known))
+            if key in self.cooked:
+                return []
+            self.skipped.discard(key)
+            taken = consume(self.pantry, self._uses(dinner))
+            self.cooked[key] = taken
+        else:
+            if key not in self.cooked:
+                raise ServiceValidationError(self.tr("not_cooked_yet", day=key))
+            taken = self.cooked.pop(key)
+            for item in taken:
+                self.pantry.add(item)
+        if taken:
+            self._pantry_changed()
+        await self.async_save()
+        self.notify()
+        return taken
+
+    async def async_skip(self, day: date, skipped: bool = True) -> None:
+        """Retten blev ikke lavet (I fik en anden idé). Så trækkes intet fra lageret, og retten
+        tæller ikke som spist. Var den allerede trukket, lægges det tilbage."""
+        key = day.isoformat()
+        dinner = next((d for d in self.dinners if d.day == day), None)
+        if dinner is None:
+            known = ", ".join(d.day.isoformat() for d in self.dinners) or "-"
+            raise ServiceValidationError(self.tr("no_such_day", day=key, known=known))
+        if skipped:
+            for item in self.cooked.pop(key, []):
+                self.pantry.add(item)
+            self.skipped.add(key)
+            # Ikke spist: retten må gerne komme igen snart.
+            self.history.entries = [
+                e
+                for e in self.history.entries
+                if not (
+                    e.verdict is None and e.served_on == day and same_dish(e.dish, dinner.dish.name)
+                )
+            ]
+        else:
+            self.skipped.discard(key)
+            if not dinner.is_leftovers:
+                self.history.record_served(dinner.dish.name, day)
+        await self.async_save()
+        self.notify()
+
+    async def async_auto_consume(self, today: date | None = None) -> list[str]:
+        """Træk dagene, der er gået, fra lageret, hvis man ikke selv har markeret dem.
+
+        Kører lige efter midnat. Returnerer de dage, der blev trukket."""
+        if not self.options.get(CONF_AUTO_CONSUME, True):
+            return []
+        today = today or dt_util.now().date()
+        start = self.consume_from or today
+        done: list[str] = []
+        for dinner in sorted(self.dinners, key=lambda d: d.day):
+            key = dinner.day.isoformat()
+            if dinner.day >= today or dinner.day < start or key in self.cooked:
+                continue
+            if key in self.skipped:
+                continue
+            self.cooked[key] = consume(self.pantry, self._uses(dinner))
+            done.append(key)
+        if done:
+            if any(self.cooked[k] for k in done):
+                self._pantry_changed()
+            self._prune_cooked(today)
+            await self.async_save()
+            self.notify()
+        return done
+
+    def _prune_cooked(self, today: date | None = None) -> None:
+        today = today or dt_util.now().date()
+        oldest = today - timedelta(days=KEEP_COOKED_DAYS)
+        self.cooked = {k: v for k, v in self.cooked.items() if date.fromisoformat(k) >= oldest}
+
+    # --- købt på indkøbslisten -> lageret --------------------------------------
+
+    @property
+    def bought_to_pantry(self) -> bool:
+        return bool(self.options.get(CONF_BOUGHT_TO_PANTRY, True))
+
+    def _bought(self, rows: dict[str, Row], done: set[str], undone: set[str]) -> bool:
+        """Læg afkrydsede varer fra menuen på lageret, og tag dem af igen, hvis krydset fjernes.
+
+        Ændrer ikke ``list_stale``: det købte er jo til den menu, listen er lavet til."""
+        changed = False
+        for key in undone:
+            item = self.bought.pop(key, None)
+            if item is not None and item.amount is not None and item.unit:
+                consume(self.pantry, [Use(item.name, item.amount, item.unit)])
+                changed = True
+        if not self.bought_to_pantry:
+            return changed
+        for key in done:
+            row = rows.get(key)
+            if key in self.bought or row is None or row.item is None:
+                continue
+            shop = row.item
+            if shop.amount is None or not shop.unit or shop.covered_by_pantry:
+                continue
+            item = PantryItem(name=shop.name, amount=shop.amount, unit=shop.unit)
+            self.pantry.add(item)
+            self.bought[key] = item
+            changed = True
+        return changed
+
+    # --- basisvarer ------------------------------------------------------------
+
+    def _set_options(self, **changes: Any) -> None:
+        """Gem indstillinger, der ikke kræver en genstart (se ``LIGHT_OPTIONS``)."""
+        new = {**self.entry.options, **changes}
+        if new != dict(self.entry.options):
+            self.hass.config_entries.async_update_entry(self.entry, options=new)
+
+    def _write_staples(self, staples: list[str]) -> None:
+        self._set_options(**{CONF_STAPLES: ", ".join(staples) if staples else NO_STAPLES})
+
+    def find_staple(self, name: str) -> str | None:
+        key = normalise_name(name)
+        return next((s for s in self.staples if normalise_name(s) == key), None)
+
+    async def async_add_staple(self, name: str) -> str:
+        clean = " ".join(name.split()).strip(" ,")
+        if not clean:
+            raise ServiceValidationError(self.tr("item_needs_name"))
+        if self.find_staple(clean):
+            raise ServiceValidationError(self.tr("staple_exists", name=clean))
+        self._write_staples([*self.staples, clean])
+        if self.dinners:
+            self.list_stale = True  # varen skal ikke købes mere
+            await self.async_save()
+        self.notify()
+        return clean
+
+    async def async_remove_staple(self, name: str) -> None:
+        found = self.find_staple(name)
+        if found is None:
+            raise ServiceValidationError(self.tr("not_a_staple", name=name))
+        self._write_staples([s for s in self.staples if s != found])
+        self.remove_manual(manual_key(found))
+        if self.dinners:
+            self.list_stale = True
+        await self.async_save()
+        self.notify()
+
+    def staple_store(self) -> str | None:
+        """Butikken, basisvarer købes i: den første faste butik, ellers hovedbutikken."""
+        favorites = self.settings.favorite_stores
+        return favorites[0] if favorites else self.main_store
+
+    def missing_staples(self) -> set[str]:
+        """Basisvarer, der står på indkøbslisten og ikke er købt endnu."""
+        manual = {manual_key(t) for t in self.manual_items}
+        return {
+            s for s in self.staples if manual_key(s) in manual and manual_key(s) not in self.checked
+        }
+
+    async def async_staple_missing(self, name: str, missing: bool = True) -> None:
+        """Vi mangler en basisvare: sæt den på indkøbslisten. Eller tag den af igen."""
+        found = self.find_staple(name)
+        if found is None:
+            raise ServiceValidationError(self.tr("not_a_staple", name=name))
+        key = manual_key(found)
+        self.remove_manual(key)
+        self.checked.discard(key)
+        if missing:
+            self.add_manual(found, self.staple_store())
+        await self.async_save()
+        self.notify()
+
+    def staples_state(self) -> list[dict[str, Any]]:
+        missing = self.missing_staples()
+        return [{"name": s, "missing": s in missing} for s in self.staples]
+
+    # --- foretrukne varer ------------------------------------------------------
+
+    async def async_set_preferred(self, generic: str, preferred: str) -> None:
+        if not generic.strip() or not preferred.strip():
+            raise ServiceValidationError(self.tr("item_needs_name"))
+        text = set_preference(self.options.get(CONF_PREFERRED), generic, preferred)
+        self._set_options(**{CONF_PREFERRED: text})
+        if self.dinners:
+            self.list_stale = True  # indkøbslisten kan regnes om med den nye vare
+            await self.async_save()
+        self.notify()
+
+    async def async_remove_preferred(self, generic: str) -> None:
+        text, changed = remove_preference(self.options.get(CONF_PREFERRED), generic)
+        if not changed:
+            raise ServiceValidationError(self.tr("preference_missing", name=generic))
+        self._set_options(**{CONF_PREFERRED: text})
+        self.notify()
+
+    # --- ønsker og kok ---------------------------------------------------------
+
+    async def async_set_wishes(
+        self, *, next_menu: str | None = None, always: str | None = None
+    ) -> None:
+        if next_menu is not None:
+            self.next_wishes = " ".join(next_menu.split())[:MAX_WISHES]
+            await self.async_save()
+        if always is not None:
+            self._set_options(**{CONF_WISHES: always.strip()[:MAX_WISHES]})
+        self.notify()
+
+    # --- egne varer på indkøbslisten -------------------------------------------
+
+    def known_store(self, store: str) -> str:
+        """Butikkens navn, som MenuMate kender det ("rema" -> "REMA 1000"). Ellers som skrevet."""
+        known = [*self.store_names(), *self.settings.favorite_stores, *self.chains]
+        return next((k for k in known if same_store(store, k)), " ".join(store.split()))
+
+    async def async_add_shopping(self, text: str, store: str | None = None) -> None:
+        clean = " ".join(text.split())
+        if not clean:
+            raise ServiceValidationError(self.tr("item_needs_name"))
+        self.add_manual(clean, self.known_store(store) if store and store.strip() else None)
+        await self.async_save()
+        self.notify()
+
     # --- visning -------------------------------------------------------------
 
     def all_notes(self) -> list[str]:
@@ -813,6 +1278,8 @@ class MenuMateManager:
             "leftovers_from": dinner.leftovers_from.isoformat() if dinner.leftovers_from else None,
             "leftovers_for": leftovers_for,
             "cook_portions": cook,
+            "cooked": dinner.day.isoformat() in self.cooked,
+            "skipped": dinner.day.isoformat() in self.skipped,
         }
 
     # --- indkøbslister -------------------------------------------------------
@@ -886,7 +1353,8 @@ class MenuMateManager:
 
     async def async_set_done(self, keys: list[str], done: bool) -> None:
         """Kryds varer af eller fra. Varer fra den anden liste krydses også af dér."""
-        external = {r.key: r.uid for r in self.rows() if r.uid}
+        rows = {r.key: r for r in self.rows()}
+        external = {k: r.uid for k, r in rows.items() if r.uid}
         for key in keys:
             if done:
                 self.checked.add(key)
@@ -895,6 +1363,8 @@ class MenuMateManager:
             uid = external.get(key)
             if uid:
                 await self._update_external(uid, done)
+        wanted = set(keys)
+        self._bought(rows, wanted if done else set(), set() if done else wanted)
         await self.async_save()
         self.notify()
 
@@ -1062,6 +1532,10 @@ class MenuMateManager:
         # Først det, der er sket på listen: flueben og sletninger føres over til MenuMate.
         self.checked |= plan.checked
         self.checked -= plan.unchecked
+        if plan.checked or plan.unchecked:
+            rows = {r.key: r for r in self.rows()}
+            if self._bought(rows, set(plan.checked), set(plan.unchecked)):
+                changed = True
         for key in plan.checked | plan.unchecked:
             self.mirror[key].done = key in plan.checked
         for key in plan.deleted:
@@ -1153,7 +1627,9 @@ class MenuMateManager:
         """Kort overblik over valg, der påvirker menuen. Bruges af kortet."""
         settings = self.settings
         return {
-            "dinners": settings.dinners,
+            "dinners": settings.count,
+            "weekdays": list(settings.weekdays) or list(range(7)),
+            "leftovers_day": settings.leftovers,
             "max_minutes": settings.max_minutes,
             "diets": list(settings.diets),
             "spice": settings.spice,
@@ -1164,6 +1640,11 @@ class MenuMateManager:
             "language": settings.language,
             "organic": settings.organic,
             "detail": settings.detail,
+            "chef_name": self.chef,
+            "wishes": str(self.options.get(CONF_WISHES) or ""),
+            "next_wishes": self.next_wishes,
+            "auto_consume": bool(self.options.get(CONF_AUTO_CONSUME, True)),
+            "bought_to_pantry": self.bought_to_pantry,
         }
 
     def household_summary(self) -> list[dict[str, Any]]:

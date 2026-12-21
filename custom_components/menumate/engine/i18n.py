@@ -214,7 +214,32 @@ MESSAGES: dict[str, dict[str, str]] = {
         "diet_has_pork": "indeholder svinekød ({word})",
         # --- manager og handlinger ---
         "progress_market": "Kokken kokkerer: finder butikker og tilbud",
-        "progress_ai": "Kokken kokkerer: tænker over retterne (svar nr. {n})",
+        "progress_ai": "{text} (svar nr. {n})",
+        "cancelled": "{chef} er stoppet. Den gamle menu er ikke ændret.",
+        "step_stores": "finder butikker inden for {radius} km",
+        "step_offers": "henter ugens tilbud fra {stores} butikker",
+        "step_ask_first": "beder AI'en om {asked} retter",
+        "step_ask": "beder AI'en om {asked} retter mere – har {have} af {want}",
+        "step_got": "har {have} af {want} retter",
+        "step_got_rejected": "har {have} af {want} retter ({rejected} sorteret fra)",
+        "step_prices": "finder priser på {items} varer til {dishes} retter",
+        "step_cheapest": "vælger de {n} billigste af {total} retter",
+        "step_list": "skriver indkøbslisten",
+        "leftovers_wish": (
+            "Én af retterne laves i dobbelt portion, så resterne kan spises dagen efter. Lav "
+            "mindst én ret, der er god som rester og kan varmes op, fx en gryderet eller lasagne."
+        ),
+        "not_generating": "Der laves ingen menu lige nu",
+        "preferences_prompt": "Vi køber altid disse udgaver, så brug dem i opskrifterne: {items}.",
+        "next_wishes_prompt": "Ønsker til netop denne menu: {wishes}",
+        "staple_exists": "'{name}' er allerede en basisvare",
+        "not_a_staple": "'{name}' er ikke en basisvare",
+        "pantry_amount": "Angiv en mængde, en ændring eller noget andet, der skal rettes",
+        "pantry_no_amount": "'{name}' har ingen mængde på lageret. Angiv mængde og enhed.",
+        "no_such_store": "Kender ikke butikken '{store}'. Butikker: {known}",
+        "not_cooked_yet": "{day} er ikke markeret som lavet",
+        "cooked_used": "Brugt fra lageret: {items}",
+        "preference_missing": "'{name}' er ikke en af jeres foretrukne varer",
         "busy": "Der laves allerede en menu. Vent et øjeblik.",
         "no_ai": (
             "Der er ingen AI-opgave at bruge. Vælg en under Indstillinger → Enheder & "
@@ -460,7 +485,33 @@ MESSAGES: dict[str, dict[str, str]] = {
         "diet_not_vegan": "not vegan ({word})",
         "diet_has_pork": "contains pork ({word})",
         "progress_market": "The chef is cooking: finding stores and offers",
-        "progress_ai": "The chef is cooking: thinking up dishes (answer no. {n})",
+        "progress_ai": "{text} (answer no. {n})",
+        "cancelled": "{chef} has stopped. The old menu is unchanged.",
+        "step_stores": "finding stores within {radius} km",
+        "step_offers": "fetching this week's offers from {stores} stores",
+        "step_ask_first": "asking the AI for {asked} dishes",
+        "step_ask": "asking the AI for {asked} more dishes – has {have} of {want}",
+        "step_got": "has {have} of {want} dishes",
+        "step_got_rejected": "has {have} of {want} dishes ({rejected} left out)",
+        "step_prices": "finding prices for {items} items for {dishes} dishes",
+        "step_cheapest": "picking the {n} cheapest of {total} dishes",
+        "step_list": "writing the shopping list",
+        "leftovers_wish": (
+            "One of the dishes is made as a double portion, so the leftovers can be eaten the "
+            "next day. Make at least one dish that is good as leftovers and can be reheated, "
+            "such as a stew or lasagne."
+        ),
+        "not_generating": "No menu is being made right now",
+        "preferences_prompt": "We always buy these versions, so use them in the recipes: {items}.",
+        "next_wishes_prompt": "Requests for this menu only: {wishes}",
+        "staple_exists": "'{name}' is already a staple",
+        "not_a_staple": "'{name}' is not a staple",
+        "pantry_amount": "Give an amount, a change or something else to update",
+        "pantry_no_amount": "'{name}' has no amount in the pantry. Give an amount and a unit.",
+        "no_such_store": "Unknown store '{store}'. Stores: {known}",
+        "not_cooked_yet": "{day} is not marked as cooked",
+        "cooked_used": "Used from the pantry: {items}",
+        "preference_missing": "'{name}' is not one of your preferred items",
         "busy": "A menu is already being made. Wait a moment.",
         "no_ai": (
             "There is no AI task to use. Choose one under Settings → Devices & services → "

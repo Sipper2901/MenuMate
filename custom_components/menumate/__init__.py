@@ -21,18 +21,33 @@ from .const import (
     CONF_AUTO_HOUR,
     CONF_AUTO_WEEKDAY,
     CONF_SPICE,
+    DAY_KEYS,
     DEFAULT_AUTO_HOUR,
     DEFAULT_AUTO_WEEKDAY,
     DOMAIN,
+    LEFTOVERS_CHOICES,
+    LIGHT_OPTIONS,
     SERVICE_ADD_PANTRY,
+    SERVICE_ADD_SHOPPING,
+    SERVICE_ADD_STAPLE,
+    SERVICE_CANCEL,
+    SERVICE_COOKED,
     SERVICE_GENERATE,
     SERVICE_GUESTS,
     SERVICE_LEFTOVERS,
+    SERVICE_MENU_DAYS,
     SERVICE_RATE,
     SERVICE_REFRESH,
     SERVICE_REMOVE_PANTRY,
+    SERVICE_REMOVE_PREFERRED,
+    SERVICE_REMOVE_STAPLE,
     SERVICE_REPLACE,
+    SERVICE_SET_PREFERRED,
+    SERVICE_SKIP,
     SERVICE_SPICE,
+    SERVICE_STAPLE_MISSING,
+    SERVICE_UPDATE_PANTRY,
+    SERVICE_WISHES,
 )
 from .engine.diet import Diet, Spice
 from .engine.i18n import msg
@@ -44,7 +59,7 @@ from .manager import MenuMateManager
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS = [Platform.BUTTON, Platform.CALENDAR, Platform.SENSOR, Platform.TODO]
+PLATFORMS = [Platform.BUTTON, Platform.CALENDAR, Platform.SENSOR, Platform.TEXT, Platform.TODO]
 
 type MenuMateConfigEntry = ConfigEntry[MenuMateManager]
 
@@ -61,8 +76,25 @@ GENERATE_SCHEMA = vol.Schema(
         vol.Optional("favorite_stores"): vol.All(
             cv.ensure_list, [cv.string], vol.Length(max=MAX_FAVORITES)
         ),
+        vol.Optional("days"): vol.All(cv.ensure_list, [vol.In(DAY_KEYS)], vol.Length(min=1)),
+        vol.Optional("leftovers"): vol.In(LEFTOVERS_CHOICES),
     }
 )
+DAYS_SCHEMA = vol.Schema(
+    {
+        vol.Optional("days"): vol.All(cv.ensure_list, [vol.In(DAY_KEYS)], vol.Length(min=1)),
+        vol.Optional("leftovers"): vol.In(LEFTOVERS_CHOICES),
+    }
+)
+
+
+def _leftovers(value: str | None) -> str | None:
+    """ "mon" -> "0", så det kan gemmes som ugedagens nummer. "off" og "random" er som de er."""
+    if value is None or value in ("off", "random"):
+        return value
+    return str(DAY_KEYS.index(value))
+
+
 GUESTS_SCHEMA = vol.Schema(
     {
         vol.Required("date"): cv.date,
@@ -96,6 +128,45 @@ ADD_PANTRY_SCHEMA = vol.Schema(
 )
 REMOVE_PANTRY_SCHEMA = vol.Schema({vol.Required("name"): cv.string})
 SPICE_SCHEMA = vol.Schema({vol.Required("spice"): vol.In([s.value for s in Spice])})
+UPDATE_PANTRY_SCHEMA = vol.Schema(
+    {
+        vol.Required("name"): cv.string,
+        vol.Optional("amount"): vol.All(vol.Coerce(float), vol.Range(min=0)),
+        vol.Optional("unit"): cv.string,
+        vol.Optional("change"): vol.Coerce(float),
+        vol.Optional("use_first"): cv.boolean,
+        vol.Optional("expires"): vol.Any(None, cv.date),
+    }
+)
+COOKED_SCHEMA = vol.Schema(
+    {
+        vol.Optional("date"): cv.date,
+        vol.Optional("cooked", default=True): cv.boolean,
+    }
+)
+SKIP_SCHEMA = vol.Schema(
+    {
+        vol.Optional("date"): cv.date,
+        vol.Optional("skipped", default=True): cv.boolean,
+    }
+)
+NAME_SCHEMA = vol.Schema({vol.Required("name"): cv.string})
+STAPLE_MISSING_SCHEMA = vol.Schema(
+    {
+        vol.Required("name"): cv.string,
+        vol.Optional("missing", default=True): cv.boolean,
+    }
+)
+SET_PREFERRED_SCHEMA = vol.Schema(
+    {vol.Required("item"): cv.string, vol.Required("preferred"): cv.string}
+)
+REMOVE_PREFERRED_SCHEMA = vol.Schema({vol.Required("item"): cv.string})
+ADD_SHOPPING_SCHEMA = vol.Schema(
+    {vol.Required("item"): cv.string, vol.Optional("store"): cv.string}
+)
+WISHES_SCHEMA = vol.Schema(
+    {vol.Optional("next_menu"): cv.string, vol.Optional("always"): cv.string}
+)
 LEFTOVERS_SCHEMA = vol.Schema(
     {
         vol.Required("date"): cv.date,
@@ -146,6 +217,10 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             saving=call.data.get("saving"),
             max_stores=call.data.get("max_stores"),
             favorite_stores=call.data.get("favorite_stores"),
+            weekdays=[DAY_KEYS.index(d) for d in call.data["days"]]
+            if "days" in call.data
+            else None,
+            leftovers=_leftovers(call.data.get("leftovers")),
         )
 
     async def replace(call: ServiceCall) -> None:
@@ -209,6 +284,72 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                 entry, options={**entry.options, CONF_SPICE: call.data["spice"]}
             )
 
+    async def update_pantry(call: ServiceCall) -> None:
+        manager = _manager(hass)
+        data = call.data
+        await manager.async_update_pantry(
+            data["name"],
+            amount=data.get("amount"),
+            unit=data.get("unit"),
+            delta=data.get("change"),
+            use_first=data.get("use_first"),
+            expires=data.get("expires"),
+            clear_expires="expires" in data and data["expires"] is None,
+        )
+
+    async def cooked(call: ServiceCall) -> None:
+        manager = _manager(hass)
+        day = call.data.get("date")
+        if day is None:
+            current = manager.current_dinner()
+            if current is None:
+                raise ServiceValidationError(manager.tr("no_dish_to_rate"))
+            day = current.day
+        await manager.async_mark_cooked(day, call.data["cooked"])
+
+    async def skip(call: ServiceCall) -> None:
+        manager = _manager(hass)
+        day = call.data.get("date")
+        if day is None:
+            current = manager.current_dinner()
+            if current is None:
+                raise ServiceValidationError(manager.tr("no_dish_to_rate"))
+            day = current.day
+        await manager.async_skip(day, call.data["skipped"])
+
+    async def add_staple(call: ServiceCall) -> None:
+        await _manager(hass).async_add_staple(call.data["name"])
+
+    async def remove_staple(call: ServiceCall) -> None:
+        await _manager(hass).async_remove_staple(call.data["name"])
+
+    async def staple_missing(call: ServiceCall) -> None:
+        await _manager(hass).async_staple_missing(call.data["name"], call.data["missing"])
+
+    async def set_preferred(call: ServiceCall) -> None:
+        await _manager(hass).async_set_preferred(call.data["item"], call.data["preferred"])
+
+    async def remove_preferred(call: ServiceCall) -> None:
+        await _manager(hass).async_remove_preferred(call.data["item"])
+
+    async def add_shopping(call: ServiceCall) -> None:
+        await _manager(hass).async_add_shopping(call.data["item"], call.data.get("store"))
+
+    async def stop(call: ServiceCall) -> None:
+        await _manager(hass).async_cancel()
+
+    async def set_menu_days(call: ServiceCall) -> None:
+        days = call.data.get("days")
+        await _manager(hass).async_set_menu_days(
+            [DAY_KEYS.index(d) for d in days] if days else None,
+            _leftovers(call.data.get("leftovers")),
+        )
+
+    async def set_wishes(call: ServiceCall) -> None:
+        await _manager(hass).async_set_wishes(
+            next_menu=call.data.get("next_menu"), always=call.data.get("always")
+        )
+
     async def remove_pantry(call: ServiceCall) -> None:
         manager = _manager(hass)
         if not await manager.async_remove_pantry(call.data["name"]):
@@ -226,6 +367,21 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     )
     hass.services.async_register(DOMAIN, SERVICE_LEFTOVERS, leftovers, schema=LEFTOVERS_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_SPICE, set_spice, schema=SPICE_SCHEMA)
+    for name, handler, schema in (
+        (SERVICE_UPDATE_PANTRY, update_pantry, UPDATE_PANTRY_SCHEMA),
+        (SERVICE_COOKED, cooked, COOKED_SCHEMA),
+        (SERVICE_SKIP, skip, SKIP_SCHEMA),
+        (SERVICE_ADD_STAPLE, add_staple, NAME_SCHEMA),
+        (SERVICE_REMOVE_STAPLE, remove_staple, NAME_SCHEMA),
+        (SERVICE_STAPLE_MISSING, staple_missing, STAPLE_MISSING_SCHEMA),
+        (SERVICE_SET_PREFERRED, set_preferred, SET_PREFERRED_SCHEMA),
+        (SERVICE_REMOVE_PREFERRED, remove_preferred, REMOVE_PREFERRED_SCHEMA),
+        (SERVICE_ADD_SHOPPING, add_shopping, ADD_SHOPPING_SCHEMA),
+        (SERVICE_CANCEL, stop, vol.Schema({})),
+        (SERVICE_WISHES, set_wishes, WISHES_SCHEMA),
+        (SERVICE_MENU_DAYS, set_menu_days, DAYS_SCHEMA),
+    ):
+        hass.services.async_register(DOMAIN, name, handler, schema=schema)
     return True
 
 
@@ -252,6 +408,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: MenuMateConfigEntry) -> 
     def _new_day(now: datetime) -> None:
         # "Dagens ret" og bedømmelser følger datoen, så sensorerne skal opdateres ved midnat.
         manager.notify()
+        # Gårsdagens ret er spist: træk den fra lageret, hvis man ikke selv har gjort det.
+        hass.async_create_task(_auto_consume(manager), name="menumate auto consume")
 
     entry.async_on_unload(async_track_time_change(hass, _new_day, hour=0, minute=0, second=1))
 
@@ -277,7 +435,24 @@ async def _auto_generate(manager: MenuMateManager) -> None:
         _LOGGER.exception("Uventet fejl, da den automatiske menu skulle laves")
 
 
+async def _auto_consume(manager: MenuMateManager) -> None:
+    try:
+        await manager.async_auto_consume()
+    except Exception:
+        _LOGGER.exception("Lageret kunne ikke opdateres efter gårsdagens ret")
+
+
 async def _async_reload(hass: HomeAssistant, entry: MenuMateConfigEntry) -> None:
+    """Genindlæs, når indstillingerne ændres. Små ting som basisvarer, ønsker og kokkens navn
+    gælder med det samme uden genindlæsning, så en menu, der er ved at blive lavet, ikke stoppes."""
+    manager = getattr(entry, "runtime_data", None)
+    if isinstance(manager, MenuMateManager):
+        old, new = manager.options_snapshot, dict(entry.options)
+        changed = {k for k in old.keys() | new.keys() if old.get(k) != new.get(k)}
+        manager.options_snapshot = new
+        if changed <= LIGHT_OPTIONS:
+            manager.notify()
+            return
     await hass.config_entries.async_reload(entry.entry_id)
 
 

@@ -13,6 +13,7 @@ from .diet import Diet, prompt_lines
 from .diet import violation as diet_violation
 from .history import History, RepeatRules, same_dish
 from .i18n import msg
+from .progress import report
 from .similarity import protein_of, too_similar
 
 AskFn = Callable[[str], Awaitable[str]]
@@ -200,8 +201,10 @@ async def generate_dishes(
             avoid=avoid + [name for name, _ in result.rejected],
             already=[d.name for d in result.dishes],
         )
+        report("ask", asked=asked, have=len(result.dishes), want=request.dinners, attempt=attempt)
         answer = await ask(prompt)
         parsed = parse_dishes(answer, max_minutes=request.max_minutes, language=request.language)
+        before = len(result.dishes)
         result.last_error = parsed.error
         result.rejected.extend(parsed.rejected)
 
@@ -235,6 +238,13 @@ async def generate_dishes(
                 result.rejected.append((dish.name, msg(request.language, "rej_blocked")))
                 continue
             result.dishes.append(dish)
+        report(
+            "got",
+            have=len(result.dishes),
+            want=request.dinners,
+            new=len(result.dishes) - before,
+            rejected=len(parsed.dishes) - (len(result.dishes) - before),
+        )
 
     if not result.dishes and not result.last_error and result.rejected:
         name, why = result.rejected[-1]
@@ -243,9 +253,70 @@ async def generate_dishes(
     return result
 
 
-def assign_days(dishes: list[Dish], start: date) -> list[PlannedDinner]:
+def menu_days(start: date, count: int, weekdays: tuple[int, ...] = ()) -> list[date]:
+    """Dagene, menuen dækker. Uden ``weekdays`` er det ``count`` dage i træk fra ``start``.
+
+    Med ``weekdays`` (0 = mandag) er det de valgte ugedage i ugen fra ``start``, fx mandag til
+    fredag. Er der flere retter end valgte dage, fortsætter det i ugen efter."""
+    if not weekdays:
+        return [start + timedelta(days=i) for i in range(count)]
+    wanted = set(weekdays)
+    days: list[date] = []
+    offset = 0
+    while len(days) < count and offset < 7 * 4:
+        day = start + timedelta(days=offset)
+        if day.weekday() in wanted:
+            days.append(day)
+        offset += 1
+    return days
+
+
+def leftovers_source(days: list[date], choice: str, rng: Any = None) -> date | None:
+    """Dagen, den store ret laves, så resterne kan spises dagen efter.
+
+    ``choice`` er "off", "random" eller en ugedag ("0" = mandag). Dagen efter skal også være på
+    menuen. Passer den valgte ugedag ikke, bruges en tilfældig dag i stedet."""
+    if choice in ("", "off"):
+        return None
+    on_menu = set(days)
+    possible = [d for d in days if d + timedelta(days=1) in on_menu]
+    if not possible:
+        return None
+    if choice.isdigit():
+        wanted = [d for d in possible if d.weekday() == int(choice)]
+        if wanted:
+            return wanted[0]
+    import random
+
+    return (rng or random).choice(possible)
+
+
+def with_leftovers(dishes: list[Dish], days: list[date], source: date) -> list[PlannedDinner]:
+    """Læg retterne på ``days``, men lad dagen efter ``source`` være rester fra ``source``.
+
+    Der skal være én ret færre end dage. Den længste ret laves på ``source``: en stor ret."""
+    following = source + timedelta(days=1)
+    cook_days = [d for d in days if d != following]
+    longest = max(range(len(dishes)), key=lambda i: dishes[i].minutes) if dishes else 0
+    order = [dishes[longest], *(d for i, d in enumerate(dishes) if i != longest)]
+    slots: dict[date, Dish] = {source: order[0]}
+    rest = iter(order[1:])
+    for day in cook_days:
+        if day != source:
+            dish = next(rest, None)
+            if dish is not None:
+                slots[day] = dish
+    planned = [PlannedDinner(d, slots[d]) for d in cook_days if d in slots]
+    planned.append(PlannedDinner(following, slots[source], leftovers_from=source))
+    return sorted(planned, key=lambda p: p.day)
+
+
+def assign_days(
+    dishes: list[Dish], start: date, weekdays: tuple[int, ...] = ()
+) -> list[PlannedDinner]:
     """Sæt retterne på dage. De længste retter lægges i weekenden, hvis der er en."""
-    days = [start + timedelta(days=i) for i in range(len(dishes))]
+    days = menu_days(start, len(dishes), weekdays)
+    dishes = dishes[: len(days)]
     weekend = [i for i, d in enumerate(days) if d.weekday() >= 5]
     if not weekend:
         return [PlannedDinner(d, dish) for d, dish in zip(days, dishes, strict=True)]

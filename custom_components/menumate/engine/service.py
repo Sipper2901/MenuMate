@@ -22,8 +22,13 @@ from .planner import (
     PlanRequest,
     assign_days,
     generate_dishes,
+    leftovers_source,
+    menu_days,
+    with_leftovers,
 )
 from .portions import HouseholdPortions, day_units, household_portions
+from .preferences import Preference, apply_preferences
+from .progress import report
 from .providers.base import OfferProvider, ProviderError
 from .savings import DishCost, any_prices, apply_final_list, choose_cheapest, price_dishes
 from .shopping import ShoppingList, build_shopping_list
@@ -66,6 +71,14 @@ class PlanSettings:
     language: str = DEFAULT_LANGUAGE  # "da" eller "en": noter, fejl, indkøbsliste og AI
     organic: str = "off"  # "off" | "prefer" | "only"
     detail: str = "normal"  # "normal" | "detailed"
+    preferred: tuple[Preference, ...] = ()  # "mælk = skummælk": de udgaver, I altid køber
+    weekdays: tuple[int, ...] = ()  # de ugedage, der skal laves mad (0 = mandag); tom = alle
+    leftovers: str = "off"  # en stor ret med rester dagen efter: "off", "random" eller "0"-"6"
+
+    @property
+    def count(self) -> int:
+        """Antal retter: én pr. valgt ugedag, ellers antal aftensmåltider."""
+        return len(self.weekdays) if self.weekdays else self.dinners
 
 
 @dataclass(slots=True)
@@ -110,6 +123,7 @@ async def _open_market(
     bruges (fx når en dag får flere gæster, og der ikke laves nye retter)."""
     lang = settings.language
     chains: list[NearbyChain] = []
+    report("stores", radius=f"{settings.radius_km:g}")
     try:
         groceries = await provider.list_groceries(location)
         found = await provider.find_stores(location, settings.radius_km, [b.id for b in groceries])
@@ -120,6 +134,8 @@ async def _open_market(
         notes.append(msg(lang, "stores_failed", err=err))
     if not chains and not notes:
         notes.append(msg(lang, "no_stores", radius=f"{settings.radius_km:g}"))
+    if chains:
+        report("offers", stores=len(chains))
 
     book = OfferBook(
         provider,
@@ -297,7 +313,7 @@ async def _select_dishes(
         extra_avoid=avoid_extra,
         batch_size=batch,
     )
-    dishes = list(generation.dishes)
+    dishes = [apply_preferences(d, settings.preferred) for d in generation.dishes]
     if not dishes:
         detail = generation.last_error or msg(lang, "no_usable_dishes")
         raise PlanError(msg(lang, "menu_failed", detail=detail))
@@ -310,6 +326,7 @@ async def _select_dishes(
     if market.chains:
         wanted = _wanted(dishes, settings.staples)
         if wanted:
+            report("prices", dishes=len(dishes), items=len(set(wanted)))
             try:
                 offers = await market.book.lookup(wanted)
             except ProviderError as err:
@@ -326,6 +343,7 @@ async def _select_dishes(
     )
     if saving and len(dishes) > count:
         if any_prices(costs):
+            report("cheapest", n=count, total=len(dishes))
             chosen = choose_cheapest(dishes, costs, count, favorites=market.stores.favorite_names)
             pool_total = sum(costs[d.name].estimated for d in dishes)
             average = pool_total / len(dishes) * len(chosen)
@@ -415,7 +433,7 @@ async def make_plan(
     """Lav en ny menu. Ændrer ``history``: retterne noteres som sat på menuen."""
     if not persons:
         raise PlanError(msg(settings.language, "no_persons"))
-    if settings.dinners < 1:
+    if settings.count < 1:
         raise PlanError(msg(settings.language, "dinners_min"))
 
     start = start or today
@@ -428,6 +446,12 @@ async def make_plan(
     # så en menu, der ikke kan laves, ikke sletter noget.
     avoid_extra = [p.dish.name for p in previous or []]
 
+    # En stor ret med rester dagen efter: der skal bruges én ret færre.
+    days = menu_days(start, settings.count, settings.weekdays)
+    big_day = leftovers_source(days, settings.leftovers) if len(days) > 1 else None
+    count = settings.count - 1 if big_day else settings.count
+    extra = msg(settings.language, "leftovers_wish") if big_day else ""
+
     market = await _open_market(provider, location, settings, today, notes)
     dishes, generation, offers, costs = await _select_dishes(
         ask=ask,
@@ -437,13 +461,19 @@ async def make_plan(
         pantry=pantry,
         history=history,
         today=today,
-        count=settings.dinners,
+        count=count,
         avoid_extra=avoid_extra,
         notes=notes,
+        extra_wishes=extra,
     )
-    planned = assign_days(dishes, start)
+    if big_day and len(dishes) == count:
+        planned = with_leftovers(dishes, days, big_day)
+    else:
+        planned = assign_days(dishes, start, settings.weekdays)
+    cooked, units = _cooking(planned, portions)
+    report("list")
     shopping = build_shopping_list(
-        dishes,
+        cooked,
         portions.total_units,
         pantry,
         offers,
@@ -451,16 +481,29 @@ async def make_plan(
         prefer=market.prefer,
         guarantee=MIN_FAVORITE_ITEMS,
         language=settings.language,
+        units=units,
     )
     notes.extend(_favorite_notes(shopping, market.stores, settings.language))
     shopping, main = _finish_list(shopping, market)
-    costs = apply_final_list(costs, dishes, shopping)
+    if units:  # den store ret koster mere, når der laves dobbelt
+        costs = price_dishes(
+            cooked,
+            portions.total_units,
+            pantry,
+            offers,
+            staples=settings.staples,
+            prefer=market.prefer,
+            language=settings.language,
+            units=units,
+        )
+    costs = apply_final_list(costs, cooked, shopping)
 
     # En ny menu erstatter den gamle: fjern gamle, uvurderede poster for dage, der ikke er gået.
     if previous:
         _forget_unrated(history, previous, start)
     for dinner in planned:
-        history.record_served(dinner.dish.name, dinner.day)
+        if not dinner.is_leftovers:
+            history.record_served(dinner.dish.name, dinner.day)
     history.prune(today)
 
     return PlanOutcome(
@@ -548,6 +591,7 @@ async def replace_dishes(
             except ProviderError as err:
                 notes.append(msg(lang, "offers_failed", err=err))
 
+    report("list")
     shopping = build_shopping_list(
         all_dishes,
         portions.total_units,
@@ -620,7 +664,11 @@ async def refresh_menu(
     if portions.total_units <= 0:
         raise PlanError(msg(lang, "nobody_eats"))
 
-    planned = sorted(current, key=lambda x: x.day)
+    # Er der kommet nye foretrukne varer til, gælder de også for den menu, der er.
+    planned = sorted(
+        (replace(p, dish=apply_preferences(p.dish, settings.preferred)) for p in current),
+        key=lambda x: x.day,
+    )
     dishes, units = _cooking(planned, portions)
 
     market = await _open_market(provider, location, settings, today, notes, light=True)
@@ -633,6 +681,7 @@ async def refresh_menu(
             except ProviderError as err:
                 notes.append(msg(lang, "offers_failed", err=err))
 
+    report("list")
     shopping = build_shopping_list(
         dishes,
         portions.total_units,

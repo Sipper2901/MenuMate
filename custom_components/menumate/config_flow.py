@@ -20,8 +20,11 @@ from homeassistant.helpers import selector
 from .const import (
     CONF_AI_ENTITY,
     CONF_AUTO,
+    CONF_AUTO_CONSUME,
     CONF_AUTO_HOUR,
     CONF_AUTO_WEEKDAY,
+    CONF_BOUGHT_TO_PANTRY,
+    CONF_CHEF_NAME,
     CONF_DETAIL,
     CONF_DIETS,
     CONF_DINNERS,
@@ -32,13 +35,16 @@ from .const import (
     CONF_FAVORITE_STORES,
     CONF_INCLUDE_ONLINE,
     CONF_LANGUAGE,
+    CONF_LEFTOVERS_DAY,
     CONF_MAX_MINUTES,
     CONF_MAX_STORES,
+    CONF_MENU_DAYS,
     CONF_NOTIFY,
     CONF_NOTIFY_TARGET,
     CONF_ORGANIC,
     CONF_PERSONS,
     CONF_POOL_FACTOR,
+    CONF_PREFERRED,
     CONF_RADIUS,
     CONF_REPEAT_WEEKS,
     CONF_SPICE,
@@ -329,6 +335,7 @@ class MenuMateOptionsFlow(OptionsFlow):
         if 0 < max_stores < len(favorites):
             return options, {"base": "max_below_favorites"}
         lists = ui.get("lists", {})
+        pantry = ui.get("pantry", {})
         rules = ui.get("rules", {})
         ai = ui.get("ai", {})
         schedule = ui.get("schedule", {})
@@ -337,6 +344,14 @@ class MenuMateOptionsFlow(OptionsFlow):
                 CONF_DIETS: list(valid_diets(food.get(CONF_DIETS) or [])),
                 CONF_SPICE: valid_spice(food.get(CONF_SPICE)),
                 CONF_WISHES: str(food.get(CONF_WISHES) or "").strip(),
+                CONF_PREFERRED: str(food.get(CONF_PREFERRED) or "").strip(),
+                CONF_MENU_DAYS: sorted(
+                    {str(d) for d in menu.get(CONF_MENU_DAYS) or []} or {str(d) for d in range(7)}
+                ),
+                CONF_LEFTOVERS_DAY: str(menu.get(CONF_LEFTOVERS_DAY) or "off"),
+                CONF_CHEF_NAME: " ".join(str(menu.get(CONF_CHEF_NAME) or "").split())[:30],
+                CONF_AUTO_CONSUME: bool(pantry.get(CONF_AUTO_CONSUME, True)),
+                CONF_BOUGHT_TO_PANTRY: bool(pantry.get(CONF_BOUGHT_TO_PANTRY, True)),
                 CONF_ORGANIC: str(food.get(CONF_ORGANIC) or "off"),
                 CONF_LANGUAGE: str(menu.get(CONF_LANGUAGE) or "auto"),
                 CONF_DETAIL: str(menu.get(CONF_DETAIL) or "normal"),
@@ -418,8 +433,32 @@ class MenuMateOptionsFlow(OptionsFlow):
             vol.Optional(
                 CONF_WISHES, description={"suggested_value": val("food", CONF_WISHES, "")}
             ): selector.TextSelector(selector.TextSelectorConfig(multiline=True)),
+            vol.Optional(
+                CONF_PREFERRED, description={"suggested_value": val("food", CONF_PREFERRED, "")}
+            ): selector.TextSelector(selector.TextSelectorConfig(multiline=True)),
         }
+        all_days = [str(d) for d in range(7)]
         menu_fields: dict[Any, Any] = {
+            vol.Required(
+                CONF_MENU_DAYS,
+                default=[str(d) for d in val("menu", CONF_MENU_DAYS, all_days) or all_days],
+            ): selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=all_days,
+                    translation_key="weekday",
+                    multiple=True,
+                    mode=selector.SelectSelectorMode.LIST,
+                )
+            ),
+            vol.Required(
+                CONF_LEFTOVERS_DAY, default=str(val("menu", CONF_LEFTOVERS_DAY, "off") or "off")
+            ): selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=["off", "random", *all_days],
+                    translation_key="leftovers_day",
+                    mode=selector.SelectSelectorMode.DROPDOWN,
+                )
+            ),
             vol.Required(CONF_DINNERS, default=val("menu", CONF_DINNERS, DEFAULT_DINNERS)): (
                 _number(1, 14, words["dishes"])
             ),
@@ -430,6 +469,17 @@ class MenuMateOptionsFlow(OptionsFlow):
             vol.Required(CONF_LANGUAGE, default=val("menu", CONF_LANGUAGE, "auto")): (
                 LANGUAGE_SELECTOR
             ),
+            vol.Optional(
+                CONF_CHEF_NAME, description={"suggested_value": val("menu", CONF_CHEF_NAME, "")}
+            ): selector.TextSelector(),
+        }
+        pantry_fields: dict[Any, Any] = {
+            vol.Required(
+                CONF_AUTO_CONSUME, default=val("pantry", CONF_AUTO_CONSUME, True)
+            ): selector.BooleanSelector(),
+            vol.Required(
+                CONF_BOUGHT_TO_PANTRY, default=val("pantry", CONF_BOUGHT_TO_PANTRY, True)
+            ): selector.BooleanSelector(),
         }
         shop_fields: dict[Any, Any] = {
             vol.Required(
@@ -536,6 +586,7 @@ class MenuMateOptionsFlow(OptionsFlow):
                 vol.Required("menu"): section(vol.Schema(menu_fields), {"collapsed": False}),
                 vol.Required("shop"): section(vol.Schema(shop_fields), {"collapsed": False}),
                 vol.Required("lists"): section(vol.Schema(lists_fields), {"collapsed": False}),
+                vol.Required("pantry"): section(vol.Schema(pantry_fields), {"collapsed": True}),
                 vol.Required("rules"): section(vol.Schema(rules_fields), {"collapsed": True}),
                 vol.Required("ai"): section(vol.Schema(ai_fields), {"collapsed": True}),
                 vol.Required("schedule"): section(vol.Schema(schedule_fields), {"collapsed": True}),

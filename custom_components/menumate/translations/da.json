@@ -48,10 +48,12 @@
               "diets": "Hvad skal maden være?",
               "spice": "Hvor stærk (chili) må maden være?",
               "wishes": "Andre ønsker til AI'en (fx: ingen svampe)",
-              "organic": "Økologi"
+              "organic": "Økologi",
+              "preferred_products": "Foretrukne varer (fx: mælk = skummælk)"
             },
             "data_description": {
-              "organic": "Vælg, om varerne skal være økologiske. «Helst» bruger økologiske tilbud, når der er nogen. «Kun» tager kun økologiske tilbud og siger det, hvis der ikke er noget."
+              "organic": "Vælg, om varerne skal være økologiske. «Helst» bruger økologiske tilbud, når der er nogen. «Kun» tager kun økologiske tilbud og siger det, hvis der ikke er noget.",
+              "preferred_products": "Én pr. linje. Til venstre det, opskriften skriver (flere med komma), til højre det, I køber. Bruges i opskrifter, tilbud og indkøbsliste. Kan også rettes på kortets Lager-fane."
             }
           },
           "menu": {
@@ -60,11 +62,17 @@
               "dinners": "Antal aftensmåltider",
               "max_minutes": "Længste tilberedningstid",
               "detail": "Opskrifterne",
-              "language": "Sprog"
+              "language": "Sprog",
+              "menu_days": "Dage med aftensmad",
+              "chef_name": "Kokkens navn",
+              "leftovers_day": "Stor ret med rester"
             },
             "data_description": {
               "detail": "Detaljeret betyder ovntemperatur, program, tider i minutter, blusstyrke og hvordan du ser, at maden er færdig. Det giver længere svar fra AI'en.",
-              "language": "Sproget i hele MenuMate: menu, opskrifter, indkøbsliste, noter og AI'ens svar. Gælder fra næste menu."
+              "language": "Sproget i hele MenuMate: menu, opskrifter, indkøbsliste, noter og AI'ens svar. Gælder fra næste menu.",
+              "menu_days": "Fx kun mandag til fredag. Vælg alle syv for hver dag. Er ikke alle dage valgt, laves der én ret pr. valgt dag, og antal aftensmåltider bruges ikke.",
+              "chef_name": "Det står i statuslinjen, mens menuen laves, fx «Bent smager på saucen». Tom = Kokken.",
+              "leftovers_day": "Slået fra som standard. Slå til, så laves én ret om ugen i dobbelt portion, og resterne spises dagen efter. Vælg dagen, retten laves, eller tilfældig."
             }
           },
           "shop": {
@@ -96,6 +104,18 @@
               "store_order": "Afdelingerne fra indgangen til kassen, adskilt af komma. Butikkerne er indrettet forskelligt, så ret den, så den passer til din. Afdelinger, du ikke nævner, kommer til sidst.",
               "external_list": "Vælg en to-do-liste, fx din almindelige indkøbsliste. MenuMate lægger varerne derfra ind på butikslisterne, og når du krydser dem af her, krydses de også af på din liste.",
               "external_write": "Slå til, hvis du vil have menuens varer over på din almindelige liste, fx så den virker i appen og med dine notifikationer. Hver vare står med butikken i parentes. Flueben og sletninger går begge veje, og når der laves en ny menu, fjerner MenuMate sine gamle varer igen. Dine egne varer rører MenuMate ikke. Slår du det fra, tager MenuMate sine varer af listen."
+            }
+          },
+          "pantry": {
+            "name": "Lager",
+            "description": "MenuMate kan selv holde styr på, hvad der er tilbage på lageret.",
+            "data": {
+              "auto_consume": "Træk retterne fra lageret, når dagen er gået",
+              "bought_to_pantry": "Læg afkrydsede varer på lageret"
+            },
+            "data_description": {
+              "auto_consume": "Lige efter midnat trækkes det, gårsdagens ret brugte, fra lageret, hvis du ikke selv har trykket «Lavet». Kun ting med en mængde trækkes.",
+              "bought_to_pantry": "Når du krydser en vare fra menuen af på indkøbslisten, lægges den på lageret. Fjernes krydset, tages den af igen."
             }
           },
           "rules": {
@@ -232,6 +252,43 @@
         "normal": "Korte opskrifter",
         "detailed": "Detaljerede (grader, program og minutter)"
       }
+    },
+    "day": {
+      "options": {
+        "mon": "Mandag",
+        "tue": "Tirsdag",
+        "wed": "Onsdag",
+        "thu": "Torsdag",
+        "fri": "Fredag",
+        "sat": "Lørdag",
+        "sun": "Søndag"
+      }
+    },
+    "leftovers_day": {
+      "options": {
+        "off": "Fra",
+        "random": "Tilfældig dag",
+        "0": "Mandag",
+        "1": "Tirsdag",
+        "2": "Onsdag",
+        "3": "Torsdag",
+        "4": "Fredag",
+        "5": "Lørdag",
+        "6": "Søndag"
+      }
+    },
+    "leftovers": {
+      "options": {
+        "off": "Fra",
+        "random": "Tilfældig dag",
+        "mon": "Mandag",
+        "tue": "Tirsdag",
+        "wed": "Onsdag",
+        "thu": "Torsdag",
+        "fri": "Fredag",
+        "sat": "Lørdag",
+        "sun": "Søndag"
+      }
     }
   },
   "entity": {
@@ -268,6 +325,14 @@
     "calendar": {
       "menu_calendar": {
         "name": "Menu"
+      }
+    },
+    "text": {
+      "next_wishes": {
+        "name": "Ønsker til næste menu"
+      },
+      "wishes": {
+        "name": "Faste ønsker"
       }
     }
   },
@@ -311,6 +376,14 @@
         "favorite_stores": {
           "name": "Faste butikker",
           "description": "Op til to butikker, der altid skal med, kun for denne gang."
+        },
+        "days": {
+          "name": "Dage",
+          "description": "Hvilke ugedage menuen skal dække, kun for denne gang. Fx mandag til fredag."
+        },
+        "leftovers": {
+          "name": "Stor ret med rester",
+          "description": "Én ret laves i dobbelt portion, og resterne spises dagen efter. Fra, tilfældig dag eller dagen, retten laves."
         }
       }
     },
@@ -434,6 +507,168 @@
         "spice": {
           "name": "Styrke",
           "description": "Fra ikke stærk til meget stærk."
+        }
+      }
+    },
+    "update_pantry_item": {
+      "name": "Ret lager",
+      "description": "Ret en ting på lageret: sæt mængden, læg til eller træk fra, eller ret holdbarhed og «bruges først». Kommer mængden ned på 0, fjernes tingen.",
+      "fields": {
+        "name": {
+          "name": "Vare",
+          "description": "Navnet på tingen på lageret."
+        },
+        "amount": {
+          "name": "Mængde",
+          "description": "Den nye mængde. 0 fjerner tingen."
+        },
+        "unit": {
+          "name": "Enhed",
+          "description": "kg, g, l, dl eller stk. Ellers beholdes enheden."
+        },
+        "change": {
+          "name": "Ændring",
+          "description": "Læg til eller træk fra, fx -1 for et æg brugt."
+        },
+        "use_first": {
+          "name": "Brug først",
+          "description": "Bed AI'en om at bruge den i menuen."
+        },
+        "expires": {
+          "name": "Holdbar til",
+          "description": "Datoen, den holder til."
+        }
+      }
+    },
+    "mark_cooked": {
+      "name": "Ret lavet",
+      "description": "Retten er lavet: det, den brugte, trækkes fra lageret. Slå fra for at lægge det tilbage.",
+      "fields": {
+        "date": {
+          "name": "Dag",
+          "description": "Lad den stå tom for dagens ret."
+        },
+        "cooked": {
+          "name": "Lavet",
+          "description": "Fra lægger det, der blev trukket, tilbage på lageret."
+        }
+      }
+    },
+    "add_staple": {
+      "name": "Tilføj basisvare",
+      "description": "En ting, I altid har hjemme. Den kommer ikke på indkøbslisten, før I siger, at den mangler.",
+      "fields": {
+        "name": {
+          "name": "Vare",
+          "description": "Fx mælk eller havregryn."
+        }
+      }
+    },
+    "remove_staple": {
+      "name": "Fjern basisvare",
+      "description": "Varen er ikke længere en basisvare og købes som alt andet.",
+      "fields": {
+        "name": {
+          "name": "Vare",
+          "description": "Navnet på basisvaren."
+        }
+      }
+    },
+    "staple_missing": {
+      "name": "Basisvare mangler",
+      "description": "Sæt en basisvare på indkøbslisten, fordi den er sluppet op. Eller tag den af igen.",
+      "fields": {
+        "name": {
+          "name": "Vare",
+          "description": "Navnet på basisvaren."
+        },
+        "missing": {
+          "name": "Mangler",
+          "description": "Fra tager den af indkøbslisten igen."
+        }
+      }
+    },
+    "set_preferred_product": {
+      "name": "Foretrukken vare",
+      "description": "Den udgave, I altid køber, fx mælk = skummælk.",
+      "fields": {
+        "item": {
+          "name": "Vare",
+          "description": "Det, opskriften skriver, fx mælk."
+        },
+        "preferred": {
+          "name": "I køber",
+          "description": "Fx skummælk."
+        }
+      }
+    },
+    "remove_preferred_product": {
+      "name": "Fjern foretrukken vare",
+      "description": "Brug den almindelige vare igen.",
+      "fields": {
+        "item": {
+          "name": "Vare",
+          "description": "Fx mælk."
+        }
+      }
+    },
+    "add_shopping_item": {
+      "name": "Tilføj til indkøbslisten",
+      "description": "Sæt en vare på indkøbslisten, gerne under en bestemt butik. Den bliver stående, når der laves en ny menu, indtil den er købt.",
+      "fields": {
+        "item": {
+          "name": "Vare",
+          "description": "Fx 2 liter mælk."
+        },
+        "store": {
+          "name": "Butik",
+          "description": "Fx REMA 1000. Tom = hovedbutikken."
+        }
+      }
+    },
+    "stop_generation": {
+      "name": "Stop kokken",
+      "description": "Stop den menu, der laves nu. Den gamle menu bliver stående."
+    },
+    "set_wishes": {
+      "name": "Ønsker til menuen",
+      "description": "Ønsker til den næste menu (ryddes, når den er lavet) eller faste ønsker til alle menuer.",
+      "fields": {
+        "next_menu": {
+          "name": "Næste menu",
+          "description": "Fx noget med laks og en suppe."
+        },
+        "always": {
+          "name": "Altid",
+          "description": "Fx ingen svampe."
+        }
+      }
+    },
+    "set_menu_days": {
+      "name": "Dage og rester",
+      "description": "Hvilke ugedage menuen skal dække, og om der skal være en stor ret med rester. Gælder fra næste menu.",
+      "fields": {
+        "days": {
+          "name": "Dage",
+          "description": "De ugedage, der skal laves mad."
+        },
+        "leftovers": {
+          "name": "Stor ret med rester",
+          "description": "Én ret laves i dobbelt portion, og resterne spises dagen efter. Fra, tilfældig dag eller dagen, retten laves."
+        }
+      }
+    },
+    "skip_dish": {
+      "name": "Ret sprunget over",
+      "description": "Retten blev ikke lavet. Så trækkes intet fra lageret, og retten tæller ikke som spist.",
+      "fields": {
+        "date": {
+          "name": "Dag",
+          "description": "Lad den stå tom for dagens ret."
+        },
+        "skipped": {
+          "name": "Sprunget over",
+          "description": "Fra fortryder det."
         }
       }
     }

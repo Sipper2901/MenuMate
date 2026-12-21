@@ -131,7 +131,7 @@ class PriceSensor(MenuMateEntity, SensorEntity):
 class PantrySensor(MenuMateEntity, SensorEntity):
     """Antal ting på lageret. Listen ligger i attributten ``items``."""
 
-    _unrecorded_attributes = frozenset({"items"})
+    _unrecorded_attributes = frozenset({"items", "staples", "preferred"})
     _attr_icon = "mdi:fridge-outline"
 
     def __init__(self, manager) -> None:
@@ -150,4 +150,9 @@ class PantrySensor(MenuMateEntity, SensorEntity):
                 {**item.to_dict(), "text": item.text(language)} for item in manager.pantry.items
             ],
             "list_stale": manager.list_stale and bool(manager.dinners),
+            "staples": manager.staples_state(),
+            "staple_store": manager.staple_store(),
+            "preferred": [
+                {"item": ", ".join(p.generic), "preferred": p.preferred} for p in manager.preferred
+            ],
         }

@@ -6,6 +6,9 @@ Home Assistant 2026.5 eller nyere, fordi det bruger kortet *shortcut* til knappe
 > **Vil du have det flotte?** Fra version 0.2 følger et eget kort med: `type: custom:menumate-card` (fra 0.3 også med gæster pr. dag, indkøbslister pr. butik og lager).
 > Det viser ugens retter med pris og tilbud, opskrifter, bedømmelser, *Byt ret* og indkøb i ét
 > kort, uden at du skal rette entitets-id'er. Dashboardet her er stadig godt til test og status.
+> Fra 0.7 kan kortet også stoppe kokken, vælge dage og stor ret med rester, tage imod ønsker til
+> næste menu, markere retter som *Lavet* eller *Sprunget over*, rette antal på lageret med −/+,
+> vise basisvarer og foretrukne varer og tilføje egne varer under hver butik.
 
 ## Hvad er der på det?
 

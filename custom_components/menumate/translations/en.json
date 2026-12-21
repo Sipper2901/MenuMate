@@ -48,10 +48,12 @@
               "diets": "What should the food be?",
               "spice": "How hot (chilli) may the food be?",
               "wishes": "Other requests to the AI (e.g. no mushrooms)",
-              "organic": "Organic"
+              "organic": "Organic",
+              "preferred_products": "Preferred items (e.g. milk = skimmed milk)"
             },
             "data_description": {
-              "organic": "Choose whether the items should be organic. \"Prefer\" uses organic offers when there are any. \"Only\" takes organic offers only and says so when there are none."
+              "organic": "Choose whether the items should be organic. \"Prefer\" uses organic offers when there are any. \"Only\" takes organic offers only and says so when there are none.",
+              "preferred_products": "One per line. On the left what the recipe says (several with commas), on the right what you buy. Used in recipes, offers and the shopping list. Can also be changed on the card's Pantry tab."
             }
           },
           "menu": {
@@ -60,11 +62,17 @@
               "dinners": "Number of dinners",
               "max_minutes": "Longest cooking time",
               "detail": "Recipes",
-              "language": "Language"
+              "language": "Language",
+              "menu_days": "Days with dinner",
+              "chef_name": "Chef's name",
+              "leftovers_day": "Big dish with leftovers"
             },
             "data_description": {
               "detail": "Detailed means oven temperature, programme, times in minutes, hob heat and how to tell it is done. It makes longer answers from the AI.",
-              "language": "The language of all of MenuMate: menu, recipes, shopping list, notes and the AI's answers. Applies from the next menu."
+              "language": "The language of all of MenuMate: menu, recipes, shopping list, notes and the AI's answers. Applies from the next menu.",
+              "menu_days": "E.g. only Monday to Friday. Pick all seven for every day. Unless all days are picked, there is one dish per picked day, and the number of dinners is not used.",
+              "chef_name": "Shown in the status line while the menu is made, e.g. «Bob is tasting the sauce». Empty = The chef.",
+              "leftovers_day": "Off by default. Turn it on, and one dish a week is made as a double portion and the leftovers are eaten the next day. Pick the day it is cooked, or a random day."
             }
           },
           "shop": {
@@ -96,6 +104,18 @@
               "store_order": "The departments from the entrance to the checkout, separated by commas. Stores are laid out differently, so change it to fit yours. Departments you leave out come last.",
               "external_list": "Pick a to-do list, for example your regular shopping list. MenuMate puts its items on the store lists, and when you tick them off here they are ticked off on your list too.",
               "external_write": "Turn on to put the menu's items on your regular list too, for example so it works in the app and with your notifications. Each item shows its store in brackets. Ticks and deletions go both ways, and when a new menu is made MenuMate removes its old items again. Your own items are left alone. If you turn it off, MenuMate takes its items off the list."
+            }
+          },
+          "pantry": {
+            "name": "Pantry",
+            "description": "MenuMate can keep track of what is left in the pantry.",
+            "data": {
+              "auto_consume": "Subtract the dishes from the pantry when the day has passed",
+              "bought_to_pantry": "Put ticked items in the pantry"
+            },
+            "data_description": {
+              "auto_consume": "Just after midnight, what yesterday's dish used is subtracted from the pantry, unless you pressed «Cooked» yourself. Only things with an amount are subtracted.",
+              "bought_to_pantry": "When you tick an item from the menu on the shopping list, it is put in the pantry. Untick it, and it is taken out again."
             }
           },
           "rules": {
@@ -232,6 +252,43 @@
         "normal": "Short recipes",
         "detailed": "Detailed (degrees, programme and minutes)"
       }
+    },
+    "day": {
+      "options": {
+        "mon": "Monday",
+        "tue": "Tuesday",
+        "wed": "Wednesday",
+        "thu": "Thursday",
+        "fri": "Friday",
+        "sat": "Saturday",
+        "sun": "Sunday"
+      }
+    },
+    "leftovers_day": {
+      "options": {
+        "off": "Off",
+        "random": "Random day",
+        "0": "Monday",
+        "1": "Tuesday",
+        "2": "Wednesday",
+        "3": "Thursday",
+        "4": "Friday",
+        "5": "Saturday",
+        "6": "Sunday"
+      }
+    },
+    "leftovers": {
+      "options": {
+        "off": "Off",
+        "random": "Random day",
+        "mon": "Monday",
+        "tue": "Tuesday",
+        "wed": "Wednesday",
+        "thu": "Thursday",
+        "fri": "Friday",
+        "sat": "Saturday",
+        "sun": "Sunday"
+      }
     }
   },
   "entity": {
@@ -268,6 +325,14 @@
     "calendar": {
       "menu_calendar": {
         "name": "Menu"
+      }
+    },
+    "text": {
+      "next_wishes": {
+        "name": "Requests for the next menu"
+      },
+      "wishes": {
+        "name": "Standing requests"
       }
     }
   },
@@ -311,6 +376,14 @@
         "favorite_stores": {
           "name": "Favourite stores",
           "description": "Up to two stores that must always be included, for this time only."
+        },
+        "days": {
+          "name": "Days",
+          "description": "Which weekdays the menu covers, this time only. E.g. Monday to Friday."
+        },
+        "leftovers": {
+          "name": "Big dish with leftovers",
+          "description": "One dish is made as a double portion and the leftovers are eaten the next day. Off, a random day, or the day it is cooked."
         }
       }
     },
@@ -434,6 +507,168 @@
         "spice": {
           "name": "Heat",
           "description": "From not hot to very hot."
+        }
+      }
+    },
+    "update_pantry_item": {
+      "name": "Update pantry",
+      "description": "Change something in the pantry: set the amount, add or subtract, or change best before and «use first». At 0 the item is removed.",
+      "fields": {
+        "name": {
+          "name": "Item",
+          "description": "The name of the item in the pantry."
+        },
+        "amount": {
+          "name": "Amount",
+          "description": "The new amount. 0 removes the item."
+        },
+        "unit": {
+          "name": "Unit",
+          "description": "kg, g, l, dl or pcs. Otherwise the unit is kept."
+        },
+        "change": {
+          "name": "Change",
+          "description": "Add or subtract, e.g. -1 for one egg used."
+        },
+        "use_first": {
+          "name": "Use first",
+          "description": "Ask the AI to use it in the menu."
+        },
+        "expires": {
+          "name": "Best before",
+          "description": "The date it keeps until."
+        }
+      }
+    },
+    "mark_cooked": {
+      "name": "Dish cooked",
+      "description": "The dish is cooked: what it used is subtracted from the pantry. Turn off to put it back.",
+      "fields": {
+        "date": {
+          "name": "Day",
+          "description": "Leave empty for today's dish."
+        },
+        "cooked": {
+          "name": "Cooked",
+          "description": "Off puts what was subtracted back in the pantry."
+        }
+      }
+    },
+    "add_staple": {
+      "name": "Add staple",
+      "description": "Something you always have at home. It is not put on the shopping list until you say it is missing.",
+      "fields": {
+        "name": {
+          "name": "Item",
+          "description": "E.g. milk or oats."
+        }
+      }
+    },
+    "remove_staple": {
+      "name": "Remove staple",
+      "description": "The item is no longer a staple and is bought like everything else.",
+      "fields": {
+        "name": {
+          "name": "Item",
+          "description": "The name of the staple."
+        }
+      }
+    },
+    "staple_missing": {
+      "name": "Staple missing",
+      "description": "Put a staple on the shopping list because it has run out. Or take it off again.",
+      "fields": {
+        "name": {
+          "name": "Item",
+          "description": "The name of the staple."
+        },
+        "missing": {
+          "name": "Missing",
+          "description": "Off takes it off the shopping list again."
+        }
+      }
+    },
+    "set_preferred_product": {
+      "name": "Preferred item",
+      "description": "The version you always buy, e.g. milk = skimmed milk.",
+      "fields": {
+        "item": {
+          "name": "Item",
+          "description": "What the recipe says, e.g. milk."
+        },
+        "preferred": {
+          "name": "You buy",
+          "description": "E.g. skimmed milk."
+        }
+      }
+    },
+    "remove_preferred_product": {
+      "name": "Remove preferred item",
+      "description": "Use the ordinary item again.",
+      "fields": {
+        "item": {
+          "name": "Item",
+          "description": "E.g. milk."
+        }
+      }
+    },
+    "add_shopping_item": {
+      "name": "Add to the shopping list",
+      "description": "Put an item on the shopping list, optionally under a certain store. It stays when a new menu is made, until it is bought.",
+      "fields": {
+        "item": {
+          "name": "Item",
+          "description": "E.g. 2 litres of milk."
+        },
+        "store": {
+          "name": "Store",
+          "description": "E.g. REMA 1000. Empty = the main store."
+        }
+      }
+    },
+    "stop_generation": {
+      "name": "Stop the chef",
+      "description": "Stop the menu being made now. The old menu stays."
+    },
+    "set_wishes": {
+      "name": "Requests for the menu",
+      "description": "Requests for the next menu (cleared when it is made) or standing requests for all menus.",
+      "fields": {
+        "next_menu": {
+          "name": "Next menu",
+          "description": "E.g. something with salmon and a soup."
+        },
+        "always": {
+          "name": "Always",
+          "description": "E.g. no mushrooms."
+        }
+      }
+    },
+    "set_menu_days": {
+      "name": "Days and leftovers",
+      "description": "Which weekdays the menu covers, and whether there is a big dish with leftovers. Applies from the next menu.",
+      "fields": {
+        "days": {
+          "name": "Days",
+          "description": "The weekdays to cook."
+        },
+        "leftovers": {
+          "name": "Big dish with leftovers",
+          "description": "One dish is made as a double portion and the leftovers are eaten the next day. Off, a random day, or the day it is cooked."
+        }
+      }
+    },
+    "skip_dish": {
+      "name": "Dish skipped",
+      "description": "The dish was not made. Nothing is subtracted from the pantry, and the dish does not count as eaten.",
+      "fields": {
+        "date": {
+          "name": "Day",
+          "description": "Leave empty for today's dish."
+        },
+        "skipped": {
+          "name": "Skipped",
+          "description": "Off undoes it."
         }
       }
     }

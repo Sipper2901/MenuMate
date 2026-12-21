@@ -36,6 +36,18 @@ def test_every_service_the_card_calls_exists():
         "add_pantry_item",
         "remove_pantry_item",
         "recalculate_shopping_list",
+        "update_pantry_item",
+        "mark_cooked",
+        "skip_dish",
+        "add_staple",
+        "remove_staple",
+        "staple_missing",
+        "set_preferred_product",
+        "remove_preferred_product",
+        "add_shopping_item",
+        "set_menu_days",
+        "set_wishes",
+        "stop_generation",
     ):
         assert f'"{name}"' in text
         assert f"\n{name}:" in "\n" + services

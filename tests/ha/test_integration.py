@@ -467,17 +467,22 @@ async def test_progress_is_shown_while_the_menu_is_made(
 ) -> None:
     manager = setup.runtime_data
     seen: list[str | None] = []
-    original = manager.notify
+    original = manager._push
 
     def spy() -> None:
         seen.append(manager.progress)
         original()
 
-    manager.notify = spy  # type: ignore[method-assign]
+    manager._push = spy  # type: ignore[method-assign]
     await hass.services.async_call(
         DOMAIN, "generate_plan", {"start_date": today(hass)}, blocking=True
     )
-    assert any(p and p.startswith("Kokken kokkerer") and "svar nr." in p for p in seen)
+    shown = [p for p in seen if p]
+    assert shown[0].startswith("Kokken")  # butikker og tilbud først
+    # Undervejs står der, hvad kokken laver, og hvor langt den er
+    assert any("beder AI'en om" in p for p in shown)
+    assert any(" · har 3 af 3 retter" in p for p in shown)
+    assert any("skriver indkøbslisten" in p for p in shown)
     assert manager.progress is None
     assert manager.started_at is None
     # Tiden, menuen tog, huskes og vises bagefter
