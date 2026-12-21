@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "shopping" eller "pantry": vis kun den ene fane, fx et rent lagerkort). */
 
-const CARD_VERSION = "0.10.0";
+const CARD_VERSION = "0.10.1";
 
 const TEXT = {
   da: {
@@ -32,6 +32,11 @@ const TEXT = {
     receiptHint: "Skriv, hvad turen faktisk kostede. En uge med kvitteringer tæller med dem i stedet for skønnet.",
     receiptAmount: "Beløb, fx 412,50",
     receiptStore: "Butik (valgfri)",
+    receiptNoStore: "Vælg butik (valgfri)",
+    receiptOther: "Anden butik …",
+    receiptOtherName: "Butikkens navn",
+    byStore: "Kvitteringer pr. butik",
+    noStore: "Uden butik",
     receiptAdd: "Gem kvittering",
     receiptSaved: "Kvitteringen er gemt",
     receiptRemove: "Slet kvitteringen",
@@ -61,6 +66,15 @@ const TEXT = {
     expiringTitle: "Skal bruges snart",
     colors: "Farver",
     colorsSaved: "Farverne er gemt på denne skærm",
+    ownColors: "Egne farver",
+    colorMain: "Hoved",
+    colorAccent: "Accent",
+    colorText: "Tekst",
+    colorTitle: "Titel 1",
+    colorTitle2: "Titel 2",
+    colorAuto: "Auto",
+    colorAutoHint: "Vælger hvid eller mørk tekst og titel af sig selv, så de kan læses på farven",
+    colorsLocked: "Kortets opsætning har faste farver (theme, color, accent, text_color, title_color eller title_color_2), og de går forud.",
     nutrition: "Næringsindhold",
     per100: "pr. 100 g",
     perPortion: "pr. portion",
@@ -324,6 +338,11 @@ const TEXT = {
     receiptHint: "Enter what the trip actually cost. A week with receipts counts with them instead of the estimate.",
     receiptAmount: "Amount, e.g. 412.50",
     receiptStore: "Store (optional)",
+    receiptNoStore: "Choose store (optional)",
+    receiptOther: "Other store …",
+    receiptOtherName: "Store name",
+    byStore: "Receipts by store",
+    noStore: "No store",
     receiptAdd: "Save receipt",
     receiptSaved: "The receipt is saved",
     receiptRemove: "Delete the receipt",
@@ -353,6 +372,15 @@ const TEXT = {
     expiringTitle: "Use soon",
     colors: "Colours",
     colorsSaved: "The colours are saved on this screen",
+    ownColors: "Your colours",
+    colorMain: "Main",
+    colorAccent: "Accent",
+    colorText: "Text",
+    colorTitle: "Title 1",
+    colorTitle2: "Title 2",
+    colorAuto: "Auto",
+    colorAutoHint: "Pick white or dark text and title automatically, so they can be read on the colour",
+    colorsLocked: "The card's settings have fixed colours (theme, color, accent, text_color, title_color or title_color_2), and they win.",
     nutrition: "Nutrition",
     per100: "per 100 g",
     perPortion: "per portion",
@@ -486,6 +514,7 @@ const THEMES = {
   classic: { a: "#1fae6a", b: "#0c6e53", da: "Klassisk grøn", en: "Classic green", mono: true },
 };
 const THEME_KEY = "menumate-theme";
+const HEX_RE = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 const COLOR_RE = /^(#[0-9a-f]{3,8}|rgb\(|hsl\(|var\(--)/i;
 
 const STORE_COLORS = ["#1fae6a", "#ff8a1f", "#3b82f6", "#a855f7", "#ef4444", "#14b8a6", "#eab308"];
@@ -512,22 +541,32 @@ const STYLE = `
 ha-card { overflow: hidden; color: var(--primary-text-color); --mm-a: #1fae6a; --mm-b: #ff8a1f;
   --mm-green: var(--mm-a); --mm-green-dark: color-mix(in srgb, var(--mm-a) 62%, #000); --mm-orange: var(--mm-b);
   --mm-soft: color-mix(in srgb, var(--primary-text-color) 6%, transparent); --mm-line: color-mix(in srgb, var(--primary-text-color) 12%, transparent);
-  --mm-green-text: color-mix(in srgb, var(--mm-green) 62%, var(--primary-text-color)); --mm-orange-text: color-mix(in srgb, var(--mm-orange) 58%, var(--primary-text-color)); --mm-blue-text: color-mix(in srgb, #3b82f6 55%, var(--primary-text-color)); }
+  --mm-green-text: color-mix(in srgb, var(--mm-green) 55%, var(--primary-text-color)); --mm-orange-text: color-mix(in srgb, var(--mm-orange) 55%, var(--primary-text-color)); --mm-blue-text: color-mix(in srgb, #3b82f6 55%, var(--primary-text-color)); }
 * { box-sizing: border-box; }
 button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
-.hero { background: linear-gradient(118deg, var(--mm-a) 0%, color-mix(in srgb, var(--mm-a) 80%, #000) 57%, color-mix(in srgb, var(--mm-b) 88%, #000) 57.2%, var(--mm-b) 100%); color: #fff; padding: 16px 16px 14px; position: relative; overflow: hidden; }
+.hero { background: linear-gradient(118deg, var(--mm-a) 0%, color-mix(in srgb, var(--mm-a) 80%, #000) 57%, color-mix(in srgb, var(--mm-b) 88%, #000) 57.2%, var(--mm-b) 100%); color: var(--mm-on, #fff); padding: 16px 16px 14px; position: relative; overflow: hidden; }
 .hero.mono { background: linear-gradient(135deg, var(--mm-a) 0%, color-mix(in srgb, var(--mm-a) 70%, #000) 100%); }
 .palette { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; position: relative; z-index: 1; align-items: center; font-size: .78rem; }
 .palette button { width: 34px; height: 34px; border-radius: 50%; border: 2px solid rgba(255,255,255,.6); box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+.palette.custom { gap: 10px; }
+.palette .pick { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.palette .pick input { width: 34px; height: 34px; padding: 0; border: 2px solid rgba(255,255,255,.7); border-radius: 50%; background: none; cursor: pointer; overflow: hidden; }
+.palette .pick input::-webkit-color-swatch-wrapper { padding: 0; }
+.palette .pick input::-webkit-color-swatch { border: 0; border-radius: 50%; }
+.palette .pick input::-moz-color-swatch { border: 0; border-radius: 50%; }
+.palette button.auto { width: auto; height: 30px; padding: 0 12px; border-radius: 999px; background: rgba(255,255,255,.18); color: inherit; font-size: .78rem; font-weight: 650; box-shadow: none; }
+.palette button.auto.on { background: rgba(255,255,255,.9); color: #1b1b1b; }
+.palette small { opacity: .85; }
 .palette button.on { border-color: #fff; outline: 2px solid rgba(255,255,255,.9); outline-offset: 2px; }
-.top .paint { width: 34px; height: 34px; border-radius: 50%; color: #fff; display: inline-flex; align-items: center; justify-content: center; background: rgba(255,255,255,.14); }
+.top .paint { width: 34px; height: 34px; border-radius: 50%; color: inherit; display: inline-flex; align-items: center; justify-content: center; background: rgba(255,255,255,.14); }
 .hero::after { content: ""; position: absolute; right: -30px; top: -40px; width: 160px; height: 160px; border-radius: 50%; background: rgba(255,255,255,.08); }
 .top { display: flex; align-items: center; gap: 12px; position: relative; z-index: 1; }
 .top .name { flex: 1; min-width: 0; }
-.top h2 { margin: 0; font-size: 1.25rem; font-weight: 700; letter-spacing: .2px; }
+.top h2 .t2 { color: var(--mm-title-2, inherit); }
+.top h2 { color: var(--mm-title, inherit); margin: 0; font-size: 1.25rem; font-weight: 700; letter-spacing: .2px; }
 .top .sub { opacity: .88; font-size: .85rem; margin-top: 2px; }
 .make { background: #fff; color: var(--mm-green-dark); font-weight: 700; padding: 9px 14px; border-radius: 999px; display: inline-flex; gap: 6px; align-items: center; box-shadow: 0 2px 8px rgba(0,0,0,.18); white-space: nowrap; }
-.make.arm { background: var(--mm-orange); color: #fff; }
+.make.arm { background: var(--mm-orange); color: var(--mm-on-b, #fff); }
 .make[disabled] { opacity: .65; cursor: default; }
 .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 14px; position: relative; z-index: 1; }
 .stat { background: rgba(255,255,255,.15); border-radius: 12px; padding: 8px 10px; backdrop-filter: blur(2px); }
@@ -544,7 +583,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .chip.orange { background: color-mix(in srgb, var(--mm-orange) 16%, transparent); color: var(--mm-orange-text); border-color: color-mix(in srgb, var(--mm-orange) 40%, transparent); }
 .chili { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0 2px 10px; font-size: .8rem; color: var(--secondary-text-color); }
 .chili button { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--mm-line); font-size: .8rem; color: var(--primary-text-color); }
-.chili button.on { background: var(--mm-orange); border-color: var(--mm-orange); color: #fff; font-weight: 650; }
+.chili button.on { background: var(--mm-orange); border-color: var(--mm-orange); color: var(--mm-on-b, #fff); font-weight: 650; }
 .tabs { display: flex; gap: 6px; margin-bottom: 12px; padding: 4px; border-radius: 14px; background: var(--mm-soft); }
 .tabs button { flex: 1; padding: 8px 6px; border-radius: 10px; font-weight: 650; font-size: .88rem; color: var(--secondary-text-color); display: inline-flex; gap: 6px; justify-content: center; align-items: center; }
 .tabs button.on { background: var(--card-background-color, #fff); color: var(--primary-text-color); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
@@ -587,7 +626,7 @@ ha-card { container-type: inline-size; }
 .day.picked { border-color: var(--mm-orange); box-shadow: 0 0 0 2px color-mix(in srgb, var(--mm-orange) 25%, transparent); }
 .row { display: flex; gap: 12px; align-items: center; padding: 10px 12px; width: 100%; text-align: left; }
 .date { flex: 0 0 52px; height: 56px; border-radius: 12px; background: var(--mm-soft); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
-.today .date { background: linear-gradient(160deg, var(--mm-a), color-mix(in srgb, var(--mm-a) 70%, #000)); color: #fff; }
+.today .date { background: linear-gradient(160deg, var(--mm-a), color-mix(in srgb, var(--mm-a) 70%, #000)); color: var(--mm-on-a, #fff); }
 .date b { font-size: .78rem; text-transform: uppercase; letter-spacing: .6px; }
 .date span { font-size: 1.1rem; font-weight: 700; }
 .main { flex: 1; min-width: 0; }
@@ -596,7 +635,7 @@ ha-card { container-type: inline-size; }
 .pill { display: inline-flex; gap: 3px; align-items: center; padding: 2px 8px; border-radius: 999px; background: var(--mm-soft); }
 .pill.price { background: color-mix(in srgb, var(--mm-orange) 16%, transparent); color: var(--mm-orange-text); font-weight: 650; }
 .pill.deal { background: color-mix(in srgb, var(--mm-green) 14%, transparent); color: var(--mm-green-text); font-weight: 650; }
-.pill.today { background: var(--mm-green); color: #fff; font-weight: 650; }
+.pill.today { background: var(--mm-green); color: var(--mm-on-a, #fff); font-weight: 650; }
 .pill.verdict { background: color-mix(in srgb, #3b82f6 14%, transparent); color: var(--mm-blue-text); }
 .check { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--mm-line); flex: 0 0 auto; display: grid; place-items: center; color: #fff; }
 .picked .check { background: var(--mm-orange); border-color: var(--mm-orange); }
@@ -609,7 +648,7 @@ ha-card { container-type: inline-size; }
 .day.moving { border-color: var(--mm-orange); box-shadow: 0 0 0 3px color-mix(in srgb, var(--mm-orange) 30%, transparent); }
 .day.target { border-color: var(--mm-green); border-style: dashed; }
 .day.dim { opacity: .45; }
-.pill.movehere { background: var(--mm-green); color: #fff; font-weight: 650; flex: 0 0 auto; }
+.pill.movehere { background: var(--mm-green); color: var(--mm-on-a, #fff); font-weight: 650; flex: 0 0 auto; }
 .movebar { display: flex; gap: 8px; align-items: center; padding: 8px 12px; margin-bottom: 10px; border-radius: 12px; background: color-mix(in srgb, var(--mm-orange) 14%, transparent); color: var(--mm-orange-text); font-weight: 600; font-size: .9rem; }
 .movebar span { flex: 1; }
 .movebar.confirm { flex-wrap: wrap; margin: 0 10px 10px; background: color-mix(in srgb, var(--mm-green) 14%, transparent); color: var(--mm-green-text); }
@@ -654,10 +693,10 @@ ol.steps.tick li.done > span:last-child { text-decoration: line-through; color: 
 .acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .btn { display: inline-flex; gap: 5px; align-items: center; padding: 7px 12px; border-radius: 999px; border: 1px solid var(--mm-line); background: var(--mm-soft); font-size: .84rem; font-weight: 600; }
 .btn:hover { border-color: var(--mm-green); }
-.btn.on { background: var(--mm-green); border-color: var(--mm-green); color: #fff; }
+.btn.on { background: var(--mm-green); border-color: var(--mm-green); color: var(--mm-on-a, #fff); }
 .btn.warn.on { background: #e53935; border-color: #e53935; }
-.btn.primary { background: var(--mm-green); color: #fff; border-color: var(--mm-green); }
-.btn.orange { background: var(--mm-orange); color: #fff; border-color: var(--mm-orange); }
+.btn.primary { background: var(--mm-green); color: var(--mm-on-a, #fff); border-color: var(--mm-green); }
+.btn.orange { background: var(--mm-orange); color: var(--mm-on-b, #fff); border-color: var(--mm-orange); }
 .btn[disabled] { opacity: .55; cursor: default; }
 .swap { display: flex; gap: 6px; margin-top: 12px; }
 .swap input, .bar input { flex: 1; min-width: 0; padding: 8px 12px; border-radius: 999px; border: 1px solid var(--mm-line); background: var(--card-background-color, #fff); color: var(--primary-text-color); font: inherit; font-size: .86rem; }
@@ -665,6 +704,7 @@ ol.steps.tick li.done > span:last-child { text-decoration: line-through; color: 
 .bar { position: sticky; bottom: 8px; display: flex; gap: 6px; padding: 8px; margin-top: 4px; border-radius: 18px; background: var(--card-background-color, #fff); border: 1px solid var(--mm-orange); box-shadow: 0 6px 18px rgba(0,0,0,.18); }
 .money { margin-top: 6px; display: flex; flex-direction: column; gap: 10px; }
 .mbox { border: 1px solid var(--mm-line); border-radius: 16px; padding: 12px; }
+.mbox h3 > span, .shop h3 > span, .pantry h3 > span, .store h4 > span { color: var(--mm-green-text); }
 .mbox h3 { margin: 0 0 8px; font-size: .95rem; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .mbox h3 b { font-size: 1.3rem; }
 .mbox p, .mbox .sub { margin: 4px 0; font-size: .82rem; color: var(--secondary-text-color); }
@@ -690,6 +730,12 @@ ol.steps.tick li.done > span:last-child { text-decoration: line-through; color: 
 .rrow button { width: 28px; height: 28px; border-radius: 50%; color: var(--secondary-text-color); }
 .rrow button:hover { background: var(--mm-line); }
 .form { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.form select.storesel { flex: 1 1 140px; min-width: 0; padding: 8px 12px; border-radius: 999px; border: 1px solid var(--mm-line); background: var(--card-background-color, #fff); color: var(--primary-text-color); font: inherit; font-size: .86rem; }
+.sbars { display: flex; flex-direction: column; gap: 6px; }
+.srow { display: grid; grid-template-columns: minmax(80px, 34%) 1fr auto; gap: 8px; align-items: center; font-size: .84rem; }
+.srow span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.srow span::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--c); margin-right: 6px; }
+.srow i { display: block; height: 8px; border-radius: 4px; }
 .form input { flex: 1 1 120px; min-width: 0; padding: 8px 12px; border-radius: 999px; border: 1px solid var(--mm-line); background: var(--card-background-color, #fff); color: var(--primary-text-color); font: inherit; font-size: .86rem; }
 .checks input { accent-color: var(--mm-a); width: 16px; height: 16px; }
 .danger { border-color: color-mix(in srgb, #e53935 35%, transparent); }
@@ -717,7 +763,7 @@ ol.steps.tick li.done > span:last-child { text-decoration: line-through; color: 
 .li:hover { background: var(--mm-soft); }
 .li .n { flex: 0 0 22px; height: 22px; border-radius: 50%; background: var(--mm-soft); font-size: .72rem; display: flex; align-items: center; justify-content: center; color: var(--secondary-text-color); }
 .li .box { flex: 0 0 18px; height: 18px; border-radius: 5px; border: 2px solid var(--mm-line); display: flex; align-items: center; justify-content: center; font-size: .8rem; line-height: 1; }
-.li.done .box { background: var(--mm-green); border-color: var(--mm-green); color: #fff; }
+.li.done .box { background: var(--mm-green); border-color: var(--mm-green); color: var(--mm-on-a, #fff); }
 .li.done .txt { text-decoration: line-through; opacity: .55; }
 .li .txt { flex: 1 1 auto; min-width: 0; }
 .li .txt small { display: block; color: var(--secondary-text-color); font-size: .72rem; }
@@ -744,7 +790,7 @@ ol.steps.tick li.done > span:last-child { text-decoration: line-through; color: 
 .prefs .line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .prefs .line > span:first-child { min-width: 4.5em; }
 .prefs .dayb { width: 32px; height: 28px; border-radius: 8px; border: 1px solid var(--mm-line); font-size: .78rem; font-weight: 650; color: var(--primary-text-color); }
-.prefs .dayb.on { background: var(--mm-green); border-color: var(--mm-green); color: #fff; }
+.prefs .dayb.on { background: var(--mm-green); border-color: var(--mm-green); color: var(--mm-on-a, #fff); }
 .prefs .link { font-size: .78rem; }
 .prefs select, .mini select, .mini input, .prefs input { padding: 6px 10px; border-radius: 999px; border: 1px solid var(--mm-line); background: var(--card-background-color, #fff); color: var(--primary-text-color); font: inherit; font-size: .82rem; }
 .prefs input { flex: 1; min-width: 0; }
@@ -1104,11 +1150,11 @@ class MenuMateCard extends HTMLElement {
     const theme = this._colors();
     const palette = this._paletteOpen ? this._palette() : "";
     this.shadowRoot.innerHTML = `<style>${STYLE}</style>
-      <ha-card style="--mm-a:${theme.a};--mm-b:${theme.b}">
+      <ha-card style="--mm-a:${theme.a};--mm-b:${theme.b};--mm-on:${theme.text};--mm-title:${theme.title};--mm-title-2:${theme.title2};--mm-on-a:${theme.onA};--mm-on-b:${theme.onB}">
         <div class="hero ${theme.mono ? "mono" : ""}">
           <div class="top">
             ${LOGO}
-            <div class="name"><h2>${esc(this._config.title || t.title)}</h2><div class="sub">${sub}</div></div>
+            <div class="name"><h2>${this._titleHtml()}</h2><div class="sub">${sub}</div></div>
             ${this._config.show_palette === false ? "" : `<button class="paint" data-act="palette" title="${esc(t.colors)}" aria-label="${esc(t.colors)}">${this._icon("palette-outline")}</button>`}
             <button class="make ${this._arm || this._armStop ? "arm" : ""}" data-act="${generating ? "stop" : "make"}">${makeIcon}${esc(makeLabel)}</button>
           </div>
@@ -1128,45 +1174,150 @@ class MenuMateCard extends HTMLElement {
   }
 
   _loadTheme() {
+    // Gemt på skærmen: et farvesæt ("forest") eller egne farver ({"a": "#…", "b": "#…", "text": "auto"}).
     try {
       const raw = window.localStorage && window.localStorage.getItem(THEME_KEY);
-      return raw && THEMES[raw] ? raw : null;
+      if (!raw) return null;
+      if (THEMES[raw]) return { key: raw };
+      const data = JSON.parse(raw);
+      if (data && HEX_RE.test(data.a || "") && HEX_RE.test(data.b || "")) {
+        const text = data.text === "auto" || HEX_RE.test(data.text || "") ? data.text : "auto";
+        const title = HEX_RE.test(data.title || "") ? data.title : "auto";
+        const title2 = HEX_RE.test(data.title2 || "") ? data.title2 : "auto";
+        return { key: "custom", a: data.a, b: data.b, text, title, title2 };
+      }
     } catch (err) {
-      return null;
+      /* ødelagt eller utilgængelig: brug standardfarverne */
     }
+    return null;
   }
 
-  _saveTheme(key) {
-    this._theme = key;
+  _saveTheme(theme) {
+    this._theme = theme;
     try {
-      if (window.localStorage) window.localStorage.setItem(THEME_KEY, key);
+      if (!window.localStorage) return;
+      const value = theme.key === "custom" ? JSON.stringify({ a: theme.a, b: theme.b, text: theme.text || "auto", title: theme.title || "auto", title2: theme.title2 || "auto" }) : theme.key;
+      window.localStorage.setItem(THEME_KEY, value);
     } catch (err) {
       /* fx privat vindue: farven gælder så kun, til siden genindlæses */
     }
   }
 
+  _lum(color) {
+    // Relativ luminans (WCAG) for en hex-farve; null, hvis det ikke er en hex-farve.
+    const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(color || "").trim());
+    if (!m) return null;
+    let hex = m[1];
+    if (hex.length === 3) hex = hex.split("").map((x) => x + x).join("");
+    const lin = (i) => {
+      const v = parseInt(hex.slice(i, i + 2), 16) / 255;
+      return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * lin(0) + 0.7152 * lin(2) + 0.0722 * lin(4);
+  }
+
+  _contrast(x, y) {
+    const a = this._lum(x);
+    const b = this._lum(y);
+    if (a === null || b === null) return 0;
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  }
+
+  _onColor(a) {
+    // Tekst, der kan læses på farven: hvid på mørke farver, næsten sort på lyse.
+    const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(a || "").trim());
+    if (!m) return "#ffffff";
+    let hex = m[1];
+    if (hex.length === 3) hex = hex.split("").map((x) => x + x).join("");
+    const lin = (i) => {
+      const v = parseInt(hex.slice(i, i + 2), 16) / 255;
+      return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    };
+    const lum = 0.2126 * lin(0) + 0.7152 * lin(2) + 0.0722 * lin(4);
+    // Hvid, medmindre farven er så lys, at hvid tekst ikke kan læses (kontrast under 2,5).
+    // Toppen bliver mørkere ind mod midten, så hvid står også godt på mellemtoner.
+    return 1.05 / (lum + 0.05) >= 2.5 ? "#ffffff" : "#1b1b1b";
+  }
+
   _colors() {
-    // Kortets egen opsætning (color/accent eller theme) går forud for det, der er valgt på skærmen.
+    // Kortets egen opsætning (theme, color, accent, text_color) går forud for det, der er valgt
+    // på skærmen. Ellers et farvesæt eller egne farver fra paletten.
     const c = this._config || {};
     const ok = (v) => typeof v === "string" && COLOR_RE.test(v.trim()) && !/[;{}<>"]/.test(v);
-    const key = (c.theme && THEMES[c.theme] && c.theme) || this._theme || "forest";
-    const base = THEMES[key];
-    const a = ok(c.color) ? c.color.trim() : base.a;
-    const b = ok(c.accent) ? c.accent.trim() : base.b;
-    return { a, b, mono: !!base.mono && !ok(c.accent), key };
+    const stored = this._theme || {};
+    const key = (c.theme && THEMES[c.theme] && c.theme) || (stored.key && (THEMES[stored.key] || stored.key === "custom") ? stored.key : "forest");
+    const custom = key === "custom" && !c.theme;
+    const base = THEMES[key] || THEMES.forest;
+    const a = ok(c.color) ? c.color.trim() : custom ? stored.a : base.a;
+    const b = ok(c.accent) ? c.accent.trim() : custom ? stored.b : base.b;
+    const wanted = ok(c.text_color) ? c.text_color.trim() : custom ? stored.text : "auto";
+    const text = !wanted || wanted === "auto" ? this._onColor(a) : wanted;
+    const wantedTitle = ok(c.title_color) ? c.title_color.trim() : custom ? stored.title : "auto";
+    const title = !wantedTitle || wantedTitle === "auto" ? text : wantedTitle;
+    const wanted2 = ok(c.title_color_2) ? c.title_color_2.trim() : custom ? stored.title2 : "auto";
+    // "Mate": accentfarven, hvis den kan læses på hovedfarven, ellers en blanding med teksten.
+    const title2 =
+      wanted2 && wanted2 !== "auto"
+        ? wanted2
+        : this._contrast(b, a) >= 3
+          ? b
+          : `color-mix(in srgb, ${b} 45%, ${text})`;
+    return { a, b, text, title, title2, onA: this._onColor(a), onB: this._onColor(b), mono: !custom && !!base.mono && !ok(c.accent), key: c.theme ? key : custom ? "custom" : key };
   }
 
   _palette() {
+    const t = this.t;
     const lang = this._lang();
-    const current = this._colors().key;
+    const now = this._colors();
     const buttons = Object.entries(THEMES)
       .map(([key, th]) => {
         const fill = th.mono ? th.a : `linear-gradient(135deg, ${th.a} 0 50%, ${th.b} 50% 100%)`;
         const name = th[lang] || th.en;
-        return `<button class="${current === key ? "on" : ""}" style="background:${fill}" data-act="theme" data-theme="${key}" title="${esc(name)}" aria-label="${esc(name)}"></button>`;
+        return `<button class="${now.key === key ? "on" : ""}" style="background:${fill}" data-act="theme" data-theme="${key}" title="${esc(name)}" aria-label="${esc(name)}"></button>`;
       })
       .join("");
-    return `<div class="palette"><span>${esc(this.t.colors)}:</span>${buttons}</div>`;
+    const hex = (v, fallback) => (HEX_RE.test(v || "") ? v : fallback);
+    const stored = this._theme && this._theme.key === "custom" ? this._theme : null;
+    const isAuto = (v) => !v || v === "auto";
+    const autoText = !stored || (isAuto(stored.text) && isAuto(stored.title) && isAuto(stored.title2));
+    const pick = (role, label, value) =>
+      `<label class="pick"><input type="color" data-color="${role}" value="${esc(value)}" aria-label="${esc(label)}"><span>${esc(label)}</span></label>`;
+    const locked = this._config && (this._config.theme || this._config.color || this._config.accent || this._config.text_color || this._config.title_color || this._config.title_color_2);
+    return `<div class="palette"><span>${esc(t.colors)}:</span>${buttons}</div>
+      <div class="palette custom ${now.key === "custom" ? "on" : ""}">
+        <span>${esc(t.ownColors)}:</span>
+        ${pick("a", t.colorMain, hex(now.a, "#1fae6a"))}
+        ${pick("b", t.colorAccent, hex(now.b, "#ff8a1f"))}
+        ${pick("text", t.colorText, hex(now.text, "#ffffff"))}
+        ${pick("title", t.colorTitle, hex(now.title, "#ffffff"))}
+        ${pick("title2", t.colorTitle2, hex(now.title2, hex(now.b, "#ff8a1f")))}
+        <button class="auto ${autoText ? "on" : ""}" data-act="text-auto" title="${esc(t.colorAutoHint)}">${esc(t.colorAuto)}</button>
+      </div>
+      ${locked ? `<div class="palette"><small>${esc(t.colorsLocked)}</small></div>` : ""}`;
+  }
+
+  _titleHtml() {
+    // Standardnavnet deles i to farver: "Menu" og "Mate". En egen titel står i én farve.
+    const own = this._config && this._config.title;
+    if (own) return esc(own);
+    return `<span class="t1">Menu</span><span class="t2">Mate</span>`;
+  }
+
+  _setColor(role, value) {
+    if (!HEX_RE.test(value || "")) return;
+    const now = this._colors();
+    const stored = this._theme && this._theme.key === "custom" ? this._theme : null;
+    const theme = {
+      key: "custom",
+      a: HEX_RE.test(now.a) ? now.a : "#1fae6a",
+      b: HEX_RE.test(now.b) ? now.b : "#ff8a1f",
+      text: stored ? stored.text || "auto" : "auto",
+      title: stored ? stored.title || "auto" : "auto",
+      title2: stored ? stored.title2 || "auto" : "auto",
+    };
+    theme[role] = value;
+    this._saveTheme(theme);
+    this._render();
   }
 
   _money(state) {
@@ -1244,9 +1395,10 @@ class MenuMateCard extends HTMLElement {
         <div class="mbox">
           <h3><span>${esc(t.receipts)}</span></h3>
           <p>${esc(t.receiptHint)}</p>
-          <div class="form">${this._input("receipt", t.receiptAmount, 'inputmode="decimal" data-enter="receipt-add"')}${this._input("receipt-store", t.receiptStore, 'data-enter="receipt-add"')}
+          <div class="form">${this._input("receipt", t.receiptAmount, 'inputmode="decimal" data-enter="receipt-add"')}${this._storeSelect(a.stores || [])}
             <button class="btn primary" data-act="receipt-add" ${this._busy ? "disabled" : ""}>${this._icon("receipt-text-plus-outline")}${esc(t.receiptAdd)}</button></div>
           ${receipts ? `<div class="rlist">${receipts}</div>` : ""}
+          ${this._byStore(a.receipts_by_store || {})}
         </div>
         ${mealHead ? `<div class="mbox">${mealHead}<div class="rlist">${meals}</div></div>` : ""}
         <div class="mbox">
@@ -1261,6 +1413,32 @@ class MenuMateCard extends HTMLElement {
           <button class="btn ${this._armReset ? "red" : ""}" data-act="reset" ${this._resetParts.size && !this._busy ? "" : "disabled"}>${this._icon("restore")}${esc(this._armReset ? t.resetConfirm : t.resetGo)}</button>
         </div>
       </div>`;
+  }
+
+  _storeSelect(stores) {
+    const t = this.t;
+    const cur = this._receiptStore || "";
+    const known = stores.includes(cur) || cur === "" || cur === "__other";
+    const list = known ? stores : [cur, ...stores];
+    const opts = [`<option value="" ${cur === "" ? "selected" : ""}>${esc(t.receiptNoStore)}</option>`]
+      .concat(list.map((n) => `<option value="${esc(n)}" ${n === cur ? "selected" : ""}>${esc(n)}</option>`))
+      .concat(`<option value="__other" ${cur === "__other" ? "selected" : ""}>${esc(t.receiptOther)}</option>`)
+      .join("");
+    const other = cur === "__other" ? this._input("receipt-store", t.receiptOtherName, 'data-enter="receipt-add"') : "";
+    return `<select class="storesel" data-select="receipt-store" aria-label="${esc(t.receiptStore)}" ${this._busy ? "disabled" : ""}>${opts}</select>${other}`;
+  }
+
+  _byStore(map) {
+    const entries = Object.entries(map);
+    if (entries.length < 2 && !(entries.length === 1 && entries[0][0])) return "";
+    const total = entries.reduce((sum, [, v]) => sum + Number(v || 0), 0) || 1;
+    const rows = entries
+      .map(([name, v], i) => {
+        const color = STORE_COLORS[i % STORE_COLORS.length];
+        return `<div class="srow"><span style="--c:${color}">${esc(name || this.t.noStore)}</span><i style="width:${Math.max(2, (Number(v) / total) * 100)}%;background:${color}"></i><b>${esc(this._fmtPrice(v))}</b></div>`;
+      })
+      .join("");
+    return `<h4 style="margin:12px 0 6px;font-size:.85rem">${esc(this.t.byStore)}</h4><div class="sbars">${rows}</div>`;
   }
 
   _amount(text) {
@@ -1867,6 +2045,16 @@ class MenuMateCard extends HTMLElement {
     });
     root.querySelectorAll("[data-select]").forEach((sel) =>
       sel.addEventListener("change", () => {
+        if (sel.dataset.select === "receipt-store") {
+          this._receiptStore = sel.value;
+          if (sel.value !== "__other") delete this._in["receipt-store"];
+          this._render();
+          if (sel.value === "__other") {
+            const box = this.shadowRoot.querySelector('input[data-input="receipt-store"]');
+            if (box) box.focus();
+          }
+          return;
+        }
         if (sel.dataset.select === "milk") this._call("menumate", "set_milk", { milk: sel.value }, this.t.milkSaved);
         if (sel.dataset.select === "time-std") this._call("menumate", "set_cooking_time", { minutes: Number(sel.value) }, this.t.timeSaved);
         if (sel.dataset.select === "time-day") {
@@ -1882,6 +2070,26 @@ class MenuMateCard extends HTMLElement {
       editing.focus();
       editing.select();
     }
+    root.querySelectorAll("input[data-color]").forEach((box) => {
+      // Live forhåndsvisning, mens man trækker i farvevælgeren; gemmes, når man slipper.
+      box.addEventListener("input", () => {
+        const card = root.querySelector("ha-card");
+        const role = box.dataset.color;
+        if (!card) return;
+        if (role === "text") card.style.setProperty("--mm-on", box.value);
+        else if (role === "title") card.style.setProperty("--mm-title", box.value);
+        else if (role === "title2") card.style.setProperty("--mm-title-2", box.value);
+        else {
+          card.style.setProperty(role === "a" ? "--mm-a" : "--mm-b", box.value);
+          const hero = root.querySelector(".hero");
+          if (hero) hero.classList.remove("mono");
+        }
+      });
+      box.addEventListener("change", () => {
+        box.blur();
+        this._setColor(box.dataset.color, box.value);
+      });
+    });
     root.querySelectorAll("[data-reset]").forEach((box) =>
       box.addEventListener("change", () => {
         if (box.checked) this._resetParts.add(box.dataset.reset);
@@ -1917,13 +2125,20 @@ class MenuMateCard extends HTMLElement {
         this._armReset = false;
         this._render();
         break;
+      case "text-auto": {
+        const now = this._colors();
+        const stored = this._theme && this._theme.key === "custom" ? this._theme : null;
+        this._saveTheme({ key: "custom", a: stored ? stored.a : HEX_RE.test(now.a) ? now.a : "#1fae6a", b: stored ? stored.b : HEX_RE.test(now.b) ? now.b : "#ff8a1f", text: "auto", title: "auto", title2: "auto" });
+        this._render();
+        break;
+      }
       case "palette":
         this._paletteOpen = !this._paletteOpen;
         this._render();
         break;
       case "theme":
         if (THEMES[el.dataset.theme]) {
-          this._saveTheme(el.dataset.theme);
+          this._saveTheme({ key: el.dataset.theme });
           this._paletteOpen = false;
           this._say(this.t.colorsSaved);
           this._render();
@@ -1936,9 +2151,11 @@ class MenuMateCard extends HTMLElement {
           this._render();
           break;
         }
-        const store = (this._in["receipt-store"] || "").trim();
+        const picked = this._receiptStore || "";
+        const store = (picked === "__other" ? this._in["receipt-store"] || "" : picked).trim();
         delete this._in.receipt;
         delete this._in["receipt-store"];
+        if (picked === "__other") this._receiptStore = store; // næste kvittering: samme butik
         if (this.shadowRoot.activeElement) this.shadowRoot.activeElement.blur();
         this._call("menumate", "add_receipt", store ? { amount, store } : { amount }, this.t.receiptSaved);
         break;

@@ -381,3 +381,18 @@ async def test_refresh_keeps_working_with_a_price_book(family):
     )
     assert outcome.shopping.items
     assert book.seen  # de priser, der blev set, er husket
+
+
+# --- 0.10.1: butikker under kvitteringer -------------------------------------------------
+
+
+def test_receipts_by_store_in_the_month():
+    ledger = Ledger()
+    ledger.add_receipt(TODAY, 100.0, "Netto")
+    ledger.add_receipt(TODAY, 250.0, "REMA 1000")
+    ledger.add_receipt(TODAY, 50.0, "Netto")
+    ledger.add_receipt(TODAY, 20.0)
+    ledger.add_receipt(TODAY - timedelta(days=40), 999.0, "Lidl")  # sidste måned
+    data = ledger.summary(TODAY)
+    assert data["receipts_by_store"] == {"REMA 1000": 250.0, "Netto": 150.0, "": 20.0}
+    assert list(data["receipts_by_store"]) == ["REMA 1000", "Netto", ""]

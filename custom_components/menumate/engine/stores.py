@@ -36,7 +36,6 @@ COMMON_CHAINS: tuple[str, ...] = (
     "føtex",
     "Bilka",
     "Lidl",
-    "Aldi",
     "365discount",
     "Coop 365",
     "Meny",

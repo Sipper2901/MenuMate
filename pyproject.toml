@@ -1,6 +1,6 @@
 [project]
 name = "menumate"
-version = "0.10.0"
+version = "0.10.1"
 description = "Ugentlig madplan og indkøbsliste til Home Assistant"
 requires-python = ">=3.13"
 license = { text = "MIT" }

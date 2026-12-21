@@ -145,7 +145,13 @@ from .engine.service import (
     replace_dishes,
 )
 from .engine.shopping import ShoppingList, offer_end_text
-from .engine.stores import COMMON_CHAINS, MAX_FAVORITES, clean_favorites, same_store
+from .engine.stores import (
+    COMMON_CHAINS,
+    MAX_FAVORITES,
+    clean_favorites,
+    same_store,
+    store_choices,
+)
 
 MAX_FAVORITE_ITEMS = 30
 
@@ -1533,10 +1539,19 @@ class MenuMateManager:
             total += price or 0.0
         return round(total, 2)
 
+    def receipt_stores(self) -> list[str]:
+        """Butikkerne til rullelisten under Kvitteringer: faste butikker, kæderne i nærheden og
+        butikker fra tidligere kvitteringer først, så de almindelige danske kæder."""
+        used = [r.store for r in sorted(self.ledger.receipts, key=lambda r: r.day, reverse=True)]
+        known = [*self.settings.favorite_stores, *self.chains, *(s for s in used if s)]
+        return store_choices(known)
+
     def economy(self) -> dict[str, Any]:
         """Månedens økonomi til sensoren og kortet."""
         today = dt_util.now().date()
-        return self.ledger.summary(today, self.budget, self.planned_left())
+        data = self.ledger.summary(today, self.budget, self.planned_left())
+        data["stores"] = self.receipt_stores()
+        return data
 
     async def async_add_receipt(
         self,

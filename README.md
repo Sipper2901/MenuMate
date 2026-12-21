@@ -142,8 +142,9 @@ tilbud i butikkerne i nærheden.
   bedre. En avispris lægges der 30 % til, fordi normalprisen er højere.
 - **Hvad har maden kostet?** Kortets **Økonomi**-fane viser, hvad I har brugt i måneden og
   denne uge, uge for uge. Når du krydser en vare af på indkøbslisten, tæller dens pris med. Skriv
-  **kvitteringer** ind (det, turen faktisk kostede), så tæller ugen med kvitteringernes beløb i
-  stedet for skønnet – også det, der ikke står på menuen.
+  **kvitteringer** ind (det, turen faktisk kostede, og vælg butikken i en rulleliste), så tæller
+  ugen med kvitteringernes beløb i stedet for skønnet – også det, der ikke står på menuen.
+  Kvitteringerne vises også pr. butik.
 - **Madbudget:** skriv jeres budget pr. måned, så viser kortet, hvad der er tilbage, hvad I kan
   bruge pr. dag resten af måneden, og om resten af indkøbslisten kan nå at være der.
 - **Hvad retten kostede:** tryk **Lavet** på en ret, så husker MenuMate, hvad den kostede at lave
@@ -160,8 +161,10 @@ tilbud i butikkerne i nærheden.
   *Regn indkøbslisten om*. Du bliver spurgt, før den ryddes.
 - **Nulstil hukommelse:** i *Økonomi* kan du få MenuMate til at glemme hvilke retter I har haft
   (og jeres bedømmelser), de priser den har set, eller økonomien. Ugens menu bliver.
-- **Todelte farver:** toppen af kortet er delt i to farver. Tryk på 🎨 for at vælge mellem
-  *Skov og ild*, *Hav*, *Bær*, *Nordisk*, *Citrus* og *Klassisk grøn*. Valget huskes på skærmen.
+- **Todelte farver:** toppen af kortet er delt i to farver, og navnet *MenuMate* står også i to
+  farver. Tryk på 🎨 for at vælge mellem *Skov og ild*, *Hav*, *Bær*, *Nordisk*, *Citrus* og
+  *Klassisk grøn*, eller vælg **egne farver** til hovedfarve, accent, tekst, *Menu* og *Mate*.
+  *Auto* vælger hvid eller mørk tekst, så den kan læses på farven. Valget huskes på skærmen.
 - **Indkøbsliste** som almindelig Home Assistant-todoliste med kæde, skønnet pris og
   hvor længe tilbuddet gælder. Den kan krydses af og udvides med egne varer.
 - **Eget kort** til dashboardet med ugens retter, priser, tilbud, opskrifter, bedømmelser,
@@ -270,7 +273,8 @@ også nye ting ind. Feltet *Lager* øverst i kortet hopper direkte til fanen. *L
 ny menu med en statuslinje og et ur, mens kokken kokkerer. Valgfrit: `title`, `entity` (ugens
 menu-sensor), `show_shopping: false`, `show_pantry: false`, `show_economy: false`,
 `show_steps: false`, `show_palette: false` (skjul 🎨), `theme` (`forest`, `sea`, `berry`,
-`nordic`, `citrus` eller `classic`), `color` og `accent` (egne farver, fx `"#0284c7"`) og `view`
+`nordic`, `citrus` eller `classic`), `color` og `accent` (egne farver, fx `"#0284c7"`),
+`text_color`, `title_color` og `title_color_2` (tekst, *Menu* og *Mate*) og `view`
 (`menu`, `shopping`, `pantry` eller `economy`), der viser én fane uden faneblade – fx et rent lagerkort:
 
 ```yaml

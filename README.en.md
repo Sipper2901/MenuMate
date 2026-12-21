@@ -142,8 +142,9 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
   estimates get better. A leaflet price gets 30 % added, because the regular price is higher.
 - **What did the food cost?** The card's **Economy** tab shows what you spent this month and
   this week, week by week. When you tick an item on the shopping list, its price counts. Enter
-  **receipts** (what the trip actually cost) and the week counts with the receipts instead of
-  the estimate – including things that are not on the menu.
+  **receipts** (what the trip actually cost, with the store picked from a drop-down) and the
+  week counts with the receipts instead of the estimate – including things that are not on the
+  menu. Receipts are also shown per store.
 - **Food budget:** enter your budget per month and the card shows what is left, what you can
   spend per day for the rest of the month, and whether the rest of the shopping list fits.
 - **What the dish cost:** tap **Cooked** on a dish and MenuMate remembers what it cost to make
@@ -162,8 +163,10 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
   the list can be made again with *Recalculate the shopping list*. You are asked first.
 - **Reset memory:** in *Economy* you can make MenuMate forget which dishes you have had (and
   your ratings), the prices it has seen, or the economy. This week's menu stays.
-- **Two-tone colours:** the top of the card is split in two colours. Tap 🎨 to choose between
-  *Forest and fire*, *Sea*, *Berry*, *Nordic*, *Citrus* and *Classic green*. The choice is
+- **Two-tone colours:** the top of the card is split in two colours, and the name *MenuMate*
+  is in two colours too. Tap 🎨 to choose between *Forest and fire*, *Sea*, *Berry*, *Nordic*,
+  *Citrus* and *Classic green*, or pick **your own colours** for main, accent, text, *Menu* and
+  *Mate*. *Auto* picks white or dark text so it can be read on the colour. The choice is
   remembered on that screen.
 - **Shopping list** as a normal Home Assistant to-do list with store, estimated price and how
   long the offer lasts. Items can be checked off, and you can add your own.
@@ -273,7 +276,8 @@ a new menu with a status line and a clock while the chef is cooking. Optional: `
 `entity` (the weekly menu sensor), `show_shopping: false`, `show_pantry: false`,
 `show_economy: false`, `show_steps: false`, `show_palette: false` (hide 🎨), `theme`
 (`forest`, `sea`, `berry`, `nordic`, `citrus` or `classic`), `color` and `accent` (your own
-colours, e.g. `"#0284c7"`) and `view` (`menu`, `shopping`, `pantry` or `economy`), which shows a single tab
+colours, e.g. `"#0284c7"`), `text_color`, `title_color` and `title_color_2` (text, *Menu* and
+*Mate*) and `view` (`menu`, `shopping`, `pantry` or `economy`), which shows a single tab
 without the tab bar – for example a pantry-only card:
 
 ```yaml

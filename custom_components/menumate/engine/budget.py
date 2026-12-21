@@ -276,6 +276,10 @@ class Ledger:
             week_first, week_first + timedelta(days=6)
         )
         meals = sorted(self._in(self.meals.values(), first, last), key=lambda m: m.day)
+        by_store: dict[str, float] = {}
+        for r in self._in(self.receipts, first, last):
+            name = r.store or ""
+            by_store[name] = round(by_store.get(name, 0.0) + r.amount, 2)
         meal_total = round(sum(m.cost for m in meals), 2)
         portions = sum(m.portions for m in meals)
         days_left = (last - today).days + 1
@@ -307,6 +311,10 @@ class Ledger:
                 r.to_dict() for r in sorted(self.receipts, key=lambda r: r.day, reverse=True)
             ][:20],
             "budget": round(budget, 2) if budget > 0 else None,
+            # Kvitteringer pr. butik i måneden ("" = uden butik), største først
+            "receipts_by_store": dict(
+                sorted(by_store.items(), key=lambda kv: (-kv[1], kv[0].casefold()))
+            ),
         }
         if budget > 0:
             remaining = round(budget - total, 2)

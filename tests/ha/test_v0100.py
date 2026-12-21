@@ -247,3 +247,18 @@ async def test_new_data_survives_a_restart(hass: HomeAssistant, setup: MockConfi
     assert again.ledger.receipts[0].amount == 250.0
     assert again.ledger.meal_on(again.dinners[0].day) is not None
     assert set(again.prices.seen) == set(seen)
+
+
+async def test_receipt_store_choices(hass: HomeAssistant, setup: MockConfigEntry) -> None:
+    manager = setup.runtime_data
+    await manager.async_add_receipt(10.0, store="Bageren")
+    stores = hass.states.get(economy_id(hass, setup)).attributes["stores"]
+    # Tidligere butikker kommer før de almindelige kæder, og ingen står to gange
+    assert stores.index("Bageren") < stores.index("Netto")
+    assert len(stores) == len({s.casefold() for s in stores})
+    assert "Aldi" not in stores  # lukket i Danmark
+    hass.config_entries.async_update_entry(
+        setup, options={**setup.options, "favorite_stores": ["Lidl"]}
+    )
+    await hass.async_block_till_done()
+    assert setup.runtime_data.receipt_stores()[0] == "Lidl"
