@@ -39,6 +39,13 @@ class PlanRequest:
     organic: str = "off"  # "off" | "prefer" | "only"
     detail: str = "normal"  # "normal" | "detailed"
     avoid: tuple[str, ...] = ()  # ting, der ikke må være i maden, fx "svampe"
+    favorites: tuple[str, ...] = ()  # ting, I gerne vil have i maden tit, fx "kylling"
+    always: tuple[str, ...] = ()  # ting, der skal i alle retter, hvor det passer, fx "hvidløg"
+    seasoning: str = (
+        "normal"  # hvor krydret (smag, ikke chili): "light" | "normal" | "rich" | "bold"
+    )
+    # Når tiden er forskellig fra dag til dag: ((minutter, antal retter), ...). Tom = kun max.
+    time_limits: tuple[tuple[int, int], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,7 +124,7 @@ def build_prompt(
     lines = [
         msg(lang, "prompt_role"),
         msg(lang, "prompt_ask", count=count, family=family),
-        msg(lang, "prompt_time", minutes=request.max_minutes),
+        _time_line(request),
         msg(
             lang,
             "prompt_style",
@@ -137,6 +144,12 @@ def build_prompt(
         lines.append(msg(lang, f"prompt_organic_{request.organic}"))
     if request.detail == "detailed":
         lines.append(msg(lang, "prompt_detailed"))
+    if request.seasoning in ("light", "rich", "bold"):
+        lines.append(msg(lang, f"prompt_seasoning_{request.seasoning}"))
+    if request.favorites:
+        lines.append(msg(lang, "prompt_like_items", items=", ".join(request.favorites)))
+    if request.always:
+        lines.append(msg(lang, "prompt_always", items=", ".join(request.always)))
     if request.avoid:
         lines.append(msg(lang, "prompt_avoid_items", items=", ".join(request.avoid)))
     if request.use_first:
@@ -260,6 +273,37 @@ async def generate_dishes(
     return result
 
 
+def _time_line(request: PlanRequest) -> str:
+    """Tidsgrænsen til AI'en. Er den forskellig fra dag til dag, står det, hvor mange af hver."""
+    lang = request.language
+    limits = [(m, n) for m, n in request.time_limits if n > 0]
+    if len({m for m, _ in limits}) <= 1:
+        return msg(lang, "prompt_time", minutes=request.max_minutes)
+    parts = [
+        msg(lang, "prompt_time_part_one" if n == 1 else "prompt_time_part", n=n, minutes=m)
+        for m, n in sorted(limits)
+    ]
+    sep = " og " if lang == "da" else " and "
+    text = ", ".join(parts[:-1]) + sep + parts[-1]
+    return msg(lang, "prompt_time_mixed", parts=text)
+
+
+def time_limits(limits: list[int]) -> tuple[tuple[int, int], ...]:
+    """[20, 20, 60] -> ((20, 2), (60, 1))."""
+    return tuple((m, limits.count(m)) for m in sorted(set(limits)))
+
+
+def fit_to_days(dishes: list[Dish], days: list[date], limit_for: Any) -> dict[date, Dish]:
+    """Læg retterne på dagene, så de hurtige retter kommer på de dage med mindst tid.
+
+    De korteste retter parres med de dage, der har den laveste grænse. Passer det slet ikke, er
+    det den mindst dårlige fordeling. Ved lige meget tid kommer de længste retter i weekenden.
+    """
+    order = sorted(days, key=lambda d: (limit_for(d), d.weekday() >= 5, d))
+    quick = sorted(dishes, key=lambda x: x.minutes)
+    return dict(zip(order, quick, strict=False))
+
+
 def menu_days(start: date, count: int, weekdays: tuple[int, ...] = ()) -> list[date]:
     """Dagene, menuen dækker. Uden ``weekdays`` er det ``count`` dage i træk fra ``start``.
 
@@ -298,12 +342,29 @@ def leftovers_source(days: list[date], choice: str, rng: Any = None) -> date | N
     return (rng or random).choice(possible)
 
 
-def with_leftovers(dishes: list[Dish], days: list[date], source: date) -> list[PlannedDinner]:
+def with_leftovers(
+    dishes: list[Dish], days: list[date], source: date, limit_for: Any = None
+) -> list[PlannedDinner]:
     """Læg retterne på ``days``, men lad dagen efter ``source`` være rester fra ``source``.
 
-    Der skal være én ret færre end dage. Den længste ret laves på ``source``: en stor ret."""
+    Der skal være én ret færre end dage. Den længste ret laves på ``source``: en stor ret.
+    Med ``limit_for`` (tid pr. dag) er det den længste ret, der kan nås den dag."""
     following = source + timedelta(days=1)
     cook_days = [d for d in days if d != following]
+    if limit_for is not None and dishes:
+        fits = [i for i, x in enumerate(dishes) if x.minutes <= limit_for(source)]
+        pick = fits or range(len(dishes))
+        big = (
+            max(pick, key=lambda i: dishes[i].minutes)
+            if fits
+            else min(pick, key=lambda i: dishes[i].minutes)
+        )
+        rest = [x for i, x in enumerate(dishes) if i != big]
+        slots = fit_to_days(rest, [d for d in cook_days if d != source], limit_for)
+        slots[source] = dishes[big]
+        planned = [PlannedDinner(d, slots[d]) for d in cook_days if d in slots]
+        planned.append(PlannedDinner(following, slots[source], leftovers_from=source))
+        return sorted(planned, key=lambda p: p.day)
     longest = max(range(len(dishes)), key=lambda i: dishes[i].minutes) if dishes else 0
     order = [dishes[longest], *(d for i, d in enumerate(dishes) if i != longest)]
     slots: dict[date, Dish] = {source: order[0]}
@@ -319,11 +380,16 @@ def with_leftovers(dishes: list[Dish], days: list[date], source: date) -> list[P
 
 
 def assign_days(
-    dishes: list[Dish], start: date, weekdays: tuple[int, ...] = ()
+    dishes: list[Dish], start: date, weekdays: tuple[int, ...] = (), limit_for: Any = None
 ) -> list[PlannedDinner]:
-    """Sæt retterne på dage. De længste retter lægges i weekenden, hvis der er en."""
+    """Sæt retterne på dage. De længste retter lægges i weekenden, hvis der er en.
+
+    Med ``limit_for`` (tid pr. dag) kommer de hurtige retter på de dage med mindst tid."""
     days = menu_days(start, len(dishes), weekdays)
     dishes = dishes[: len(days)]
+    if limit_for is not None:
+        slots = fit_to_days(dishes, days, limit_for)
+        return [PlannedDinner(d, slots[d]) for d in days if d in slots]
     weekend = [i for i, d in enumerate(days) if d.weekday() >= 5]
     if not weekend:
         return [PlannedDinner(d, dish) for d, dish in zip(days, dishes, strict=True)]

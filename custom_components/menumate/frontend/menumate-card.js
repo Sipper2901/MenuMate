@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "shopping" eller "pantry": vis kun den ene fane, fx et rent lagerkort). */
 
-const CARD_VERSION = "0.7.4";
+const CARD_VERSION = "0.8.0";
 
 const TEXT = {
   da: {
@@ -111,6 +111,13 @@ const TEXT = {
     missing: "Kortet kan ikke finde MenuMate. Er integrationen sat op?",
     failed: "Det lykkedes ikke",
     swapped: "Retterne er skiftet",
+    moved: "Retterne har byttet dag",
+    moveDay: "Byt dag",
+    moveHint: "Tryk på den dag, retten skal byttes med",
+    moveHere: "Byt hertil",
+    moveConfirm: "Byt {a} ({da}) og {b} ({db})?",
+    moveYes: "Ja, byt dem",
+    dragHint: "Træk i ⠿ for at flytte en ret til en anden dag",
     rated: "Tak, det er noteret",
     started: "Kokken er gået i gang",
     chefDefault: "Kokken",
@@ -166,6 +173,20 @@ const TEXT = {
     milkSwapped: "Retten bruger nu jeres mælk",
     milkKept: "Opskriftens mælk beholdes",
     avoid: "Undgå",
+    favorites: "Bruges gerne",
+    favoritesPlaceholder: "Fx kylling, hvidløg",
+    favoriteAlways: "Altid",
+    favoriteAdded: "Bruges gerne fra næste menu",
+    favoriteToggle: "Tryk for at skifte mellem tit og altid",
+    seasoning: "Krydring",
+    seasoningLevels: { light: "Mild", normal: "Normal", rich: "Godt krydret", bold: "Meget krydret" },
+    time: "Tid",
+    timePerDay: "Pr. dag",
+    timeSame: "Samme alle dage",
+    timeStandard: "Som standard",
+    timeSaved: "Gemt – gælder fra næste menu",
+    stepsDone: "{n} af {total} trin klaret",
+    stepsReset: "Start forfra",
     avoidPlaceholder: "Fx svampe, koriander",
     avoidAdd: "Tilføj",
     avoidAdded: "Retter med det bliver afvist fra næste menu",
@@ -277,6 +298,13 @@ const TEXT = {
     missing: "The card cannot find MenuMate. Is the integration set up?",
     failed: "That did not work",
     swapped: "The dishes were swapped",
+    moved: "The dishes swapped days",
+    moveDay: "Move day",
+    moveHint: "Tap the day to swap this dish with",
+    moveHere: "Swap here",
+    moveConfirm: "Swap {a} ({da}) and {b} ({db})?",
+    moveYes: "Yes, swap them",
+    dragHint: "Drag ⠿ to move a dish to another day",
     rated: "Thanks, noted",
     started: "The chef has started",
     chefDefault: "The chef",
@@ -332,6 +360,20 @@ const TEXT = {
     milkSwapped: "The dish now uses your milk",
     milkKept: "The recipe's milk is kept",
     avoid: "Avoid",
+    favorites: "Use often",
+    favoritesPlaceholder: "E.g. chicken, garlic",
+    favoriteAlways: "Always",
+    favoriteAdded: "Used often from the next menu",
+    favoriteToggle: "Tap to switch between often and always",
+    seasoning: "Seasoning",
+    seasoningLevels: { light: "Mild", normal: "Normal", rich: "Well seasoned", bold: "Richly spiced" },
+    time: "Time",
+    timePerDay: "Per day",
+    timeSame: "Same every day",
+    timeStandard: "Standard",
+    timeSaved: "Saved – applies from the next menu",
+    stepsDone: "{n} of {total} steps done",
+    stepsReset: "Start over",
     avoidPlaceholder: "E.g. mushrooms, coriander",
     avoidAdd: "Add",
     avoidAdded: "Dishes with it are rejected from the next menu",
@@ -437,6 +479,19 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .pill.verdict { background: color-mix(in srgb, #3b82f6 14%, transparent); color: var(--mm-blue-text); }
 .check { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--mm-line); flex: 0 0 auto; display: grid; place-items: center; color: #fff; }
 .picked .check { background: var(--mm-orange); border-color: var(--mm-orange); }
+.day { position: relative; }
+.day.has-grip .row { padding-left: 34px; }
+.grip { position: absolute; left: 0; top: 0; width: 32px; height: 76px; display: grid; place-items: center; color: var(--secondary-text-color); cursor: grab; touch-action: none; z-index: 1; border-radius: 16px 0 0 0; }
+.grip:hover, .grip:focus-visible { color: var(--mm-green-text); background: var(--mm-soft); outline: none; }
+.day.lifted { z-index: 5; box-shadow: 0 10px 26px rgba(0,0,0,.22); opacity: .95; cursor: grabbing; transition: none; }
+.day.over { border-color: var(--mm-green); box-shadow: 0 0 0 3px color-mix(in srgb, var(--mm-green) 35%, transparent); }
+.day.moving { border-color: var(--mm-orange); box-shadow: 0 0 0 3px color-mix(in srgb, var(--mm-orange) 30%, transparent); }
+.day.target { border-color: var(--mm-green); border-style: dashed; }
+.day.dim { opacity: .45; }
+.pill.movehere { background: var(--mm-green); color: #fff; font-weight: 650; flex: 0 0 auto; }
+.movebar { display: flex; gap: 8px; align-items: center; padding: 8px 12px; margin-bottom: 10px; border-radius: 12px; background: color-mix(in srgb, var(--mm-orange) 14%, transparent); color: var(--mm-orange-text); font-weight: 600; font-size: .9rem; }
+.movebar span { flex: 1; }
+.movebar.confirm { flex-wrap: wrap; margin: 0 10px 10px; background: color-mix(in srgb, var(--mm-green) 14%, transparent); color: var(--mm-green-text); }
 .chev { flex: 0 0 auto; color: var(--secondary-text-color); transition: transform .15s; }
 .open .chev { transform: rotate(180deg); }
 .detail { padding: 2px 14px 14px; border-top: 1px dashed var(--mm-line); }
@@ -459,6 +514,22 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .dealkey { font-size: .74rem; color: var(--mm-green-text); margin: 0 0 4px; }
 ol.steps { margin: 0; padding-left: 20px; font-size: .9rem; line-height: 1.45; }
 ol.steps li { margin-bottom: 5px; }
+ol.steps.tick { list-style: none; padding-left: 0; counter-reset: step; }
+ol.steps.tick li { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-radius: 10px; cursor: pointer; counter-increment: step; user-select: none; }
+ol.steps.tick li:hover { background: var(--mm-soft); }
+ol.steps.tick li .box { flex: 0 0 22px; height: 22px; border-radius: 7px; border: 2px solid var(--mm-line, #ccc); display: grid; place-items: center; color: var(--secondary-text-color, #777); font-size: .75rem; font-weight: 700; }
+ol.steps.tick li .box:empty::before { content: counter(step); }
+ol.steps.tick li.done .box { background: var(--mm-green); border-color: var(--mm-green); color: #fff; }
+ol.steps.tick li.done > span:last-child { text-decoration: line-through; color: var(--secondary-text-color); }
+.stepsdone { display: flex; gap: 8px; align-items: center; margin: -2px 0 6px; font-size: .8rem; color: var(--mm-green-text); font-weight: 600; }
+.chili.season button.on { background: var(--mm-green); border-color: var(--mm-green); }
+.timedays { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
+.timedays label { display: flex; flex-direction: column; gap: 2px; font-size: .72rem; }
+.timedays label.own b { color: var(--mm-green-text); }
+.timedays select { font-size: .78rem; }
+.prefs .dayb.wide { width: auto; padding: 0 8px; }
+.fav .favname { font: inherit; color: inherit; padding: 0; }
+.fav.always { border-color: var(--mm-green); }
 .acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .btn { display: inline-flex; gap: 5px; align-items: center; padding: 7px 12px; border-radius: 999px; border: 1px solid var(--mm-line); background: var(--mm-soft); font-size: .84rem; font-weight: 600; }
 .btn:hover { border-color: var(--mm-green); }
@@ -560,6 +631,12 @@ class MenuMateCard extends HTMLElement {
     this._in = {}; // tekst i de øvrige felter, nøglet på data-input
     this._edit = null; // varen på lageret, hvis mængde rettes lige nu
     this._armStop = false;
+    this._moveFrom = null; // dagen, hvis ret er ved at blive flyttet (tryk på en anden dag)
+    this._timeOpen = false; // tid pr. dag er foldet ud
+    this._favAlways = false;
+    this._steps = this._loadSteps(); // afkrydsede trin pr. ret: "dato|ret" -> [0, 2, ...]
+    this._confirmMove = null; // { from, to }: venter på, at man siger ja
+    this._drag = null; // træk i gang: { date, x, y, moving, over }
     this.shadowRoot.addEventListener("focusout", () => {
       if (this._pendingRender) setTimeout(() => this._render(), 0);
     });
@@ -739,6 +816,10 @@ class MenuMateCard extends HTMLElement {
   _render() {
     if (!this._hass || !this._config) return;
     const active = this.shadowRoot.activeElement;
+    if (this._drag && this._drag.moving) {
+      this._pendingRender = true;
+      return;
+    }
     if (active && active.tagName === "INPUT") {
       this._pendingRender = true;
       return;
@@ -797,8 +878,13 @@ class MenuMateCard extends HTMLElement {
 
     const days = dinners.map((d) => this._day(d, today)).join("");
     const empty = dinners.length || generating ? "" : `<div class="empty">${esc(t.empty)}</div>`;
+    const moveBar = this._confirmMove
+      ? ""
+      : this._moveFrom
+      ? `<div class="movebar">${this._icon("swap-vertical")}<span>${esc(t.moveHint)}</span><button class="link" data-act="move-cancel">${esc(t.cancel)}</button></div>`
+      : "";
     const tools = dinners.length
-      ? `<div class="tools"><span>${esc(t.dinners)}</span>
+      ? `${moveBar}<div class="tools"><span title="${esc(t.dragHint)}">${esc(t.dinners)}</span>
            <button class="link" data-act="select">${esc(this._selecting ? t.cancel : t.swapMany)}</button></div>`
       : "";
     const bar = this._selecting
@@ -836,7 +922,11 @@ class MenuMateCard extends HTMLElement {
     const chili = `<div class="chili">🌶️ ${esc(t.chili)}:${levels
       .map((l) => `<button class="${(prefs.spice || "none") === l ? "on" : ""}" data-act="chili" data-level="${l}" ${this._busy ? "disabled" : ""}>${esc(t.chiliLevels[l])}</button>`)
       .join("")}</div>`;
-    const menuPart = tab === "menu" ? `${chips.length ? `<div class="chips">${chips.join("")}</div>` : ""}${chili}${this._prefsPanel(prefs)}${error}${notes}${empty}${tools}${days}${bar}` : "";
+    const seasonLevel = prefs.seasoning || "normal";
+    const seasoning = `<div class="chili season">🧂 ${esc(t.seasoning)}:${["light", "normal", "rich", "bold"]
+      .map((l) => `<button class="${seasonLevel === l ? "on" : ""}" data-act="seasoning" data-level="${l}" ${this._busy ? "disabled" : ""}>${esc(t.seasoningLevels[l])}</button>`)
+      .join("")}</div>`;
+    const menuPart = tab === "menu" ? `${chips.length ? `<div class="chips">${chips.join("")}</div>` : ""}${chili}${seasoning}${this._prefsPanel(prefs)}${error}${notes}${empty}${tools}${days}${bar}` : "";
     const toast = this._toast ? `<div class="toast ${this._toast.bad ? "bad" : ""}">${esc(this._toast.text)}</div>` : "";
 
     this.shadowRoot.innerHTML = `<style>${STYLE}</style>
@@ -892,6 +982,8 @@ class MenuMateCard extends HTMLElement {
         <div class="line"><span>${esc(t.wishesNext)}</span>
           <input data-input="wishes" data-enter="wishes-save" placeholder="${esc(t.wishesPlaceholder)}" value="${esc(wish)}">
           <button class="btn primary" data-act="wishes-save" ${this._busy ? "disabled" : ""}>${esc(t.save)}</button></div>
+        ${this._timeLine(prefs)}
+        ${this._favoritesLine(prefs)}
         <div class="line"><span>🚫 ${esc(t.avoid)}</span>${avoid}
           <input data-input="avoid" data-enter="avoid-add" placeholder="${esc(t.avoidPlaceholder)}" value="${esc(this._in.avoid || "")}">
           <button class="btn" data-act="avoid-add" ${this._busy ? "disabled" : ""}>${esc(t.avoidAdd)}</button></div>
@@ -931,11 +1023,21 @@ class MenuMateCard extends HTMLElement {
     const lead = this._selecting
       ? `<span class="check">${picked ? this._icon("check") : ""}</span>`
       : `<span class="chev">${this._icon("chevron-down")}</span>`;
-    const row = `<button class="row" data-act="${this._selecting ? "pick" : "toggle"}" data-date="${esc(d.date)}">
+    const movable = this._movable(d, today);
+    const c = this._confirmMove;
+    const moving = this._moveFrom === d.date || (!!c && (c.from === d.date || c.to === d.date));
+    const target = !!this._moveFrom && !c && !moving && movable;
+    const grip = movable && !this._selecting && !c
+      ? `<span class="grip" data-grip="${esc(d.date)}" role="button" tabindex="0" title="${esc(t.dragHint)}" aria-label="${esc(t.moveDay)}">${this._icon("drag")}</span>`
+      : "";
+    const act = this._selecting ? "pick" : c ? "noop" : this._moveFrom ? (target || moving ? "move-to" : "noop") : "toggle";
+    const tail = target ? `<span class="pill movehere">${this._icon("swap-vertical")}${esc(t.moveHere)}</span>` : "";
+    const row = `${grip}<button class="row" data-act="${act}" data-date="${esc(d.date)}">
         <span class="date"><b>${esc(date.weekday)}</b><span>${date.day}</span></span>
-        <span class="main"><span class="dish">${esc(d.dish)}</span><span class="meta">${meta}</span></span>${lead}</button>`;
-    const detail = isOpen && !this._selecting ? this._detail(d) : "";
-    return `<div class="day ${isToday ? "today" : ""} ${d.skipped ? "skipped" : ""} ${picked ? "picked" : ""} ${isOpen && !this._selecting ? "open" : ""}">${row}${detail}</div>`;
+        <span class="main"><span class="dish">${esc(d.dish)}</span><span class="meta">${meta}</span></span>${tail}${lead}</button>`;
+    const detail = isOpen && !this._selecting && !this._moveFrom && !c ? this._detail(d) : "";
+    const ask = c && c.to === d.date ? this._confirmBar(this._hass.states[this._ids().menu].attributes.dinners || []) : "";
+    return `<div data-day="${esc(d.date)}" data-movable="${movable ? 1 : ""}" class="day ${grip ? "has-grip" : ""} ${moving ? "moving" : ""} ${target ? "target" : ""} ${(this._moveFrom || c) && !target && !moving ? "dim" : ""} ${isToday ? "today" : ""} ${d.skipped ? "skipped" : ""} ${picked ? "picked" : ""} ${isOpen && !this._selecting ? "open" : ""}">${row}${ask}${detail}</div>`;
   }
 
   _detail(d) {
@@ -963,8 +1065,16 @@ class MenuMateCard extends HTMLElement {
     const temps = (d.core_temps || []).length
       ? `<h4>${esc(t.coreTemp)}</h4><ul class="temps">${d.core_temps.map((x) => `<li>🌡️ ${esc(x)}</li>`).join("")}<small>${esc(t.coreTempHint)}</small></ul>`
       : "";
-    const steps = this._config.show_steps !== false && (d.steps || []).length
-      ? `${temps}<h4>${esc(t.steps)}</h4><ol class="steps">${d.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>`
+    const stepKey = `${d.date}|${d.dish}`;
+    const done = new Set(this._steps[stepKey] || []);
+    const total = (d.steps || []).length;
+    const progress = done.size
+      ? `<div class="stepsdone">${esc(t.stepsDone.replace("{n}", done.size).replace("{total}", total))}<button class="link" data-act="steps-reset" data-key="${esc(stepKey)}">${esc(t.stepsReset)}</button></div>`
+      : "";
+    const steps = this._config.show_steps !== false && total
+      ? `${temps}<h4>${esc(t.steps)}</h4>${progress}<ol class="steps tick">${d.steps
+          .map((s, i) => `<li class="${done.has(i) ? "done" : ""}" data-act="step" data-key="${esc(stepKey)}" data-step="${i}" role="checkbox" aria-checked="${done.has(i)}" tabindex="0"><span class="box">${done.has(i) ? this._icon("check") : ""}</span><span>${esc(s)}</span></li>`)
+          .join("")}</ol>`
       : "";
     const verdictBtn = (key, icon, cls = "") =>
       `<button class="btn ${cls} ${d.verdict === key ? "on" : ""}" data-act="rate" data-date="${esc(d.date)}" data-verdict="${key}">${this._icon(icon)}${esc(t[key])}</button>`;
@@ -1006,7 +1116,8 @@ class MenuMateCard extends HTMLElement {
         <div class="acts">${verdictBtn("hit", "thumb-up-outline")}${verdictBtn("fine", "emoticon-neutral-outline")}${verdictBtn("dislike", "thumb-down-outline", "warn")}</div>${who}
         <div class="acts" style="margin-top:8px">
           <button class="btn ${d.cooked ? "on" : ""}" data-act="cooked" data-date="${esc(d.date)}" ${this._busy ? "disabled" : ""}>${this._icon("pot-steam-outline")}${esc(t.cooked)}</button>
-          <button class="btn ${d.skipped ? "on warn" : ""}" data-act="skip" data-date="${esc(d.date)}" ${this._busy ? "disabled" : ""}>${this._icon("debug-step-over")}${esc(t.skipped)}</button></div>
+          <button class="btn ${d.skipped ? "on warn" : ""}" data-act="skip" data-date="${esc(d.date)}" ${this._busy ? "disabled" : ""}>${this._icon("debug-step-over")}${esc(t.skipped)}</button>
+          ${this._movable(d, this._todayIso()) ? `<button class="btn" data-act="move-start" data-date="${esc(d.date)}" ${this._busy ? "disabled" : ""}>${this._icon("swap-vertical")}${esc(t.moveDay)}</button>` : ""}</div>
         <div class="swap"><input data-wish="${esc(d.date)}" placeholder="${esc(t.wishPlaceholder)}" value="${esc(this._wish[d.date] || "")}">
           <button class="btn orange" data-act="swap" data-date="${esc(d.date)}" ${this._busy ? "disabled" : ""}>${this._icon("swap-horizontal")}${esc(t.swapOne)}</button></div>
       </div>`;
@@ -1211,6 +1322,181 @@ class MenuMateCard extends HTMLElement {
         <div class="mini">${this._input(`add:${list.store}`, t.addItemPlaceholder.replace("{store}", list.store), `data-enter="shop-add" data-store="${esc(list.store)}"`)}<button class="btn" data-act="shop-add" data-store="${esc(list.store)}" ${this._busy ? "disabled" : ""}>${esc(t.addItem)}</button></div></div>`;
   }
 
+  _timeLine(prefs) {
+    const t = this.t;
+    const std = Number(prefs.max_minutes) || 45;
+    const per = prefs.day_minutes || {};
+    const values = [...new Set([10, 15, 20, 25, 30, 40, 45, 60, 75, 90, 120, 150, 180, std, ...Object.values(per).map(Number)])].sort((a, b) => a - b);
+    const opts = (cur, extra = "") =>
+      extra + values.map((v) => `<option value="${v}" ${v === cur ? "selected" : ""}>${v} min</option>`).join("");
+    const hasPer = Object.keys(per).length > 0;
+    const open = this._timeOpen || hasPer;
+    let days = "";
+    if (open) {
+      days = `<div class="timedays">${t.weekdaysShort
+        .map((n, i) => {
+          const cur = per[String(i)] !== undefined ? Number(per[String(i)]) : 0;
+          return `<label class="${cur ? "own" : ""}"><b>${esc(n)}</b><select data-select="time-day" data-day="${i}" ${this._busy ? "disabled" : ""}>${opts(cur, `<option value="0" ${cur ? "" : "selected"}>${esc(t.timeStandard)}</option>`)}</select></label>`;
+        })
+        .join("")}</div>`;
+    }
+    const toggle = hasPer
+      ? `<button class="link" data-act="time-same">${esc(t.timeSame)}</button>`
+      : `<button class="link" data-act="time-open">${esc(open ? t.cancel : t.timePerDay)}</button>`;
+    return `<div class="line"><span>⏱️ ${esc(t.time)}</span><select data-select="time-std" ${this._busy ? "disabled" : ""}>${opts(std)}</select>${toggle}</div>${days}`;
+  }
+
+  _favoritesLine(prefs) {
+    const t = this.t;
+    const chips = (prefs.favorites || [])
+      .map((f) => `<span class="staple fav ${f.always ? "always" : ""}"><button class="favname" data-act="fav-toggle" data-name="${esc(f.name)}" data-always="${f.always ? "" : "1"}" title="${esc(t.favoriteToggle)}">${f.always ? "⭐ " : ""}${esc(f.name)}${f.always ? ` · ${esc(t.favoriteAlways.toLowerCase())}` : ""}</button><button class="x" data-act="fav-remove" data-name="${esc(f.name)}" aria-label="${esc(t.pantryRemove)}">×</button></span>`)
+      .join("");
+    return `<div class="line"><span>💚 ${esc(t.favorites)}</span>${chips}
+          <input data-input="fav" data-enter="fav-add" placeholder="${esc(t.favoritesPlaceholder)}" value="${esc(this._in.fav || "")}">
+          <button class="dayb wide ${this._favAlways ? "on" : ""}" data-act="fav-always">⭐ ${esc(t.favoriteAlways)}</button>
+          <button class="btn" data-act="fav-add" ${this._busy ? "disabled" : ""}>${esc(t.avoidAdd)}</button></div>`;
+  }
+
+  _loadSteps() {
+    try {
+      return JSON.parse(localStorage.getItem("menumate-steps") || "{}") || {};
+    } catch (_e) {
+      return {};
+    }
+  }
+
+  _saveSteps() {
+    // Kun de seneste retter gemmes, så det ikke vokser for evigt.
+    const keys = Object.keys(this._steps).sort().slice(-30);
+    const keep = {};
+    for (const k of keys) if ((this._steps[k] || []).length) keep[k] = this._steps[k];
+    this._steps = keep;
+    try {
+      localStorage.setItem("menumate-steps", JSON.stringify(keep));
+    } catch (_e) {
+      /* privat vindue eller fuld: så huskes det bare ikke */
+    }
+  }
+
+  _confirmBar(dinners) {
+    const t = this.t;
+    const confirm = this._confirmMove;
+    const named = (iso) => {
+      const x = dinners.find((d) => d.date === iso);
+      const f = this._fmtDate(iso);
+      return { dish: x ? x.dish : "?", day: `${f.weekday} ${f.day}.` };
+    };
+    if (confirm) {
+      const a1 = named(confirm.from);
+      const b1 = named(confirm.to);
+      const text = t.moveConfirm.replace("{a}", a1.dish).replace("{da}", a1.day).replace("{b}", b1.dish).replace("{db}", b1.day);
+      return `<div class="movebar confirm">${this._icon("swap-vertical")}<span>${esc(text)}</span>
+        <button class="btn primary" data-act="move-yes" ${this._busy ? "disabled" : ""}>${esc(t.moveYes)}</button>
+        <button class="btn" data-act="move-cancel">${esc(t.cancel)}</button></div>`;
+    }
+    return "";
+  }
+
+  _movable(d, today) {
+    // Restedage følger dagen før, og det, der er lavet eller er gået, flyttes ikke.
+    return !d.leftovers_from && !d.cooked && d.date >= today;
+  }
+
+  _moveTo(date) {
+    const from = this._moveFrom;
+    this._moveFrom = null;
+    if (!from || from === date) {
+      this._render();
+      return;
+    }
+    // Spørg først, så man ikke bytter ved en fejl.
+    this._confirmMove = { from, to: date };
+    this._render();
+  }
+
+  _moveYes() {
+    const c = this._confirmMove;
+    this._confirmMove = null;
+    if (!c) return;
+    this._open.delete(c.from);
+    this._open.delete(c.to);
+    this._call("menumate", "swap_dishes", { date: c.from, other_date: c.to }, this.t.moved);
+  }
+
+  _dropTarget(x, y, source) {
+    // Den løftede ret ligger øverst, så se under den efter dagen, den slippes på.
+    for (const el of this.shadowRoot.elementsFromPoint(x, y)) {
+      const day = el.closest && el.closest(".day[data-day]");
+      if (day && day !== source) return day.dataset.movable ? day : null;
+    }
+    return null;
+  }
+
+  _bindGrip(el) {
+    // Træk med mus eller finger. Et kort tryk uden at trække virker som "Byt dag".
+    const date = el.dataset.grip;
+    const clear = () => this.shadowRoot.querySelectorAll(".day.over, .day.lifted").forEach((d) => d.classList.remove("over", "lifted"));
+    el.addEventListener("pointerdown", (ev) => {
+      if (this._busy || (ev.button !== undefined && ev.button !== 0)) return;
+      ev.preventDefault();
+      try { el.setPointerCapture(ev.pointerId); } catch (_e) { /* ikke alle browsere */ }
+      this._drag = { date, x: ev.clientX, y: ev.clientY, moving: false, over: null };
+    });
+    el.addEventListener("pointermove", (ev) => {
+      const drag = this._drag;
+      if (!drag || drag.date !== date) return;
+      if (!drag.moving && Math.hypot(ev.clientX - drag.x, ev.clientY - drag.y) < 6) return;
+      drag.moving = true;
+      const source = el.closest(".day");
+      clear();
+      source.classList.add("lifted");
+      source.style.transform = `translateY(${ev.clientY - drag.y}px)`;
+      const target = this._dropTarget(ev.clientX, ev.clientY, source);
+      drag.over = target && target !== source ? target.dataset.day : null;
+      if (drag.over) target.classList.add("over");
+    });
+    const end = (ev, cancelled) => {
+      const drag = this._drag;
+      if (!drag || drag.date !== date) return;
+      this._drag = null;
+      const source = el.closest(".day");
+      if (source) source.style.transform = "";
+      clear();
+      if (cancelled) {
+        if (this._pendingRender) this._render();
+        return;
+      }
+      if (drag.moving) {
+        if (drag.over) {
+          this._moveFrom = date;
+          this._moveTo(drag.over);
+        } else if (this._pendingRender) this._render();
+        return;
+      }
+      // Bare et tryk: vælg retten, og tryk så på den dag, den skal byttes med.
+      if (this._moveFrom === date) this._moveFrom = null;
+      else if (this._moveFrom) return this._moveTo(date);
+      else this._moveFrom = date;
+      this._render();
+    };
+    el.addEventListener("pointerup", (ev) => end(ev, false));
+    el.addEventListener("pointercancel", (ev) => end(ev, true));
+    el.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter" || ev.key === " ") {
+        ev.preventDefault();
+        if (this._moveFrom && this._moveFrom !== date) this._moveTo(date);
+        else {
+          this._moveFrom = this._moveFrom === date ? null : date;
+          this._render();
+        }
+      }
+      if (ev.key === "Escape" && this._moveFrom) {
+        this._moveFrom = null;
+        this._render();
+      }
+    });
+  }
+
   _bind() {
     const root = this.shadowRoot;
     root.querySelectorAll("[data-wish]").forEach((input) => {
@@ -1242,6 +1528,11 @@ class MenuMateCard extends HTMLElement {
     root.querySelectorAll("[data-select]").forEach((sel) =>
       sel.addEventListener("change", () => {
         if (sel.dataset.select === "milk") this._call("menumate", "set_milk", { milk: sel.value }, this.t.milkSaved);
+        if (sel.dataset.select === "time-std") this._call("menumate", "set_cooking_time", { minutes: Number(sel.value) }, this.t.timeSaved);
+        if (sel.dataset.select === "time-day") {
+          const day = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"][Number(sel.dataset.day)];
+          this._call("menumate", "set_cooking_time", { minutes: Number(sel.value), days: [day] }, this.t.timeSaved);
+        }
         if (sel.dataset.select === "leftovers") this._call("menumate", "set_menu_days", { leftovers: this._leftoverKey(sel.value) }, this.t.daysSaved);
       })
     );
@@ -1252,6 +1543,15 @@ class MenuMateCard extends HTMLElement {
       editing.select();
     }
     root.querySelectorAll("[data-act]").forEach((el) => el.addEventListener("click", () => this._act(el)));
+    root.querySelectorAll("[data-grip]").forEach((el) => this._bindGrip(el));
+    root.querySelectorAll('li[data-act="step"]').forEach((el) =>
+      el.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter" || ev.key === " ") {
+          ev.preventDefault();
+          this._act(el);
+        }
+      })
+    );
   }
 
   _act(el) {
@@ -1266,6 +1566,72 @@ class MenuMateCard extends HTMLElement {
       case "tab":
         this._tab = el.dataset.tab || "menu";
         this._render();
+        break;
+      case "move-start":
+        this._moveFrom = date;
+        this._render();
+        break;
+      case "seasoning":
+        if (((this._hass.states[ids.menu].attributes.preferences || {}).seasoning || "normal") !== el.dataset.level) {
+          this._call("menumate", "set_seasoning", { level: el.dataset.level }, this.t.chiliSaved);
+        }
+        break;
+      case "time-open":
+        this._timeOpen = !this._timeOpen;
+        this._render();
+        break;
+      case "time-same": {
+        this._timeOpen = false;
+        const prefs = this._hass.states[ids.menu].attributes.preferences || {};
+        const days = Object.keys(prefs.day_minutes || {}).map((d) => ["mon", "tue", "wed", "thu", "fri", "sat", "sun"][Number(d)]);
+        if (days.length) this._call("menumate", "set_cooking_time", { minutes: 0, days }, this.t.timeSaved);
+        else this._render();
+        break;
+      }
+      case "fav-always":
+        this._favAlways = !this._favAlways;
+        this._render();
+        break;
+      case "fav-add": {
+        const text = this._take("fav");
+        if (this.shadowRoot.activeElement) this.shadowRoot.activeElement.blur();
+        if (text) this._call("menumate", "add_favorite_item", { name: text, always: this._favAlways }, this.t.favoriteAdded);
+        break;
+      }
+      case "fav-toggle":
+        this._call("menumate", "add_favorite_item", { name, always: !!el.dataset.always }, null);
+        break;
+      case "fav-remove":
+        this._call("menumate", "remove_favorite_item", { name }, null);
+        break;
+      case "step": {
+        const key = el.dataset.key;
+        const i = Number(el.dataset.step);
+        const set = new Set(this._steps[key] || []);
+        if (set.has(i)) set.delete(i);
+        else set.add(i);
+        this._steps[key] = [...set].sort((a, b) => a - b);
+        this._saveSteps();
+        this._render();
+        break;
+      }
+      case "steps-reset":
+        delete this._steps[el.dataset.key];
+        this._saveSteps();
+        this._render();
+        break;
+      case "move-yes":
+        this._moveYes();
+        break;
+      case "move-cancel":
+        this._confirmMove = null;
+        this._moveFrom = null;
+        this._render();
+        break;
+      case "move-to":
+        this._moveTo(date);
+        break;
+      case "noop":
         break;
       case "toggle":
         if (this._open.has(date)) this._open.delete(date);

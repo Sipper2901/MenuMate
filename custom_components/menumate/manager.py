@@ -28,6 +28,7 @@ from .const import (
     CONF_AVOID,
     CONF_BOUGHT_TO_PANTRY,
     CONF_CHEF_NAME,
+    CONF_DAY_MINUTES,
     CONF_DETAIL,
     CONF_DIETS,
     CONF_DINNERS,
@@ -36,6 +37,7 @@ from .const import (
     CONF_EXTERNAL_LIST,
     CONF_EXTERNAL_WRITE,
     CONF_FAVORITE_STORES,
+    CONF_FAVORITES,
     CONF_INCLUDE_ONLINE,
     CONF_LANGUAGE,
     CONF_LEFTOVERS_DAY,
@@ -51,6 +53,7 @@ from .const import (
     CONF_PREFERRED,
     CONF_RADIUS,
     CONF_REPEAT_WEEKS,
+    CONF_SEASONING,
     CONF_SPICE,
     CONF_STAPLES,
     CONF_STORE_ORDER,
@@ -66,12 +69,15 @@ from .const import (
     DOMAIN,
     EVENT_PLAN_FAILED,
     EVENT_PLAN_READY,
+    MAX_MINUTES,
+    MIN_MINUTES,
+    SEASONINGS,
     STORAGE_VERSION,
     WEEKDAYS,
 )
 from .engine.aisles import NAMES, classify, parse_order
 from .engine.avoid import format_avoid, parse_avoid
-from .engine.chef import MAX_NAME, chef_name, phrase
+from .engine.chef import MAX_NAME, ROTATE_SECONDS, PhraseBag, chef_name
 from .engine.diet import valid_diets, valid_spice
 from .engine.doneness import core_temps
 from .engine.geo import Location
@@ -124,6 +130,8 @@ from .engine.service import (
 )
 from .engine.shopping import ShoppingList
 from .engine.stores import COMMON_CHAINS, MAX_FAVORITES, clean_favorites, same_store
+
+MAX_FAVORITE_ITEMS = 30
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -190,6 +198,11 @@ class MenuMateManager:
         self._ai_calls = 0
         self._target: tuple[int, int] = (0, 0)  # (retter, forslag) i den menu, der laves nu
         self._work_task: asyncio.Task[PlanOutcome] | None = None
+        # Kokkens sjove tekst skifter jævnligt; den nyttige del (fx "har 3 af 7 retter") bliver.
+        self._phrases = PhraseBag()
+        self._phase = "market"
+        self._detail: str | None = None
+        self._rotator: asyncio.Task[None] | None = None
         self._cancel_requested = False
         self.next_wishes = ""  # ønsker til den næste menu; ryddes, når den er lavet
         # Hvad hver dags ret har brugt fra lageret (dato -> ting), så det kan lægges tilbage.
@@ -258,6 +271,63 @@ class MenuMateManager:
         if len(kept) == len(current):
             raise ServiceValidationError(self.tr("avoid_missing", name=name))
         self._set_options(**{CONF_AVOID: format_avoid(kept)})
+        self.notify()
+
+    @property
+    def favorites(self) -> list[dict[str, Any]]:
+        """Ting, I gerne vil have i maden: [{"name": "kylling", "always": False}, ...]."""
+        found: list[dict[str, Any]] = []
+        seen: set[str] = set()
+        for raw in self.options.get(CONF_FAVORITES) or []:
+            name = " ".join(str(raw.get("name") if isinstance(raw, dict) else raw).split())
+            key = normalise_name(name)
+            if name and key not in seen:
+                seen.add(key)
+                always = bool(raw.get("always")) if isinstance(raw, dict) else False
+                found.append({"name": name, "always": always})
+        return found[:MAX_FAVORITE_ITEMS]
+
+    async def async_add_favorite(self, name: str, always: bool = False) -> None:
+        """Læg ting på listen over det, I gerne vil have. Står de der, ændres kun "altid"."""
+        items = parse_avoid(name)
+        if not items:
+            raise ServiceValidationError(self.tr("item_needs_name"))
+        avoided = {normalise_name(i) for i in self.avoid}
+        for item in items:
+            if normalise_name(item) in avoided:
+                raise ServiceValidationError(self.tr("favorite_avoided", name=item))
+        current = self.favorites
+        known = {normalise_name(f["name"]): f for f in current}
+        changed = False
+        for item in items:
+            old = known.get(normalise_name(item))
+            if old is None:
+                current.append({"name": item, "always": always})
+                changed = True
+            elif old["always"] != always:
+                old["always"] = always
+                changed = True
+        if not changed:
+            raise ServiceValidationError(self.tr("favorite_exists", name=name))
+        self._set_options(**{CONF_FAVORITES: current})
+        self.notify()
+
+    async def async_remove_favorite(self, name: str) -> None:
+        key = normalise_name(name)
+        current = self.favorites
+        kept = [f for f in current if normalise_name(f["name"]) != key]
+        if len(kept) == len(current):
+            raise ServiceValidationError(self.tr("favorite_missing", name=name))
+        self._set_options(**{CONF_FAVORITES: kept})
+        self.notify()
+
+    @property
+    def seasoning(self) -> str:
+        value = str(self.options.get(CONF_SEASONING) or "normal")
+        return value if value in SEASONINGS else "normal"
+
+    async def async_set_seasoning(self, level: str) -> None:
+        self._set_options(**{CONF_SEASONING: level})
         self.notify()
 
     async def async_set_chef_name(self, name: str) -> None:
@@ -391,7 +461,48 @@ class MenuMateManager:
             leftovers=self.leftovers_day,
             milk=self.milk,
             avoid=self.avoid,
+            day_minutes=self.day_minutes,
+            favorites=tuple(f["name"] for f in self.favorites if not f["always"]),
+            always=tuple(f["name"] for f in self.favorites if f["always"]),
+            seasoning=self.seasoning,
         )
+
+    @property
+    def day_minutes(self) -> tuple[tuple[int, int], ...]:
+        """Ugedage med anden tid end standardtiden: ((ugedag, minutter), ...)."""
+        raw = self.options.get(CONF_DAY_MINUTES) or {}
+        found: dict[int, int] = {}
+        for key, value in dict(raw).items():
+            try:
+                day, minutes = int(key), int(value)
+            except (TypeError, ValueError):
+                continue
+            if 0 <= day <= 6 and MIN_MINUTES <= minutes <= MAX_MINUTES:
+                found[day] = minutes
+        return tuple(sorted(found.items()))
+
+    async def async_set_cooking_time(self, minutes: int, days: list[int] | None = None) -> None:
+        """Hvor lang tid maden må tage. Uden ``days`` er det standardtiden for alle dage.
+
+        Med ``days`` gælder tiden kun de ugedage (0 = mandag). 0 minutter = brug standardtiden.
+        En dag, der sættes til standardtiden, gemmes ikke for sig."""
+        standard = int(self.options.get(CONF_MAX_MINUTES, DEFAULT_MAX_MINUTES))
+        current = dict(self.day_minutes)
+        if not days:
+            if not MIN_MINUTES <= minutes <= MAX_MINUTES:
+                raise ServiceValidationError(self.tr("minutes_range"))
+            standard = minutes
+        else:
+            if minutes and not MIN_MINUTES <= minutes <= MAX_MINUTES:
+                raise ServiceValidationError(self.tr("minutes_range"))
+            for day in days:
+                if minutes:
+                    current[int(day)] = minutes
+                else:
+                    current.pop(int(day), None)
+        clean = {str(d): m for d, m in sorted(current.items()) if m != standard}
+        self._set_options(**{CONF_MAX_MINUTES: standard, CONF_DAY_MINUTES: clean})
+        self.notify()
 
     # --- lagring -------------------------------------------------------------
 
@@ -537,7 +648,9 @@ class MenuMateManager:
         async with self._lock:
             self.generating = True
             self.last_error = None
-            self.progress = phrase("market", self.chef, self.language, 1)
+            self._phase = "market"
+            self._detail = None
+            self._show_progress()
             self._ai_calls = 0
             self._cancel_requested = False
             self.started_at = dt_util.now()
@@ -551,6 +664,9 @@ class MenuMateManager:
             # Arbejdet kører i sin egen opgave, så det kan stoppes uden at stoppe den, der kaldte.
             task = self.hass.async_create_task(run(), name="menumate work")
             self._work_task = task
+            self._rotator = self.hass.async_create_background_task(
+                self._rotate_progress(), name="menumate chef"
+            )
             try:
                 outcome = await task
                 if timed:  # kun en hel ny menu, ikke når enkelte retter skiftes
@@ -566,6 +682,9 @@ class MenuMateManager:
                 raise ServiceValidationError(str(err)) from err
             finally:
                 self._work_task = None
+                if self._rotator is not None:
+                    self._rotator.cancel()
+                    self._rotator = None
                 self.generating = False
                 self.progress = None
                 self.started_at = None
@@ -578,9 +697,6 @@ class MenuMateManager:
             self._target = (int(values.get("count") or 0), int(values.get("pool") or 0))
             return
         phase = PHASES.get(step, "ai")
-        n = values.get("attempt") if phase == "ai" else None
-        if step == "got":
-            n = self._ai_calls or None
         count, pool = self._target
         saving = pool > count > 0
         if step == "ask":
@@ -600,8 +716,24 @@ class MenuMateManager:
         if saving and step in ("ask", "got"):
             extra = "step_saving_one" if count == 1 else "step_saving_many"
             detail = f"{detail} · {self.tr(extra, count=count)}"
-        self.progress = f"{phrase(phase, self.chef, self.language, n)} · {detail}"
+        self._phase = phase
+        self._detail = detail
+        self._show_progress()
         self._push()
+
+    def _show_progress(self) -> None:
+        """En ny sjov tekst fra kokken, med den nyttige del af status bagefter."""
+        fun = self._phrases.next(self._phase, self.chef, self.language)
+        self.progress = f"{fun} · {self._detail}" if self._detail else fun
+
+    async def _rotate_progress(self) -> None:
+        """Skift kokkens tekst med jævne mellemrum, så længe der arbejdes."""
+        while self.generating:
+            await asyncio.sleep(ROTATE_SECONDS)
+            if not self.generating:
+                return
+            self._show_progress()
+            self._push()
 
     async def async_cancel(self) -> None:
         """Stop kokken: den menu, der laves nu, droppes, og den gamle bliver stående."""
@@ -877,6 +1009,87 @@ class MenuMateManager:
         if following is None or following.leftovers_from != day:
             return None
         return await self.async_replace(dates=[following.day])
+
+    async def async_swap_days(self, day: date, other: date) -> None:
+        """Byt retterne på to dage. AI'en bruges ikke.
+
+        Retten flytter, men dagen beholder sit: gæster, hvem der er med, og om der laves dobbelt
+        til rester. Laves der dobbelt på en dag, er resterne dagen efter den ret, der nu står der.
+        Restedage, dage der er gået, og retter der er lavet, kan ikke flyttes.
+        """
+        if day == other:
+            return
+        today = dt_util.now().date()
+        found = {d.day: d for d in self.dinners}
+        known = ", ".join(d.day.isoformat() for d in self.dinners) or "-"
+        for wanted in (day, other):
+            dinner = found.get(wanted)
+            if dinner is None:
+                raise ServiceValidationError(
+                    self.tr("no_such_day", day=wanted.isoformat(), known=known)
+                )
+            if dinner.is_leftovers:
+                raise ServiceValidationError(self.tr("swap_leftovers"))
+            if wanted < today or wanted.isoformat() in self.cooked:
+                raise ServiceValidationError(self.tr("swap_done", day=wanted.isoformat()))
+        a, b = found[day], found[other]
+        moved = {day: b.dish, other: a.dish}
+        dinners = [
+            replace(d, dish=moved[d.day])
+            if d.day in moved
+            else replace(d, dish=moved[d.leftovers_from])
+            if d.leftovers_from in moved
+            else d
+            for d in self.dinners
+        ]
+        # Historikken skal vise den dag, retten nu bliver spist.
+        entries = []
+        for e in self.history.entries:
+            if e.verdict is None and e.served_on == day and same_dish(e.dish, a.dish.name):
+                e = replace(e, served_on=other)
+            elif e.verdict is None and e.served_on == other and same_dish(e.dish, b.dish.name):
+                e = replace(e, served_on=day)
+            entries.append(e)
+        self.history.entries = entries
+        # Svar om mælk hører til retten, så de flytter med.
+        ka, kb = day.isoformat(), other.isoformat()
+        milk_a, milk_b = self.milk_ok.pop(ka, None), self.milk_ok.pop(kb, None)
+        if milk_a:
+            self.milk_ok[kb] = milk_a
+        if milk_b:
+            self.milk_ok[ka] = milk_b
+        # Er mængderne de samme på begge dage, er indkøbslisten den samme. Ellers regnes den om.
+        involved = [a, b, *(d for d in self.dinners if d.leftovers_from in moved)]
+        same_amounts = (
+            a.extra_adults == b.extra_adults
+            and a.extra_children == b.extra_children
+            and a.absent == b.absent
+            and len(involved) == 2
+        )
+        if same_amounts:
+            self.dinners = dinners
+            await self.async_save()
+            self.notify()
+            return
+        try:
+            await self._refresh(dinners)
+        except Exception:
+            # Listen kunne ikke regnes om, så menuen er som før.
+            self.history.entries = [
+                replace(e, served_on=other)
+                if e.verdict is None and e.served_on == day and same_dish(e.dish, b.dish.name)
+                else replace(e, served_on=day)
+                if e.verdict is None and e.served_on == other and same_dish(e.dish, a.dish.name)
+                else e
+                for e in self.history.entries
+            ]
+            for key in (ka, kb):
+                self.milk_ok.pop(key, None)
+            if milk_a:
+                self.milk_ok[ka] = milk_a
+            if milk_b:
+                self.milk_ok[kb] = milk_b
+            raise
 
     def _person_ids(self, names: list[str]) -> tuple[str, ...]:
         """Id'er på de personer, der er nævnt med navn (eller id)."""
@@ -1747,6 +1960,7 @@ class MenuMateManager:
             "weekdays": list(settings.weekdays) or list(range(7)),
             "leftovers_day": settings.leftovers,
             "max_minutes": settings.max_minutes,
+            "day_minutes": {str(d): m for d, m in settings.day_minutes},
             "diets": list(settings.diets),
             "spice": settings.spice,
             "saving": settings.pool_factor > 1,
@@ -1762,6 +1976,8 @@ class MenuMateManager:
             "auto_consume": bool(self.options.get(CONF_AUTO_CONSUME, True)),
             "bought_to_pantry": self.bought_to_pantry,
             "avoid": list(self.avoid),
+            "favorites": self.favorites,
+            "seasoning": self.seasoning,
         }
 
     def household_summary(self) -> list[dict[str, Any]]:

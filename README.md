@@ -102,6 +102,20 @@ tilbud i butikkerne i nærheden.
   Nogle ord dækker flere varer: *svampe* er også champignon og kantareller, *fisk* er også laks
   og torsk, og *nødder* er også mandler og cashew. *Løg* er kun almindelige løg – ikke hvidløg,
   forårsløg, rødløg, skalotteløg eller purløg. Dem skriver du for sig, hvis de skal undgås.
+- **Det vil vi gerne have:** skriv fx *kylling, citron* under *Bruges gerne* i kortet, så kommer
+  det tit i ugens retter. Med ⭐ *Altid* kommer det i alle retter, hvor det passer (fx hvidløg).
+  Tryk på en ting på listen for at skifte mellem tit og altid.
+- **Chili og krydring hver for sig:** *Chili* er, hvor stærk maden må være. *Krydring* er, hvor
+  meget smag og krydderier den skal have (mild, normal, godt krydret, meget krydret).
+- **Tid pr. dag:** under *Tid* vælger du, hvor lang tid maden højst må tage. Det gælder alle dage,
+  men tryk *Pr. dag* for at give fx lørdag og søndag 90 minutter. Hurtige retter lægges så på de
+  travle dage, og tager en ret længere end dagens tid, står det i noterne.
+- **Byt rundt på retterne:** træk i ⠿ til venstre for en ret, og slip den på en anden dag. Eller
+  tryk på ⠿ (eller *Byt dag* i retten), og tryk så på dagen, den skal byttes med. Du bliver
+  spurgt, før de byttes. Gæster og rester bliver på dagen, og indkøbslisten regnes om, hvis
+  mængderne ændrer sig. Restedage og retter, der er lavet, kan ikke flyttes.
+- **Følg opskriften:** tryk på et trin under *Sådan gør du*, når du har gjort det, så bliver det
+  krydset af. Det huskes på den skærm, du laver mad efter.
 - **Hits giver mere af samme slags:** retter, I har givet *Et hit*, får kokken at vide, så han
   laver et par retter i samme stil – men ikke de samme retter. *Ganske fin* er fint og ændrer
   ingenting. Ved *Ikke for mig* trykker du på navnene på dem, der ikke kunne lide den, eller
@@ -237,6 +251,10 @@ opsætning, entitets-id'er og en testguide.
 | --- | --- |
 | `menumate.generate_plan` | Lav en ny menu. Valgfrit, kun for denne gang: `dinners`, `max_minutes`, `wishes`, `start_date`, `diets` (liste), `spice`, `saving` (sparemodus til/fra), `max_stores` (0 = ingen grænse), `favorite_stores` (højst to navne) |
 | `menumate.replace_dish` | Skift retter på menuen. `dishes` (navne) og/eller `dates`, valgfrit `wishes` til de nye retter |
+| `menumate.set_cooking_time` | Hvor lang tid maden må tage: `minutes`. Uden `days` er det standardtiden; med `days` (fx `[sat, sun]`) kun de dage, og `minutes: 0` sætter dem tilbage til standarden |
+| `menumate.add_favorite_item` / `remove_favorite_item` | Ting, I gerne vil have i maden (`name`, gerne flere med komma). `always: true` = i alle retter, hvor det passer |
+| `menumate.set_seasoning` | Hvor krydret (smag, ikke chili): `light`, `normal`, `rich` eller `bold` |
+| `menumate.swap_dishes` | Byt retterne på to dage (`date` og `other_date`). Gæster og rester bliver på dagen. På kortet kan retterne også trækkes rundt |
 | `menumate.rate_dish` | `verdict`: `hit`, `fine` eller `dislike`. Valgfrit `dish` (standard: dagens ret) og `disliked_by` (navne; tom = hele husstanden) |
 | `menumate.set_day_guests` | Gæster og fravær på én dag: `date`, og valgfrit `extra_adults`, `extra_children`, `absent` (navne). Kun de felter, du angiver, ændres. AI'en bruges ikke |
 | `menumate.add_pantry_item` | Læg noget på lageret. `name` kan være en hel tekst som `2 kg kartofler, 6 æg, mælk`. Eller `name` med `amount` og `unit`, og valgfrit `use_first`, `expires` |

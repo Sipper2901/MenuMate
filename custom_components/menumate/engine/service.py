@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import math
 from dataclasses import dataclass, field, replace
-from datetime import date
+from datetime import date, timedelta
 
 from .ai_output import Dish
 from .geo import Location, NearbyChain, nearby_chains
@@ -22,9 +22,11 @@ from .planner import (
     PlannedDinner,
     PlanRequest,
     assign_days,
+    fit_to_days,
     generate_dishes,
     leftovers_source,
     menu_days,
+    time_limits,
     with_leftovers,
 )
 from .portions import HouseholdPortions, day_units, household_portions
@@ -77,6 +79,15 @@ class PlanSettings:
     leftovers: str = "off"  # en stor ret med rester dagen efter: "off", "random" eller "0"-"6"
     milk: str = "none"  # den mælk, I plejer at bruge, se ``milk.MILKS``
     avoid: tuple[str, ...] = ()  # ting, der ikke må være i maden, fx "svampe"
+    favorites: tuple[str, ...] = ()  # bruges gerne tit
+    always: tuple[str, ...] = ()  # bruges i alle retter, hvor det passer
+    seasoning: str = "normal"  # hvor krydret (smag), for sig fra chili-styrken
+    # Anden tid end ``max_minutes`` på nogle ugedage: ((ugedag, minutter), ...), 0 = mandag
+    day_minutes: tuple[tuple[int, int], ...] = ()
+
+    def limit_for(self, day: date) -> int:
+        """Hvor lang tid retten den dag højst må tage."""
+        return dict(self.day_minutes).get(day.weekday(), self.max_minutes)
 
     def adapt(self, dish: Dish) -> Dish:
         """Retten med jeres mælk og jeres foretrukne varer."""
@@ -237,6 +248,44 @@ def _wanted(dishes: list[Dish], staples: tuple[str, ...]) -> list[str]:
     return names
 
 
+def _pool_limits(limits: list[int], count: int) -> tuple[tuple[int, int], ...]:
+    """Grænserne for de retter, der bedes om. I sparemodus bedes om flere; så ganges de op."""
+    if not limits:
+        return ()
+    factor = max(1, round(count / len(limits)))
+    return tuple((m, n * factor) for m, n in time_limits(limits))
+
+
+def _varied(settings: PlanSettings, days: list[date]) -> bool:
+    """Er tiden forskellig på de dage? Ellers bruges den gamle fordeling af retterne."""
+    return len({settings.limit_for(d) for d in days}) > 1
+
+
+def _slow_notes(settings: PlanSettings, dinners: list[PlannedDinner]) -> list[str]:
+    """Retter, der tager længere tid, end der er sat af den dag."""
+    lang = settings.language
+    names = (
+        ["mandag", "tirsdag", "onsdag", "torsdag", "fredag", "lørdag", "søndag"]
+        if lang == "da"
+        else ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+    )
+    notes = []
+    for p in dinners:
+        limit = settings.limit_for(p.day)
+        if not p.is_leftovers and p.dish.minutes > limit:
+            notes.append(
+                msg(
+                    lang,
+                    "too_slow_for_day",
+                    dish=p.dish.name,
+                    minutes=p.dish.minutes,
+                    day=names[p.day.weekday()],
+                    limit=limit,
+                )
+            )
+    return notes
+
+
 def _request(
     settings: PlanSettings,
     portions: HouseholdPortions,
@@ -248,6 +297,7 @@ def _request(
     count: int,
     saving: bool,
     extra_wishes: str = "",
+    limits: list[int] | None = None,
 ) -> PlanRequest:
     # Børnenes alder bruges til AI'en; navne og køn sendes aldrig.
     children = tuple(sorted(p.age for p in portions.people if not p.is_adult))
@@ -255,7 +305,8 @@ def _request(
     wishes = " ".join(w for w in (settings.wishes.strip(), extra_wishes.strip()) if w)
     return PlanRequest(
         dinners=count,
-        max_minutes=settings.max_minutes,
+        max_minutes=max(limits) if limits else settings.max_minutes,
+        time_limits=_pool_limits(limits, count) if limits else (),
         adults=max(portions.adults, 1),
         children_ages=children,
         use_first=tuple(pantry.prompt_items(today, settings.language)),
@@ -271,6 +322,9 @@ def _request(
         organic=settings.organic,
         detail=settings.detail,
         avoid=settings.avoid,
+        favorites=settings.favorites,
+        always=settings.always,
+        seasoning=settings.seasoning,
     )
 
 
@@ -287,6 +341,7 @@ async def _select_dishes(
     avoid_extra: list[str],
     notes: list[str],
     extra_wishes: str = "",
+    limits: list[int] | None = None,
 ) -> tuple[list[Dish], GenerationResult, dict, dict[str, DishCost]]:
     """Få ``count`` retter. I sparemodus laves en pulje, som prissættes, og de billigste vælges.
 
@@ -305,6 +360,7 @@ async def _select_dishes(
         count=pool,
         saving=saving,
         extra_wishes=extra_wishes,
+        limits=limits,
     )
     report("target", count=count, pool=pool)
     attempts = settings.max_attempts
@@ -460,6 +516,8 @@ async def make_plan(
     big_day = leftovers_source(days, settings.leftovers) if len(days) > 1 else None
     count = settings.count - 1 if big_day else settings.count
     extra = msg(settings.language, "leftovers_wish") if big_day else ""
+    cook_days = [d for d in days if not big_day or d != big_day + timedelta(days=1)]
+    varied = _varied(settings, cook_days)
 
     market = await _open_market(provider, location, settings, today, notes)
     dishes, generation, offers, costs = await _select_dishes(
@@ -474,11 +532,14 @@ async def make_plan(
         avoid_extra=avoid_extra,
         notes=notes,
         extra_wishes=extra,
+        limits=[settings.limit_for(d) for d in cook_days] if varied else None,
     )
+    limit_for = settings.limit_for if varied else None
     if big_day and len(dishes) == count:
-        planned = with_leftovers(dishes, days, big_day)
+        planned = with_leftovers(dishes, days, big_day, limit_for)
     else:
-        planned = assign_days(dishes, start, settings.weekdays)
+        planned = assign_days(dishes, start, settings.weekdays, limit_for)
+    notes.extend(_slow_notes(settings, planned))
     cooked, units = _cooking(planned, portions)
     report("list")
     shopping = build_shopping_list(
@@ -573,11 +634,15 @@ async def replace_dishes(
         avoid_extra=[p.dish.name for p in current],
         notes=notes,
         extra_wishes=wishes,
+        limits=[settings.limit_for(p.day) for p in removed],
     )
 
     # Nye retter overtager de gamle retters dage, i samme rækkefølge. En restedag, der skiftes,
     # bliver en almindelig dag. Rester af en ret, der skiftes, bliver rester af den nye ret.
-    replacements = {p.day: dish for p, dish in zip(removed, new_dishes, strict=False)}
+    if _varied(settings, [p.day for p in removed]):
+        replacements = fit_to_days(new_dishes, [p.day for p in removed], settings.limit_for)
+    else:
+        replacements = {p.day: dish for p, dish in zip(removed, new_dishes, strict=False)}
     planned = []
     for p in sorted(current, key=lambda x: x.day):
         if p.day in replacements:
@@ -586,6 +651,7 @@ async def replace_dishes(
             planned.append(replace(p, dish=replacements[p.leftovers_from]))
         else:
             planned.append(p)
+    notes.extend(_slow_notes(settings, [p for p in planned if p.day in replacements]))
     all_dishes, units = _cooking(planned, portions)
 
     # Tilbud til de beholdte retter, hvis de ikke allerede er slået op.

@@ -27,7 +27,9 @@ from .const import (
     DOMAIN,
     LEFTOVERS_CHOICES,
     LIGHT_OPTIONS,
+    SEASONINGS,
     SERVICE_ADD_AVOID,
+    SERVICE_ADD_FAVORITE,
     SERVICE_ADD_PANTRY,
     SERVICE_ADD_SHOPPING,
     SERVICE_ADD_STAPLE,
@@ -43,14 +45,18 @@ from .const import (
     SERVICE_RATE,
     SERVICE_REFRESH,
     SERVICE_REMOVE_AVOID,
+    SERVICE_REMOVE_FAVORITE,
     SERVICE_REMOVE_PANTRY,
     SERVICE_REMOVE_PREFERRED,
     SERVICE_REMOVE_STAPLE,
     SERVICE_REPLACE,
+    SERVICE_SEASONING,
     SERVICE_SET_PREFERRED,
     SERVICE_SKIP,
     SERVICE_SPICE,
     SERVICE_STAPLE_MISSING,
+    SERVICE_SWAP,
+    SERVICE_TIME,
     SERVICE_UPDATE_PANTRY,
     SERVICE_WISHES,
 )
@@ -150,6 +156,17 @@ COOKED_SCHEMA = vol.Schema(
         vol.Optional("cooked", default=True): cv.boolean,
     }
 )
+FAVORITE_SCHEMA = vol.Schema(
+    {vol.Required("name"): cv.string, vol.Optional("always", default=False): cv.boolean}
+)
+SEASONING_SCHEMA = vol.Schema({vol.Required("level"): vol.In(SEASONINGS)})
+TIME_SCHEMA = vol.Schema(
+    {
+        vol.Required("minutes"): vol.All(vol.Coerce(int), vol.Range(min=0, max=240)),
+        vol.Optional("days"): vol.All(cv.ensure_list, [vol.In(DAY_KEYS)]),
+    }
+)
+SWAP_SCHEMA = vol.Schema({vol.Required("date"): cv.date, vol.Required("other_date"): cv.date})
 SKIP_SCHEMA = vol.Schema(
     {
         vol.Optional("date"): cv.date,
@@ -332,6 +349,24 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             day = current.day
         await manager.async_skip(day, call.data["skipped"])
 
+    async def add_favorite(call: ServiceCall) -> None:
+        await _manager(hass).async_add_favorite(call.data["name"], call.data["always"])
+
+    async def remove_favorite(call: ServiceCall) -> None:
+        await _manager(hass).async_remove_favorite(call.data["name"])
+
+    async def set_seasoning(call: ServiceCall) -> None:
+        await _manager(hass).async_set_seasoning(call.data["level"])
+
+    async def cooking_time(call: ServiceCall) -> None:
+        days = call.data.get("days")
+        await _manager(hass).async_set_cooking_time(
+            call.data["minutes"], [DAY_KEYS.index(d) for d in days] if days else None
+        )
+
+    async def swap(call: ServiceCall) -> None:
+        await _manager(hass).async_swap_days(call.data["date"], call.data["other_date"])
+
     async def set_milk(call: ServiceCall) -> None:
         await _manager(hass).async_set_milk(call.data["milk"])
 
@@ -403,6 +438,11 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         (SERVICE_UPDATE_PANTRY, update_pantry, UPDATE_PANTRY_SCHEMA),
         (SERVICE_COOKED, cooked, COOKED_SCHEMA),
         (SERVICE_SKIP, skip, SKIP_SCHEMA),
+        (SERVICE_SWAP, swap, SWAP_SCHEMA),
+        (SERVICE_TIME, cooking_time, TIME_SCHEMA),
+        (SERVICE_ADD_FAVORITE, add_favorite, FAVORITE_SCHEMA),
+        (SERVICE_REMOVE_FAVORITE, remove_favorite, NAME_SCHEMA),
+        (SERVICE_SEASONING, set_seasoning, SEASONING_SCHEMA),
         (SERVICE_ADD_STAPLE, add_staple, NAME_SCHEMA),
         (SERVICE_REMOVE_STAPLE, remove_staple, NAME_SCHEMA),
         (SERVICE_STAPLE_MISSING, staple_missing, STAPLE_MISSING_SCHEMA),

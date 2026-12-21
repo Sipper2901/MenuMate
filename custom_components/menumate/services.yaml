@@ -117,6 +117,74 @@ replace_dish:
         text:
           multiline: true
 
+set_cooking_time:
+  fields:
+    minutes:
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 240
+          step: 5
+          unit_of_measurement: min
+    days:
+      required: false
+      selector:
+        select:
+          multiple: true
+          translation_key: day
+          options:
+            - mon
+            - tue
+            - wed
+            - thu
+            - fri
+            - sat
+            - sun
+
+add_favorite_item:
+  fields:
+    name:
+      required: true
+      selector:
+        text:
+    always:
+      required: false
+      default: false
+      selector:
+        boolean:
+
+remove_favorite_item:
+  fields:
+    name:
+      required: true
+      selector:
+        text:
+
+set_seasoning:
+  fields:
+    level:
+      required: true
+      selector:
+        select:
+          translation_key: seasoning
+          options:
+            - light
+            - normal
+            - rich
+            - bold
+
+swap_dishes:
+  fields:
+    date:
+      required: true
+      selector:
+        date:
+    other_date:
+      required: true
+      selector:
+        date:
+
 set_day_guests:
   fields:
     date:

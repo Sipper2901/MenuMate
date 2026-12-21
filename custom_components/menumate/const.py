@@ -41,6 +41,9 @@ CONF_CHEF_NAME = "chef_name"  # kokkens navn, fx "Bent"; tom = "Kokken"
 CONF_PREFERRED = "preferred_products"  # "mælk = skummælk", én pr. linje
 CONF_AUTO_CONSUME = "auto_consume"  # træk menuens varer fra lageret, når dagen er gået
 CONF_BOUGHT_TO_PANTRY = "bought_to_pantry"  # afkrydset på indkøbslisten lægges på lager
+CONF_FAVORITES = "favorite_items"  # bruges gerne: [{"name": "kylling", "always": false}]
+CONF_SEASONING = "seasoning"  # hvor krydret (smag), for sig fra chili-styrken
+CONF_DAY_MINUTES = "day_minutes"  # tid pr. ugedag, fx {"5": 90}; ikke nævnt = standardtiden
 
 DAY_KEYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")  # i handlinger: 0 = mandag
 
@@ -57,6 +60,10 @@ LIGHT_OPTIONS = frozenset(
         CONF_BOUGHT_TO_PANTRY,
         CONF_MENU_DAYS,
         CONF_LEFTOVERS_DAY,
+        CONF_MAX_MINUTES,
+        CONF_DAY_MINUTES,
+        CONF_FAVORITES,
+        CONF_SEASONING,
         CONF_MILK,
         CONF_AVOID,
     }
@@ -67,6 +74,8 @@ LEFTOVERS_CHOICES = ("off", "random", *DAY_KEYS)
 DEFAULT_RADIUS_KM = 5
 DEFAULT_DINNERS = 7
 DEFAULT_MAX_MINUTES = 45
+MIN_MINUTES = 5
+MAX_MINUTES = 240
 DEFAULT_REPEAT_WEEKS = 3
 DEFAULT_DISLIKE_WEEKS = 12
 DEFAULT_AUTO_WEEKDAY = 6  # søndag
@@ -77,6 +86,12 @@ STORAGE_VERSION = 1
 SERVICE_GENERATE = "generate_plan"
 SERVICE_RATE = "rate_dish"
 SERVICE_REPLACE = "replace_dish"
+SERVICE_SWAP = "swap_dishes"
+SERVICE_TIME = "set_cooking_time"
+SERVICE_ADD_FAVORITE = "add_favorite_item"
+SERVICE_REMOVE_FAVORITE = "remove_favorite_item"
+SERVICE_SEASONING = "set_seasoning"
+SEASONINGS = ("light", "normal", "rich", "bold")
 SERVICE_GUESTS = "set_day_guests"
 SERVICE_REFRESH = "recalculate_shopping_list"
 SERVICE_ADD_PANTRY = "add_pantry_item"

@@ -103,6 +103,20 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
   (fish) also salmon and cod, and *nødder* (nuts) also almonds and cashews. *Løg* (onions) is
   only ordinary onions – not garlic, spring onions, red onions, shallots or chives. Write those
   on their own if you want to avoid them.
+- **Things you would like:** write e.g. *chicken, lemon* under *Use often* on the card, and it
+  shows up often in the week's dishes. With ⭐ *Always* it goes in every dish where it fits (e.g.
+  garlic). Tap an item on the list to switch between often and always.
+- **Chilli and seasoning separately:** *Chilli* is how hot the food may be. *Seasoning* is how
+  much flavour and spices it should have (mild, normal, well seasoned, richly spiced).
+- **Time per day:** under *Time* you choose how long the food may take at most. It applies to
+  every day, but tap *Per day* to give e.g. Saturday and Sunday 90 minutes. Quick dishes are
+  then put on the busy days, and a dish that takes longer than the day's time is noted.
+- **Move dishes around:** drag ⠿ to the left of a dish and drop it on another day. Or tap ⠿ (or
+  *Move day* in the dish) and then tap the day to swap with. You are asked before they are
+  swapped. Guests and leftovers stay on the day, and the shopping list is recalculated if the
+  amounts change. Leftovers days and cooked dishes cannot be moved.
+- **Follow the recipe:** tap a step under *How to make it* when you have done it, and it is
+  ticked off. It is remembered on the screen you cook from.
 - **Hits give more of the same kind:** the chef is told which dishes were *A hit* and makes a
   couple in the same style – but not the same dishes. *Pretty good* changes nothing. With *Not
   for me* you tap the names of those who did not like it, or *Everyone*.
@@ -237,6 +251,10 @@ walkthrough are in [`docs/dashboard.md`](docs/dashboard.md) (Danish).
 | --- | --- |
 | `menumate.generate_plan` | Make a new menu. Optional, for this time only: `dinners`, `max_minutes`, `wishes`, `start_date`, `diets` (list), `spice`, `saving` (saving mode on/off), `max_stores` (0 = no limit), `favorite_stores` (at most two names) |
 | `menumate.replace_dish` | Swap dishes on the menu. `dishes` (names) and/or `dates`, optional `wishes` for the new dishes |
+| `menumate.set_cooking_time` | How long the food may take: `minutes`. Without `days` it is the standard time; with `days` (e.g. `[sat, sun]`) only those days, and `minutes: 0` puts them back to the standard |
+| `menumate.add_favorite_item` / `remove_favorite_item` | Things you would like in the food (`name`, several with commas). `always: true` = in every dish where it fits |
+| `menumate.set_seasoning` | How seasoned (flavour, not chilli): `light`, `normal`, `rich` or `bold` |
+| `menumate.swap_dishes` | Swap the dishes on two days (`date` and `other_date`). Guests and leftovers stay on the day. On the card you can also drag the dishes around |
 | `menumate.rate_dish` | `verdict`: `hit`, `fine` or `dislike`. Optional `dish` (default: today's dish) and `disliked_by` (names; empty = everyone) |
 | `menumate.set_day_guests` | Guests and absences on one day: `date`, and optionally `extra_adults`, `extra_children`, `absent` (names). Only the fields you give are changed. No AI is used |
 | `menumate.add_pantry_item` | Add to the pantry. `name` can be a whole text such as `2 kg potatoes, 6 eggs, milk`. Or `name` with `amount` and `unit`, and optionally `use_first`, `expires` |

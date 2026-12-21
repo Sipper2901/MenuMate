@@ -77,6 +77,12 @@ MESSAGES: dict[str, dict[str, str]] = {
         "household_ages": "{family} i alderen {ages} år",
         "prompt_ask": "Foreslå {count} forskellige aftensmadsretter til en husstand med {family}.",
         "prompt_time": "Hver ret må højst tage {minutes} minutter fra start til servering.",
+        "prompt_time_mixed": (
+            "Tiden er forskellig fra dag til dag. Lav {parts} fra start til servering."
+        ),
+        "prompt_time_part": "{n} retter på højst {minutes} minutter",
+        "prompt_time_part_one": "1 ret på højst {minutes} minutter",
+        "too_slow_for_day": "{dish} tager {minutes} min, men {day} er sat til højst {limit} min",
         "prompt_style": "Retterne skal være almindelig dansk hverdagsmad{kids}, og må gerne "
         "variere i {variety}.",
         "prompt_kids": ", som børn også kan lide",
@@ -234,6 +240,27 @@ MESSAGES: dict[str, dict[str, str]] = {
         "step_got_saving": "har {have} af {want} forslag",
         "step_saving_one": "sparemodus vælger det billigste til 1 ret",
         "step_saving_many": "sparemodus vælger de {count} billigste",
+        "prompt_like_items": (
+            "Vi kan godt lide disse ting, så brug dem gerne tit i ugens retter (ikke i dem alle): "
+            "{items}."
+        ),
+        "prompt_always": ("Brug disse ting i alle retter, hvor de passer naturligt ind: {items}."),
+        "prompt_seasoning_light": (
+            "Krydringen skal være mild og enkel: salt, peber og lidt krydderurter. Det handler om "
+            "smag, ikke om chili; hvor stærk maden må være, står for sig."
+        ),
+        "prompt_seasoning_rich": (
+            "Krydr maden godt: brug rigeligt med krydderier, krydderurter, hvidløg og smagsgivere. "
+            "Det handler om smag, ikke om chili; hvor stærk maden må være, står for sig."
+        ),
+        "prompt_seasoning_bold": (
+            "Maden skal være meget krydret og fuld af smag: masser af krydderier, krydderurter, "
+            "hvidløg, ingefær, citrus og umami. Det handler om smag, ikke om chili; hvor stærk "
+            "maden må være, står for sig."
+        ),
+        "favorite_exists": "'{name}' står allerede på listen over ting, I gerne vil have",
+        "favorite_missing": "'{name}' står ikke på listen over ting, I gerne vil have",
+        "favorite_avoided": "'{name}' står på listen over ting, I ikke vil have. Fjern det først.",
         "prompt_avoid_items": (
             "Brug aldrig disse ting, heller ikke som pynt eller i saucen: {items}."
         ),
@@ -267,6 +294,9 @@ MESSAGES: dict[str, dict[str, str]] = {
         "ai_empty": "AI-opgaven gav intet svar",
         "no_menu_to_change": "Der er ingen menu at ændre endnu",
         "no_such_day": "Der er ingen ret på {day}. Dage på menuen: {known}",
+        "minutes_range": "Tiden skal være mellem 5 og 240 minutter",
+        "swap_leftovers": "En restedag kan ikke flyttes. Flyt dagen, retten laves.",
+        "swap_done": "Retten {day} er lavet eller dagen er gået, så den kan ikke flyttes",
         "guests_range": "Antal gæster skal være mellem 0 og 20",
         "leftovers_of_leftovers": "Den dag er selv en restedag. Vælg dagen, retten laves.",
         "leftovers_no_next_day": "Der er ingen dag efter på menuen, der kan få resterne",
@@ -371,6 +401,12 @@ MESSAGES: dict[str, dict[str, str]] = {
         "household_ages": "{family} aged {ages}",
         "prompt_ask": "Suggest {count} different dinner dishes for a household with {family}.",
         "prompt_time": "Each dish may take at most {minutes} minutes from start to serving.",
+        "prompt_time_mixed": (
+            "The time differs from day to day. Make {parts} from start to serving."
+        ),
+        "prompt_time_part": "{n} dishes of at most {minutes} minutes",
+        "prompt_time_part_one": "1 dish of at most {minutes} minutes",
+        "too_slow_for_day": "{dish} takes {minutes} min, but {day} is set to at most {limit} min",
         "prompt_style": "The dishes should be ordinary everyday home cooking that is easy to buy "
         "in Danish supermarkets{kids}, and may vary in {variety}.",
         "prompt_kids": ", and that children like too",
@@ -523,6 +559,27 @@ MESSAGES: dict[str, dict[str, str]] = {
         "step_got_saving": "has {have} of {want} suggestions",
         "step_saving_one": "saving mode picks the cheapest for 1 dish",
         "step_saving_many": "saving mode picks the {count} cheapest",
+        "prompt_like_items": (
+            "We like these things, so use them often in this week's dishes (not in all of them): "
+            "{items}."
+        ),
+        "prompt_always": "Use these things in every dish where they fit naturally: {items}.",
+        "prompt_seasoning_light": (
+            "Keep the seasoning mild and simple: salt, pepper and a few herbs. This is about "
+            "flavour, not chilli; how hot the food may be is stated separately."
+        ),
+        "prompt_seasoning_rich": (
+            "Season the food well: plenty of spices, herbs, garlic and flavour boosters. This is "
+            "about flavour, not chilli; how hot the food may be is stated separately."
+        ),
+        "prompt_seasoning_bold": (
+            "The food should be richly spiced and full of flavour: lots of spices, herbs, garlic, "
+            "ginger, citrus and umami. This is about flavour, not chilli; how hot the food may be "
+            "is stated separately."
+        ),
+        "favorite_exists": "'{name}' is already on the list of things you like",
+        "favorite_missing": "'{name}' is not on the list of things you like",
+        "favorite_avoided": "'{name}' is on the list of things you do not want. Remove it first.",
         "prompt_avoid_items": (
             "Never use these things, not even as garnish or in the sauce: {items}."
         ),
@@ -557,6 +614,9 @@ MESSAGES: dict[str, dict[str, str]] = {
         "ai_empty": "The AI task gave no answer",
         "no_menu_to_change": "There is no menu to change yet",
         "no_such_day": "There is no dish on {day}. Days on the menu: {known}",
+        "minutes_range": "The time must be between 5 and 240 minutes",
+        "swap_leftovers": "A leftovers day cannot be moved. Move the day it is cooked.",
+        "swap_done": "The dish on {day} is cooked or the day has passed, so it cannot be moved",
         "guests_range": "The number of guests must be between 0 and 20",
         "leftovers_of_leftovers": "That day is itself a leftovers day. Pick the day it is cooked.",
         "leftovers_no_next_day": "There is no next day on the menu to get the leftovers",

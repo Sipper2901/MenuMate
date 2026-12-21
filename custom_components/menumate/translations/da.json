@@ -302,6 +302,14 @@
         "minimaelk": "Minimælk",
         "skummaelk": "Skummælk"
       }
+    },
+    "seasoning": {
+      "options": {
+        "light": "Mild",
+        "normal": "Normal",
+        "rich": "Godt krydret",
+        "bold": "Meget krydret"
+      }
     }
   },
   "entity": {
@@ -472,6 +480,68 @@
         "wishes": {
           "name": "Ønsker",
           "description": "Fri tekst til AI'en om de nye retter, fx 'noget uden fisk'."
+        }
+      }
+    },
+    "swap_dishes": {
+      "name": "Byt retterne på to dage",
+      "description": "Flytter retten på én dag over på en anden dag og omvendt. Gæster og rester bliver på dagen. AI'en bruges ikke, og indkøbslisten regnes om, hvis mængderne ændrer sig.",
+      "fields": {
+        "date": {
+          "name": "Dag",
+          "description": "Den ene dag."
+        },
+        "other_date": {
+          "name": "Anden dag",
+          "description": "Dagen, retten skal byttes med."
+        }
+      }
+    },
+    "set_cooking_time": {
+      "name": "Tid til madlavning",
+      "description": "Hvor lang tid maden højst må tage. Uden dage er det standardtiden for alle dage. Med dage gælder tiden kun dem; 0 betyder, at dagen bruger standardtiden igen.",
+      "fields": {
+        "minutes": {
+          "name": "Minutter",
+          "description": "Fx 20 på hverdage og 90 i weekenden."
+        },
+        "days": {
+          "name": "Dage",
+          "description": "Lad stå tom for at sætte standardtiden."
+        }
+      }
+    },
+    "add_favorite_item": {
+      "name": "Bruges gerne i maden",
+      "description": "Noget, I gerne vil have tit i retterne, fx kylling eller hvidløg. Med «altid» kommer det i alle retter, hvor det passer.",
+      "fields": {
+        "name": {
+          "name": "Vare",
+          "description": "Fx kylling eller «hvidløg, citron»."
+        },
+        "always": {
+          "name": "Altid",
+          "description": "Brug det i alle retter, hvor det passer, ikke bare tit."
+        }
+      }
+    },
+    "remove_favorite_item": {
+      "name": "Fjern fra bruges gerne",
+      "description": "Fjerner det fra listen over ting, I gerne vil have i maden.",
+      "fields": {
+        "name": {
+          "name": "Vare",
+          "description": "Navnet, som det står på listen."
+        }
+      }
+    },
+    "set_seasoning": {
+      "name": "Hvor krydret",
+      "description": "Hvor meget smag og krydderier maden skal have. Det er for sig fra, hvor stærk (chili) maden må være.",
+      "fields": {
+        "level": {
+          "name": "Krydring",
+          "description": "Mild, normal, godt krydret eller meget krydret."
         }
       }
     },

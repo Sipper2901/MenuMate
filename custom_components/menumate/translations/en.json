@@ -302,6 +302,14 @@
         "minimaelk": "1% milk",
         "skummaelk": "Skimmed milk"
       }
+    },
+    "seasoning": {
+      "options": {
+        "light": "Mild",
+        "normal": "Normal",
+        "rich": "Well seasoned",
+        "bold": "Richly spiced"
+      }
     }
   },
   "entity": {
@@ -472,6 +480,68 @@
         "wishes": {
           "name": "Requests",
           "description": "Free text to the AI about the new dishes, e.g. 'something without fish'."
+        }
+      }
+    },
+    "swap_dishes": {
+      "name": "Swap the dishes on two days",
+      "description": "Moves the dish on one day to another day and back. Guests and leftovers stay on the day. The AI is not used, and the shopping list is recalculated if the amounts change.",
+      "fields": {
+        "date": {
+          "name": "Day",
+          "description": "One of the days."
+        },
+        "other_date": {
+          "name": "Other day",
+          "description": "The day to swap with."
+        }
+      }
+    },
+    "set_cooking_time": {
+      "name": "Cooking time",
+      "description": "How long the food may take at most. Without days it is the standard time for every day. With days it only applies to those; 0 means the day uses the standard time again.",
+      "fields": {
+        "minutes": {
+          "name": "Minutes",
+          "description": "E.g. 20 on weekdays and 90 at the weekend."
+        },
+        "days": {
+          "name": "Days",
+          "description": "Leave empty to set the standard time."
+        }
+      }
+    },
+    "add_favorite_item": {
+      "name": "Use often in the food",
+      "description": "Something you would like in the dishes often, e.g. chicken or garlic. With «always» it goes in every dish where it fits.",
+      "fields": {
+        "name": {
+          "name": "Item",
+          "description": "E.g. chicken or «garlic, lemon»."
+        },
+        "always": {
+          "name": "Always",
+          "description": "Use it in every dish where it fits, not just often."
+        }
+      }
+    },
+    "remove_favorite_item": {
+      "name": "Remove from use often",
+      "description": "Removes it from the list of things you like in the food.",
+      "fields": {
+        "name": {
+          "name": "Item",
+          "description": "The name as it appears on the list."
+        }
+      }
+    },
+    "set_seasoning": {
+      "name": "How seasoned",
+      "description": "How much flavour and spices the food should have. Separate from how hot (chilli) the food may be.",
+      "fields": {
+        "level": {
+          "name": "Seasoning",
+          "description": "Mild, normal, well seasoned or richly spiced."
         }
       }
     },
