@@ -155,7 +155,7 @@ follow Home Assistant's own language.
 | `sensor` Pantry | What you have |
 | `todo` Shopping list | All items, store, estimated price and offer period |
 | `todo` Shopping *store* | One list per store, in the store's walking order. Created the first time the store is on a menu |
-| `todo` Pantry (write here) | Write `2 kg potatoes` and it goes in the pantry. Ticking or deleting = used up |
+| `todo` Pantry list | Shows everything in the pantry (with best-before dates), and you can write e.g. `2 kg potatoes` to add something. Ticking or deleting = used up |
 | `button` Make this week's menu | Makes a new menu right away |
 
 ### The MenuMate card
@@ -167,14 +167,25 @@ write it in YAML. It needs no setup:
 type: custom:menumate-card
 ```
 
-The card shows the week's dishes as day cards with cooking time, estimated price and offers.
-Tap a dish for the recipe (every item is marked *on offer*, *regular price* or *in the
-pantry*), **Who is eating?** (guests and absences), a rating (*A hit*, *Pretty good*, *Not for
-me* – and who disliked it) and **Swap dish**. *Pick several* swaps more dishes at once. At the
-bottom you see the total price split by store, the shopping lists per store (tap to tick off)
-and the **Pantry**, where you write what you have. *Make menu* makes a new menu with a status
-line and a clock while the chef is cooking. Optional: `title`, `entity` (the weekly menu
-sensor), `show_shopping: false`, `show_pantry: false`, `show_steps: false`.
+The card has three tabs: **Menu**, **Shopping** and **Pantry** (the number is the item
+count). *Menu* shows the week's dishes as day cards with cooking time, estimated price and
+offers. Tap a dish for the recipe (every item is marked *on offer*, *regular price* or *in the
+pantry*), **nutrition** per 100 g and per portion (kcal, protein, fat, carbs – estimated from
+the ingredients), **core temperature** for meat, poultry and fish, **Who is eating?** (guests
+and absences), a rating (*A hit*, *Pretty good*, *Not for me* – and who disliked it) and
+**Swap dish**. *Pick several* swaps more dishes at once. *Shopping* shows the total price split
+by store and the shopping lists per store with the price per piece (tap to tick off). *Pantry*
+shows everything you have with best-before dates (what expires first at the top), and you add
+new things there too. The *Pantry* tile at the top jumps straight to the tab. *Make menu* makes
+a new menu with a status line and a clock while the chef is cooking. Optional: `title`,
+`entity` (the weekly menu sensor), `show_shopping: false`, `show_pantry: false`,
+`show_steps: false` and `view` (`menu`, `shopping` or `pantry`), which shows a single tab
+without the tab bar – for example a pantry-only card:
+
+```yaml
+type: custom:menumate-card
+view: pantry
+```
 
 A ready-made two-tab dashboard (meal plan and test) is in
 [`docs/dashboard.yaml`](docs/dashboard.yaml) (Danish labels). Setup, entity IDs and a test
@@ -277,5 +288,9 @@ python3 scripts/live_check.py --near "8260 Viby J" --radius 5 --plan   # a full 
 
 The code is split in two: `custom_components/menumate/engine/` is plain Python without Home
 Assistant dependencies, and the rest is a thin Home Assistant layer on top.
+
+**New version:** bump `version` in `manifest.json` (and `CARD_VERSION` in the card), merge to
+`main` and push a tag, e.g. `git tag v0.6.0 && git push origin v0.6.0`. GitHub then makes a
+release, and the Home Assistant marketplace shows the version number instead of a commit id.
 
 License: [MIT](LICENSE).

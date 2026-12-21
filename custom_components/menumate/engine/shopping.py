@@ -17,6 +17,7 @@ from .ingredients import (
     format_amount,
     is_staple,
     normalise_name,
+    shopping_amount,
     to_base,
 )
 from .matcher import collapse
@@ -36,7 +37,6 @@ AVG_PIECE_KG: dict[str, float] = {
     "tomater": 0.12,
     "peberfrugt": 0.2,
     "agurk": 0.4,
-    "squash": 0.3,
     "citron": 0.1,
     "æble": 0.18,
     "æbler": 0.18,
@@ -44,12 +44,33 @@ AVG_PIECE_KG: dict[str, float] = {
     "hvidløg": 0.05,
     "porre": 0.2,
     "broccoli": 0.4,
+    "citroner": 0.1,
+    "lime": 0.07,
+    "ingefær": 0.05,
+    "spidskål": 0.8,
+    "hvidkål": 1.2,
+    "rødkål": 1.0,
+    "salat": 0.3,
+    "icebergsalat": 0.5,
+    "aubergine": 0.3,
+    "fennikel": 0.25,
+    "selleri": 0.6,
+    "knoldselleri": 0.6,
+    "mango": 0.35,
+    "banan": 0.12,
+    "bananer": 0.12,
+    "squash": 0.3,
     "blomkål": 0.7,
     "sød kartoffel": 0.3,
     "pastinak": 0.15,
     "rødbede": 0.12,
     "rødbeder": 0.12,
 }
+
+
+def _money(value: float, language: str = "da") -> str:
+    text = f"{value:.2f}"
+    return text.replace(".", ",") if language == "da" else text
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,6 +101,39 @@ class ShoppingItem:
     link: str | None = None
     note: str = ""
     covered_by_pantry: bool = False
+    price_unit: str | None = None  # enheden for ``unit_price``: "kg" | "l" | "stk"
+
+    @property
+    def pack_price(self) -> float | None:
+        """Prisen for én pakke eller ét stykke af varen."""
+        if self.price is None:
+            return None
+        if self.packages:
+            return round(self.price / self.packages, 2)
+        if self.price_unit == "stk" and self.unit_price is not None:
+            return self.unit_price
+        return None
+
+    def price_text(self, language: str = "da") -> str:
+        """Stykprisen, som den står i butikken, fx "12,00 kr. pr. stk · køb 2 · 24,00 kr./kg".
+
+        Varer i løs vægt har ingen stykpris, så der står kilo- eller literprisen."""
+        parts: list[str] = []
+        each = self.pack_price
+        if each is not None:
+            parts.append(msg(language, "price_each", price=_money(each, language)))
+            if self.packages and self.packages > 1:
+                parts.append(msg(language, "price_buy", n=self.packages))
+        if self.unit_price is not None and self.price_unit in ("kg", "l"):
+            parts.append(
+                msg(
+                    language,
+                    "price_per",
+                    price=_money(self.unit_price, language),
+                    unit=self.price_unit,
+                )
+            )
+        return " · ".join(parts)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -101,6 +155,7 @@ class ShoppingItem:
             "link": self.link,
             "note": self.note,
             "covered_by_pantry": self.covered_by_pantry,
+            "price_unit": self.price_unit,
         }
 
     @classmethod
@@ -126,6 +181,7 @@ class ShoppingItem:
             link=data.get("link"),
             note=data.get("note", ""),
             covered_by_pantry=bool(data.get("covered_by_pantry", False)),
+            price_unit=data.get("price_unit"),
         )
 
 
@@ -215,14 +271,60 @@ def aggregate_needs(
             totals[key] = totals.get(key, 0.0) + base.value
             names.setdefault(key, (match, label))
 
+    _merge_units(totals, names)
     needs = [
-        Need(names[key][0], round(value, 4), key[1], names[key][1]) for key, value in totals.items()
+        Need(names[key][0], round(_buy(value, key[1]), 4), key[1], names[key][1])
+        for key, value in totals.items()
+        if value > 0
     ]
+    for key, value in totals.items():
+        if value <= 0:  # fx "0 stk citron" til citronsaft: varen skal med, men uden mængde
+            small.setdefault(key[0], names[key])
     bought = {normalise_name(n.name) for n in needs}
     needs.extend(
         Need(name, None, None, label) for key, (name, label) in small.items() if key not in bought
     )
     return sorted(needs, key=lambda n: collapse(n.name))
+
+
+def _buy(value: float, unit: str | None) -> float:
+    return shopping_amount(value, unit) if unit else value
+
+
+def piece_weight(name: str) -> float | None:
+    """Ca. vægt i kg for ét stk af en vare, fx et løg. Kigger også efter sidste ord ("røde løg")."""
+    key = normalise_name(name)
+    if key in AVG_PIECE_KG:
+        return AVG_PIECE_KG[key]
+    for word in reversed(key.split()):
+        if word in AVG_PIECE_KG:
+            return AVG_PIECE_KG[word]
+    return None
+
+
+def _merge_units(
+    totals: dict[tuple[str, str | None], float],
+    names: dict[tuple[str, str | None], tuple[str, str]],
+) -> None:
+    """Saml den samme vare, når retterne har skrevet den med forskellige enheder.
+
+    "520 g broccoli" fra én ret og "3 stk broccoli" fra en anden bliver til én vare, så den kun
+    står ét sted på listen (og i én butik). Der regnes om til den enhed, der fylder mest."""
+    for name in {n for n, _ in totals}:
+        if (name, "kg") not in totals or (name, "stk") not in totals:
+            continue
+        weight = piece_weight(name)
+        if not weight:
+            continue
+        kg, pieces = totals[(name, "kg")], totals[(name, "stk")]
+        if pieces * weight >= kg:
+            totals[(name, "stk")] = pieces + kg / weight
+            del totals[(name, "kg")]
+            names.pop((name, "kg"), None)
+        else:
+            totals[(name, "kg")] = kg + pieces * weight
+            del totals[(name, "stk")]
+            names.pop((name, "stk"), None)
 
 
 def subtract_pantry(
@@ -255,10 +357,12 @@ def _amount_in_offer_unit(need: Need, offer: PricedOffer) -> float | None:
         return None
     if need.unit == offer.unit:
         return need.amount
-    if need.unit == "stk" and offer.unit == "kg":
-        weight = AVG_PIECE_KG.get(normalise_name(need.name))
-        if weight:
-            return need.amount * weight
+    weight = piece_weight(need.name)
+    if weight and need.unit == "stk" and offer.unit == "kg":
+        return need.amount * weight
+    if weight and need.unit == "kg" and offer.unit == "stk":
+        # Opskriften siger gram, men butikken sælger stykvis: køb hele stykker.
+        return shopping_amount(need.amount / weight, "stk")
     return None
 
 
@@ -351,6 +455,7 @@ def _priced_item(
         valid_until=offer.offer.valid_until,
         link=offer.offer.link,
         note="; ".join(notes),
+        price_unit=offer.unit,
     )
 
 

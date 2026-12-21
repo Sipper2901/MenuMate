@@ -114,6 +114,19 @@ MESSAGES: dict[str, dict[str, str]] = {
         "prompt_liked": "Retter af denne slags er faldet i god smag: {items}.",
         "prompt_avoid": "Foreslå IKKE disse retter, eller noget der ligner dem: {items}.",
         "prompt_already": "Disse retter er allerede valgt, så foreslå noget andet: {items}.",
+        "prompt_variety": (
+            "Hver ret skal være tydeligt forskellig fra de andre: brug forskellige hovedproteiner "
+            "og forskelligt tilbehør, og lav aldrig to udgaver af den samme ret."
+        ),
+        "prompt_core_temp": (
+            "Er der kød, fjerkræ eller fisk i retten, så skriv i trinnet, hvilken kernetemperatur "
+            "det skal have, før det er færdigt (fx kylling 75 °C)."
+        ),
+        "rej_too_similar": "for lig {other}",
+        "rej_same_protein": "der er allerede nok retter med {protein}",
+        "price_each": "{price} kr. pr. stk",
+        "price_per": "{price} kr./{unit}",
+        "price_buy": "køb {n}",
         "prompt_wishes": "Ønsker: {text}",
         "prompt_organic_prefer": (
             "Køb helst økologiske varer. Skriv varenavnene uden ordet 'økologisk'."
@@ -353,6 +366,19 @@ MESSAGES: dict[str, dict[str, str]] = {
         "prompt_liked": "Dishes of this kind went down well: {items}.",
         "prompt_avoid": "Do NOT suggest these dishes, or anything similar: {items}.",
         "prompt_already": "These dishes are already chosen, so suggest something else: {items}.",
+        "prompt_variety": (
+            "Every dish must be clearly different from the others: use different main proteins "
+            "and different sides, and never make two versions of the same dish."
+        ),
+        "prompt_core_temp": (
+            "If the dish has meat, poultry or fish, write in the step which core temperature it "
+            "must reach before it is done (for example chicken 75 °C)."
+        ),
+        "rej_too_similar": "too similar to {other}",
+        "rej_same_protein": "there are already enough dishes with {protein}",
+        "price_each": "{price} kr. each",
+        "price_per": "{price} kr./{unit}",
+        "price_buy": "buy {n}",
         "prompt_wishes": "Wishes: {text}",
         "prompt_organic_prefer": (
             "Prefer organic items. Write the item names without the word 'organic'."

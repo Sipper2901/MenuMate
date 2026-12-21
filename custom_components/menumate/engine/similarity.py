@@ -1,0 +1,123 @@
+"""Er to retter for ens? Bruges, så ugens menu ikke får den samme ret to gange i ny forklædning.
+
+Navnet alene er ikke nok: "Kyllingebryst med kartoffel-broccoli-mos og ristede tomater" og
+"Kyllingebryst med kartoffel-broccoli-mos og ristede stilktomater" er den samme ret. Derfor
+sammenlignes både ordene i navnet (også sammensatte ord) og selve ingredienserne.
+"""
+
+from __future__ import annotations
+
+import re
+
+from .ai_output import Dish
+from .ingredients import is_staple, normalise_name, to_base
+
+# Hovedprotein: (gruppe, ord der afslører den). Rækkefølgen betyder noget: "kyllingebryst" er
+# kylling, før det kan blive noget andet.
+PROTEINS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("kylling", ("kylling", "chicken", "høne")),
+    ("kalkun", ("kalkun", "turkey")),
+    ("and", ("andebryst", "andelår", "duck")),
+    ("laks", ("laks", "salmon")),
+    ("tun", ("tun", "tuna")),
+    ("rejer", ("reje", "rejer", "shrimp", "prawn")),
+    ("hvid fisk", ("torsk", "sej", "kuller", "rødspætte", "fisk", "cod", "fish")),
+    ("svin", ("svin", "flæsk", "bacon", "skinke", "mørbrad", "kotelet", "nakke", "pork", "ham")),
+    ("lam", ("lam", "lamb")),
+    ("okse", ("okse", "bøf", "beef", "kalv", "veal")),
+    ("hakket kød", ("hakket", "hakkekød", "minced", "ground")),
+    ("pølser", ("pølse", "sausage")),
+    ("æg", ("æg", "skrabeæg", "egg")),
+    ("bælgfrugter", ("linse", "kikært", "bønne", "lentil", "chickpea", "bean")),
+    ("tofu", ("tofu", "tempeh")),
+)
+
+# Sammenhængende retter: to retter med samme protein og en stor del af de samme ingredienser.
+INGREDIENT_OVERLAP = 0.6
+NAME_OVERLAP = 0.6
+
+_STOP = frozenset(
+    {
+        *("med", "og", "i", "på", "af", "til", "à", "a", "la", "en", "et"),
+        *("den", "det", "de", "fra", "som", "the", "with", "and", "of", "in", "on"),
+    }
+)
+
+
+def _words(name: str) -> list[str]:
+    return [w for w in re.findall(r"[\wæøå]+", name.casefold()) if w not in _STOP and len(w) > 1]
+
+
+def _same_word(a: str, b: str) -> bool:
+    """ "tomater" og "stilktomater" er det samme ord; "mos" og "kartoffelmos" også."""
+    if a == b:
+        return True
+    short, long = sorted((a, b), key=len)
+    return len(short) >= 3 and (long.endswith(short) or long.startswith(short))
+
+
+def name_overlap(a: str, b: str) -> float:
+    """Hvor stor en del af ordene i to retnavne, der er de samme (0-1)."""
+    wa, wb = _words(a), _words(b)
+    if not wa or not wb:
+        return 1.0 if a.strip().casefold() == b.strip().casefold() else 0.0
+    matched = sum(1 for w in wa if any(_same_word(w, x) for x in wb))
+    matched_b = sum(1 for w in wb if any(_same_word(w, x) for x in wa))
+    return (matched + matched_b) / (len(wa) + len(wb))
+
+
+def protein_of(dish: Dish) -> str | None:
+    """Rettens hovedprotein, fx "kylling", ud fra den tungeste proteinvare (eller navnet)."""
+    best: tuple[float, str] | None = None
+    for ingredient in dish.ingredients:
+        group = protein_group(ingredient.match_name)
+        if group is None:
+            continue
+        base = to_base(ingredient.amount, ingredient.unit)
+        weight = base.value if base is not None and base.unit == "kg" else 0.05
+        if best is None or weight > best[0]:
+            best = (weight, group)
+    if best is not None:
+        return best[1]
+    return protein_group(dish.name)
+
+
+def protein_group(text: str) -> str | None:
+    words = re.findall(r"[\wæøå]+", normalise_name(text))
+    for group, starts in PROTEINS:
+        for word in words:
+            if any(word.startswith(s) for s in starts) or (group == "æg" and word.endswith("æg")):
+                return group
+    return None
+
+
+def _ingredient_keys(dish: Dish) -> set[str]:
+    keys: set[str] = set()
+    for ingredient in dish.ingredients:
+        if is_staple(ingredient.match_name):
+            continue
+        words = _words(normalise_name(ingredient.match_name))
+        if words:
+            keys.add(words[-1])  # "Alexandra kartofler" -> "kartofler"
+    return keys
+
+
+def ingredient_overlap(a: Dish, b: Dish) -> float:
+    ka, kb = _ingredient_keys(a), _ingredient_keys(b)
+    if not ka or not kb:
+        return 0.0
+    same = sum(1 for x in ka if any(_same_word(x, y) for y in kb))
+    return same / min(len(ka), len(kb))
+
+
+def too_similar(a: Dish, b: Dish) -> bool:
+    """Er retterne så ens, at de ikke bør stå på den samme menu?"""
+    if name_overlap(a.name, b.name) >= 0.85:
+        return True
+    same_protein = protein_of(a) is not None and protein_of(a) == protein_of(b)
+    if not same_protein:
+        return False
+    return (
+        name_overlap(a.name, b.name) >= NAME_OVERLAP
+        or ingredient_overlap(a, b) >= INGREDIENT_OVERLAP + 0.15
+    )
