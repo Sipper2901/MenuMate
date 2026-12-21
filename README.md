@@ -298,8 +298,8 @@ Koden er delt i to: `custom_components/menumate/engine/` er ren Python uden Home
 Assistant-afhængigheder (portioner, historik, planlægning, tilbud, indkøbsliste), og resten er
 et tyndt Home Assistant-lag ovenpå.
 
-**Ny version:** ret `version` i `manifest.json` (og `CARD_VERSION` i kortet), flet ind på `main`
-og skub et mærke, fx `git tag v0.6.0 && git push origin v0.6.0`. Så laver GitHub en udgivelse,
-og markedspladsen i Home Assistant viser versionsnummeret i stedet for et commit-id.
+**Ny version:** ret `version` i `manifest.json` (og `CARD_VERSION` i kortet) og flet ind på
+`main`. Så laver GitHub selv udgivelsen (fx v0.6.0), og Marketplace i Home Assistant viser
+versionsnummeret i stedet for et commit-id.
 
 Licens: [MIT](LICENSE).

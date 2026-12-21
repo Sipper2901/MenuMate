@@ -1,11 +1,13 @@
 name: Release
 
-# Laver en GitHub-udgivelse, når der skubbes et versionsmærke (fx v0.6.0). Så viser Home
-# Assistant-markedspladsen versionsnummeret i stedet for et commit-id.
+# Laver automatisk en GitHub-udgivelse, når versionen i manifest.json ændres på main. Så viser
+# Home Assistants Marketplace versionsnummeret (fx v0.6.0) i stedet for et commit-id, og der skal
+# ikke skubbes mærker i hånden: ret bare versionen og flet ind.
 on:
   push:
-    tags:
-      - "v*"
+    branches: [main]
+    paths: [custom_components/menumate/manifest.json]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -15,14 +17,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Tjek at mærket passer til manifest.json
+      - name: Find versionen
+        id: version
         run: |
-          tag="${GITHUB_REF_NAME#v}"
           version=$(python3 -c "import json;print(json.load(open('custom_components/menumate/manifest.json'))['version'])")
-          if [ "$tag" != "$version" ]; then
-            echo "Mærket $GITHUB_REF_NAME passer ikke til manifest.json ($version)"; exit 1
-          fi
-      - name: Opret udgivelse
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+      - name: Opret udgivelsen, hvis den ikke findes
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --title "MenuMate $GITHUB_REF_NAME" --generate-notes
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "$TAG findes allerede"
+          else
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "MenuMate $TAG" --generate-notes
+          fi

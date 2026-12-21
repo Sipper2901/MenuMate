@@ -289,8 +289,8 @@ python3 scripts/live_check.py --near "5000 Odense C" --radius 5 --plan   # a ful
 The code is split in two: `custom_components/menumate/engine/` is plain Python without Home
 Assistant dependencies, and the rest is a thin Home Assistant layer on top.
 
-**New version:** bump `version` in `manifest.json` (and `CARD_VERSION` in the card), merge to
-`main` and push a tag, e.g. `git tag v0.6.0 && git push origin v0.6.0`. GitHub then makes a
-release, and the Home Assistant marketplace shows the version number instead of a commit id.
+**New version:** bump `version` in `manifest.json` (and `CARD_VERSION` in the card) and merge
+to `main`. GitHub then makes the release (e.g. v0.6.0) by itself, and the Home Assistant
+Marketplace shows the version number instead of a commit id.
 
 License: [MIT](LICENSE).
