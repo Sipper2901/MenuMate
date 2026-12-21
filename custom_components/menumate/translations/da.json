@@ -1096,6 +1096,24 @@
           "description": "Slet billedet fra mediemappen, når det er læst."
         }
       }
+    },
+    "eat_out": {
+      "name": "Vi spiser ude",
+      "description": "Tag retten af menuen på en dag, hvor I ikke spiser hjemme, og regn indkøbslisten om. AI'en bruges ikke. Dagen springes også over, hvis der laves en ny menu.",
+      "fields": {
+        "date": {
+          "name": "Dag",
+          "description": "Dagen, I spiser ude."
+        },
+        "eating_out": {
+          "name": "Spiser ude",
+          "description": "Slå fra for at fortryde, så retten kommer tilbage."
+        },
+        "every_week": {
+          "name": "Hver uge",
+          "description": "Slå også ugedagen fra (eller til igen) i Dage med aftensmad."
+        }
+      }
     }
   }
 }

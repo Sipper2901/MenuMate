@@ -13,6 +13,10 @@ tilbud i butikkerne i nærheden.
 
 ## Hvad den kan
 
+- **Vi spiser ude:** åbn en dag og tryk *Vi spiser ude*, så tages retten af menuen, og
+  indkøbslisten regnes om uden AI'en. *Ude hver fredag* slår også ugedagen fra fremover. Dagen
+  står som *Vi spiser ude* med *Fortryd*, og en ny menu springer den over
+  (`menumate.eat_out`).
 - **Kold mad, men ikke for tit:** vælg under *Menuen*, hvor mange kolde retter (smørrebrød,
   rugbrød med pålæg, kold salat) en menu højst må have. Standard er 1, og 0 betyder kun varm
   aftensmad. Kolde retter vises med ❄️.
@@ -390,6 +394,7 @@ opsætning, entitets-id'er og en testguide.
 | `menumate.set_history_days` | Hvor længe madplaner gemmes: `days` 90, 182, 365 eller 730 |
 | `menumate.set_milk` | Jeres mælk: `none`, `soedmaelk`, `letmaelk`, `minimaelk` eller `skummaelk` |
 | `menumate.use_alternative` | Sæt et af de andre forslag på en dag: `date` og `dish`. AI'en bruges ikke |
+| `menumate.eat_out` | I spiser ude på `date`: retten tages af menuen. `every_week: true` slår også ugedagen fra; `eating_out: false` fortryder |
 | `menumate.approve_menu` | Godkend ugens menu (`approved: false` fortryder) |
 | `menumate.read_receipt` | Læs en kvittering fra et billede: `image` (media-source-id eller mediefeltet), valgfrit `store` og `remove_image`. Svarer med det, der blev læst |
 | `menumate.milk_choice` | Svar på en mælk-besked: `date`, `item` (fx `sødmælk`) og `use_usual` (`false` = behold opskriftens) |

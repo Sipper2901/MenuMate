@@ -58,6 +58,7 @@ from .const import (
     SERVICE_COOKED,
     SERVICE_DINNER_TIME,
     SERVICE_EASY_EVENING,
+    SERVICE_EAT_OUT,
     SERVICE_GENERATE,
     SERVICE_GET_HISTORY,
     SERVICE_GUESTS,
@@ -161,6 +162,13 @@ READ_RECEIPT_SCHEMA = vol.Schema(
     }
 )
 ALTERNATIVE_SCHEMA = vol.Schema({vol.Required("date"): cv.date, vol.Required("dish"): cv.string})
+EAT_OUT_SCHEMA = vol.Schema(
+    {
+        vol.Required("date"): cv.date,
+        vol.Optional("eating_out", default=True): cv.boolean,
+        vol.Optional("every_week", default=False): cv.boolean,
+    }
+)
 APPROVE_SCHEMA = vol.Schema({vol.Optional("approved", default=True): cv.boolean})
 PAID_SCHEMA = vol.Schema(
     {
@@ -562,6 +570,11 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             remove_image=call.data["remove_image"],
         )
 
+    async def eat_out(call: ServiceCall) -> None:
+        await _manager(hass).async_eat_out(
+            call.data["date"], call.data["eating_out"], every_week=call.data["every_week"]
+        )
+
     async def approve(call: ServiceCall) -> None:
         await _manager(hass).async_approve(call.data["approved"])
 
@@ -637,6 +650,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         (SERVICE_EASY_EVENING, easy_evening, EASY_SCHEMA),
         (SERVICE_USE_ALTERNATIVE, use_alternative, ALTERNATIVE_SCHEMA),
         (SERVICE_APPROVE, approve, APPROVE_SCHEMA),
+        (SERVICE_EAT_OUT, eat_out, EAT_OUT_SCHEMA),
         (SERVICE_SET_PAID, set_paid, PAID_SCHEMA),
         (SERVICE_ADD_RECIPE, add_recipe, RECIPE_SCHEMA),
         (SERVICE_REMOVE_RECIPE, remove_recipe, NAME_SCHEMA),

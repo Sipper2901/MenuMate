@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry" eller "economy": vis kun den ene fane, fx et rent lagerkort). */
 
-const CARD_VERSION = "0.13.2";
+const CARD_VERSION = "0.13.3";
 
 const TEXT = {
   da: {
@@ -41,6 +41,12 @@ const TEXT = {
     receiptSaved: "Kvitteringen er gemt",
     receiptRemove: "Slet kvitteringen",
     cold: "Kold",
+    eatOut: "Vi spiser ude",
+    eatOutWeek: "Ude hver {day}",
+    eatingOut: "Vi spiser ude",
+    eatInUndo: "Fortryd",
+    eatOutSaved: "Retten er taget af menuen, og indkøbslisten regnes om",
+    eatOutWeekSaved: "{day} er slået fra fremover, og retten er taget af menuen",
     stepsMissing: "Fremgangsmåden bruger {items}, som ikke står i ingredienserne. Tjek, om det skal købes.",
     altTitle: "Andre forslag",
     altHint: "Retter fra samme pulje, der passer til dagens tid. AI'en bruges ikke.",
@@ -445,6 +451,12 @@ const TEXT = {
     receiptSaved: "The receipt is saved",
     receiptRemove: "Delete the receipt",
     cold: "Cold",
+    eatOut: "We're eating out",
+    eatOutWeek: "Out every {day}",
+    eatingOut: "Eating out",
+    eatInUndo: "Undo",
+    eatOutSaved: "The dish is off the menu, and the shopping list is recalculated",
+    eatOutWeekSaved: "{day} is turned off from now on, and the dish is off the menu",
     stepsMissing: "The method uses {items}, which is not in the ingredients. Check whether you need to buy it.",
     altTitle: "Other suggestions",
     altHint: "Dishes from the same pool that fit the day's time. The AI is not used.",
@@ -979,6 +991,9 @@ ol.steps.tick li.done > span:last-child { text-decoration: line-through; color: 
 .approve { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .approve span { flex: 1; min-width: 160px; }
 .filebtn { cursor: pointer; }
+.day.out .row.static { cursor: default; opacity: .8; }
+.day.out .dish { font-style: italic; }
+.outacts { margin-top: 8px; }
 .filebtn input { display: none; }
 `;
 
@@ -1339,7 +1354,11 @@ class MenuMateCard extends HTMLElement {
     const error = a.last_error ? `<div class="error">${esc(a.last_error)}</div>` : "";
     const today = this._todayIso();
 
-    const days = dinners.map((d) => this._day(d, today)).join("");
+    const outs = (a.eating_out || []).filter((o) => !dinners.some((d) => d.date === o.date));
+    const days = [...dinners.map((d) => ({ date: d.date, html: this._day(d, today) })), ...outs.map((o) => ({ date: o.date, html: this._outDay(o) }))]
+      .sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0))
+      .map((x) => x.html)
+      .join("");
     const empty = dinners.length || generating ? "" : `<div class="empty">${esc(t.empty)}</div>`;
     const moveBar = this._confirmMove
       ? ""
@@ -1994,6 +2013,7 @@ class MenuMateCard extends HTMLElement {
         <div class="acts" style="margin-top:8px">
           <button class="btn ${d.cooked ? "on" : ""}" data-act="cooked" data-date="${esc(d.date)}" ${this._busy ? "disabled" : ""}>${this._icon("pot-steam-outline")}${esc(t.cooked)}</button>
           <button class="btn ${d.skipped ? "on warn" : ""}" data-act="skip" data-date="${esc(d.date)}" ${this._busy ? "disabled" : ""}>${this._icon("debug-step-over")}${esc(t.skipped)}</button></div>
+        ${this._outButtons(d)}
       </div>`;
     }
     const mismatch = (d.title_missing || []).length && !d.cooked
@@ -2023,10 +2043,29 @@ class MenuMateCard extends HTMLElement {
           ${!d.cooked && d.date >= this._todayIso() ? `<button class="btn" data-act="easy" data-date="${esc(d.date)}" ${this._busy ? "disabled" : ""}>${this._icon("lightning-bolt-outline")}${esc(t.easy)}</button>` : ""}
           ${!d.own && !(d.title_missing || []).length ? `<button class="btn" data-act="recipe-keep" data-date="${esc(d.date)}" ${this._busy ? "disabled" : ""}>${this._icon("book-plus-outline")}${esc(t.keepRecipe)}</button>` : ""}</div>
         ${d.meal_cost != null ? `<p class="mealcost">💰 ${esc(t.mealCost.replace("{cost}", this._fmtPrice(d.meal_cost)).replace("{pp}", this._fmtPrice(d.meal_per_portion)))}</p>` : ""}
+        ${this._outButtons(d)}
         ${this._alternatives(d)}
         <div class="swap"><input data-wish="${esc(d.date)}" placeholder="${esc(t.wishPlaceholder)}" value="${esc(this._wish[d.date] || "")}">
           <button class="btn orange" data-act="swap" data-date="${esc(d.date)}" ${this._busy ? "disabled" : ""}>${this._icon("swap-horizontal")}${esc(t.swapOne)}</button></div>
       </div>`;
+  }
+
+  _outDay(o) {
+    const t = this.t;
+    const date = this._fmtDate(o.date);
+    return `<div class="day out"><div class="row static">
+        <span class="date"><b>${esc(date.weekday)}</b><span>${date.day}</span></span>
+        <span class="main"><span class="dish">🍽️ ${esc(t.eatingOut)}</span>${o.dish ? `<span class="meta"><span class="pill skipped">${esc(o.dish)}</span></span>` : ""}</span>
+        <button class="link" data-act="eat-in" data-date="${esc(o.date)}" ${this._busy ? "disabled" : ""}>${esc(t.eatInUndo)}</button></div></div>`;
+  }
+
+  _outButtons(d) {
+    const t = this.t;
+    if (d.cooked || d.date < this._todayIso()) return "";
+    const weekday = this._fmtDate(d.date).weekday;
+    return `<div class="acts outacts">
+        <button class="btn" data-act="eat-out" data-date="${esc(d.date)}" ${this._busy ? "disabled" : ""}>🍽️ ${esc(t.eatOut)}</button>
+        <button class="btn" data-act="eat-out-week" data-date="${esc(d.date)}" ${this._busy ? "disabled" : ""}>🔁 ${esc(t.eatOutWeek.replace("{day}", weekday))}</button></div>`;
   }
 
   _alternatives(d) {
@@ -3139,6 +3178,17 @@ class MenuMateCard extends HTMLElement {
         if (text) this._call("menumate", "add_avoid_item", { name: text }, this.t.avoidAdded);
         break;
       }
+      case "eat-out":
+        this._open.delete(date);
+        this._call("menumate", "eat_out", { date }, this.t.eatOutSaved);
+        break;
+      case "eat-out-week":
+        this._open.delete(date);
+        this._call("menumate", "eat_out", { date, every_week: true }, this.t.eatOutWeekSaved.replace("{day}", this._fmtDate(date).weekday));
+        break;
+      case "eat-in":
+        this._call("menumate", "eat_out", { date, eating_out: false }, null);
+        break;
       case "learned-avoid":
         this._call("menumate", "add_avoid_item", { name }, this.t.avoidAdded);
         break;

@@ -703,3 +703,19 @@ read_receipt:
       default: true
       selector:
         boolean:
+eat_out:
+  fields:
+    date:
+      required: true
+      selector:
+        date:
+    eating_out:
+      required: false
+      default: true
+      selector:
+        boolean:
+    every_week:
+      required: false
+      default: false
+      selector:
+        boolean:

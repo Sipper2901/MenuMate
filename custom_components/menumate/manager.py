@@ -275,6 +275,8 @@ class MenuMateManager:
         self.spares: list[Spare] = []
         self.approved_at: datetime | None = None  # når ugens menu blev godkendt
         self.busy: dict[str, str] = {}  # travle dage fra kalenderen: dato -> aftalen
+        # Dage, hvor I spiser ude: dato -> dagene, som de var (så det kan fortrydes)
+        self.eating_out: dict[str, list[PlannedDinner]] = {}
 
     # --- indstillinger -------------------------------------------------------
 
@@ -531,7 +533,14 @@ class MenuMateManager:
             soft_avoid=tuple(x.item for x in self.learned()),
             meat_packs=self.meat_packs,
             max_cold=self.cold_max,
-            skip_dates=parse_skip_dates(self.skip_dates_text, dt_util.now().date()),
+            skip_dates=tuple(
+                sorted(
+                    {
+                        *parse_skip_dates(self.skip_dates_text, dt_util.now().date()),
+                        *self.out_dates(),
+                    }
+                )
+            ),
         )
 
     @property
@@ -656,6 +665,12 @@ class MenuMateManager:
             except (KeyError, TypeError, ValueError):
                 continue
         self.busy = {str(k): str(v) for k, v in (data.get("busy") or {}).items()}
+        self.eating_out = {}
+        for key, rows in (data.get("eating_out") or {}).items():
+            try:
+                self.eating_out[str(key)] = [PlannedDinner.from_dict(r) for r in rows]
+            except (KeyError, TypeError, ValueError):
+                continue
         approved = data.get("approved_at")
         self.approved_at = dt_util.parse_datetime(approved) if approved else None
         start = data.get("consume_from")
@@ -714,6 +729,9 @@ class MenuMateManager:
                 "spares": [x.to_dict() for x in self.spares],
                 "approved_at": self.approved_at.isoformat() if self.approved_at else None,
                 "busy": self.busy,
+                "eating_out": {
+                    k: [d.to_dict() for d in rows] for k, rows in self.eating_out.items()
+                },
             }
         )
 
@@ -978,6 +996,9 @@ class MenuMateManager:
         self._archive(d for d in self.dinners if d.day < new_start or self._was_cooked(d))
         self._apply(outcome)
         self.approved_at = None  # en ny menu skal godkendes igen
+        # Dagene, hvor I spiser ude, bliver husket, men de gamle retter hører til den gamle menu.
+        today = dt_util.now().date()
+        self.eating_out = {k: [] for k in self.eating_out if k >= today.isoformat()}
         # Egne varer, der er købt (krydset af), hører til den gamle tur og ryger med den.
         self.manual_items = [t for t in self.manual_items if manual_key(t) not in self.checked]
         self.manual_stores = {k: v for k, v in self.manual_stores.items() if k not in self.checked}
@@ -2529,6 +2550,107 @@ class MenuMateManager:
             ),
             "busy": self.busy.get(dinner.day.isoformat()),
         }
+
+    # --- vi spiser ude ---------------------------------------------------------------
+
+    def out_dates(self) -> list[date]:
+        """Dage fra i dag, hvor I spiser ude (de springes også over i næste menu)."""
+        today = dt_util.now().date()
+        found = []
+        for key in self.eating_out:
+            try:
+                day = date.fromisoformat(key)
+            except ValueError:
+                continue
+            if day >= today:
+                found.append(day)
+        return sorted(found)
+
+    def eating_out_state(self) -> list[dict[str, Any]]:
+        names = WEEKDAYS[self.language]
+        result = []
+        for day in self.out_dates():
+            rows = self.eating_out.get(day.isoformat()) or []
+            dish = next((r.dish.name for r in rows if r.day == day), "")
+            result.append({"date": day.isoformat(), "weekday": names[day.weekday()], "dish": dish})
+        return result
+
+    async def async_eat_out(
+        self, day: date, eating_out: bool = True, *, every_week: bool = False
+    ) -> None:
+        """I spiser ude den dag: retten tages af menuen, og indkøbslisten regnes om.
+
+        Var der rester dagen efter, laves retten bare den dag i stedet. Med ``every_week``
+        slås ugedagen også fra i *Dage med aftensmad*. ``eating_out: false`` fortryder."""
+        key = day.isoformat()
+        if not eating_out:
+            rows = self.eating_out.pop(key, None)
+            if every_week:
+                await self._set_weekday(day.weekday(), True)
+            if not rows:
+                await self.async_save()
+                self.notify()
+                return
+            restored = {r.day: r for r in rows}
+            dinners = [restored.pop(d.day, d) for d in self.dinners]
+            dinners.extend(restored.values())
+            dinners.sort(key=lambda d: d.day)
+            for row in rows:
+                if not row.is_leftovers:
+                    self.history.record_served(row.dish.name, row.day)
+            await self._refresh(dinners)
+            return
+
+        today = dt_util.now().date()
+        if day < today:
+            raise ServiceValidationError(self.tr("swap_done", day=key))
+        dinner = next((d for d in self.dinners if d.day == day), None)
+        if every_week:
+            await self._set_weekday(day.weekday(), False)
+        if dinner is None:
+            # Ingen ret den dag (endnu): husk den, så næste menu springer den over.
+            self.eating_out[key] = []
+            await self.async_save()
+            self.notify()
+            return
+        if key in self.cooked:
+            raise ServiceValidationError(self.tr("swap_done", day=key))
+        affected = [dinner]
+        dinners = []
+        for d in self.dinners:
+            if d.day == day:
+                continue
+            if d.leftovers_from == day:
+                # Resterne var fra dagen, hvor I spiser ude: lav retten dagen efter i stedet.
+                affected.append(d)
+                dinners.append(replace(d, leftovers_from=None))
+                continue
+            dinners.append(d)
+        self.eating_out[key] = affected
+        if not dinner.is_leftovers:
+            self.history.entries = [
+                e
+                for e in self.history.entries
+                if not (
+                    e.verdict is None and e.served_on == day and same_dish(e.dish, dinner.dish.name)
+                )
+            ]
+        self.milk_ok.pop(key, None)
+        try:
+            await self._refresh(dinners)
+        except Exception:
+            self.eating_out.pop(key, None)
+            raise
+
+    async def _set_weekday(self, weekday: int, on: bool) -> None:
+        current = set(self.weekdays or range(7))
+        if on:
+            current.add(weekday)
+        else:
+            current.discard(weekday)
+        if not current:
+            raise ServiceValidationError(self.tr("dinners_min"))
+        await self.async_set_menu_days(sorted(current))
 
     # --- lært af bedømmelserne ---------------------------------------------------------
 

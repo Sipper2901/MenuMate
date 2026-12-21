@@ -1096,6 +1096,24 @@
           "description": "Delete the picture from the media folder once it is read."
         }
       }
+    },
+    "eat_out": {
+      "name": "Eating out",
+      "description": "Take the dish off the menu on a day you do not eat at home, and recalculate the shopping list. The AI is not used. The day is also skipped if a new menu is made.",
+      "fields": {
+        "date": {
+          "name": "Day",
+          "description": "The day you eat out."
+        },
+        "eating_out": {
+          "name": "Eating out",
+          "description": "Turn off to undo, so the dish comes back."
+        },
+        "every_week": {
+          "name": "Every week",
+          "description": "Also turn the weekday off (or back on) in Days with dinner."
+        }
+      }
     }
   }
 }

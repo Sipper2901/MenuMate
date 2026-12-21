@@ -314,3 +314,46 @@ async def test_cold_limit_and_tray_sizes_come_from_the_options(
     prefs = manager.preferences()
     assert prefs["cold_max"] == 0 and prefs["meat_packs"] == "500, 1000"
     assert all(d["cold"] is False for d in dinners(hass, setup))
+
+
+# --- 0.13.3: vi spiser ude -------------------------------------------------------------------
+
+
+async def test_eating_out_takes_the_dish_off_and_can_be_undone(
+    hass: HomeAssistant, setup: MockConfigEntry, ai_calls: list
+) -> None:
+    await make_menu(hass)
+    manager = setup.runtime_data
+    day = manager.dinners[1].day
+    dish = manager.dinners[1].dish.name
+    calls = len(ai_calls)
+    await hass.services.async_call(DOMAIN, "eat_out", {"date": day.isoformat()}, blocking=True)
+    assert day not in [d.day for d in manager.dinners]
+    assert len(ai_calls) == calls  # AI'en bruges ikke
+    out = hass.states.get(entity_id(hass, setup, "menu")).attributes["eating_out"]
+    assert out == [{"date": day.isoformat(), "weekday": out[0]["weekday"], "dish": dish}]
+    assert day in manager.settings.skip_dates  # næste menu springer dagen over
+
+    await hass.services.async_call(
+        DOMAIN, "eat_out", {"date": day.isoformat(), "eating_out": False}, blocking=True
+    )
+    assert next(d.dish.name for d in manager.dinners if d.day == day) == dish
+    assert manager.eating_out == {}
+
+
+async def test_eating_out_every_week_and_leftovers_move(
+    hass: HomeAssistant, setup: MockConfigEntry
+) -> None:
+    await make_menu(hass)
+    manager = setup.runtime_data
+    first, second = manager.dinners[0], manager.dinners[1]
+    await manager.async_set_leftovers(first.day)
+    await hass.services.async_call(
+        DOMAIN, "eat_out", {"date": first.day.isoformat(), "every_week": True}, blocking=True
+    )
+    after = next(d for d in manager.dinners if d.day == second.day)
+    assert not after.is_leftovers and after.dish.name == first.dish.name  # laves dagen efter
+    assert first.day.weekday() not in manager.settings.weekdays
+    # En ny menu springer dagen over
+    await make_menu(hass)
+    assert first.day not in [d.day for d in manager.dinners]

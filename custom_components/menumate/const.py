@@ -158,6 +158,7 @@ SERVICE_CHECK_EXPIRY = "check_expiring"
 SERVICE_GET_HISTORY = "get_history"
 SERVICE_HISTORY_DAYS = "set_history_days"
 SERVICE_USE_ALTERNATIVE = "use_alternative"
+SERVICE_EAT_OUT = "eat_out"
 SERVICE_APPROVE = "approve_menu"
 SERVICE_READ_RECEIPT = "read_receipt"
 # Knapper på telefonbeskeden, når menuen er klar (mobile_app_notification_action).

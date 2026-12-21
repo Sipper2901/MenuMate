@@ -13,6 +13,10 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
 
 ## Features
 
+- **Eating out:** open a day and press *We're eating out* to take the dish off the menu and
+  recalculate the shopping list without the AI. *Out every Friday* also turns the weekday off
+  from now on. The day shows *Eating out* with *Undo*, and a new menu skips it
+  (`menumate.eat_out`).
 - **Cold food, but not too often:** choose under *Menu* how many cold dishes (open sandwiches,
   cold salad) a menu may have at most. The default is 1, and 0 means only hot dinners. Cold
   dishes show ❄️.
@@ -393,6 +397,7 @@ walkthrough are in [`docs/dashboard.md`](docs/dashboard.md) (Danish).
 | `menumate.set_history_days` | How long meal plans are kept: `days` 90, 182, 365 or 730 |
 | `menumate.set_milk` | Your milk: `none`, `soedmaelk`, `letmaelk`, `minimaelk` or `skummaelk` |
 | `menumate.use_alternative` | Put one of the other suggestions on a day: `date` and `dish`. The AI is not used |
+| `menumate.eat_out` | You eat out on `date`: the dish comes off the menu. `every_week: true` also turns the weekday off; `eating_out: false` undoes it |
 | `menumate.approve_menu` | Approve this week's menu (`approved: false` undoes it) |
 | `menumate.read_receipt` | Read a receipt from a picture: `image` (media-source id or the media field), optional `store` and `remove_image`. Responds with what was read |
 | `menumate.milk_choice` | Answer a milk notice: `date`, `item` (e.g. `sødmælk`) and `use_usual` (`false` = keep the recipe's) |
