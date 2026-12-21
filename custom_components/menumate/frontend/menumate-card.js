@@ -8,6 +8,9 @@ const CARD_VERSION = "0.6.0";
 const TEXT = {
   da: {
     title: "MenuMate",
+    chili: "Chili",
+    chiliSaved: "Gemt – gælder fra næste menu",
+    chiliLevels: { none: "Ingen", mild: "Mild", medium: "Mellem", hot: "Stærk", very_hot: "Meget stærk" },
     tabMenu: "Menu",
     tabShop: "Indkøb",
     tabPantry: "Lager",
@@ -165,6 +168,9 @@ const TEXT = {
     openList: "Open the shopping list",
     walk: "In walking order, from the entrance to the checkout",
     itemsLeft: "to get",
+    chili: "Chilli",
+    chiliSaved: "Saved – applies from the next menu",
+    chiliLevels: { none: "None", mild: "Mild", medium: "Medium", hot: "Hot", very_hot: "Very hot" },
     tabMenu: "Menu",
     tabShop: "Shopping",
     tabPantry: "Pantry",
@@ -260,6 +266,9 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .chip { font-size: .74rem; padding: 3px 9px; border-radius: 999px; background: var(--mm-soft); color: var(--secondary-text-color); border: 1px solid var(--mm-line); }
 .chip.green { background: color-mix(in srgb, var(--mm-green) 14%, transparent); color: var(--mm-green-text); border-color: color-mix(in srgb, var(--mm-green) 35%, transparent); }
 .chip.orange { background: color-mix(in srgb, var(--mm-orange) 16%, transparent); color: var(--mm-orange-text); border-color: color-mix(in srgb, var(--mm-orange) 40%, transparent); }
+.chili { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0 2px 10px; font-size: .8rem; color: var(--secondary-text-color); }
+.chili button { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--mm-line); font-size: .8rem; color: var(--primary-text-color); }
+.chili button.on { background: var(--mm-orange); border-color: var(--mm-orange); color: #fff; font-weight: 650; }
 .tabs { display: flex; gap: 6px; margin-bottom: 12px; padding: 4px; border-radius: 14px; background: var(--mm-soft); }
 .tabs button { flex: 1; padding: 8px 6px; border-radius: 10px; font-weight: 650; font-size: .88rem; color: var(--secondary-text-color); display: inline-flex; gap: 6px; justify-content: center; align-items: center; }
 .tabs button.on { background: var(--card-background-color, #fff); color: var(--primary-text-color); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
@@ -620,7 +629,6 @@ class MenuMateCard extends HTMLElement {
       chips.push(`<span class="chip">${esc(parts.join(" · "))}</span>`);
     }
     for (const diet of prefs.diets || []) chips.push(`<span class="chip green">${esc(t.diet[diet] || diet)}</span>`);
-    if (prefs.spice && prefs.spice !== "none") chips.push(`<span class="chip orange">${esc(t.spice[prefs.spice] || prefs.spice)}</span>`);
     if (prefs.saving) chips.push(`<span class="chip orange">${esc(t.saving)}${prefs.pool_factor > 2 ? " ×" + prefs.pool_factor : ""}</span>`);
     if (prefs.max_stores > 0) {
       const label = prefs.max_stores === 1 ? t.oneStore : t.maxStores.replace("{n}", prefs.max_stores);
@@ -667,7 +675,11 @@ class MenuMateCard extends HTMLElement {
           pantryOn ? tabBtn("pantry", "fridge-outline", t.tabPantry, pantryCount) : ""}</div>`;
     const shop = tab === "shopping" && (dinners.length || total) ? this._shop(price, todo) : "";
     const pantry = tab === "pantry" ? this._pantry(pantryState) : "";
-    const menuPart = tab === "menu" ? `${chips.length ? `<div class="chips">${chips.join("")}</div>` : ""}${error}${notes}${empty}${tools}${days}${bar}` : "";
+    const levels = ["none", "mild", "medium", "hot"].concat(prefs.spice === "very_hot" ? ["very_hot"] : []);
+    const chili = `<div class="chili">🌶️ ${esc(t.chili)}:${levels
+      .map((l) => `<button class="${(prefs.spice || "none") === l ? "on" : ""}" data-act="chili" data-level="${l}" ${this._busy ? "disabled" : ""}>${esc(t.chiliLevels[l])}</button>`)
+      .join("")}</div>`;
+    const menuPart = tab === "menu" ? `${chips.length ? `<div class="chips">${chips.join("")}</div>` : ""}${chili}${error}${notes}${empty}${tools}${days}${bar}` : "";
     const toast = this._toast ? `<div class="toast ${this._toast.bad ? "bad" : ""}">${esc(this._toast.text)}</div>` : "";
 
     this.shadowRoot.innerHTML = `<style>${STYLE}</style>
@@ -950,6 +962,11 @@ class MenuMateCard extends HTMLElement {
     const { act, date, verdict, name, field, delta } = el.dataset;
     const ids = this._ids();
     switch (act) {
+      case "chili":
+        if ((this._hass.states[ids.menu].attributes.preferences || {}).spice !== el.dataset.level) {
+          this._call("menumate", "set_spice", { spice: el.dataset.level }, this.t.chiliSaved);
+        }
+        break;
       case "tab":
         this._tab = el.dataset.tab || "menu";
         this._render();

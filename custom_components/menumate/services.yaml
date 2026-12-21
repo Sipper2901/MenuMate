@@ -189,3 +189,16 @@ set_leftovers:
       default: true
       selector:
         boolean:
+set_spice:
+  fields:
+    spice:
+      required: true
+      selector:
+        select:
+          translation_key: spice
+          options:
+            - none
+            - mild
+            - medium
+            - hot
+            - very_hot

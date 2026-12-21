@@ -1,4 +1,4 @@
-name: HACS
+name: Marketplace
 
 on:
   push:
@@ -6,8 +6,10 @@ on:
   schedule:
     - cron: "0 3 * * *"
 
+# Home Assistants Marketplace (tidligere HACS) bruger stadig HACS' tjek af repoet og hacs.json,
+# så det er det samme tjek, der køres her.
 jobs:
-  hacs:
+  marketplace:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

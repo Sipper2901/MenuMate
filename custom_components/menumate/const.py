@@ -52,6 +52,7 @@ SERVICE_REFRESH = "recalculate_shopping_list"
 SERVICE_ADD_PANTRY = "add_pantry_item"
 SERVICE_REMOVE_PANTRY = "remove_pantry_item"
 SERVICE_LEFTOVERS = "set_leftovers"
+SERVICE_SPICE = "set_spice"
 
 EVENT_PLAN_READY = "menumate_plan_ready"
 EVENT_PLAN_FAILED = "menumate_plan_failed"
