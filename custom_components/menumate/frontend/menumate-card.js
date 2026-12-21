@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "shopping" eller "pantry": vis kun den ene fane, fx et rent lagerkort). */
 
-const CARD_VERSION = "0.12.0";
+const CARD_VERSION = "0.12.1";
 
 const TEXT = {
   da: {
@@ -1004,10 +1004,34 @@ class MenuMateCard extends HTMLElement {
     const lang = this._lang();
     const prev = this._seen;
     const same = prev && prev.lang === lang && prev.states.every((s, i) => s === states[i]);
+    if (!same && prev && prev.lang === lang && this._onlyProgress(prev.states, states)) {
+      // Kokken har bare fået en ny statustekst: skift teksten, tegn ikke hele kortet om.
+      this._seen = { states, lang };
+      const box = this.shadowRoot.querySelector(".progress-text [data-progress]");
+      if (box) {
+        box.textContent = states[0].attributes.progress || this.t.making;
+        return;
+      }
+    }
     if (!same) {
       this._seen = { states, lang };
       this._render();
     }
+  }
+
+  // Er det kun kokkens statustekst, der er ændret siden sidst?
+  _onlyProgress(before, after) {
+    if (!before[0] || !after[0]) return false;
+    for (let i = 1; i < after.length; i++) if (before[i] !== after[i]) return false;
+    const a = before[0].attributes;
+    const b = after[0].attributes;
+    if (!a.generating || !b.generating || before[0].state !== after[0].state) return false;
+    const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+    for (const k of keys) {
+      if (k === "progress") continue;
+      if (a[k] !== b[k] && JSON.stringify(a[k]) !== JSON.stringify(b[k])) return false;
+    }
+    return true;
   }
 
   _lang() {
@@ -1156,7 +1180,47 @@ class MenuMateCard extends HTMLElement {
     }, 4000);
   }
 
+  // Kortet tegnes forfra, når noget ændrer sig. Det må ikke flytte skærmen: gem, hvor man er
+  // (i alle forældre, der kan scrolle, også uden for kortets shadow DOM), og sæt det tilbage.
+  _scrollers() {
+    const found = [];
+    let node = this;
+    while (node) {
+      node = node.parentNode || node.host || null;
+      if (node && node.nodeType === 1) {
+        const style = getComputedStyle(node);
+        if (/(auto|scroll|overlay)/.test(style.overflowY) && node.scrollHeight > node.clientHeight) found.push(node);
+      }
+    }
+    if (document.scrollingElement) found.push(document.scrollingElement);
+    return found;
+  }
+
   _render() {
+    if (!this.isConnected) return this._renderInner();
+    const kept = this._scrollers().map((el) => [el, el.scrollTop]);
+    const inner = [...this.shadowRoot.querySelectorAll("[data-keep-scroll]")].map((el) => [el.dataset.keepScroll, el.scrollLeft, el.scrollTop]);
+    const top = this.getBoundingClientRect().top;
+    this._renderInner();
+    const restore = () => {
+      for (const [el, y] of kept) if (Math.abs(el.scrollTop - y) > 1) el.scrollTop = y;
+      for (const [key, x, y] of inner) {
+        const el = this.shadowRoot.querySelector(`[data-keep-scroll="${key}"]`);
+        if (el) {
+          el.scrollLeft = x;
+          el.scrollTop = y;
+        }
+      }
+      // Hvis kortet alligevel er rykket (fx fordi Home Assistant scroller et andet sted), så
+      // ret det, så det, man kiggede på, bliver stående.
+      const moved = this.getBoundingClientRect().top - top;
+      if (Math.abs(moved) > 1 && kept.length) kept[0][0].scrollTop += moved;
+    };
+    restore();
+    requestAnimationFrame(restore);
+  }
+
+  _renderInner() {
     if (!this._hass || !this._config) return;
     const active = this.shadowRoot.activeElement;
     if (this._drag && this._drag.moving) {
@@ -1242,7 +1306,7 @@ class MenuMateCard extends HTMLElement {
       : dinners.length ? (this._arm ? t.confirmNew : t.newMenu) : t.makeMenu;
     const makeIcon = generating ? (this._armStop ? this._icon("stop") : `<span class="spin"></span>`) : this._icon("auto-fix");
     const progress = generating
-      ? `<div class="progress"><i></i></div><div class="progress-text">${esc(a.progress || t.making)}…${clock}</div>`
+      ? `<div class="progress"><i></i></div><div class="progress-text"><span data-progress>${esc(a.progress || t.making)}</span>…${clock}</div>`
       : "";
 
     const pantryState = ids.pantry && this._hass.states[ids.pantry];
