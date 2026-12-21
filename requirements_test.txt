@@ -1,2 +1,4 @@
 pytest-homeassistant-custom-component
+# habluetooth 10 fjernede noget, som Home Assistants testopsætning stadig bruger (dec. 2026)
+habluetooth<10
 ruff
