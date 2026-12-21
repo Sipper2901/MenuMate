@@ -10,6 +10,7 @@ from engine.matcher import name_matches
 from engine.models import Business, Offer, Store
 from engine.providers.base import ProviderError
 from engine.providers.tjek_mcp import parse_groceries, parse_offer, parse_store
+from engine.title_check import missing_from_title
 
 from .conftest import load_json
 
@@ -73,6 +74,17 @@ def dish_json(
     ingredients: list[dict] | None = None,
     steps: list[str] | None = None,
 ) -> dict:
+    if ingredients is None:
+        # Standardvarerne er bare fyld; det, navnet lover (fx «laks»), kommer med, så retten
+        # ikke afvises af tjekket af navn og ingredienser.
+        ingredients = [
+            {"name": "kartofler", "amount": 800, "unit": "g"},
+            {"name": "løg", "amount": 2, "unit": "stk"},
+            {"name": "salt", "amount": 1, "unit": "tsk"},
+        ] + [
+            {"name": word, "amount": 300, "unit": "g"}
+            for word in missing_from_title(name, ["kartofler", "løg", "salt"])
+        ]
     return {
         "name": name,
         "minutes": minutes,

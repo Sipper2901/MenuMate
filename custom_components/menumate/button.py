@@ -1,4 +1,4 @@
-"""Knap til at lave en ny menu."""
+"""Knapper: lav en ny menu, regn indkøbslisten om og nem aften."""
 
 from __future__ import annotations
 
@@ -15,7 +15,10 @@ async def async_setup_entry(
     entry: MenuMateConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    async_add_entities([GenerateButton(entry.runtime_data)])
+    manager = entry.runtime_data
+    async_add_entities(
+        [GenerateButton(manager), RecalculateButton(manager), EasyEveningButton(manager)]
+    )
 
 
 class GenerateButton(MenuMateEntity, ButtonEntity):
@@ -26,3 +29,27 @@ class GenerateButton(MenuMateEntity, ButtonEntity):
 
     async def async_press(self) -> None:
         await self.manager.async_generate()
+
+
+class RecalculateButton(MenuMateEntity, ButtonEntity):
+    """Regn indkøbslisten og priserne om for den menu, der er. AI'en bruges ikke."""
+
+    _attr_icon = "mdi:cart-arrow-down"
+
+    def __init__(self, manager) -> None:
+        super().__init__(manager, "recalculate")
+
+    async def async_press(self) -> None:
+        await self.manager.async_refresh_list()
+
+
+class EasyEveningButton(MenuMateEntity, ButtonEntity):
+    """Skift den første ret fra i dag, der ikke er lavet, til noget hurtigt."""
+
+    _attr_icon = "mdi:lightning-bolt-outline"
+
+    def __init__(self, manager) -> None:
+        super().__init__(manager, "easy_evening")
+
+    async def async_press(self) -> None:
+        await self.manager.async_easy_evening()

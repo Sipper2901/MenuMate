@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "shopping" eller "pantry": vis kun den ene fane, fx et rent lagerkort). */
 
-const CARD_VERSION = "0.11.0";
+const CARD_VERSION = "0.11.1";
 
 const TEXT = {
   da: {
@@ -61,6 +61,8 @@ const TEXT = {
     clearConfirm: "Tryk igen for at rydde",
     cleared: "Indkøbslisten er ryddet. «Regn indkøbslisten om» laver den igen.",
     easy: "Nem aften",
+    easyToday: "Nem aften",
+    listStale: "Menuen eller lageret er ændret, siden listen blev lavet. Regn den om, så den passer.",
     easyStarted: "Kokken finder noget nemt …",
     guess: "skøn",
     expiringTitle: "Skal bruges snart",
@@ -384,6 +386,8 @@ const TEXT = {
     clearConfirm: "Tap again to clear",
     cleared: "The shopping list is cleared. “Recalculate” makes it again.",
     easy: "Easy evening",
+    easyToday: "Easy evening",
+    listStale: "The menu or pantry changed after the list was made. Recalculate it so it fits.",
     easyStarted: "The chef is finding something easy …",
     guess: "estimate",
     expiringTitle: "Use soon",
@@ -823,7 +827,7 @@ ol.steps.tick li.done > span:last-child { text-decoration: line-through; color: 
 .pantry .it small { color: var(--secondary-text-color); }
 .pantry .it button { width: 24px; height: 24px; border-radius: 50%; border: 0; background: transparent; color: var(--secondary-text-color); font-size: 1.05rem; line-height: 1; cursor: pointer; }
 .pantry .it button:hover { background: var(--mm-line); }
-.pantry .stale { margin-top: 10px; padding: 8px 10px; border-radius: 12px; background: var(--mm-soft); font-size: .82rem; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.pantry .stale, .shop .stale { margin-top: 10px; padding: 8px 10px; border-radius: 12px; background: var(--mm-soft); font-size: .82rem; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: .8rem; color: var(--secondary-text-color); }
 .legend span::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--c); margin-right: 5px; }
 .toast { position: sticky; bottom: 8px; margin: 8px auto 0; width: fit-content; max-width: 100%; padding: 8px 14px; border-radius: 999px; background: #263238; color: #fff; font-size: .84rem; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
@@ -1147,7 +1151,8 @@ class MenuMateCard extends HTMLElement {
       : "";
     const tools = dinners.length
       ? `${moveBar}<div class="tools"><span title="${esc(t.dragHint)}">${esc(t.dinners)}</span>
-           <span><button class="link" data-act="history-open">${this._icon("history")}${esc(t.history)}</button>
+           <span>${this._easyTarget(dinners, today) ? `<button class="link" data-act="easy" data-date="${esc(this._easyTarget(dinners, today))}" ${this._busy ? "disabled" : ""}>${this._icon("lightning-bolt-outline")}${esc(t.easyToday)}</button>` : ""}
+           <button class="link" data-act="history-open">${this._icon("history")}${esc(t.history)}</button>
            <button class="link" data-act="select">${esc(this._selecting ? t.cancel : t.swapMany)}</button></span></div>`
       : `<div class="tools"><span></span><button class="link" data-act="history-open">${this._icon("history")}${esc(t.history)}</button></div>`;
     const bar = this._selecting
@@ -1183,7 +1188,7 @@ class MenuMateCard extends HTMLElement {
           pantryOn ? tabBtn("pantry", "fridge-outline", t.tabPantry, pantryCount) : ""}${
           moneyOn ? tabBtn("economy", "cash-register", t.tabMoney, null) : ""}</div>`;
     const shopping = (price && price.attributes.lists) || [];
-    const shop = tab === "shopping" && (dinners.length || total || shopping.length) ? this._shop(price, todo) : "";
+    const shop = tab === "shopping" && (dinners.length || total || shopping.length) ? this._shop(price, todo, pantryState) : "";
     const pantry = tab === "pantry" ? this._pantry(pantryState) : "";
     const money = tab === "economy" && moneyOn ? this._money(economyState) : "";
     const levels = ["none", "mild", "medium", "hot"].concat(prefs.spice === "very_hot" ? ["very_hot"] : []);
@@ -1934,8 +1939,15 @@ class MenuMateCard extends HTMLElement {
     this._call("menumate", "add_pantry_item", { name: text }, this.t.pantryAdded);
   }
 
-  _shop(price, todo) {
+  // Den første dag fra i dag, som «Nem aften» kan skifte (ikke lavet og ikke rester).
+  _easyTarget(dinners, today) {
+    const d = dinners.find((x) => x.date >= today && !x.cooked && !x.leftovers_from);
+    return d ? d.date : null;
+  }
+
+  _shop(price, todo, pantryState) {
     const t = this.t;
+    const stale = !!(pantryState && pantryState.attributes.list_stale);
     const byStore = (price && price.attributes.by_store) || {};
     const entries = Object.entries(byStore).filter(([, v]) => v > 0);
     const sum = entries.reduce((s, [, v]) => s + v, 0) || 1;
@@ -1952,8 +1964,10 @@ class MenuMateCard extends HTMLElement {
         <h3><span>${esc(t.shopping)}${open !== null && !Number.isNaN(open) ? ` · ${open}` : ""}</span><b>${esc(this._fmtPrice(price ? price.state : null))}</b></h3>
         ${entries.length ? `<div class="split">${bar}</div><div class="legend">${legend}</div>` : ""}
         ${missing ? `<div class="legend"><span style="--c:#9e9e9e">${missing} ${esc(t.noPrice)}</span></div>` : ""}
+        ${stale ? `<div class="stale"><span>${esc(t.listStale)}</span></div>` : ""}
         ${lists}
         <div class="shopbar">
+          <button class="btn ${stale ? "orange" : ""}" data-act="recalc" ${this._busy ? "disabled" : ""}>${this._icon("cart-arrow-down")}${esc(t.recalc)}</button>
           ${todo ? `<button class="btn" data-act="list">${this._icon("cart-outline")}${esc(t.openList)}</button>` : ""}
           <button class="btn ${this._armClear ? "red" : ""}" data-act="clear-list" ${this._busy ? "disabled" : ""}>${this._icon("broom")}${esc(this._armClear ? t.clearConfirm : t.clearList)}</button>
         </div>

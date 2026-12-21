@@ -1,0 +1,95 @@
+"""Passer rettens navn med ingredienserne?
+
+Små lokale modeller kan kalde en ret «Oksekødsgryde med pasta og tomater» og så glemme pastaen
+i ingredienslisten. Så mangler varen på indkøbslisten. Her tjekkes de vigtigste ting, et navn
+kan love (pasta, ris, kartofler, kød, fisk, tomater …): står de i navnet, skal mindst én
+ingrediens svare til dem. Ellers afvises retten, og AI'en bliver bedt om en anden.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterable
+
+# Hver gruppe: (ord i rettens navn, ord der tæller i ingredienserne).
+# Ordene i navnet skal stå i starten af et ord ("oksekødgryde", men ikke "pariserbøf" for "ris").
+# Ingrediensordene må stå hvor som helst i varenavnet ("hakkede tomater", "basmatiris").
+_PASTA_ING = (
+    "pasta",
+    "spaghetti",
+    "penne",
+    "fusilli",
+    "farfalle",
+    "tagliatelle",
+    "pappardelle",
+    "linguine",
+    "makaroni",
+    "macaroni",
+    "rigatoni",
+    "lasagne",
+    "tortellini",
+    "ravioli",
+    "gnocchi",
+    "orzo",
+    "conchiglie",
+    "fettuccine",
+)
+_GROUPS: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
+    (
+        (
+            "pasta",
+            "spaghetti",
+            "penne",
+            "fusilli",
+            "tagliatelle",
+            "lasagne",
+            "makaroni",
+            "macaroni",
+            "linguine",
+            "rigatoni",
+            "tortellini",
+            "ravioli",
+            "gnocchi",
+        ),
+        _PASTA_ING,
+    ),
+    (("nudl", "noodle", "ramen", "udon"), ("nudl", "noodle", "ramen", "udon", "soba")),
+    (("ris", "rice", "risotto"), ("ris", "rice", "arborio", "basmati", "jasmin", "jasmine")),
+    (("kartof", "potato"), ("kartof", "potato")),
+    (("kylling", "chicken"), ("kylling", "chicken")),
+    (("oksekød", "okse", "beef"), ("okse", "beef", "hakket kød", "kalv")),
+    (
+        ("svinekød", "svin", "flæsk", "pork"),
+        ("svin", "flæsk", "pork", "nakke", "kotelet", "mørbrad"),
+    ),
+    (("laks", "salmon"), ("laks", "salmon")),
+    (("torsk", "cod"), ("torsk", "cod")),
+    (("rejer", "shrimp", "prawn"), ("reje", "shrimp", "prawn")),
+    (("tomat", "tomato"), ("tomat", "tomato", "passata", "flåede", "peeled")),
+    (("bønne", "bean"), ("bønne", "bean")),
+    (("linse", "lentil"), ("linse", "lentil")),
+    (("kikært", "chickpea"), ("kikært", "chickpea")),
+)
+
+# Ord, der ligner, men ikke lover varen ("tomatsauce" lover tomater, men "risengrød" er ris).
+_NOT_A_PROMISE = ("rispapir", "rice paper")
+
+
+def _word_start(word: str, title: str) -> bool:
+    return re.search(rf"(?<![a-zæøå]){re.escape(word)}", title) is not None
+
+
+def missing_from_title(title: str, ingredient_names: Iterable[str]) -> list[str]:
+    """Ord fra navnet, som ingen ingrediens svarer til (tom liste = alt i orden)."""
+    text = title.lower()
+    for skip in _NOT_A_PROMISE:
+        text = text.replace(skip, " ")
+    names = [n.lower() for n in ingredient_names if n]
+    missing: list[str] = []
+    for title_words, ingredient_words in _GROUPS:
+        hit = next((w for w in title_words if _word_start(w, text)), None)
+        if hit is None:
+            continue
+        if not any(word in name for name in names for word in ingredient_words):
+            missing.append(hit)
+    return missing

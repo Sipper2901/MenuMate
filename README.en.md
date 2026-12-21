@@ -255,6 +255,8 @@ follow Home Assistant's own language.
 | `todo` Shopping *store* | One list per store, in the store's walking order. Created the first time the store is on a menu |
 | `todo` Pantry list | Shows everything in the pantry (with best-before dates), and you can write e.g. `2 kg potatoes` to add something. Ticking or deleting = used up |
 | `button` Make this week's menu | Makes a new menu right away |
+| `button` Recalculate the shopping list | Recalculates the list and prices for the current menu (also in the card's Shopping tab) |
+| `button` Easy evening | Swaps the first dish from today that isn't cooked for something quick (also at the top of the card's menu) |
 | `text` Requests for the next menu | Used once in the next menu, then cleared |
 | `text` Standing requests | Requests for every menu, e.g. *no mushrooms* |
 

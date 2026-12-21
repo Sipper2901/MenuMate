@@ -129,6 +129,10 @@ MESSAGES: dict[str, dict[str, str]] = {
             "Hver ret skal være tydeligt forskellig fra de andre: brug forskellige hovedproteiner "
             "og forskelligt tilbehør, og lav aldrig to udgaver af den samme ret."
         ),
+        "prompt_title_match": (
+            "Alt, hvad rettens navn nævner (fx pasta, ris, kartofler, kød, fisk, tomater), skal "
+            "også stå i ingredienslisten med en mængde."
+        ),
         "prompt_core_temp": (
             "Er der kød, fjerkræ eller fisk i retten, så skriv i trinnet, hvilken kernetemperatur "
             "det skal have, før det er færdigt (fx kylling 75 °C)."
@@ -337,6 +341,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "rej_no_ingredients": "mangler ingredienser",
         "rej_bad_ingredients": "for mange ingredienser kunne ikke læses: {problems}",
         "rej_no_steps": "mangler fremgangsmåde",
+        "rej_title_mismatch": "navnet nævner {words}, men det er ikke blandt ingredienserne",
         "rej_duplicate": "samme ret er allerede valgt",
         "rej_blocked": "spærret",
         # --- todo ---
@@ -478,6 +483,10 @@ MESSAGES: dict[str, dict[str, str]] = {
         "prompt_variety": (
             "Every dish must be clearly different from the others: use different main proteins "
             "and different sides, and never make two versions of the same dish."
+        ),
+        "prompt_title_match": (
+            "Everything the dish name mentions (for example pasta, rice, potatoes, meat, fish, "
+            "tomatoes) must also be in the ingredient list with an amount."
         ),
         "prompt_core_temp": (
             "If the dish has meat, poultry or fish, write in the step which core temperature it "
@@ -683,6 +692,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "rej_no_ingredients": "has no ingredients",
         "rej_bad_ingredients": "too many ingredients could not be read: {problems}",
         "rej_no_steps": "has no method",
+        "rej_title_mismatch": "the name mentions {words}, but it is not among the ingredients",
         "rej_duplicate": "the same dish is already chosen",
         "rej_blocked": "blocked",
         # --- economy, easy evening and pantry ---

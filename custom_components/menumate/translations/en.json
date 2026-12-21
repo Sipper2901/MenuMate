@@ -371,6 +371,12 @@
     "button": {
       "generate": {
         "name": "Make this week's menu"
+      },
+      "recalculate": {
+        "name": "Recalculate the shopping list"
+      },
+      "easy_evening": {
+        "name": "Easy evening"
       }
     },
     "todo": {

@@ -69,7 +69,7 @@ def test_diet_checks_work_on_english_names_too():
     ).dishes[0]  # fmt: skip
     assert violation(meat, {Diet.VEGETARIAN}, "en")
     assert violation(meat, {Diet.VEGAN}, "en")
-    ham = parse([english_dish("Ham pasta", ingredients=[
+    ham = parse([english_dish("Ham sandwich", ingredients=[
         {"name": "ham", "name_da": "skinke", "amount": 200, "unit": "g"}])]
     ).dishes[0]  # fmt: skip
     assert violation(ham, {Diet.NO_PORK}, "en")

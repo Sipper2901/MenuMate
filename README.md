@@ -253,6 +253,8 @@ Home Assistants eget sprog.
 | `todo` Indkøb *butik* | Én liste pr. butik, i butikkens rækkefølge. Laves, første gang butikken er med på en menu |
 | `todo` Lagerliste | Viser alt på lageret (med holdbarhed), og du kan skrive fx `2 kg kartofler` for at lægge noget på. Flueben eller slet = brugt op |
 | `button` Lav ugens menu | Laver en ny menu med det samme |
+| `button` Regn indkøbslisten om | Regner listen og priserne om for den menu, der er (også i kortets Indkøb-fane) |
+| `button` Nem aften | Skifter den første ret fra i dag, der ikke er lavet, til noget hurtigt (også øverst i kortets menu) |
 | `text` Ønsker til næste menu | Bruges én gang i næste menu og ryddes bagefter |
 | `text` Faste ønsker | Ønsker til alle menuer, fx *ingen svampe* |
 

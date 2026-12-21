@@ -371,6 +371,12 @@
     "button": {
       "generate": {
         "name": "Lav ugens menu"
+      },
+      "recalculate": {
+        "name": "Regn indkøbslisten om"
+      },
+      "easy_evening": {
+        "name": "Nem aften"
       }
     },
     "todo": {

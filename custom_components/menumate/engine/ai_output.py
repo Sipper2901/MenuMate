@@ -13,6 +13,7 @@ from typing import Any
 
 from .i18n import msg
 from .ingredients import EXTRA_SMALL_UNITS, UNIT_TABLE, clean_name, to_base
+from .title_check import missing_from_title
 
 MAX_STEPS = 20  # flere trin end før, så detaljerede opskrifter kan være med
 BASE_SERVINGS = 4.0  # opskrifter bedes om at gælde 4 voksenportioner; koden skalerer selv
@@ -276,6 +277,14 @@ def parse_dishes(text: str, *, max_minutes: int, language: str = "da") -> ParseR
             if nameless:
                 result.rejected.append((label, msg(language, "rej_no_danish_name", name=nameless)))
                 continue
+
+        # Navnet må ikke love noget, som ingredienserne ikke har ("med pasta" uden pasta).
+        missing = missing_from_title(label, [n for i in ingredients for n in (i.name, i.name_da)])
+        if missing:
+            result.rejected.append(
+                (label, msg(language, "rej_title_mismatch", words=", ".join(missing)))
+            )
+            continue
 
         steps = _parse_steps(_first(raw, _STEP_KEYS))
         if not steps:

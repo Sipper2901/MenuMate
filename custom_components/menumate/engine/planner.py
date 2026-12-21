@@ -133,6 +133,7 @@ def build_prompt(
         ),
         msg(lang, "prompt_units", servings=f"{BASE_SERVINGS:g}"),
         msg(lang, "prompt_variety"),
+        msg(lang, "prompt_title_match"),
         msg(lang, "prompt_core_temp"),
     ]
     lines.extend(
