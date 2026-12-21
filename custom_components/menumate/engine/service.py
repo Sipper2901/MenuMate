@@ -420,11 +420,13 @@ async def _select_dishes(
             msg(lang, "few_dishes", n=len(dishes), count=count, attempts=generation.attempts)
         )
 
+    own_dishes = [settings.adapt(d) for d in own]
     offers: dict = {}
     if market.chains:
-        wanted = _wanted(dishes, settings.staples)
+        # Egne opskrifter skal også have ugens tilbud, ikke kun skøn.
+        wanted = _wanted(dishes + own_dishes, settings.staples)
         if wanted:
-            report("prices", dishes=len(dishes), items=len(set(wanted)))
+            report("prices", dishes=len(dishes) + len(own_dishes), items=len(set(wanted)))
             try:
                 offers = await market.book.lookup(wanted)
             except ProviderError as err:
@@ -460,7 +462,7 @@ async def _select_dishes(
     elif len(dishes) > count:
         dishes = dishes[:count]
     if own:
-        dishes = [settings.adapt(d) for d in own] + dishes
+        dishes = own_dishes + dishes
         missing = [d for d in dishes if d.name not in costs]
         if missing:
             costs.update(

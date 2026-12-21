@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "shopping" eller "pantry": vis kun den ene fane, fx et rent lagerkort). */
 
-const CARD_VERSION = "0.12.1";
+const CARD_VERSION = "0.12.2";
 
 const TEXT = {
   da: {
@@ -972,8 +972,17 @@ class MenuMateCard extends HTMLElement {
     this._histCache = {}; // mandag -> svar fra menumate.get_history
     this._histLoading = null;
     this._histOpenDay = null;
-    this.shadowRoot.addEventListener("focusout", () => {
-      if (this._pendingRender) setTimeout(() => this._render(), 0);
+    this.shadowRoot.addEventListener("focusout", (ev) => {
+      if (!this._pendingRender) return;
+      // Går man fra et felt til en knap i kortet (fx Gem), tegner knappens handling kortet om.
+      // Ellers vent lidt: tegnes kortet om midt i et tryk, forsvinder knappen, og trykket tabes.
+      const next = ev.relatedTarget;
+      if (next && this.shadowRoot.contains(next) && next.closest("[data-act]")) return;
+      clearTimeout(this._blurTimer);
+      this._blurTimer = setTimeout(() => {
+        const active = this.shadowRoot.activeElement;
+        if (this._pendingRender && !(active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName))) this._render();
+      }, 350);
     });
   }
 
@@ -1227,7 +1236,7 @@ class MenuMateCard extends HTMLElement {
       this._pendingRender = true;
       return;
     }
-    if (active && active.tagName === "INPUT") {
+    if (active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) {
       this._pendingRender = true;
       return;
     }
@@ -2406,6 +2415,7 @@ class MenuMateCard extends HTMLElement {
     });
     root.querySelectorAll("[data-select]").forEach((sel) =>
       sel.addEventListener("change", () => {
+        sel.blur(); // valget er truffet; kortet må gerne tegnes om igen
         if (sel.dataset.select === "history-days") {
           this._histCache = {};
           this._call("menumate", "set_history_days", { days: Number(sel.value) }, this.t.keepSaved).then(() =>

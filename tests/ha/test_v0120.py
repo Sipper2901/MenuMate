@@ -24,7 +24,9 @@ async def test_paid_price_ticks_the_item_counts_in_economy_and_is_remembered(
 ) -> None:
     await make_menu(hass)
     manager = setup.runtime_data
-    row = next(r for r in manager.rows() if r.item and not r.item.covered_by_pantry)
+    row = next(
+        r for r in manager.rows() if r.item and not r.item.covered_by_pantry and not r.item.on_offer
+    )
     await hass.services.async_call(
         DOMAIN, "set_paid_price", {"key": row.key, "price": 37.5}, blocking=True
     )

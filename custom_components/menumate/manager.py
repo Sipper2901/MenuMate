@@ -714,6 +714,9 @@ class MenuMateManager:
             if not entity:
                 raise PlanError(self.tr("no_ai", err=err)) from err
             raise PlanError(self.tr("ai_error", err=err)) from err
+        except Exception as err:  # fx en timeout hos en lokal model: en fejl, man får besked om
+            _LOGGER.debug("AI-opgaven fejlede", exc_info=True)
+            raise PlanError(self.tr("ai_error", err=str(err) or type(err).__name__)) from err
         if not result or "data" not in result:
             raise PlanError(self.tr("ai_empty"))
         return str(result["data"])
@@ -1017,6 +1020,9 @@ class MenuMateManager:
             raise ServiceValidationError(self.tr("say_which"))
         if not any(d.day in days for d in self.dinners):
             raise ServiceValidationError(self.tr("no_days"))
+        if any(d.isoformat() in self.cooked for d in days):
+            # Det, retten brugte fra lageret, er trukket; en ny ret ville tælle forkert.
+            raise ServiceValidationError(self.tr("easy_cooked"))
 
         async def work() -> PlanOutcome:
             return await replace_dishes(
@@ -1035,8 +1041,14 @@ class MenuMateManager:
                 max_minutes=max_minutes,
             )
 
+        before = {d.day: d.dish.name for d in self.dinners}
         outcome = await self._locked(work)
         self._apply(outcome)
+        # Dage med en ny ret: svar om mælk og "sprunget over" hørte til den gamle ret.
+        for dinner in self.dinners:
+            if before.get(dinner.day) not in (None, dinner.dish.name):
+                self.milk_ok.pop(dinner.day.isoformat(), None)
+                self.skipped.discard(dinner.day.isoformat())
         await self.async_save()
         self.notify()
         return outcome
@@ -1649,7 +1661,9 @@ class MenuMateManager:
             self.paid[key] = price
             today = dt_util.now().date()
             item = row.item
-            self.prices.learn_paid(item.name, item.amount, item.unit, price, today)
+            # En tilbudspris er ikke normalprisen: den huskes ikke til skøn over normalpriser.
+            if not item.on_offer:
+                self.prices.learn_paid(item.name, item.amount, item.unit, price, today)
         if key in self.checked:
             # Købet er allerede talt med: skift beløbet ud (samme dag som før).
             old = self.ledger.purchases.get(f"{self.menu_id}|{key}")
@@ -2142,6 +2156,9 @@ class MenuMateManager:
         if not changed:
             raise ServiceValidationError(self.tr("preference_missing", name=generic))
         self._set_options(**{CONF_PREFERRED: text})
+        if self.dinners:
+            self.list_stale = True  # listen kan regnes om uden den foretrukne vare
+            await self.async_save()
         self.notify()
 
     # --- ønsker og kok ---------------------------------------------------------
@@ -2357,11 +2374,18 @@ class MenuMateManager:
         return names
 
     def add_manual(self, text: str, store: str | None = None) -> None:
-        self.manual_items.append(text)
+        key = manual_key(text)
+        if any(manual_key(t) == key for t in self.manual_items):
+            # Står der allerede: ingen dobbelt række (den kunne ikke slettes). Var den krydset
+            # af, skal den købes igen.
+            self.checked.discard(key)
+        else:
+            self.manual_items.append(text)
         if store:
-            self.manual_stores[manual_key(text)] = store
+            self.manual_stores[key] = store
 
     def remove_manual(self, key: str) -> None:
+        key = key.split("|", 1)[0]  # en ældre dobbelt række har "|" bag nøglen
         self.manual_items = [t for t in self.manual_items if manual_key(t) != key]
         self.manual_stores.pop(key, None)
 
