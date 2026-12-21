@@ -1,0 +1,28 @@
+name: Release
+
+# Laver en GitHub-udgivelse, når der skubbes et versionsmærke (fx v0.6.0). Så viser Home
+# Assistant-markedspladsen versionsnummeret i stedet for et commit-id.
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tjek at mærket passer til manifest.json
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          version=$(python3 -c "import json;print(json.load(open('custom_components/menumate/manifest.json'))['version'])")
+          if [ "$tag" != "$version" ]; then
+            echo "Mærket $GITHUB_REF_NAME passer ikke til manifest.json ($version)"; exit 1
+          fi
+      - name: Opret udgivelse
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --title "MenuMate $GITHUB_REF_NAME" --generate-notes

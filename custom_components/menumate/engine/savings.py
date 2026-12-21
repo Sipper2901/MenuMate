@@ -19,6 +19,7 @@ from .matcher import collapse
 from .models import PricedOffer
 from .pantry import Pantry
 from .shopping import ShoppingItem, ShoppingList, build_shopping_list
+from .similarity import protein_of
 from .stores import MIN_FAVORITE_ITEMS, same_store
 
 FALLBACK_ITEM_PRICE = 20.0  # laveste skøn for en vare uden pris (kr.)
@@ -199,7 +200,13 @@ def price_dishes(
 
 
 def main_ingredient(dish: Dish) -> str:
-    """Rettens hovedingrediens: den tungeste vare, ellers den første."""
+    """Rettens hovedingrediens: hovedproteinet (kylling, laks ...), ellers den tungeste vare.
+
+    Proteinet går forud, så tre kyllingeretter med kartofler ikke regnes for tre forskellige
+    retter, bare fordi kartoflerne vejer mest."""
+    protein = protein_of(dish)
+    if protein:
+        return protein
     best: tuple[float, str] | None = None
     for ingredient in dish.ingredients:
         base = to_base(ingredient.amount, ingredient.unit)

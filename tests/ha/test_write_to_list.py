@@ -164,3 +164,27 @@ async def test_choosing_another_list_cleans_up_the_old_one(
     assert [i["summary"] for i in await _items(hass)] == ["Toiletpapir"]
     assert manager.mirror == {} and not manager.removed
     assert len(manager.rows()) == rows_before
+
+
+async def test_lost_menumate_items_are_cleaned_up(
+    hass: HomeAssistant, setup: MockConfigEntry, regular: str
+) -> None:
+    """Varer, MenuMate selv har skrevet, men mistet styr på (fx "3 stk tomater (føtex)" fra en
+    gammel menu), fjernes fra listen i stedet for at dukke op igen med en forkert butik."""
+    await hass.services.async_call(
+        "todo", "add_item", {"entity_id": REGULAR, "item": "3 stk tomater (føtex)"}, blocking=True
+    )
+    await hass.services.async_call(
+        "todo", "add_item", {"entity_id": REGULAR, "item": "tomater (føtex)"}, blocking=True
+    )
+    manager = await _turn_on(hass, setup)
+    await hass.services.async_call(DOMAIN, "generate_plan", {}, blocking=True)
+    await _settle(hass, manager)
+
+    summaries = {i["summary"] for i in await _items(hass)}
+    assert "3 stk tomater (føtex)" not in summaries
+    # Noget, en person har skrevet (uden mængde), røres ikke
+    assert "tomater (føtex)" in summaries
+    assert "Toiletpapir" in summaries
+    keys = [r.key for r in manager.rows()]
+    assert len(keys) == len(set(keys))

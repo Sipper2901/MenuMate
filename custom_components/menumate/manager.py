@@ -62,11 +62,12 @@ from .const import (
 )
 from .engine.aisles import NAMES, classify, parse_order
 from .engine.diet import valid_diets, valid_spice
+from .engine.doneness import core_temps
 from .engine.geo import Location
 from .engine.history import History, RepeatRules, same_dish
 from .engine.i18n import msg, valid_language
 from .engine.ingredients import DEFAULT_STAPLES, format_amount, normalise_name, to_base
-from .engine.lists import Row, build_rows, group_by_store, manual_key
+from .engine.lists import Row, build_rows, group_by_store, looks_like_ours, manual_key
 from .engine.mirror import (
     ListItem,
     Mirrored,
@@ -77,6 +78,7 @@ from .engine.mirror import (
     plan_mirror,
 )
 from .engine.models import Person, Verdict
+from .engine.nutrition import dish_nutrition
 from .engine.pantry import Pantry, PantryItem, parse_pantry_text, split_pantry_text
 from .engine.planner import PlannedDinner
 from .engine.portions import MAX_GUESTS, day_units, household_portions
@@ -94,7 +96,7 @@ from .engine.service import (
     replace_dishes,
 )
 from .engine.shopping import ShoppingList
-from .engine.stores import MAX_FAVORITES, clean_favorites
+from .engine.stores import COMMON_CHAINS, MAX_FAVORITES, clean_favorites
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -769,7 +771,9 @@ class MenuMateManager:
         for ingredient in [] if dinner.is_leftovers else dinner.dish.ingredients:
             factor = cook / dinner.dish.base_servings if cook else 1.0
             base = to_base(ingredient.amount * factor, ingredient.unit)
-            if base is not None:
+            if base is not None and base.value <= 0.01:
+                lines.append(ingredient.name)  # fx citron til lidt citronsaft: ingen "0 stk"
+            elif base is not None:
                 amount = format_amount(base.value, base.unit, self.language)
                 lines.append(f"{amount} {ingredient.name}")
             else:
@@ -798,6 +802,8 @@ class MenuMateManager:
             "extra_children": dinner.extra_children,
             "absent": away,
             "steps": list(dinner.dish.steps),
+            "nutrition": dish_nutrition(dinner.dish),
+            "core_temps": [t.text(self.language) for t in core_temps(dinner.dish)],
             "estimated_cost": cost.estimated if cost else None,
             "known_cost": cost.cost if cost else None,
             "items_without_price": cost.unpriced if cost else None,
@@ -826,6 +832,7 @@ class MenuMateManager:
             external=self.external_items,
             main_store=self.main_store,
             order=self.store_order,
+            stores=self.settings.favorite_stores,
         )
 
     def rows_by_store(self) -> dict[str, list[Row]]:
@@ -852,6 +859,7 @@ class MenuMateManager:
                             "done": r.key in self.checked,
                             "aisle": names.get(r.aisle or classify(r.text), ""),
                             "price": r.item.price if r.item else None,
+                            "price_text": r.item.price_text(self.language) if r.item else "",
                             "offer": bool(r.item and r.item.offer_id),
                         }
                         for r in rows
@@ -1033,8 +1041,22 @@ class MenuMateManager:
             if not r.is_external
         ]
 
+    def _orphans(self, items: list[ListItem]) -> list[ListItem]:
+        """Varer på den anden liste, som MenuMate har skrevet, men mistet styr på (fx fra en
+        tidligere menu). De står ellers tilbage som "fremmede" varer med en forkert butik."""
+        chains = [*self.chains, *COMMON_CHAINS]
+        return [
+            i
+            for i in foreign_items(items, self.mirror)
+            if not i.done and looks_like_ours(i.summary, chains)
+        ]
+
     async def _mirror_to(self, entity: str, items: list[ListItem]) -> None:
         self.mirror_entity = entity
+        orphans = self._orphans(items)
+        if orphans and await self._remove_external(entity, [i.uid for i in orphans]):
+            gone = {i.uid for i in orphans}
+            items = [i for i in items if i.uid not in gone]
         plan = plan_mirror(self._wanted(), self.mirror, items)
         changed = plan.inbound
         # Først det, der er sket på listen: flueben og sletninger føres over til MenuMate.

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass
 
@@ -140,4 +141,16 @@ def format_amount(value: float, unit: str, lang: str = "da") -> str:
         if value < 0.1:
             return f"{_half_up(value * 1000)} ml"
         return f"{_half_up(value * 10)} dl"
-    return f"{_half_up(value)} {'pcs' if lang == 'en' else 'stk'}"
+    word = "pcs" if lang == "en" else "stk"
+    if 0 < value < 0.875:
+        # En halv citron er en halv citron, ikke "0 stk".
+        frac = "¼" if value < 0.375 else "½" if value < 0.625 else "¾"
+        return f"{frac} {word}"
+    return f"{_half_up(value)} {word}"
+
+
+def shopping_amount(value: float, unit: str) -> float:
+    """Mængden, der skal købes: stykvarer købes hele, så 0,3 citron bliver til 1 citron."""
+    if unit == "stk" and value > 0:
+        return float(max(1, math.ceil(value - 0.15)))
+    return value

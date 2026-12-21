@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -12,6 +13,7 @@ from .diet import Diet, prompt_lines
 from .diet import violation as diet_violation
 from .history import History, RepeatRules, same_dish
 from .i18n import msg
+from .similarity import protein_of, too_similar
 
 AskFn = Callable[[str], Awaitable[str]]
 
@@ -120,6 +122,8 @@ def build_prompt(
             variety=msg(lang, "variety_veg" if meat_free else "variety_all"),
         ),
         msg(lang, "prompt_units", servings=f"{BASE_SERVINGS:g}"),
+        msg(lang, "prompt_variety"),
+        msg(lang, "prompt_core_temp"),
     ]
     lines.extend(
         prompt_lines(
@@ -156,6 +160,11 @@ def build_prompt(
     return "\n".join(lines)
 
 
+def protein_cap(dinners: int) -> int:
+    """Højst så mange retter med det samme hovedprotein (fx kylling) på en menu."""
+    return max(2, math.ceil(dinners / 3))
+
+
 async def generate_dishes(
     ask: AskFn,
     request: PlanRequest,
@@ -173,6 +182,7 @@ async def generate_dishes(
     hurtigere og er mere pålidelige på en lokal model, når der skal bruges mange retter.
     """
     result = GenerationResult()
+    cap = protein_cap(request.dinners)
     avoid = [name for name, _ in history.blocked_dishes(today, rules)] + list(extra_avoid or [])
 
     for attempt in range(1, max_attempts + 1):
@@ -200,6 +210,18 @@ async def generate_dishes(
                 break
             if any(same_dish(dish.name, d.name) for d in result.dishes):
                 result.rejected.append((dish.name, msg(request.language, "rej_duplicate")))
+                continue
+            twin = next((d for d in result.dishes if too_similar(dish, d)), None)
+            if twin is not None:
+                result.rejected.append(
+                    (dish.name, msg(request.language, "rej_too_similar", other=twin.name))
+                )
+                continue
+            protein = protein_of(dish)
+            if protein and sum(1 for d in result.dishes if protein_of(d) == protein) >= cap:
+                result.rejected.append(
+                    (dish.name, msg(request.language, "rej_same_protein", protein=protein))
+                )
                 continue
             problem = diet_violation(dish, request.diets, request.language)
             if problem:

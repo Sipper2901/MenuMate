@@ -44,7 +44,12 @@ def same_dish(a: str, b: str) -> bool:
     if not ta or not tb:
         return a.strip().casefold() == b.strip().casefold()
     overlap = len(ta & tb) / len(ta | tb)
-    return overlap >= SIMILARITY_THRESHOLD
+    if overlap >= SIMILARITY_THRESHOLD:
+        return True
+    # Sammensatte ord: "ristede tomater" og "ristede stilktomater" er den samme ret.
+    from .similarity import name_overlap
+
+    return name_overlap(a, b) >= 0.85
 
 
 @dataclass(frozen=True, slots=True)
