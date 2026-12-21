@@ -9,10 +9,11 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass, field
+from functools import lru_cache
 from typing import Any
 
 from .i18n import msg
-from .ingredients import EXTRA_SMALL_UNITS, UNIT_TABLE, clean_name, to_base
+from .ingredients import EXTRA_SMALL_UNITS, PACKAGE_SIZE, UNIT_TABLE, clean_name, to_base
 from .title_check import missing_from_title
 
 MAX_STEPS = 20  # flere trin end før, så detaljerede opskrifter kan være med
@@ -194,11 +195,46 @@ def _parse_ingredient(raw: Any, lang: str = "da") -> Ingredient | str:
     unit_key = unit.casefold()
     if not _known_unit(unit_key):
         return msg(lang, "rej_unknown_unit", unit=unit, name=name)
-    name = clean_name(str(name))
-    name_da = clean_name(name_da) if name_da else ""
+    name = tidy_name(clean_name(str(name)))
+    name_da = tidy_name(clean_name(name_da)) if name_da else ""
     if name_da.casefold() == name.casefold():
         name_da = ""
     return Ingredient(name, float(amount), unit_key, name_da)
+
+
+_BRAND_WORD = re.compile(r"^[A-ZÆØÅ0-9&'.-]{3,}$")
+
+
+@lru_cache(maxsize=1)
+def _vocabulary() -> tuple[str, ...]:
+    from .pricebook import REFERENCE_PRICES  # undgå ring-import
+
+    words = {*REFERENCE_PRICES, *PACKAGE_SIZE}
+    return tuple(sorted(words, key=lambda w: (-len(w.split()), -len(w))))
+
+
+def tidy_name(name: str) -> str:
+    """Et almindeligt varenavn: små bogstaver og uden mærkenavn.
+
+    AI'en kopierer tit navnet fra tilbudsavisen: "KYLLINGEBRYSTFILET" bliver "kyllingebrystfilet",
+    og "COMBINO Pasta i bronzeform" bliver "pasta", så varen kan findes i butikken og på lageret.
+    """
+    words = name.split()
+    if not words:
+        return name
+    capitals = [w for w in words if sum(c.isalpha() for c in w) >= 3 and _BRAND_WORD.match(w)]
+    lowered = " ".join(words).lower()
+    if not capitals or len(capitals) == len(words):
+        return lowered
+    # Blandet versaler og almindelige ord: et mærkenavn og en vare ("COMBINO Pasta", "Arla
+    # SKYR"). Findes en almindelig vare i navnet, er det den. Ellers beholdes hele navnet.
+    plain = lowered.split()
+    for known in _vocabulary():
+        parts = known.split()
+        for i in range(len(plain) - len(parts) + 1):
+            if plain[i : i + len(parts)] == parts:
+                return known
+    return lowered
 
 
 def _parse_steps(raw: Any) -> tuple[str, ...]:

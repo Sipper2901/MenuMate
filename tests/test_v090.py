@@ -50,7 +50,7 @@ def test_ai_ingredients_and_stored_menus_are_cleaned():
         ' "steps": ["Smør"]}]'
     )
     dishes = parse_dishes(raw, max_minutes=60).dishes
-    assert [i.name for i in dishes[0].ingredients] == ["rugbrød", "COMBINO Pasta"]
+    assert [i.name for i in dishes[0].ingredients] == ["rugbrød", "pasta"]  # mærkenavnet ryger også
     old = Ingredient.from_dict({"name": "æg (brug allerede hjemme)", "amount": 2, "unit": "stk"})
     assert old.name == "æg"
 

@@ -30,6 +30,7 @@ from .const import (
     CONF_BUDGET,
     CONF_BUSY_CALENDARS,
     CONF_CHEF_NAME,
+    CONF_COLD_MAX,
     CONF_DETAIL,
     CONF_DIETS,
     CONF_DINNERS,
@@ -47,6 +48,7 @@ from .const import (
     CONF_LEFTOVERS_DAY,
     CONF_MAX_MINUTES,
     CONF_MAX_STORES,
+    CONF_MEAT_PACKS,
     CONF_MENU_DAYS,
     CONF_MILK,
     CONF_NOTIFY,
@@ -57,6 +59,7 @@ from .const import (
     CONF_PREFERRED,
     CONF_RADIUS,
     CONF_REPEAT_WEEKS,
+    CONF_SKIP_DATES,
     CONF_SPICE,
     CONF_STAPLES,
     CONF_STORE_ORDER,
@@ -80,10 +83,13 @@ from .const import (
 from .engine.aisles import format_order, parse_order
 from .engine.archive import DEFAULT_KEEP_DAYS, KEEP_CHOICES, valid_keep_days
 from .engine.avoid import format_avoid, parse_avoid
+from .engine.cold import DEFAULT_MAX_COLD
 from .engine.diet import Diet, Spice, valid_diets, valid_spice
 from .engine.ingredients import DEFAULT_STAPLES
 from .engine.milk import MILK_CHOICES, valid_milk
 from .engine.models import Kind, Person, Sex
+from .engine.packs import MEAT_PACKS_KG, format_packs, parse_packs
+from .engine.planner import DEFAULT_SKIP_DATES
 from .engine.stores import MAX_FAVORITES, clean_favorites, store_choices
 from .targets import notify_options, notify_targets
 
@@ -376,6 +382,9 @@ class MenuMateOptionsFlow(OptionsFlow):
                 CONF_EXPIRY_HOUR: int(pantry.get(CONF_EXPIRY_HOUR, DEFAULT_EXPIRY_HOUR)),
                 CONF_BUDGET: int(float(shop.get(CONF_BUDGET) or 0)),
                 CONF_EASY_MINUTES: int(menu.get(CONF_EASY_MINUTES, DEFAULT_EASY_MINUTES)),
+                CONF_COLD_MAX: int(menu.get(CONF_COLD_MAX, DEFAULT_MAX_COLD)),
+                CONF_SKIP_DATES: " ".join(str(menu.get(CONF_SKIP_DATES) or "").split()),
+                CONF_MEAT_PACKS: format_packs(parse_packs(shop.get(CONF_MEAT_PACKS))),
                 CONF_BUSY_CALENDARS: [
                     str(c) for c in menu.get(CONF_BUSY_CALENDARS) or [] if str(c).strip()
                 ],
@@ -516,6 +525,13 @@ class MenuMateOptionsFlow(OptionsFlow):
             vol.Required(
                 CONF_EASY_MINUTES, default=val("menu", CONF_EASY_MINUTES, DEFAULT_EASY_MINUTES)
             ): _number(5, 60, "min", step=5),
+            vol.Required(
+                CONF_COLD_MAX, default=val("menu", CONF_COLD_MAX, DEFAULT_MAX_COLD)
+            ): _number(0, 7, words["dishes"]),
+            vol.Optional(
+                CONF_SKIP_DATES,
+                description={"suggested_value": val("menu", CONF_SKIP_DATES, DEFAULT_SKIP_DATES)},
+            ): selector.TextSelector(),
             vol.Optional(
                 CONF_BUSY_CALENDARS,
                 description={"suggested_value": list(val("menu", CONF_BUSY_CALENDARS, []) or [])},
@@ -577,6 +593,13 @@ class MenuMateOptionsFlow(OptionsFlow):
             vol.Required(CONF_BUDGET, default=val("shop", CONF_BUDGET, 0) or 0): _number(
                 0, MAX_BUDGET, "kr.", step=50
             ),
+            vol.Optional(
+                CONF_MEAT_PACKS,
+                description={
+                    "suggested_value": val("shop", CONF_MEAT_PACKS, "")
+                    or format_packs(MEAT_PACKS_KG)
+                },
+            ): selector.TextSelector(),
         }
         order_text = val("lists", CONF_STORE_ORDER, "")
         lists_fields: dict[Any, Any] = {

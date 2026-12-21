@@ -8,6 +8,7 @@ Andre varer (mælk, fløde, pasta ...) bruger den almindelige pakke fra ``ingred
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass
 from itertools import combinations_with_replacement
 
@@ -67,12 +68,35 @@ def _best_trays(amount: float, sizes: tuple[float, ...]) -> tuple[float, ...]:
     return (largest,) * math.ceil(amount / largest - 1e-9)
 
 
-def pack_plan(name: str, amount: float | None, unit: str | None) -> PackPlan | None:
+def parse_packs(text: object) -> tuple[float, ...]:
+    """ "450, 700, 800" (gram) -> (0.45, 0.7, 0.8). Ugyldigt eller tomt giver standarden."""
+    sizes = []
+    for part in re.split(r"[,;/\s]+", str(text or "")):
+        part = part.strip().lower().removesuffix("g").replace(",", ".")
+        try:
+            grams = float(part)
+        except ValueError:
+            continue
+        if 50 <= grams <= 5000:
+            sizes.append(round(grams / 1000, 3))
+    return tuple(sorted(set(sizes))[:6]) or MEAT_PACKS_KG
+
+
+def format_packs(sizes: tuple[float, ...]) -> str:
+    return ", ".join(f"{round(s * 1000):g}" for s in sizes)
+
+
+def pack_plan(
+    name: str,
+    amount: float | None,
+    unit: str | None,
+    meat_packs: tuple[float, ...] = MEAT_PACKS_KG,
+) -> PackPlan | None:
     """Hvad man køber for at have ``amount`` af varen. None, hvis varen ikke har en fast pakke."""
     if amount is None or unit is None or amount <= 0:
         return None
     if unit == "kg" and is_meat_tray(name):
-        return PackPlan(_best_trays(amount, MEAT_PACKS_KG), "kg")
+        return PackPlan(_best_trays(amount, meat_packs or MEAT_PACKS_KG), "kg")
     size = package_size(name)
     if size is None or size[1] != unit:
         return None

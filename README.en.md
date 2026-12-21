@@ -13,6 +13,17 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
 
 ## Features
 
+- **Cold food, but not too often:** choose under *Menu* how many cold dishes (open sandwiches,
+  cold salad) a menu may have at most. The default is 1, and 0 means only hot dinners. Cold
+  dishes show ❄️.
+- **Days without dinner:** Christmas Eve and New Year's Eve are skipped by default. Add more
+  dates under *Menu* (e.g. *24.12, 31.12, 5.1.2027*).
+- **Plain item names:** if the AI copies a name like *COMBINO Pasta i bronzeform* or
+  *KYLLINGEBRYSTFILET* from the offers, it becomes *pasta* and *kyllingebrystfilet*.
+- **Something missing from the recipe?** If the method mentions an item that is not in the
+  ingredients (e.g. broccoli), the dish shows a warning.
+- **Tray sizes can be changed** under *Offers and stores* (default 450, 700, 800 g). Meat left
+  over gets 3 days' shelf life in the pantry, so it comes first in the next menu.
 - **Meat in whole trays:** meat is bought in 450, 700 or 800 g trays, so if the menu needs 500 g
   minced beef, the list says *700 g* with a note that 200 g goes to the pantry. The list always
   shows what goes in the basket (e.g. *2 × 400 g hakket oksekød* or *5 stk broccoli*), with how

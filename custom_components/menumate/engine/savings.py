@@ -200,6 +200,7 @@ def price_dishes(
     language: str = "da",
     units: Mapping[str, float] | None = None,
     prices: PriceBook | None = None,
+    packs: tuple[float, ...] | None = None,
 ) -> dict[str, DishCost]:
     """Pris for hver ret for sig, nøglet på retnavnet.
 
@@ -219,6 +220,7 @@ def price_dishes(
             language=language,
             units=units,
             prices=prices,
+            **({"packs": packs} if packs else {}),
         )
         for dish in dishes
     }

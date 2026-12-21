@@ -22,7 +22,7 @@ from .ingredients import (
 )
 from .matcher import collapse
 from .models import PricedOffer
-from .packs import MIN_REST, pack_plan
+from .packs import MEAT_PACKS_KG, MIN_REST, pack_plan
 from .pantry import Pantry
 from .pricebook import (  # noqa: F401 (piece_weight og AVG_PIECE_KG bruges også udefra)
     AVG_PIECE_KG,
@@ -546,13 +546,19 @@ def _rest_note(rest: float, unit: str, language: str) -> str:
     return msg(language, "pack_rest", amount=format_amount(rest, unit, language))
 
 
-def _unpriced_item(rest: Need, note: str, prices: PriceBook, language: str = "da") -> ShoppingItem:
+def _unpriced_item(
+    rest: Need,
+    note: str,
+    prices: PriceBook,
+    language: str = "da",
+    packs: tuple[float, ...] = MEAT_PACKS_KG,
+) -> ShoppingItem:
     """En vare uden fundet pris, med et skøn over normalprisen.
 
     Varen købes i hele pakker (kød i bakker på 450, 700 eller 800 g), så skønnet er for det, der
     faktisk købes, og resten noteres, så den kan komme på lageret."""
     aisle = classify(rest.name)
-    plan = pack_plan(rest.name, rest.amount, rest.unit)
+    plan = pack_plan(rest.name, rest.amount, rest.unit, packs)
     bought = None
     notes = [note] if note else []
     shown_text = ""
@@ -629,6 +635,7 @@ def _drop_small_stores(
     minimum: int,
     language: str = "da",
     prices: PriceBook = DEFAULT_BOOK,
+    packs: tuple[float, ...] = MEAT_PACKS_KG,
 ) -> None:
     """Drop en ekstra butik, hvis der kun skal købes få ting dér.
 
@@ -650,7 +657,9 @@ def _drop_small_stores(
         if choice is not None:
             items[index] = _priced_item(rest, note, choice, language=language)
             continue
-        items[index] = _unpriced_item(rest, note or msg(language, "no_offer"), prices, language)
+        items[index] = _unpriced_item(
+            rest, note or msg(language, "no_offer"), prices, language, packs
+        )
 
 
 def build_shopping_list(
@@ -666,6 +675,7 @@ def build_shopping_list(
     units: Mapping[str, float] | None = None,
     min_extra: int = 0,
     prices: PriceBook | None = None,
+    packs: tuple[float, ...] = MEAT_PACKS_KG,
 ) -> ShoppingList:
     """Byg hele indkøbslisten. ``offers`` er nøglet på ingrediensens normaliserede navn.
 
@@ -699,7 +709,7 @@ def build_shopping_list(
         choice = choose_offer(rest, candidates, prefer=prefer)
         if choice is None:
             reason = note or msg(language, "no_offer" if not candidates else "not_comparable")
-            items.append(_unpriced_item(rest, reason, prices, language))
+            items.append(_unpriced_item(rest, reason, prices, language, packs))
             continue
 
         slots[len(items)] = (rest, note, candidates)
@@ -708,7 +718,7 @@ def build_shopping_list(
     if prefer and guarantee > 0:
         _guarantee_favorites(items, slots, prefer, guarantee, language)
     if prefer and min_extra > 0:
-        _drop_small_stores(items, slots, prefer, min_extra, language, prices)
+        _drop_small_stores(items, slots, prefer, min_extra, language, prices, packs)
 
     items.sort(key=lambda i: (i.covered_by_pantry, (i.store or "~").casefold(), collapse(i.name)))
     return ShoppingList(items)

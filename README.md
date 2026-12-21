@@ -13,6 +13,17 @@ tilbud i butikkerne i nærheden.
 
 ## Hvad den kan
 
+- **Kold mad, men ikke for tit:** vælg under *Menuen*, hvor mange kolde retter (smørrebrød,
+  rugbrød med pålæg, kold salat) en menu højst må have. Standard er 1, og 0 betyder kun varm
+  aftensmad. Kolde retter vises med ❄️.
+- **Dage uden aftensmad:** juleaften og nytårsaften er som standard sprunget over, fordi man
+  laver sin egen mad. Skriv flere datoer under *Menuen* (fx *24.12, 31.12, 5.1.2027*).
+- **Rene varenavne:** skriver AI'en et navn fra avisen som *COMBINO Pasta i bronzeform* eller
+  *KYLLINGEBRYSTFILET*, bliver det til *pasta* og *kyllingebrystfilet*, så varen kan findes.
+- **Mangler noget i opskriften?** Nævner fremgangsmåden en vare, der ikke står i
+  ingredienserne (fx broccoli), står der en advarsel på retten.
+- **Bakkestørrelser kan rettes** under *Tilbud og butikker* (standard 450, 700, 800 g). Kød, der
+  bliver tilovers, får en holdbarhed på 3 dage på lageret, så det kommer først i næste menu.
 - **Kød i hele bakker:** kød købes i bakker på 450, 700 eller 800 g, så skal menuen bruge 500 g
   hakket oksekød, står der *700 g* på listen med en note om, at 200 g kommer på lageret. Listen
   viser altid det, der skal i kurven (fx *2 × 400 g hakket oksekød* eller *5 stk broccoli*), og

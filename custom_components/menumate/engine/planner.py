@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -10,6 +11,7 @@ from typing import Any
 
 from .ai_output import BASE_SERVINGS, Dish, parse_dishes
 from .avoid import avoided_in
+from .cold import is_cold
 from .diet import Diet, prompt_lines
 from .diet import violation as diet_violation
 from .history import History, RepeatRules, same_dish
@@ -40,6 +42,7 @@ class PlanRequest:
     detail: str = "normal"  # "normal" | "detailed"
     avoid: tuple[str, ...] = ()  # ting, der ikke må være i maden, fx "svampe"
     soft_avoid: tuple[str, ...] = ()  # lært af bedømmelserne: bruges helst ikke
+    max_cold: int | None = None  # højst så mange kolde retter (smørrebrød, salat); None = frit
     favorites: tuple[str, ...] = ()  # ting, I gerne vil have i maden tit, fx "kylling"
     always: tuple[str, ...] = ()  # ting, der skal i alle retter, hvor det passer, fx "hvidløg"
     seasoning: str = (
@@ -154,6 +157,11 @@ def build_prompt(
         lines.append(msg(lang, "prompt_always", items=", ".join(request.always)))
     if request.avoid:
         lines.append(msg(lang, "prompt_avoid_items", items=", ".join(request.avoid)))
+    if request.max_cold is not None:
+        if request.max_cold <= 0:
+            lines.append(msg(lang, "prompt_cold_none"))
+        else:
+            lines.append(msg(lang, "prompt_cold_max", n=request.max_cold))
     if request.soft_avoid:
         lines.append(msg(lang, "prompt_soft_avoid", items=", ".join(request.soft_avoid)))
     if request.use_first:
@@ -247,6 +255,13 @@ async def generate_dishes(
                     (dish.name, msg(request.language, "rej_same_protein", protein=protein))
                 )
                 continue
+            if (
+                request.max_cold is not None
+                and is_cold(dish)
+                and sum(1 for d in result.dishes if is_cold(d)) >= request.max_cold
+            ):
+                result.rejected.append((dish.name, msg(request.language, "rej_too_cold")))
+                continue
             problem = diet_violation(dish, request.diets, request.language)
             unwanted = avoided_in(dish, request.avoid) if not problem else None
             if unwanted:
@@ -326,6 +341,43 @@ def menu_days(start: date, count: int, weekdays: tuple[int, ...] = ()) -> list[d
     return days
 
 
+DEFAULT_SKIP_DATES = "24.12, 31.12"  # juleaften og nytårsaften laver man sin egen mad
+
+
+def parse_skip_dates(text: object, start: date, span_days: int = 70) -> tuple[date, ...]:
+    """Dage uden aftensmad fra ``start`` og ``span_days`` frem.
+
+    "24.12" gælder hvert år, "24.12.2026" og "2026-12-24" kun den dag. Ugyldigt springes over."""
+    found: set[date] = set()
+    end = start + timedelta(days=span_days)
+    for part in re.split(r"[,;\s]+", str(text or "")):
+        part = part.strip().rstrip(".")
+        if not part:
+            continue
+        match = re.fullmatch(r"(\d{4})-(\d{1,2})-(\d{1,2})", part)
+        if match:
+            y, m, d = (int(x) for x in match.groups())
+            candidates = [(y, m, d)]
+        else:
+            match = re.fullmatch(r"(\d{1,2})[./](\d{1,2})(?:[./](\d{2,4}))?", part)
+            if not match:
+                continue
+            d, m = int(match.group(1)), int(match.group(2))
+            if match.group(3):
+                y = int(match.group(3))
+                candidates = [(y if y > 99 else 2000 + y, m, d)]
+            else:
+                candidates = [(start.year, m, d), (start.year + 1, m, d)]
+        for y, m, d in candidates:
+            try:
+                day = date(y, m, d)
+            except ValueError:
+                continue
+            if start <= day <= end:
+                found.add(day)
+    return tuple(sorted(found))
+
+
 def leftovers_source(days: list[date], choice: str, rng: Any = None) -> date | None:
     """Dagen, den store ret laves, så resterne kan spises dagen efter.
 
@@ -384,12 +436,19 @@ def with_leftovers(
 
 
 def assign_days(
-    dishes: list[Dish], start: date, weekdays: tuple[int, ...] = (), limit_for: Any = None
+    dishes: list[Dish],
+    start: date,
+    weekdays: tuple[int, ...] = (),
+    limit_for: Any = None,
+    days: list[date] | None = None,
 ) -> list[PlannedDinner]:
     """Sæt retterne på dage. De længste retter lægges i weekenden, hvis der er en.
 
-    Med ``limit_for`` (tid pr. dag) kommer de hurtige retter på de dage med mindst tid."""
-    days = menu_days(start, len(dishes), weekdays)
+    Med ``limit_for`` (tid pr. dag) kommer de hurtige retter på de dage med mindst tid. Med
+    ``days`` bruges netop de dage (fx uden juleaften)."""
+    days = (
+        list(days)[: len(dishes)] if days is not None else menu_days(start, len(dishes), weekdays)
+    )
     dishes = dishes[: len(days)]
     if limit_for is not None:
         slots = fit_to_days(dishes, days, limit_for)

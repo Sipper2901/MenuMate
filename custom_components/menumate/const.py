@@ -53,6 +53,9 @@ CONF_DINNER_TIME = "dinner_time"  # "HH:MM", hvornår I spiser; tom = ingen besk
 CONF_START_LEAD = "start_lead"  # beskeden kommer så mange minutter før, man skal starte
 CONF_APPROVE_FIRST = "approve_first"  # menuens varer på din liste først, når menuen er godkendt
 CONF_BUSY_CALENDARS = "busy_calendars"  # kalendere: aftaler ved spisetid giver en hurtig ret
+CONF_COLD_MAX = "cold_max"  # højst så mange kolde retter pr. menu
+CONF_SKIP_DATES = "skip_dates"  # dage uden aftensmad, fx "24.12, 31.12"
+CONF_MEAT_PACKS = "meat_packs"  # bakker med kød i gram, fx "450, 700, 800"
 CONF_EASY_MINUTES = "easy_minutes"  # "Nem aften": så lang tid må retten højst tage
 
 DAY_KEYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")  # i handlinger: 0 = mandag

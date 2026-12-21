@@ -34,6 +34,7 @@ from .const import (
     CONF_BUDGET,
     CONF_BUSY_CALENDARS,
     CONF_CHEF_NAME,
+    CONF_COLD_MAX,
     CONF_DAY_MINUTES,
     CONF_DETAIL,
     CONF_DIETS,
@@ -53,6 +54,7 @@ from .const import (
     CONF_LEFTOVERS_DAY,
     CONF_MAX_MINUTES,
     CONF_MAX_STORES,
+    CONF_MEAT_PACKS,
     CONF_MENU_DAYS,
     CONF_MILK,
     CONF_NOTIFY,
@@ -65,6 +67,7 @@ from .const import (
     CONF_RADIUS,
     CONF_REPEAT_WEEKS,
     CONF_SEASONING,
+    CONF_SKIP_DATES,
     CONF_SPICE,
     CONF_STAPLES,
     CONF_START_LEAD,
@@ -100,6 +103,7 @@ from .engine.avoid import format_avoid, parse_avoid
 from .engine.budget import Ledger, MealCost, Purchase, price_meal
 from .engine.busy import busy_days
 from .engine.chef import MAX_NAME, ROTATE_SECONDS, PhraseBag, chef_name
+from .engine.cold import DEFAULT_MAX_COLD, is_cold
 from .engine.diet import valid_diets, valid_spice
 from .engine.doneness import core_temps
 from .engine.geo import Location
@@ -125,6 +129,7 @@ from .engine.mirror import (
 )
 from .engine.models import Person, Verdict
 from .engine.nutrition import dish_nutrition
+from .engine.packs import format_packs, is_meat_tray, parse_packs
 from .engine.pantry import (
     Pantry,
     PantryItem,
@@ -134,7 +139,7 @@ from .engine.pantry import (
     split_pantry_text,
     step_pantry_item,
 )
-from .engine.planner import PlannedDinner
+from .engine.planner import DEFAULT_SKIP_DATES, PlannedDinner, parse_skip_dates
 from .engine.portions import MAX_GUESTS, day_units, household_portions
 from .engine.preferences import (
     Preference,
@@ -170,10 +175,11 @@ from .engine.stores import (
     store_choices,
 )
 from .engine.taste import Learned, learned_dislikes
-from .engine.title_check import missing_from_title
+from .engine.title_check import missing_from_steps, missing_from_title
 from .targets import notify_targets
 
 MAX_FAVORITE_ITEMS = 30
+MEAT_REST_DAYS = 3  # frisk kød, der er tilovers, regnes for holdbart så mange dage
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -523,7 +529,27 @@ class MenuMateManager:
             own_count=self.own_count,
             date_minutes=self.busy_minutes(),
             soft_avoid=tuple(x.item for x in self.learned()),
+            meat_packs=self.meat_packs,
+            max_cold=self.cold_max,
+            skip_dates=parse_skip_dates(self.skip_dates_text, dt_util.now().date()),
         )
+
+    @property
+    def meat_packs(self) -> tuple[float, ...]:
+        return parse_packs(self.options.get(CONF_MEAT_PACKS))
+
+    @property
+    def cold_max(self) -> int:
+        try:
+            value = int(self.options.get(CONF_COLD_MAX, DEFAULT_MAX_COLD))
+        except (TypeError, ValueError):
+            value = DEFAULT_MAX_COLD
+        return max(0, min(value, 14))
+
+    @property
+    def skip_dates_text(self) -> str:
+        value = self.options.get(CONF_SKIP_DATES)
+        return DEFAULT_SKIP_DATES if value is None else str(value)
 
     @property
     def day_minutes(self) -> tuple[tuple[int, int], ...]:
@@ -1668,7 +1694,14 @@ class MenuMateManager:
             # Hele pakken kommer på lageret: menuen trækker sit, når retten er lavet, og resten
             # (fx 200 g af en bakke på 700 g) står tilbage til en anden gang.
             amount = shop.bought_amount if shop.bought_amount else shop.amount
-            item = PantryItem(name=shop.name, amount=amount, unit=shop.unit)
+            # Frisk kød, der bliver tilovers, holder ikke længe: sæt en holdbarhed på, så det
+            # kommer øverst på lageret, i påmindelsen og først i næste menu.
+            expires = (
+                dt_util.now().date() + timedelta(days=MEAT_REST_DAYS)
+                if shop.leftover > 0 and is_meat_tray(shop.name)
+                else None
+            )
+            item = PantryItem(name=shop.name, amount=amount, unit=shop.unit, expires=expires)
             self.pantry.add(item)
             self.bought[key] = item
             changed = True
@@ -2351,12 +2384,40 @@ class MenuMateManager:
             for m in self.milk_notice(d)
         ]
         warning = self.budget_warning()
+        rests = [
+            self.tr(
+                "rest_note",
+                amount=format_amount(i.leftover, i.unit, self.language),
+                item=i.label or i.name,
+            )
+            for i in self.shopping.to_buy
+            if i.leftover > 0 and i.unit and is_meat_tray(i.name)
+        ]
+        missing = [
+            self.tr("steps_missing_note", dish=d.dish.name, items=", ".join(found))
+            for d in self.dinners
+            if d.day >= today
+            and not d.is_leftovers
+            and (
+                found := missing_from_steps(
+                    d.dish.steps, [n for i in d.dish.ingredients for n in (i.name, i.name_da)]
+                )
+            )
+        ]
         busy = [
             self.tr("busy_note", day=names[d.day.weekday()], event=event, minutes=self.easy_minutes)
             for d in self.dinners
             if d.day >= today and (event := self.busy.get(d.day.isoformat()))
         ]
-        return [*self.notes, *extra, *milk, *busy, *([warning] if warning else [])]
+        return [
+            *self.notes,
+            *extra,
+            *milk,
+            *busy,
+            *rests,
+            *missing,
+            *([warning] if warning else []),
+        ]
 
     def budget_warning(self) -> str | None:
         """En advarsel, hvis resten af indkøbslisten ikke kan nå at være i månedens budget."""
@@ -2458,6 +2519,14 @@ class MenuMateManager:
                 for m in self.milk_notice(dinner)
             ],
             "alternatives": self.alternatives_for(dinner),
+            "cold": not dinner.is_leftovers and is_cold(dinner.dish),
+            # Varer, fremgangsmåden nævner, men som ikke står i ingredienserne
+            "steps_missing": []
+            if dinner.is_leftovers
+            else missing_from_steps(
+                dinner.dish.steps,
+                [n for i in dinner.dish.ingredients for n in (i.name, i.name_da)],
+            ),
             "busy": self.busy.get(dinner.day.isoformat()),
         }
 
@@ -3130,6 +3199,9 @@ class MenuMateManager:
             "dinner_time": self.dinner_time.strftime("%H:%M") if self.dinner_time else "",
             "start_lead": self.start_lead,
             "learned_dislikes": self.learned_state(),
+            "cold_max": self.cold_max,
+            "skip_dates": self.skip_dates_text,
+            "meat_packs": format_packs(self.meat_packs),
             "busy_calendars": self.busy_calendars,
             "approve_first": self.approve_first,
         }

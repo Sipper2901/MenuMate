@@ -71,7 +71,9 @@
               "chef_name": "Chef's name",
               "leftovers_day": "Big dish with leftovers",
               "easy_minutes": "“Easy evening”: at most this long",
-              "busy_calendars": "Busy days from the calendar"
+              "busy_calendars": "Busy days from the calendar",
+              "cold_max": "At most this many cold dishes",
+              "skip_dates": "Days without dinner"
             },
             "data_description": {
               "detail": "Detailed means oven temperature, programme, times in minutes, hob heat and how to tell it is done. It makes longer answers from the AI.",
@@ -80,7 +82,9 @@
               "chef_name": "Shown in the status line while the menu is made, e.g. «Bob is tasting the sauce». Empty = The chef.",
               "leftovers_day": "Off by default. Turn it on, and one dish a week is made as a double portion and the leftovers are eaten the next day. Pick the day it is cooked, or a random day.",
               "easy_minutes": "When you tap “Easy evening” on a dish, it is swapped for something quick, preferably using what is in the pantry.",
-              "busy_calendars": "Pick one or more calendars. If you have an event around dinner time (from 2 hours before to 2 hours after, or 4–8 pm if no dinner time is set), that day gets a dish that takes at most the «Easy evening» time. All-day events do not count."
+              "busy_calendars": "Pick one or more calendars. If you have an event around dinner time (from 2 hours before to 2 hours after, or 4–8 pm if no dinner time is set), that day gets a dish that takes at most the «Easy evening» time. All-day events do not count.",
+              "cold_max": "E.g. open sandwiches or a cold salad. 0 = only hot dinners.",
+              "skip_dates": "Dates when MenuMate makes no dinner, separated by commas. «24.12» applies every year, «24.12.2026» only that day. By default Christmas Eve and New Year's Eve."
             }
           },
           "shop": {
@@ -94,12 +98,14 @@
               "radius_km": "How far away the stores may be",
               "include_online": "Include online stores (nemlig, Motatos)",
               "use_app_price": "Use prices that need the store's app",
-              "monthly_budget": "Food budget per month"
+              "monthly_budget": "Food budget per month",
+              "meat_packs": "Meat trays (grams)"
             },
             "data_description": {
               "max_stores": "How many stores the shopping may be split over. MenuMate picks the ones that together have the cheapest items in this week's leaflets.",
               "favorite_stores": "Stores that must always be included. Pick from the list or type the name. Their offers are used first, and the menu is chosen so there are items from them.",
-              "monthly_budget": "What you want to spend on food per month. The card's Economy tab shows what is spent and left. 0 = no budget."
+              "monthly_budget": "What you want to spend on food per month. The card's Economy tab shows what is spent and left. 0 = no budget.",
+              "meat_packs": "The sizes meat is usually sold in, e.g. «450, 700, 800». The list shows whole trays, and the rest goes to the pantry."
             }
           },
           "lists": {

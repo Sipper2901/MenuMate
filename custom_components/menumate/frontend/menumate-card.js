@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry" eller "economy": vis kun den ene fane, fx et rent lagerkort). */
 
-const CARD_VERSION = "0.13.1";
+const CARD_VERSION = "0.13.2";
 
 const TEXT = {
   da: {
@@ -40,6 +40,8 @@ const TEXT = {
     receiptAdd: "Gem kvittering",
     receiptSaved: "Kvitteringen er gemt",
     receiptRemove: "Slet kvitteringen",
+    cold: "Kold",
+    stepsMissing: "Fremgangsmåden bruger {items}, som ikke står i ingredienserne. Tjek, om det skal købes.",
     altTitle: "Andre forslag",
     altHint: "Retter fra samme pulje, der passer til dagens tid. AI'en bruges ikke.",
     altUse: "Brug den",
@@ -442,6 +444,8 @@ const TEXT = {
     receiptAdd: "Save receipt",
     receiptSaved: "The receipt is saved",
     receiptRemove: "Delete the receipt",
+    cold: "Cold",
+    stepsMissing: "The method uses {items}, which is not in the ingredients. Check whether you need to buy it.",
     altTitle: "Other suggestions",
     altHint: "Dishes from the same pool that fit the day's time. The AI is not used.",
     altUse: "Use it",
@@ -1884,6 +1888,7 @@ class MenuMateCard extends HTMLElement {
     const meta = [
       isToday ? `<span class="pill today">${esc(t.today)}</span>` : "",
       d.busy && !d.cooked ? `<span class="pill warn">📅 ${esc(d.busy)}</span>` : "",
+      d.cold ? `<span class="pill">❄️ ${esc(t.cold)}</span>` : "",
       d.leftovers_from
         ? `<span class="pill deal">${this._icon("food-variant")}${esc(t.leftovers)}</span>`
         : `<span class="pill">${this._icon("clock-outline")}${d.minutes} ${esc(t.minutes)}</span>`,
@@ -1999,8 +2004,11 @@ class MenuMateCard extends HTMLElement {
       ? `<p class="startat">⏰ ${esc(t.startAt.replace("{time}", d.start_at))}</p>`
       : "";
     const own = d.own ? `<p class="owntag">📖 ${esc(t.ownRecipe)}</p>` : "";
+    const stepsMissing = (d.steps_missing || []).length && !d.cooked
+      ? `<div class="milkbox warnbox">⚠️ ${esc(t.stepsMissing.replace("{items}", d.steps_missing.join(", ")))}</div>`
+      : "";
     return `<div class="detail">
-        ${mismatch}${own}${start}
+        ${mismatch}${stepsMissing}${own}${start}
         ${d.description ? `<p>${esc(d.description)}</p>` : ""}
         ${this._eatPanel(d)}${leftovers}
         ${this._milkNotice(d)}

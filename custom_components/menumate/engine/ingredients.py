@@ -141,8 +141,18 @@ def _staple_key(name: str) -> str:
     return " ".join(words)
 
 
+# Basisvarer, der også gælder som sidste del af et ord: "oksebouillon", "hønsebouillon".
+_COMPOUND_STAPLES = ("bouillon", "bouillonterning", "fond")
+
+
 def is_staple(name: str, staples: tuple[str, ...] | list[str] = DEFAULT_STAPLES) -> bool:
     key = normalise_name(name)
+    words = key.split()
+    if len(words) == 1:
+        known = {normalise_name(s) for s in staples}
+        for end in _COMPOUND_STAPLES:
+            if end in known and words[0].endswith(end) and len(words[0]) > len(end) + 2:
+                return True
     if any(key == normalise_name(s) for s in staples):
         return True
     loose = _staple_key(name)

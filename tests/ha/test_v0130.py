@@ -270,6 +270,8 @@ async def test_a_whole_meat_tray_goes_to_the_pantry_and_the_rest_stays(
     await manager.async_set_done([meat.key], True)
     have = manager.pantry.get("hakket svinekød")
     assert have.amount == pytest.approx(item.bought_amount)
+    # Frisk kød, der bliver tilovers, får en kort holdbarhed, så det bruges først
+    assert have.expires == dt_util.now().date() + timedelta(days=3)
     day = next(d.day for d in manager.dinners if "Frikadeller" in d.dish.name)
     await manager.async_mark_cooked(day)
     left = manager.pantry.get("hakket svinekød")
@@ -285,3 +287,30 @@ async def test_the_list_shows_what_to_buy(hass: HomeAssistant, setup: MockConfig
         assert "×" in row.text or " stk " in row.text
         shown = next(i for i in items if i["key"] == row.key)
         assert shown["uses"].startswith("menuen bruger")
+
+
+# --- 0.13.2 ----------------------------------------------------------------------------------
+
+
+async def test_days_without_dinner_are_skipped(hass: HomeAssistant, setup: MockConfigEntry) -> None:
+    start = dt_util.now().date()
+    skip = start + timedelta(days=1)
+    await _options(hass, setup, skip_dates=f"{skip:%d.%m.%Y}", dinners=3)
+    await make_menu(hass)
+    manager = setup.runtime_data
+    days = [d.day for d in manager.dinners]
+    assert skip not in days and len(days) == 2
+    assert any("uden aftensmad" in n for n in manager.all_notes())
+
+
+async def test_cold_limit_and_tray_sizes_come_from_the_options(
+    hass: HomeAssistant, setup: MockConfigEntry, ai_calls: list
+) -> None:
+    await _options(hass, setup, cold_max=0, meat_packs="500, 1000")
+    manager = setup.runtime_data
+    assert manager.settings.max_cold == 0 and manager.settings.meat_packs == (0.5, 1.0)
+    await make_menu(hass)
+    assert "Alle retter skal være varm aftensmad" in ai_calls[-1].data["instructions"]
+    prefs = manager.preferences()
+    assert prefs["cold_max"] == 0 and prefs["meat_packs"] == "500, 1000"
+    assert all(d["cold"] is False for d in dinners(hass, setup))

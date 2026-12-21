@@ -272,6 +272,20 @@ MESSAGES: dict[str, dict[str, str]] = {
         "prompt_avoid_items": (
             "Brug aldrig disse ting, heller ikke som pynt eller i saucen: {items}."
         ),
+        "rest_note": (
+            "{amount} {item} bliver tilovers og kommer på lageret, så næste menu bruger det først"
+        ),
+        "skip_dates_note": "Ingen aftensmad fra MenuMate på {days} (dage uden aftensmad)",
+        "skip_dates_all": "Alle dage i menuen er sat som dage uden aftensmad",
+        "steps_missing_note": (
+            "{dish}: fremgangsmåden nævner {items}, som ikke står i ingredienserne"
+        ),
+        "prompt_cold_none": "Alle retter skal være varm aftensmad. Ingen kold mad.",
+        "prompt_cold_max": (
+            "Højst {n} af retterne må være kold mad (fx smørrebrød, rugbrød med pålæg eller en"
+            " kold salat). Resten skal være varm aftensmad."
+        ),
+        "rej_too_cold": "for mange kolde retter",
         "prompt_soft_avoid": (
             "Brug helst ikke: {items}. Det har været i retter, nogen i husstanden ikke kunne lide."
         ),
@@ -653,6 +667,20 @@ MESSAGES: dict[str, dict[str, str]] = {
         "prompt_avoid_items": (
             "Never use these things, not even as garnish or in the sauce: {items}."
         ),
+        "rest_note": (
+            "{amount} {item} is left over and goes to the pantry, so the next menu uses it first"
+        ),
+        "skip_dates_note": "No dinner from MenuMate on {days} (days without dinner)",
+        "skip_dates_all": "Every day of the menu is set as a day without dinner",
+        "steps_missing_note": (
+            "{dish}: the method mentions {items}, which is not in the ingredients"
+        ),
+        "prompt_cold_none": "All dishes must be a hot dinner. No cold food.",
+        "prompt_cold_max": (
+            "At most {n} of the dishes may be cold food (e.g. open sandwiches or a cold salad)."
+            " The rest must be a hot dinner."
+        ),
+        "rej_too_cold": "too many cold dishes",
         "prompt_soft_avoid": (
             "Preferably do not use: {items}. They were in dishes someone in the household did not"
             " like."

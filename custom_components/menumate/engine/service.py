@@ -16,6 +16,7 @@ from .ingredients import DEFAULT_STAPLES, SMALL_UNITS, is_staple, normalise_name
 from .milk import apply_milk
 from .models import Person, PricedOffer
 from .offerbook import FeaturedOffer, OfferBook
+from .packs import MEAT_PACKS_KG
 from .pantry import Pantry
 from .planner import (
     AskFn,
@@ -95,6 +96,9 @@ class PlanSettings:
     # Kortere tid på bestemte datoer, fx travle dage fra kalenderen: ((dato, minutter), ...)
     date_minutes: tuple[tuple[date, int], ...] = ()
     soft_avoid: tuple[str, ...] = ()  # lært af bedømmelserne, se ``taste``
+    meat_packs: tuple[float, ...] = MEAT_PACKS_KG  # bakker med kød i kg
+    max_cold: int | None = None  # højst så mange kolde retter; None = ingen grænse
+    skip_dates: tuple[date, ...] = ()  # dage uden aftensmad, fx juleaften
 
     def limit_for(self, day: date) -> int:
         """Hvor lang tid retten den dag højst må tage."""
@@ -369,6 +373,7 @@ def _request(
         always=settings.always,
         seasoning=settings.seasoning,
         soft_avoid=settings.soft_avoid,
+        max_cold=settings.max_cold,
     )
 
 
@@ -483,6 +488,7 @@ async def _select_dishes(
         prefer=market.prefer,
         language=lang,
         prices=prices,
+        packs=settings.meat_packs,
     )
     if saving and len(dishes) > count:
         if any_prices(costs):
@@ -523,6 +529,7 @@ async def _select_dishes(
                     prefer=market.prefer,
                     language=lang,
                     prices=prices,
+                    packs=settings.meat_packs,
                 )
             )
     return dishes, generation, offers, {d.name: costs[d.name] for d in dishes}
@@ -559,6 +566,7 @@ async def _price_only(
         prefer=market.prefer,
         language=lang,
         prices=prices,
+        packs=settings.meat_packs,
     )
     generation = GenerationResult()
     generation.complete = True
@@ -639,6 +647,7 @@ def _final_list(
         units=units,
         min_extra=MIN_EXTRA_STORE_ITEMS,
         prices=prices,
+        packs=settings.meat_packs,
     )
     notes.extend(_favorite_notes(shopping, market.stores, lang))
     change = stores_line(
@@ -657,6 +666,7 @@ def _final_list(
         language=lang,
         units=units,
         prices=prices,
+        packs=settings.meat_packs,
     )
     costs = apply_final_list(
         costs,
@@ -735,8 +745,15 @@ async def make_plan(
 
     # En stor ret med rester dagen efter: der skal bruges én ret færre.
     days = menu_days(start, settings.count, settings.weekdays)
+    skipped = [d for d in days if d in settings.skip_dates]
+    if skipped:
+        days = [d for d in days if d not in settings.skip_dates]
+        names = ", ".join(f"{d:%d.%m}" for d in skipped)
+        notes.append(msg(settings.language, "skip_dates_note", days=names))
+        if not days:
+            raise PlanError(msg(settings.language, "skip_dates_all"))
     big_day = leftovers_source(days, settings.leftovers) if len(days) > 1 else None
-    count = settings.count - 1 if big_day else settings.count
+    count = len(days) - 1 if big_day else len(days)
     extra = msg(settings.language, "leftovers_wish") if big_day else ""
     cook_days = [d for d in days if not big_day or d != big_day + timedelta(days=1)]
     varied = _varied(settings, cook_days)
@@ -763,7 +780,7 @@ async def make_plan(
     if big_day and len(dishes) == count:
         planned = with_leftovers(dishes, days, big_day, limit_for)
     else:
-        planned = assign_days(dishes, start, settings.weekdays, limit_for)
+        planned = assign_days(dishes, start, settings.weekdays, limit_for, days=days)
     notes.extend(_slow_notes(settings, planned))
     cooked, units = _cooking(planned, portions)
     shopping, main, costs = _final_list(

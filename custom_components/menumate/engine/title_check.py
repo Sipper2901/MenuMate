@@ -93,3 +93,39 @@ def missing_from_title(title: str, ingredient_names: Iterable[str]) -> list[str]
         if not any(word in name for name in names for word in ingredient_words):
             missing.append(hit)
     return missing
+
+
+_STEP_WORD = re.compile(r"[a-zæøå]+")
+# Ord, der godt kan stå i et trin uden at være en vare for sig: "server med salat ved siden af"
+# er en vare, men "salatskål" er ikke.
+_STEP_SKIP = frozenset({"salatskål", "pastavand", "kartoffelskræller", "pandekagepande"})
+
+
+def missing_from_steps(steps: Iterable[str], ingredients: Iterable[str]) -> list[str]:
+    """Varer, fremgangsmåden bruger, som ikke står i ingredienserne (fx "tilsæt broccoli").
+
+    Kun almindelige varer fra pristabellen tæller, ikke krydderier, salt eller vand, så en
+    advarsel betyder, at der nok mangler noget på indkøbslisten."""
+    from .pricebook import REFERENCE_PRICES  # undgå ring-import
+
+    vocabulary = sorted(
+        (k for k in REFERENCE_PRICES if " " not in k and len(k) >= 4), key=len, reverse=True
+    )
+    have = [w for text in ingredients for w in _STEP_WORD.findall(str(text).casefold())]
+    joined = " ".join(str(t).casefold() for t in ingredients)
+
+    def present(word: str) -> bool:
+        if word in joined:
+            return True
+        return any(len(w) >= 4 and (w.startswith(word) or word.startswith(w)) for w in have)
+
+    found: list[str] = []
+    for step in steps:
+        for token in _STEP_WORD.findall(str(step).casefold()):
+            if token in _STEP_SKIP or len(token) < 4:
+                continue
+            word = next((v for v in vocabulary if token.startswith(v)), None)
+            if word is None or word in found or present(word):
+                continue
+            found.append(word)
+    return found[:4]

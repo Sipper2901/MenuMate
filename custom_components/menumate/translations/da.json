@@ -71,7 +71,9 @@
               "chef_name": "Kokkens navn",
               "leftovers_day": "Stor ret med rester",
               "easy_minutes": "«Nem aften»: højst så lang tid",
-              "busy_calendars": "Travle dage fra kalenderen"
+              "busy_calendars": "Travle dage fra kalenderen",
+              "cold_max": "Højst så mange kolde retter",
+              "skip_dates": "Dage uden aftensmad"
             },
             "data_description": {
               "detail": "Detaljeret betyder ovntemperatur, program, tider i minutter, blusstyrke og hvordan du ser, at maden er færdig. Det giver længere svar fra AI'en.",
@@ -80,7 +82,9 @@
               "chef_name": "Det står i statuslinjen, mens menuen laves, fx «Bent smager på saucen». Tom = Kokken.",
               "leftovers_day": "Slået fra som standard. Slå til, så laves én ret om ugen i dobbelt portion, og resterne spises dagen efter. Vælg dagen, retten laves, eller tilfældig.",
               "easy_minutes": "Når du trykker «Nem aften» på en ret, skiftes den til noget hurtigt, helst af det, der er på lageret.",
-              "busy_calendars": "Vælg en eller flere kalendere. Har I en aftale omkring spisetid (fra 2 timer før til 2 timer efter, eller fra kl. 16-20, hvis der ikke er valgt en spisetid), får den dag en ret, der højst tager «Nem aften»-tiden. Heldagsaftaler tæller ikke."
+              "busy_calendars": "Vælg en eller flere kalendere. Har I en aftale omkring spisetid (fra 2 timer før til 2 timer efter, eller fra kl. 16-20, hvis der ikke er valgt en spisetid), får den dag en ret, der højst tager «Nem aften»-tiden. Heldagsaftaler tæller ikke.",
+              "cold_max": "Fx smørrebrød, rugbrød med pålæg eller en kold salat. 0 = kun varm aftensmad.",
+              "skip_dates": "Datoer, hvor MenuMate ikke laver aftensmad, adskilt af komma. «24.12» gælder hvert år, «24.12.2026» kun den dag. Som standard juleaften og nytårsaften."
             }
           },
           "shop": {
@@ -94,12 +98,14 @@
               "radius_km": "Hvor langt væk må butikkerne ligge",
               "include_online": "Tag netbutikker med (nemlig, Motatos)",
               "use_app_price": "Brug priser, der kræver butikkens app",
-              "monthly_budget": "Madbudget pr. måned"
+              "monthly_budget": "Madbudget pr. måned",
+              "meat_packs": "Bakker med kød (gram)"
             },
             "data_description": {
               "max_stores": "Hvor mange butikker indkøbet må fordeles på. MenuMate vælger dem, der samlet har de billigste varer i ugens aviser.",
               "favorite_stores": "Butikker, der altid skal med. Vælg fra listen, eller skriv navnet. Deres tilbud bruges først, og menuen vælges, så der er varer derfra.",
-              "monthly_budget": "Hvad I vil bruge på mad om måneden. Kortets Økonomi-fane viser, hvad der er brugt og tilbage. 0 = intet budget."
+              "monthly_budget": "Hvad I vil bruge på mad om måneden. Kortets Økonomi-fane viser, hvad der er brugt og tilbage. 0 = intet budget.",
+              "meat_packs": "De størrelser, kød typisk sælges i, fx «450, 700, 800». Listen viser hele bakker, og resten kommer på lageret."
             }
           },
           "lists": {
