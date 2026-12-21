@@ -174,3 +174,22 @@ async def test_rating_buttons_rate_todays_dish(hass: HomeAssistant, setup: MockC
 
     # "Kan ikke li" uden navne gælder hele husstanden.
     assert entry.disliked_by == ()
+
+
+def test_assist_package_uses_real_services_and_entities() -> None:
+    """docs/assist.yaml: gyldig YAML, og handlingerne og entiteterne findes."""
+    path = DASHBOARD.parent / "assist.yaml"
+    config = yaml.safe_load(path.read_text(encoding="utf-8"))
+    services = (
+        Path(__file__).resolve().parents[2] / "custom_components/menumate/services.yaml"
+    ).read_text(encoding="utf-8")
+    automations = config["automation"]
+    assert len(automations) >= 5
+    for automation in automations:
+        assert automation["triggers"][0]["trigger"] == "conversation"
+        for step in automation["actions"]:
+            action = step.get("action", "")
+            if action.startswith("menumate."):
+                assert f"\n{action.split('.', 1)[1]}:" in "\n" + services
+            for value in (step.get("target") or {}).values():
+                assert value in DOC_IDS

@@ -70,7 +70,8 @@
               "menu_days": "Dage med aftensmad",
               "chef_name": "Kokkens navn",
               "leftovers_day": "Stor ret med rester",
-              "easy_minutes": "«Nem aften»: højst så lang tid"
+              "easy_minutes": "«Nem aften»: højst så lang tid",
+              "busy_calendars": "Travle dage fra kalenderen"
             },
             "data_description": {
               "detail": "Detaljeret betyder ovntemperatur, program, tider i minutter, blusstyrke og hvordan du ser, at maden er færdig. Det giver længere svar fra AI'en.",
@@ -78,7 +79,8 @@
               "menu_days": "Fx kun mandag til fredag. Vælg alle syv for hver dag. Er ikke alle dage valgt, laves der én ret pr. valgt dag, og antal aftensmåltider bruges ikke.",
               "chef_name": "Det står i statuslinjen, mens menuen laves, fx «Bent smager på saucen». Tom = Kokken.",
               "leftovers_day": "Slået fra som standard. Slå til, så laves én ret om ugen i dobbelt portion, og resterne spises dagen efter. Vælg dagen, retten laves, eller tilfældig.",
-              "easy_minutes": "Når du trykker «Nem aften» på en ret, skiftes den til noget hurtigt, helst af det, der er på lageret."
+              "easy_minutes": "Når du trykker «Nem aften» på en ret, skiftes den til noget hurtigt, helst af det, der er på lageret.",
+              "busy_calendars": "Vælg en eller flere kalendere. Har I en aftale omkring spisetid (fra 2 timer før til 2 timer efter, eller fra kl. 16-20, hvis der ikke er valgt en spisetid), får den dag en ret, der højst tager «Nem aften»-tiden. Heldagsaftaler tæller ikke."
             }
           },
           "shop": {
@@ -106,12 +108,14 @@
             "data": {
               "store_order": "Gangen i butikken (fra indgangen til kassen)",
               "external_list": "Din almindelige indkøbsliste",
-              "external_write": "Skriv også menuens varer på din liste"
+              "external_write": "Skriv også menuens varer på din liste",
+              "approve_first": "Vent med at skrive varerne på din liste, til menuen er godkendt"
             },
             "data_description": {
               "store_order": "Afdelingerne fra indgangen til kassen, adskilt af komma. Butikkerne er indrettet forskelligt, så ret den, så den passer til din. Afdelinger, du ikke nævner, kommer til sidst.",
               "external_list": "Vælg en to-do-liste, fx din almindelige indkøbsliste. MenuMate lægger varerne derfra ind på butikslisterne, og når du krydser dem af her, krydses de også af på din liste.",
-              "external_write": "Slå til, hvis du vil have menuens varer over på din almindelige liste, fx så den virker i appen og med dine notifikationer. Hver vare står med butikken i parentes. Flueben og sletninger går begge veje, og når der laves en ny menu, fjerner MenuMate sine gamle varer igen. Dine egne varer rører MenuMate ikke. Slår du det fra, tager MenuMate sine varer af listen."
+              "external_write": "Slå til, hvis du vil have menuens varer over på din almindelige liste, fx så den virker i appen og med dine notifikationer. Hver vare står med butikken i parentes. Flueben og sletninger går begge veje, og når der laves en ny menu, fjerner MenuMate sine gamle varer igen. Dine egne varer rører MenuMate ikke. Slår du det fra, tager MenuMate sine varer af listen.",
+              "approve_first": "Slå til, så kommer menuens varer først over på din almindelige liste, når du har trykket «Godkend» i kortet eller på telefonbeskeden. Kræver, at «Skriv også menuens varer på din liste» er slået til."
             }
           },
           "pantry": {
@@ -1042,6 +1046,48 @@
         "lead": {
           "name": "Minutter før",
           "description": "Beskeden kommer så mange minutter før, I skal starte."
+        }
+      }
+    },
+    "use_alternative": {
+      "name": "Brug et andet forslag",
+      "description": "Sæt en af de andre retter fra puljen på en dag. AI'en bruges ikke, og indkøbslisten regnes om. Den gamle ret bliver et forslag i stedet.",
+      "fields": {
+        "date": {
+          "name": "Dag",
+          "description": "Dagen, der skal have en anden ret."
+        },
+        "dish": {
+          "name": "Ret",
+          "description": "Navnet på forslaget (står under «Andre forslag» på retten)."
+        }
+      }
+    },
+    "approve_menu": {
+      "name": "Godkend menuen",
+      "description": "Godkend ugens menu. Er «Vent med at skrive varerne på din liste» slået til, kommer menuens varer først på din liste nu.",
+      "fields": {
+        "approved": {
+          "name": "Godkendt",
+          "description": "Slå fra for at fortryde godkendelsen."
+        }
+      }
+    },
+    "read_receipt": {
+      "name": "Læs kvittering fra billede",
+      "description": "AI-opgaven læser en kvittering på et billede (kræver en model, der kan se billeder). Totalen bliver en kvittering, og linjer, der passer til varer på listen, bliver varernes betalte pris.",
+      "fields": {
+        "image": {
+          "name": "Billede",
+          "description": "Billedet af kvitteringen (fra mediemappen eller et kamera)."
+        },
+        "store": {
+          "name": "Butik",
+          "description": "Butikken, hvis den ikke kan læses på bonen."
+        },
+        "remove_image": {
+          "name": "Slet billedet bagefter",
+          "description": "Slet billedet fra mediemappen, når det er læst."
         }
       }
     }

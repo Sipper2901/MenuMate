@@ -668,3 +668,38 @@ set_dinner_time:
           max: 120
           mode: box
           unit_of_measurement: min
+use_alternative:
+  fields:
+    date:
+      required: true
+      selector:
+        date:
+    dish:
+      required: true
+      selector:
+        text:
+approve_menu:
+  fields:
+    approved:
+      required: false
+      default: true
+      selector:
+        boolean:
+read_receipt:
+  fields:
+    image:
+      required: true
+      selector:
+        media:
+          image_upload: true
+          accept:
+            - image/*
+    store:
+      required: false
+      selector:
+        text:
+    remove_image:
+      required: false
+      default: true
+      selector:
+        boolean:

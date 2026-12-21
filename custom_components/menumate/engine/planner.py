@@ -39,6 +39,7 @@ class PlanRequest:
     organic: str = "off"  # "off" | "prefer" | "only"
     detail: str = "normal"  # "normal" | "detailed"
     avoid: tuple[str, ...] = ()  # ting, der ikke må være i maden, fx "svampe"
+    soft_avoid: tuple[str, ...] = ()  # lært af bedømmelserne: bruges helst ikke
     favorites: tuple[str, ...] = ()  # ting, I gerne vil have i maden tit, fx "kylling"
     always: tuple[str, ...] = ()  # ting, der skal i alle retter, hvor det passer, fx "hvidløg"
     seasoning: str = (
@@ -153,6 +154,8 @@ def build_prompt(
         lines.append(msg(lang, "prompt_always", items=", ".join(request.always)))
     if request.avoid:
         lines.append(msg(lang, "prompt_avoid_items", items=", ".join(request.avoid)))
+    if request.soft_avoid:
+        lines.append(msg(lang, "prompt_soft_avoid", items=", ".join(request.soft_avoid)))
     if request.use_first:
         # Det, brugeren selv har skrevet ind, går forud for alt andet.
         lines.append(msg(lang, "prompt_use_first", items=", ".join(request.use_first)))

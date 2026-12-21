@@ -22,6 +22,7 @@ from .ingredients import (
 )
 from .matcher import collapse
 from .models import PricedOffer
+from .packs import MIN_REST, pack_plan
 from .pantry import Pantry
 from .pricebook import (  # noqa: F401 (piece_weight og AVG_PIECE_KG bruges også udefra)
     AVG_PIECE_KG,
@@ -107,6 +108,16 @@ class ShoppingItem:
     # "memory" (set før), "reference" (tabel), "aisle" (afdeling) eller "typical" (fast beløb).
     guess: float | None = None
     guess_source: str = ""
+    # Det, der faktisk købes, i ``unit`` (hele pakker/bakker). None = det samme som ``amount``.
+    bought_amount: float | None = None
+
+    @property
+    def leftover(self) -> float:
+        """Hvad der er tilovers af pakken, når menuen har brugt sit (kommer på lageret)."""
+        if self.bought_amount is None or self.amount is None or self.unit is None:
+            return 0.0
+        rest = round(self.bought_amount - self.amount, 4)
+        return rest if rest >= MIN_REST.get(self.unit, 0.0) else 0.0
 
     @property
     def offer_ends(self) -> date | None:
@@ -169,6 +180,7 @@ class ShoppingItem:
             "price_unit": self.price_unit,
             "guess": self.guess,
             "guess_source": self.guess_source,
+            "bought_amount": self.bought_amount,
         }
 
     @classmethod
@@ -197,6 +209,7 @@ class ShoppingItem:
             price_unit=data.get("price_unit"),
             guess=data.get("guess"),
             guess_source=str(data.get("guess_source") or ""),
+            bought_amount=data.get("bought_amount"),
         )
 
 
@@ -457,6 +470,11 @@ def _priced_item(
 ) -> ShoppingItem:
     offer, total, packages = choice
     notes = [note] if note else []
+    bought = _offer_bought(rest, offer, packages)
+    if bought is not None and rest.amount is not None and rest.unit:
+        rest_text = _rest_note(bought - rest.amount, rest.unit, language)
+        if rest_text:
+            notes.append(rest_text)
     if offer.uses_app_price:
         notes.append(msg(language, "needs_app"))
     if favorite:
@@ -480,23 +498,63 @@ def _priced_item(
         link=offer.offer.link,
         note="; ".join(notes),
         price_unit=offer.unit,
+        bought_amount=bought,
     )
 
 
+def _offer_bought(rest: Need, offer: PricedOffer, packages: int | None) -> float | None:
+    """Hvor meget der købes med tilbuddet, i behovets enhed, når det er hele pakker."""
+    if not packages or not offer.package_amount or rest.amount is None:
+        return None
+    if offer.unit != rest.unit:
+        return None
+    bought = round(packages * offer.package_amount, 4)
+    return bought if bought > rest.amount else None
+
+
+def _rest_note(rest: float, unit: str, language: str) -> str:
+    if rest < MIN_REST.get(unit, 0.0):
+        return ""
+    return msg(language, "pack_rest", amount=format_amount(rest, unit, language))
+
+
 def _unpriced_item(rest: Need, note: str, prices: PriceBook, language: str = "da") -> ShoppingItem:
-    """En vare uden fundet pris, med et skøn over normalprisen."""
+    """En vare uden fundet pris, med et skøn over normalprisen.
+
+    Varen købes i hele pakker (kød i bakker på 450, 700 eller 800 g), så skønnet er for det, der
+    faktisk købes, og resten noteres, så den kan komme på lageret."""
     aisle = classify(rest.name)
-    estimate = prices.estimate(rest.name, rest.amount, rest.unit, aisle)
+    plan = pack_plan(rest.name, rest.amount, rest.unit)
+    bought = None
+    notes = [note] if note else []
+    shown = rest
+    if plan is not None and rest.amount is not None and rest.unit:
+        left = plan.rest(rest.amount)
+        if left > 0:
+            bought = plan.total
+            shown = Need(rest.name, bought, rest.unit, rest.label)
+            sizes = " + ".join(format_amount(p, plan.unit, language) for p in plan.packs)
+            notes.append(
+                msg(
+                    language,
+                    "pack_buy",
+                    packs=sizes,
+                    need=format_amount(rest.amount, rest.unit, language),
+                    rest=format_amount(left, rest.unit, language),
+                )
+            )
+    estimate = prices.estimate(rest.name, bought or rest.amount, rest.unit, aisle)
     return ShoppingItem(
         name=rest.name,
         amount=rest.amount,
         unit=rest.unit,
-        display=_display(rest, language),
+        display=_display(shown, language),
         label=rest.label,
         aisle=aisle,
-        note=note,
+        note="; ".join(notes),
         guess=estimate.price,
         guess_source=estimate.source,
+        bought_amount=bought,
     )
 
 

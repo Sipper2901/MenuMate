@@ -75,7 +75,9 @@ async def test_ticked_items_go_to_the_pantry(hass: HomeAssistant, setup: MockCon
     manager = setup.runtime_data
     row = next(r for r in manager.rows() if r.item and "kartofler" in r.text)
     await manager.async_set_done([row.key], True)
-    assert pantry(setup)["kartofler"].amount == pytest.approx(row.item.amount)
+    # Hele posen kommer på lageret, ikke kun det, menuen bruger.
+    bought = row.item.bought_amount or row.item.amount
+    assert pantry(setup)["kartofler"].amount == pytest.approx(bought)
     assert not manager.list_stale  # det købte er til den menu, listen er lavet til
     await manager.async_set_done([row.key], False)
     assert "kartofler" not in pantry(setup)

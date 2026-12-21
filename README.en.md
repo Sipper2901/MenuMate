@@ -13,6 +13,35 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
 
 ## Features
 
+- **Meat in whole trays:** meat is bought in 450, 700 or 800 g trays, so if the menu needs 500 g
+  minced beef, the list says *700 g* with a note that 200 g goes to the pantry. Milk, cream,
+  pasta and other items in fixed packs work the same way. When you tick the item, the whole
+  tray goes to the pantry, and once the dish is cooked the rest is left for another dish. The
+  price estimate is for what you actually pay.
+- **Other suggestions without waiting:** in saving mode the chef makes more dishes than needed.
+  The ones that were not picked are now shown under *Other suggestions* on each day (with time
+  and price), and *Use it* swaps right away, without the AI. The old dish becomes a suggestion.
+- **Approve from your phone:** the weekly menu notification has *Approve* and *Swap priciest
+  dish* buttons. Turn on *Wait to write the items to your list until the menu is approved*
+  under *Lists*, and the menu's items only go on your usual list once you approve it (in the
+  notification, on the card or with `menumate.approve_menu`).
+- **Busy days from the calendar:** pick one or more calendars under *Menu*. If you have an event
+  around dinner time, that day gets a dish that takes at most the *Easy evening* time, and the
+  day shows 📅 and the event. All-day events do not count.
+- **Learns from your ratings:** if something was in two or more dishes someone did not like (and
+  in no hit), it shows under 🧠 *Learned* on the card. The AI is asked to avoid it if it can
+  (without names), and + puts it on *Avoid*.
+- **Receipt from a picture:** press *Read from picture* under *Receipts* and take a picture of
+  the receipt. The AI task reads the total and the lines (needs a model that can see images,
+  e.g. `llava` or `gemma3` in Ollama). The total becomes a receipt, and lines that surely match
+  an item on the list become that item's paid price. The picture is deleted afterwards.
+- **Today's dish on its own:** `view: today` shows only today's dish with the recipe, e.g. for a
+  kitchen screen.
+- **Budget warning:** if the rest of the shopping list will not fit in the month's budget, the
+  menu and the weekly notification say so.
+- **Assist:** ask *Hvad skal vi have i dag?* (what's for dinner) and more. See
+  [`docs/assist.md`](docs/assist.md).
+
 - **Own recipes:** save your own dishes (name, time, ingredients and method) in the card, or
   save a dish from the menu you liked. Choose how many of them at most go on a new menu
   (default 2); the AI makes the rest. Hits come first, and recently eaten, diets and the avoid
@@ -295,7 +324,7 @@ a new menu with a status line and a clock while the chef is cooking. Optional: `
 `show_economy: false`, `show_steps: false`, `show_palette: false` (hide 🎨), `theme`
 (`forest`, `sea`, `berry`, `nordic`, `citrus` or `classic`), `color` and `accent` (your own
 colours, e.g. `"#0284c7"`), `text_color`, `title_color` and `title_color_2` (text, *Menu* and
-*Mate*) and `view` (`menu`, `shopping`, `pantry` or `economy`), which shows a single tab
+*Mate*) and `view` (`menu`, `today`, `shopping`, `pantry` or `economy`), which shows a single tab
 without the tab bar – for example a pantry-only card:
 
 ```yaml
@@ -350,6 +379,9 @@ walkthrough are in [`docs/dashboard.md`](docs/dashboard.md) (Danish).
 | `menumate.get_history` | The dishes in a period (`start_date`, `end_date`; at most a year). Responds with the days |
 | `menumate.set_history_days` | How long meal plans are kept: `days` 90, 182, 365 or 730 |
 | `menumate.set_milk` | Your milk: `none`, `soedmaelk`, `letmaelk`, `minimaelk` or `skummaelk` |
+| `menumate.use_alternative` | Put one of the other suggestions on a day: `date` and `dish`. The AI is not used |
+| `menumate.approve_menu` | Approve this week's menu (`approved: false` undoes it) |
+| `menumate.read_receipt` | Read a receipt from a picture: `image` (media-source id or the media field), optional `store` and `remove_image`. Responds with what was read |
 | `menumate.milk_choice` | Answer a milk notice: `date`, `item` (e.g. `sødmælk`) and `use_usual` (`false` = keep the recipe's) |
 
 `menumate.generate_plan` also takes `days` and `leftovers`, for that one time.
@@ -398,6 +430,12 @@ data:
 - **Matching products is educated guesswork.** MenuMate prefers no item over a wrong one, but
   read the list before you shop. Multi-variant offers, "free choice" deals and unclear
   amounts are skipped or flagged.
+- **Tray sizes are fixed:** meat is counted in 450, 700 and 800 g trays. If your shop uses other
+  sizes, the note about the rest will be a little off; an offer with a known pack size always
+  uses the offer's own pack.
+- **Receipts are read by the AI**, so check the numbers. Only lines that surely match one item
+  get a price; the rest are in the response from `menumate.read_receipt`. The picture is put in
+  Home Assistant's media folder for a moment, which needs an administrator user.
 - Aldi is not in the source. Only grocery chains with offers in eTilbudsavis are covered.
 - Stores are chosen from this week's cheap staples (meat, vegetables, pasta, rice, eggs) before
   the menu is made. That is a good rule of thumb, not an optimisation of the whole basket.

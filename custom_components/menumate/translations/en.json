@@ -70,7 +70,8 @@
               "menu_days": "Days with dinner",
               "chef_name": "Chef's name",
               "leftovers_day": "Big dish with leftovers",
-              "easy_minutes": "“Easy evening”: at most this long"
+              "easy_minutes": "“Easy evening”: at most this long",
+              "busy_calendars": "Busy days from the calendar"
             },
             "data_description": {
               "detail": "Detailed means oven temperature, programme, times in minutes, hob heat and how to tell it is done. It makes longer answers from the AI.",
@@ -78,7 +79,8 @@
               "menu_days": "E.g. only Monday to Friday. Pick all seven for every day. Unless all days are picked, there is one dish per picked day, and the number of dinners is not used.",
               "chef_name": "Shown in the status line while the menu is made, e.g. «Bob is tasting the sauce». Empty = The chef.",
               "leftovers_day": "Off by default. Turn it on, and one dish a week is made as a double portion and the leftovers are eaten the next day. Pick the day it is cooked, or a random day.",
-              "easy_minutes": "When you tap “Easy evening” on a dish, it is swapped for something quick, preferably using what is in the pantry."
+              "easy_minutes": "When you tap “Easy evening” on a dish, it is swapped for something quick, preferably using what is in the pantry.",
+              "busy_calendars": "Pick one or more calendars. If you have an event around dinner time (from 2 hours before to 2 hours after, or 4–8 pm if no dinner time is set), that day gets a dish that takes at most the «Easy evening» time. All-day events do not count."
             }
           },
           "shop": {
@@ -106,12 +108,14 @@
             "data": {
               "store_order": "The route through the store (entrance to checkout)",
               "external_list": "Your regular shopping list",
-              "external_write": "Also write the menu's items to your list"
+              "external_write": "Also write the menu's items to your list",
+              "approve_first": "Wait to write the items to your list until the menu is approved"
             },
             "data_description": {
               "store_order": "The departments from the entrance to the checkout, separated by commas. Stores are laid out differently, so change it to fit yours. Departments you leave out come last.",
               "external_list": "Pick a to-do list, for example your regular shopping list. MenuMate puts its items on the store lists, and when you tick them off here they are ticked off on your list too.",
-              "external_write": "Turn on to put the menu's items on your regular list too, for example so it works in the app and with your notifications. Each item shows its store in brackets. Ticks and deletions go both ways, and when a new menu is made MenuMate removes its old items again. Your own items are left alone. If you turn it off, MenuMate takes its items off the list."
+              "external_write": "Turn on to put the menu's items on your regular list too, for example so it works in the app and with your notifications. Each item shows its store in brackets. Ticks and deletions go both ways, and when a new menu is made MenuMate removes its old items again. Your own items are left alone. If you turn it off, MenuMate takes its items off the list.",
+              "approve_first": "Turn on to put the menu's items on your usual list only after you press «Approve» on the card or in the phone notification. Needs «Also write the menu's items to your list»."
             }
           },
           "pantry": {
@@ -1042,6 +1046,48 @@
         "lead": {
           "name": "Minutes before",
           "description": "The message comes this many minutes before you should start."
+        }
+      }
+    },
+    "use_alternative": {
+      "name": "Use another suggestion",
+      "description": "Put one of the other dishes from the pool on a day. The AI is not used, and the shopping list is recalculated. The old dish becomes a suggestion instead.",
+      "fields": {
+        "date": {
+          "name": "Day",
+          "description": "The day that gets another dish."
+        },
+        "dish": {
+          "name": "Dish",
+          "description": "The name of the suggestion (shown under «Other suggestions» on the dish)."
+        }
+      }
+    },
+    "approve_menu": {
+      "name": "Approve the menu",
+      "description": "Approve this week's menu. If «Wait to write the items to your list» is on, the menu's items are written to your list now.",
+      "fields": {
+        "approved": {
+          "name": "Approved",
+          "description": "Turn off to undo the approval."
+        }
+      }
+    },
+    "read_receipt": {
+      "name": "Read receipt from picture",
+      "description": "The AI task reads a receipt in a picture (needs a model that can see images). The total becomes a receipt, and lines matching items on the list become those items' paid price.",
+      "fields": {
+        "image": {
+          "name": "Picture",
+          "description": "The picture of the receipt (from the media folder or a camera)."
+        },
+        "store": {
+          "name": "Shop",
+          "description": "The shop, if it cannot be read on the receipt."
+        },
+        "remove_image": {
+          "name": "Delete the picture afterwards",
+          "description": "Delete the picture from the media folder once it is read."
         }
       }
     }

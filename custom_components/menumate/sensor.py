@@ -68,6 +68,10 @@ class MenuSensor(MenuMateEntity, SensorEntity):
             "generated_at": manager.generated_at.isoformat() if manager.generated_at else None,
             "household": manager.household_summary(),
             "stores": list(manager.chains),
+            "approve_first": manager.approve_first,
+            "approved_at": manager.approved_at.isoformat() if manager.approved_at else None,
+            "waiting_for_approval": manager.waiting_for_approval,
+            "busy_days": manager.busy_days_state(),
         }
 
 

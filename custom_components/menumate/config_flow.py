@@ -20,6 +20,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_AI_ENTITY,
+    CONF_APPROVE_FIRST,
     CONF_AUTO,
     CONF_AUTO_CONSUME,
     CONF_AUTO_HOUR,
@@ -27,6 +28,7 @@ from .const import (
     CONF_AVOID,
     CONF_BOUGHT_TO_PANTRY,
     CONF_BUDGET,
+    CONF_BUSY_CALENDARS,
     CONF_CHEF_NAME,
     CONF_DETAIL,
     CONF_DIETS,
@@ -374,12 +376,16 @@ class MenuMateOptionsFlow(OptionsFlow):
                 CONF_EXPIRY_HOUR: int(pantry.get(CONF_EXPIRY_HOUR, DEFAULT_EXPIRY_HOUR)),
                 CONF_BUDGET: int(float(shop.get(CONF_BUDGET) or 0)),
                 CONF_EASY_MINUTES: int(menu.get(CONF_EASY_MINUTES, DEFAULT_EASY_MINUTES)),
+                CONF_BUSY_CALENDARS: [
+                    str(c) for c in menu.get(CONF_BUSY_CALENDARS) or [] if str(c).strip()
+                ],
                 CONF_ORGANIC: str(food.get(CONF_ORGANIC) or "off"),
                 CONF_LANGUAGE: str(menu.get(CONF_LANGUAGE) or "auto"),
                 CONF_DETAIL: str(menu.get(CONF_DETAIL) or "normal"),
                 CONF_STORE_ORDER: ",".join(parse_order(lists.get(CONF_STORE_ORDER))),
                 CONF_EXTERNAL_LIST: lists.get(CONF_EXTERNAL_LIST) or "",
                 CONF_EXTERNAL_WRITE: bool(lists.get(CONF_EXTERNAL_WRITE, False)),
+                CONF_APPROVE_FIRST: bool(lists.get(CONF_APPROVE_FIRST, False)),
                 CONF_DINNERS: int(menu.get(CONF_DINNERS, DEFAULT_DINNERS)),
                 CONF_MAX_MINUTES: int(menu.get(CONF_MAX_MINUTES, DEFAULT_MAX_MINUTES)),
                 CONF_POOL_FACTOR: int(shop.get(CONF_POOL_FACTOR, DEFAULT_POOL_FACTOR)),
@@ -510,6 +516,12 @@ class MenuMateOptionsFlow(OptionsFlow):
             vol.Required(
                 CONF_EASY_MINUTES, default=val("menu", CONF_EASY_MINUTES, DEFAULT_EASY_MINUTES)
             ): _number(5, 60, "min", step=5),
+            vol.Optional(
+                CONF_BUSY_CALENDARS,
+                description={"suggested_value": list(val("menu", CONF_BUSY_CALENDARS, []) or [])},
+            ): selector.EntitySelector(
+                selector.EntitySelectorConfig(domain="calendar", multiple=True)
+            ),
         }
         pantry_fields: dict[Any, Any] = {
             vol.Required(
@@ -580,6 +592,9 @@ class MenuMateOptionsFlow(OptionsFlow):
             ): selector.EntitySelector(selector.EntitySelectorConfig(domain="todo")),
             vol.Required(
                 CONF_EXTERNAL_WRITE, default=val("lists", CONF_EXTERNAL_WRITE, False)
+            ): selector.BooleanSelector(),
+            vol.Required(
+                CONF_APPROVE_FIRST, default=val("lists", CONF_APPROVE_FIRST, False)
             ): selector.BooleanSelector(),
         }
         rules_fields: dict[Any, Any] = {

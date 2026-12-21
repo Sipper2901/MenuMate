@@ -1,9 +1,9 @@
 /* MenuMate-kort til Home Assistant. Ingen afhængigheder, og ingen opsætning er nødvendig:
  *   type: custom:menumate-card
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
- * view ("menu", "shopping" eller "pantry": vis kun den ene fane, fx et rent lagerkort). */
+ * view ("menu", "today", "shopping", "pantry" eller "economy": vis kun den ene fane, fx et rent lagerkort). */
 
-const CARD_VERSION = "0.12.2";
+const CARD_VERSION = "0.13.0";
 
 const TEXT = {
   da: {
@@ -40,6 +40,23 @@ const TEXT = {
     receiptAdd: "Gem kvittering",
     receiptSaved: "Kvitteringen er gemt",
     receiptRemove: "Slet kvitteringen",
+    altTitle: "Andre forslag",
+    altHint: "Retter fra samme pulje, der passer til dagens tid. AI'en bruges ikke.",
+    altUse: "Brug den",
+    altUsed: "Retten er byttet, og indkøbslisten regnes om",
+    approveWait: "Menuens varer venter på din godkendelse, før de kommer på din almindelige liste.",
+    approveBtn: "Godkend menu",
+    approved: "Menuen er godkendt",
+    approveUndo: "Fortryd",
+    learnedTitle: "Lært",
+    learnedHint: "Har været i flere retter, {who} ikke kunne lide. Tryk + for at sætte det på Undgå.",
+    learnedAll: "I",
+    receiptPhoto: "Læs fra billede",
+    receiptReading: "AI'en læser kvitteringen …",
+    receiptRead: "Kvitteringen er læst: {total} · {n} varer fundet på listen",
+    receiptNoAdmin: "Kun en administrator kan lægge billeder op i Home Assistant",
+    todayNone: "Ingen ret i dag.",
+    todayNext: "Næste: {dish} ({day})",
     receiptBad: "Skriv et beløb over 0",
     meals: "Måltider lavet",
     mealAvg: "gns. pr. portion",
@@ -425,6 +442,23 @@ const TEXT = {
     receiptAdd: "Save receipt",
     receiptSaved: "The receipt is saved",
     receiptRemove: "Delete the receipt",
+    altTitle: "Other suggestions",
+    altHint: "Dishes from the same pool that fit the day's time. The AI is not used.",
+    altUse: "Use it",
+    altUsed: "The dish is swapped, and the shopping list is recalculated",
+    approveWait: "The menu's items wait for your approval before they go on your usual list.",
+    approveBtn: "Approve menu",
+    approved: "The menu is approved",
+    approveUndo: "Undo",
+    learnedTitle: "Learned",
+    learnedHint: "Was in several dishes {who} did not like. Press + to put it on Avoid.",
+    learnedAll: "you",
+    receiptPhoto: "Read from picture",
+    receiptReading: "The AI is reading the receipt …",
+    receiptRead: "The receipt is read: {total} · {n} items found on the list",
+    receiptNoAdmin: "Only an administrator can upload pictures to Home Assistant",
+    todayNone: "No dish today.",
+    todayNext: "Next: {dish} ({day})",
     receiptBad: "Enter an amount above 0",
     meals: "Meals cooked",
     mealAvg: "avg. per portion",
@@ -933,6 +967,15 @@ ol.steps.tick li.done > span:last-child { text-decoration: line-through; color: 
 .pill.skipped { background: var(--mm-soft); text-decoration: line-through; }
 .day.skipped .dish { text-decoration: line-through; opacity: .6; }
 .icon { --mdc-icon-size: 18px; width: 18px; height: 18px; display: inline-block; }
+.alts { display: grid; gap: 6px; margin-bottom: 6px; }
+.alt { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 12px; border: 1px solid var(--mm-line); background: var(--card-background-color, #fff); }
+.alt > span { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.alt small { color: var(--secondary-text-color); font-size: .78rem; }
+.althint { color: var(--secondary-text-color); font-size: .8rem; margin: -2px 0 6px; }
+.approve { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.approve span { flex: 1; min-width: 160px; }
+.filebtn { cursor: pointer; }
+.filebtn input { display: none; }
 `;
 
 class MenuMateCard extends HTMLElement {
@@ -1324,7 +1367,7 @@ class MenuMateCard extends HTMLElement {
     const pantryOn = this._config.show_pantry !== false && !!pantryState;
     const economyState = ids.economy && this._hass.states[ids.economy];
     const moneyOn = this._config.show_economy !== false && !!economyState;
-    const fixed = ["menu", "shopping", "pantry", "economy"].includes(this._config.view) ? this._config.view : null;
+    const fixed = ["menu", "today", "shopping", "pantry", "economy"].includes(this._config.view) ? this._config.view : null;
     let tab = fixed || this._tab;
     if ((tab === "shopping" && !shopOn) || (tab === "pantry" && !pantryOn) || (tab === "economy" && !moneyOn)) tab = "menu";
     const openItems = todo ? Number(todo.state) : NaN;
@@ -1349,7 +1392,9 @@ class MenuMateCard extends HTMLElement {
     const seasoning = `<div class="chili season">🧂 ${esc(t.seasoning)}:${["light", "normal", "rich", "bold"]
       .map((l) => `<button class="${seasonLevel === l ? "on" : ""}" data-act="seasoning" data-level="${l}" ${this._busy ? "disabled" : ""}>${esc(t.seasoningLevels[l])}</button>`)
       .join("")}</div>`;
-    const menuPart = tab === "menu" && this._historyOpen ? this._historyView() : tab === "menu" ? `${chips.length ? `<div class="chips">${chips.join("")}</div>` : ""}${chili}${seasoning}${this._prefsPanel(prefs)}${error}${notes}${empty}${tools}${days}${bar}` : "";
+    const menuPart = tab === "today"
+      ? `${error}${this._approveBar(a)}${this._todayView(dinners, today)}`
+      : tab === "menu" && this._historyOpen ? this._historyView() : tab === "menu" ? `${chips.length ? `<div class="chips">${chips.join("")}</div>` : ""}${chili}${seasoning}${this._prefsPanel(prefs)}${error}${this._approveBar(a)}${notes}${empty}${tools}${days}${bar}` : "";
     const toast = this._toast ? `<div class="toast ${this._toast.bad ? "bad" : ""}">${esc(this._toast.text)}</div>` : "";
 
     const theme = this._colors();
@@ -1696,7 +1741,8 @@ class MenuMateCard extends HTMLElement {
           <h3><span>${esc(t.receipts)}</span></h3>
           <p>${esc(t.receiptHint)}</p>
           <div class="form">${this._input("receipt", t.receiptAmount, 'inputmode="decimal" data-enter="receipt-add"')}${this._storeSelect(a.stores || [])}
-            <button class="btn primary" data-act="receipt-add" ${this._busy ? "disabled" : ""}>${this._icon("receipt-text-plus-outline")}${esc(t.receiptAdd)}</button></div>
+            <button class="btn primary" data-act="receipt-add" ${this._busy ? "disabled" : ""}>${this._icon("receipt-text-plus-outline")}${esc(t.receiptAdd)}</button>
+            <label class="btn filebtn ${this._busy ? "disabled" : ""}">${this._icon("camera-outline")}${esc(t.receiptPhoto)}<input type="file" accept="image/*" capture="environment" data-receipt-file ${this._busy ? "disabled" : ""}></label></div>
           ${receipts ? `<div class="rlist">${receipts}</div>` : ""}
           ${this._byStore(a.receipts_by_store || {})}
         </div>
@@ -1784,6 +1830,7 @@ class MenuMateCard extends HTMLElement {
         <div class="line"><span>🚫 ${esc(t.avoid)}</span>${avoid}
           <input data-input="avoid" data-enter="avoid-add" placeholder="${esc(t.avoidPlaceholder)}" value="${esc(this._in.avoid || "")}">
           <button class="btn" data-act="avoid-add" ${this._busy ? "disabled" : ""}>${esc(t.avoidAdd)}</button></div>
+        ${this._learnedLine(prefs)}
         ${this._dinnerLine(prefs)}
         ${this._recipesLine(prefs)}
         <div class="line"><span>👨‍🍳 ${esc(t.chefName)}</span>
@@ -1836,6 +1883,7 @@ class MenuMateCard extends HTMLElement {
     const deals = d.on_offer || [];
     const meta = [
       isToday ? `<span class="pill today">${esc(t.today)}</span>` : "",
+      d.busy && !d.cooked ? `<span class="pill warn">📅 ${esc(d.busy)}</span>` : "",
       d.leftovers_from
         ? `<span class="pill deal">${this._icon("food-variant")}${esc(t.leftovers)}</span>`
         : `<span class="pill">${this._icon("clock-outline")}${d.minutes} ${esc(t.minutes)}</span>`,
@@ -1967,9 +2015,93 @@ class MenuMateCard extends HTMLElement {
           ${!d.cooked && d.date >= this._todayIso() ? `<button class="btn" data-act="easy" data-date="${esc(d.date)}" ${this._busy ? "disabled" : ""}>${this._icon("lightning-bolt-outline")}${esc(t.easy)}</button>` : ""}
           ${!d.own && !(d.title_missing || []).length ? `<button class="btn" data-act="recipe-keep" data-date="${esc(d.date)}" ${this._busy ? "disabled" : ""}>${this._icon("book-plus-outline")}${esc(t.keepRecipe)}</button>` : ""}</div>
         ${d.meal_cost != null ? `<p class="mealcost">💰 ${esc(t.mealCost.replace("{cost}", this._fmtPrice(d.meal_cost)).replace("{pp}", this._fmtPrice(d.meal_per_portion)))}</p>` : ""}
+        ${this._alternatives(d)}
         <div class="swap"><input data-wish="${esc(d.date)}" placeholder="${esc(t.wishPlaceholder)}" value="${esc(this._wish[d.date] || "")}">
           <button class="btn orange" data-act="swap" data-date="${esc(d.date)}" ${this._busy ? "disabled" : ""}>${this._icon("swap-horizontal")}${esc(t.swapOne)}</button></div>
       </div>`;
+  }
+
+  _alternatives(d) {
+    const t = this.t;
+    const alts = d.alternatives || [];
+    if (!alts.length || d.cooked) return "";
+    const rows = alts
+      .map((x) => {
+        const info = [`${x.minutes} ${t.minutes}`];
+        if (x.estimated_cost != null) info.push(`${t.cost} ${this._fmtPrice(x.estimated_cost)}`);
+        if ((x.on_offer || []).length) info.push(`${x.on_offer.length} ${t.onOffer.toLowerCase()}`);
+        return `<div class="alt"><span><b>${esc(x.dish)}</b><small>${esc(info.join(" · "))}</small></span>
+          <button class="btn" data-act="alt-use" data-date="${esc(d.date)}" data-name="${esc(x.dish)}" ${this._busy ? "disabled" : ""}>${this._icon("swap-horizontal")}${esc(t.altUse)}</button></div>`;
+      })
+      .join("");
+    return `<h4>${esc(t.altTitle)}</h4><p class="althint">${esc(t.altHint)}</p><div class="alts">${rows}</div>`;
+  }
+
+  _approveBar(a) {
+    const t = this.t;
+    if (!a.approve_first || !(a.dinners || []).length) return "";
+    if (a.waiting_for_approval) {
+      return `<div class="milkbox approve"><span>✋ ${esc(t.approveWait)}</span>
+        <button class="btn primary" data-act="approve" ${this._busy ? "disabled" : ""}>${this._icon("check")}${esc(t.approveBtn)}</button></div>`;
+    }
+    return `<div class="note approve"><span>✅ ${esc(t.approved)}</span><button class="link" data-act="approve-undo" ${this._busy ? "disabled" : ""}>${esc(t.approveUndo)}</button></div>`;
+  }
+
+  _learnedLine(prefs) {
+    const t = this.t;
+    const learned = prefs.learned_dislikes || [];
+    if (!learned.length) return "";
+    const items = learned
+      .map((x) => {
+        const who = (x.who || []).length ? x.who.join(", ") : t.learnedAll;
+        const tip = `${t.learnedHint.replace("{who}", who)}\n${(x.dishes || []).join(", ")}`;
+        return `<span class="staple" title="${esc(tip)}"><span>${esc(x.item)}${(x.who || []).length ? ` <small>(${esc(x.who.join(", "))})</small>` : ""}</span><button class="x" data-act="learned-avoid" data-name="${esc(x.item)}" aria-label="${esc(t.avoidAdd)}">+</button></span>`;
+      })
+      .join("");
+    return `<div class="line"><span>🧠 ${esc(t.learnedTitle)}</span>${items}</div>`;
+  }
+
+  _todayView(dinners, today) {
+    const t = this.t;
+    const d = dinners.find((x) => x.date === today);
+    if (d) {
+      if (!this._todayOpened) {
+        this._open.add(d.date);
+        this._todayOpened = true;
+      }
+      return this._day(d, today);
+    }
+    const next = dinners.filter((x) => x.date > today).sort((x, y) => (x.date < y.date ? -1 : 1))[0];
+    const tail = next ? ` ${t.todayNext.replace("{dish}", next.dish).replace("{day}", this._fmtDate(next.date).weekday)}` : "";
+    return `<div class="empty">${esc(t.todayNone + tail)}</div>`;
+  }
+
+  async _readReceipt(file) {
+    const t = this.t;
+    if (!file || this._busy) return;
+    this._busy = true;
+    this._say(t.receiptReading);
+    this._render();
+    try {
+      const ext = /png$/i.test(file.type) ? "png" : "jpg";
+      const form = new FormData();
+      form.append("media_content_id", "media-source://media_source/local/.");
+      form.append("file", file, `menumate-receipt-${Date.now()}.${ext}`);
+      const res = await this._hass.fetchWithAuth("/api/media_source/local_source/upload", { method: "POST", body: form });
+      if (res.status === 401 || res.status === 403) throw new Error(t.receiptNoAdmin);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const uploaded = await res.json();
+      const picked = this._receiptStore && this._receiptStore !== "__other" ? this._receiptStore : "";
+      const data = picked ? { image: uploaded.media_content_id, store: picked } : { image: uploaded.media_content_id };
+      const out = await this._hass.callService("menumate", "read_receipt", data, undefined, false, true);
+      const r = (out && out.response) || {};
+      this._say(t.receiptRead.replace("{total}", this._fmtPrice(r.total)).replace("{n}", (r.matched || []).length));
+    } catch (err) {
+      this._say(`${t.failed}: ${(err && err.message) || err}`, true);
+    } finally {
+      this._busy = false;
+      this._render();
+    }
   }
 
   _milkNotice(d) {
@@ -2387,6 +2519,13 @@ class MenuMateCard extends HTMLElement {
 
   _bind() {
     const root = this.shadowRoot;
+    root.querySelectorAll("[data-receipt-file]").forEach((input) =>
+      input.addEventListener("change", () => {
+        const file = input.files && input.files[0];
+        input.value = "";
+        this._readReceipt(file);
+      })
+    );
     root.querySelectorAll("[data-wish]").forEach((input) => {
       input.addEventListener("input", () => (this._wish[input.dataset.wish] = input.value));
       input.addEventListener("keydown", (ev) => {
@@ -2992,6 +3131,18 @@ class MenuMateCard extends HTMLElement {
         if (text) this._call("menumate", "add_avoid_item", { name: text }, this.t.avoidAdded);
         break;
       }
+      case "learned-avoid":
+        this._call("menumate", "add_avoid_item", { name }, this.t.avoidAdded);
+        break;
+      case "alt-use":
+        this._call("menumate", "use_alternative", { date, dish: name }, this.t.altUsed);
+        break;
+      case "approve":
+        this._call("menumate", "approve_menu", { approved: true }, this.t.approved);
+        break;
+      case "approve-undo":
+        this._call("menumate", "approve_menu", { approved: false }, null);
+        break;
       case "avoid-remove":
         this._call("menumate", "remove_avoid_item", { name }, null);
         break;

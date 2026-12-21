@@ -148,7 +148,7 @@ def test_build_shopping_list_end_to_end(real_offers):
     assert by_name["hakket oksekød"].price > 0
     # Intet tilbud for letmælk i testen: vi viser den alligevel.
     assert by_name["letmælk"].store is None
-    assert by_name["letmælk"].note == "Ingen tilbud fundet"
+    assert by_name["letmælk"].note.startswith("Ingen tilbud fundet")
     assert shopping.unpriced == 1
     assert shopping.estimated_total == pytest.approx(
         sum(i.price for i in shopping.items if i.price is not None)

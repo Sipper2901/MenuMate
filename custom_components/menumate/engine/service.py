@@ -6,6 +6,7 @@ import logging
 import math
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
+from typing import Any
 
 from .ai_output import Dish
 from .geo import Location, NearbyChain, nearby_chains
@@ -91,9 +92,15 @@ class PlanSettings:
     own_recipes: tuple[Dish, ...] = ()  # jeres egne opskrifter, se ``recipes``
     own_count: int = 0  # så mange af dem kommer højst på en ny menu
 
+    # Kortere tid på bestemte datoer, fx travle dage fra kalenderen: ((dato, minutter), ...)
+    date_minutes: tuple[tuple[date, int], ...] = ()
+    soft_avoid: tuple[str, ...] = ()  # lært af bedømmelserne, se ``taste``
+
     def limit_for(self, day: date) -> int:
         """Hvor lang tid retten den dag højst må tage."""
-        return dict(self.day_minutes).get(day.weekday(), self.max_minutes)
+        usual = dict(self.day_minutes).get(day.weekday(), self.max_minutes)
+        busy = dict(self.date_minutes).get(day)
+        return min(usual, busy) if busy is not None else usual
 
     def adapt(self, dish: Dish) -> Dish:
         """Retten med jeres mælk og jeres foretrukne varer."""
@@ -117,6 +124,36 @@ class PlanOutcome:
     featured: list[FeaturedOffer] = field(default_factory=list)
     dish_costs: dict[str, DishCost] = field(default_factory=dict)  # nøglet på retnavn
     main_store: str | None = None  # butikken, hvor varer uden tilbud købes
+    # Retter fra sparemodus-puljen, der ikke kom på menuen: andre forslag, man kan bytte til
+    # uden at spørge AI'en igen. None = uændret (fx når listen bare regnes om).
+    spares: list[Spare] | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Spare:
+    """En ret, der ikke blev valgt, med den skønnede pris fra puljen."""
+
+    dish: Dish
+    estimated: float
+    on_offer: tuple[str, ...] = ()
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "dish": self.dish.to_dict(),
+            "estimated": self.estimated,
+            "on_offer": list(self.on_offer),
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Spare:
+        return cls(
+            dish=Dish.from_dict(data["dish"]),
+            estimated=float(data.get("estimated") or 0.0),
+            on_offer=tuple(data.get("on_offer") or ()),
+        )
+
+
+MAX_SPARES = 12
 
 
 @dataclass(slots=True)
@@ -331,6 +368,7 @@ def _request(
         favorites=settings.favorites,
         always=settings.always,
         seasoning=settings.seasoning,
+        soft_avoid=settings.soft_avoid,
     )
 
 
@@ -349,10 +387,12 @@ async def _select_dishes(
     extra_wishes: str = "",
     limits: list[int] | None = None,
     prices: PriceBook | None = None,
+    spares: list[Spare] | None = None,
 ) -> tuple[list[Dish], GenerationResult, dict, dict[str, DishCost]]:
     """Få ``count`` retter. I sparemodus laves en pulje, som prissættes, og de billigste vælges.
 
-    Returnerer retterne, resultatet fra AI'en, de tilbud der blev slået op, og priserne.
+    Returnerer retterne, resultatet fra AI'en, de tilbud der blev slået op, og priserne. De retter
+    fra puljen, der ikke blev valgt, lægges i ``spares`` (billigste først).
     """
     lang = settings.language
     # Egne opskrifter først; AI'en laver resten.
@@ -455,6 +495,14 @@ async def _select_dishes(
             if average - picked >= 5:
                 text += msg(lang, "saving_cheaper", amount=round(average - picked))
             notes.append(text)
+            if spares is not None:
+                picked_names = {d.name for d in chosen}
+                rest = [d for d in dishes if d.name not in picked_names]
+                rest.sort(key=lambda d: costs[d.name].estimated)
+                spares.extend(
+                    Spare(d, costs[d.name].estimated, costs[d.name].on_offer)
+                    for d in rest[:MAX_SPARES]
+                )
             dishes = chosen
         else:
             notes.append(msg(lang, "saving_no_prices", count=count))
@@ -694,7 +742,9 @@ async def make_plan(
     varied = _varied(settings, cook_days)
 
     market = await _open_market(provider, location, settings, today, notes)
+    spares: list[Spare] = []
     dishes, generation, offers, costs = await _select_dishes(
+        spares=spares,
         ask=ask,
         settings=settings,
         portions=portions,
@@ -739,6 +789,7 @@ async def make_plan(
         featured=market.featured,
         dish_costs=costs,
         main_store=main,
+        spares=spares,
     )
 
 

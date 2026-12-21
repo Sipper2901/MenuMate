@@ -75,7 +75,7 @@ async def test_full_plan(family):
     # Så der er ingen brugbare tilbud, og varen hører til hovedbutikken.
     assert by_name["hakket oksekød"].offer_id is None
     assert by_name["hakket oksekød"].store == outcome.main_store
-    assert by_name["hakket oksekød"].note == "Ingen tilbud fundet"
+    assert by_name["hakket oksekød"].note.startswith("Ingen tilbud fundet")
     # Retterne er nu i historikken
     assert len(history.entries) == 3
 

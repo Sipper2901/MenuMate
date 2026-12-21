@@ -58,6 +58,8 @@ MESSAGES: dict[str, dict[str, str]] = {
         "covered_by_pantry": "Dækket af lageret",
         "pantry_other_unit": "Lager i anden enhed, kontrollér selv",
         "pantry_partial": "Har {amount} på lager",
+        "pack_buy": "Køb {packs} (menuen bruger {need}, {rest} kommer på lageret)",
+        "pack_rest": "{amount} tilovers kommer på lageret",
         "no_offer": "Ingen tilbud fundet",
         "not_comparable": "Tilbud kan ikke sammenlignes",
         "needs_app": "Kræver butikkens app",
@@ -269,6 +271,9 @@ MESSAGES: dict[str, dict[str, str]] = {
         "prompt_avoid_items": (
             "Brug aldrig disse ting, heller ikke som pynt eller i saucen: {items}."
         ),
+        "prompt_soft_avoid": (
+            "Brug helst ikke: {items}. Det har været i retter, nogen i husstanden ikke kunne lide."
+        ),
         "rej_avoid": "indeholder {item}, som I ikke vil have",
         "avoid_exists": "'{name}' står allerede på listen over ting, I ikke vil have",
         "avoid_missing": "'{name}' står ikke på listen over ting, I ikke vil have",
@@ -303,6 +308,20 @@ MESSAGES: dict[str, dict[str, str]] = {
         "minutes_range": "Tiden skal være mellem 5 og 240 minutter",
         "swap_leftovers": "En restedag kan ikke flyttes. Flyt dagen, retten laves.",
         "swap_done": "Retten {day} er lavet eller dagen er gået, så den kan ikke flyttes",
+        "no_such_alternative": "{dish} er ikke et af de andre forslag. Forslagene er: {known}",
+        "action_approve": "Godkend",
+        "receipt_read_failed": "Kvitteringen kunne ikke læses af AI'en: {err}",
+        "receipt_unreadable": (
+            "AI'en kunne ikke finde en total på billedet. Prøv et skarpere billede, eller skriv"
+            " beløbet selv."
+        ),
+        "receipt_from_photo": "Læst fra billede",
+        "budget_over": "Obs: listen er ca. {amount} kr. over det, der er tilbage af budgettet",
+        "busy_note": "{day}: {event} i kalenderen, så retten tager højst {minutes} min.",
+        "action_swap_priciest": "Byt dyreste ret",
+        "notify_approved_title": "Menuen er godkendt",
+        "notify_approved": "Varerne står på indkøbslisten (ca. {total} kr.)",
+        "notify_swapped_title": "{old} er byttet med {new}",
         "guests_range": "Antal gæster skal være mellem 0 og 20",
         "leftovers_of_leftovers": "Den dag er selv en restedag. Vælg dagen, retten laves.",
         "leftovers_no_next_day": "Der er ingen dag efter på menuen, der kan få resterne",
@@ -422,6 +441,8 @@ MESSAGES: dict[str, dict[str, str]] = {
         "covered_by_pantry": "Covered by the pantry",
         "pantry_other_unit": "Pantry is in another unit, check yourself",
         "pantry_partial": "{amount} in the pantry",
+        "pack_buy": "Buy {packs} (the menu uses {need}, {rest} goes to the pantry)",
+        "pack_rest": "{amount} left over goes to the pantry",
         "no_offer": "No offer found",
         "not_comparable": "Offer cannot be compared",
         "needs_app": "Needs the store's app",
@@ -630,6 +651,10 @@ MESSAGES: dict[str, dict[str, str]] = {
         "prompt_avoid_items": (
             "Never use these things, not even as garnish or in the sauce: {items}."
         ),
+        "prompt_soft_avoid": (
+            "Preferably do not use: {items}. They were in dishes someone in the household did not"
+            " like."
+        ),
         "rej_avoid": "contains {item}, which you do not want",
         "avoid_exists": "'{name}' is already on the list of things you do not want",
         "avoid_missing": "'{name}' is not on the list of things you do not want",
@@ -667,6 +692,20 @@ MESSAGES: dict[str, dict[str, str]] = {
         "minutes_range": "The time must be between 5 and 240 minutes",
         "swap_leftovers": "A leftovers day cannot be moved. Move the day it is cooked.",
         "swap_done": "The dish on {day} is cooked or the day has passed, so it cannot be moved",
+        "no_such_alternative": "{dish} is not one of the other suggestions. They are: {known}",
+        "action_approve": "Approve",
+        "receipt_read_failed": "The AI could not read the receipt: {err}",
+        "receipt_unreadable": (
+            "The AI found no total in the picture. Try a sharper picture, or type the amount"
+            " yourself."
+        ),
+        "receipt_from_photo": "Read from a picture",
+        "budget_over": "Note: the list is about {amount} kr. over what is left of the budget",
+        "busy_note": "{day}: {event} in the calendar, so the dish takes at most {minutes} min.",
+        "action_swap_priciest": "Swap priciest dish",
+        "notify_approved_title": "The menu is approved",
+        "notify_approved": "The items are on the shopping list (about {total} kr.)",
+        "notify_swapped_title": "{old} was swapped for {new}",
         "guests_range": "The number of guests must be between 0 and 20",
         "leftovers_of_leftovers": "That day is itself a leftovers day. Pick the day it is cooked.",
         "leftovers_no_next_day": "There is no next day on the menu to get the leftovers",

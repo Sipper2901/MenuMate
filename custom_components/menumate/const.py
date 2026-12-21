@@ -51,6 +51,8 @@ CONF_HISTORY_DAYS = "history_days"  # så mange dage gemmes tidligere menuer (90
 CONF_OWN_COUNT = "own_count"  # så mange egne opskrifter kommer højst på en ny menu
 CONF_DINNER_TIME = "dinner_time"  # "HH:MM", hvornår I spiser; tom = ingen besked om start
 CONF_START_LEAD = "start_lead"  # beskeden kommer så mange minutter før, man skal starte
+CONF_APPROVE_FIRST = "approve_first"  # menuens varer på din liste først, når menuen er godkendt
+CONF_BUSY_CALENDARS = "busy_calendars"  # kalendere: aftaler ved spisetid giver en hurtig ret
 CONF_EASY_MINUTES = "easy_minutes"  # "Nem aften": så lang tid må retten højst tage
 
 DAY_KEYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")  # i handlinger: 0 = mandag
@@ -152,6 +154,12 @@ SERVICE_RESET_MEMORY = "reset_memory"
 SERVICE_CHECK_EXPIRY = "check_expiring"
 SERVICE_GET_HISTORY = "get_history"
 SERVICE_HISTORY_DAYS = "set_history_days"
+SERVICE_USE_ALTERNATIVE = "use_alternative"
+SERVICE_APPROVE = "approve_menu"
+SERVICE_READ_RECEIPT = "read_receipt"
+# Knapper på telefonbeskeden, når menuen er klar (mobile_app_notification_action).
+ACTION_APPROVE = "MENUMATE_APPROVE"
+ACTION_SWAP_PRICIEST = "MENUMATE_SWAP_PRICIEST"
 
 EVENT_PLAN_READY = "menumate_plan_ready"
 EVENT_PLAN_FAILED = "menumate_plan_failed"

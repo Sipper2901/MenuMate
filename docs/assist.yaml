@@ -1,0 +1,102 @@
+# MenuMate med Assist (stemme og chat i Home Assistant).
+#
+# Læg filen i mappen `packages` (se docs/assist.md), eller kopier automationerne ind i
+# automations.yaml. Ret entitets-id'erne, hvis jeres hedder noget andet.
+#
+# Sætninger i [] er valgfri, og (a|b) betyder a eller b. {vare} fanger det, der bliver sagt.
+automation:
+  - id: menumate_assist_dagens_ret
+    alias: "MenuMate: hvad skal vi have i dag?"
+    triggers:
+      - trigger: conversation
+        command:
+          - "hvad skal vi have [at spise] [i dag]"
+          - "hvad er dagens ret"
+          - "hvad skal vi have til aftensmad"
+    actions:
+      - variables:
+          ret: "{{ states('sensor.menumate_dagens_ret') }}"
+          start: "{{ state_attr('sensor.menumate_dagens_ret', 'start_at') }}"
+          naeste: "{{ state_attr('sensor.menumate_dagens_ret', 'next_dish') }}"
+      - set_conversation_response: >-
+          {% if ret not in ['unknown', 'unavailable', 'none', ''] %}
+          I dag skal I have {{ ret }}.{% if start %} Gå i gang kl. {{ start }}.{% endif %}
+          {% elif naeste %}
+          Der er ingen ret i dag. Næste gang er det {{ naeste }}.
+          {% else %}
+          Der er ingen menu endnu.
+          {% endif %}
+
+  - id: menumate_assist_mangler
+    alias: "MenuMate: hvad mangler vi?"
+    triggers:
+      - trigger: conversation
+        command:
+          - "hvad mangler vi [at købe]"
+          - "hvad står der på indkøbslisten"
+    actions:
+      - action: todo.get_items
+        target:
+          entity_id: todo.menumate_indkobsliste
+        data:
+          status: needs_action
+        response_variable: liste
+      - set_conversation_response: >-
+          {% set varer = liste['todo.menumate_indkobsliste']['items'] | map(attribute='summary') | list %}
+          {% if varer %}
+          Der mangler {{ varer | count }} ting: {{ varer[:8] | join(', ') }}{% if varer | count > 8 %} og mere{% endif %}.
+          {% else %}
+          Indkøbslisten er tom.
+          {% endif %}
+
+  - id: menumate_assist_brugt_op
+    alias: "MenuMate: vi har brugt …"
+    triggers:
+      - trigger: conversation
+        command:
+          - "vi har brugt [al] [den] {vare} [op]"
+          - "{vare} er (sluppet|brugt) op"
+    actions:
+      - action: menumate.update_pantry_item
+        data:
+          name: "{{ trigger.slots.vare }}"
+          amount: 0
+        continue_on_error: true
+      - set_conversation_response: "Jeg har taget {{ trigger.slots.vare }} af lageret."
+
+  - id: menumate_assist_kob
+    alias: "MenuMate: sæt … på listen"
+    triggers:
+      - trigger: conversation
+        command:
+          - "(sæt|skriv) {vare} på [indkøbs]listen"
+          - "vi skal købe {vare}"
+    actions:
+      - action: menumate.add_shopping_item
+        data:
+          item: "{{ trigger.slots.vare }}"
+      - set_conversation_response: "{{ trigger.slots.vare | capitalize }} står på listen."
+
+  - id: menumate_assist_nem_aften
+    alias: "MenuMate: nem aften"
+    triggers:
+      - trigger: conversation
+        command:
+          - "vi har ikke tid [til at lave mad] i dag"
+          - "nem aften"
+          - "noget hurtigt i dag"
+    actions:
+      - action: menumate.easy_evening
+        continue_on_error: true
+      - set_conversation_response: "Kokken finder noget hurtigt til i aften. Det tager et øjeblik."
+
+  - id: menumate_assist_godkend
+    alias: "MenuMate: godkend menuen"
+    triggers:
+      - trigger: conversation
+        command:
+          - "godkend [ugens] menu[en]"
+    actions:
+      - action: menumate.approve_menu
+        continue_on_error: true
+      - set_conversation_response: "Menuen er godkendt."

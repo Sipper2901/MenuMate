@@ -10,6 +10,7 @@ import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import (
+    Event,
     HomeAssistant,
     ServiceCall,
     ServiceResponse,
@@ -24,6 +25,8 @@ from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    ACTION_APPROVE,
+    ACTION_SWAP_PRICIEST,
     CONF_AUTO,
     CONF_AUTO_HOUR,
     CONF_AUTO_WEEKDAY,
@@ -46,6 +49,7 @@ from .const import (
     SERVICE_ADD_RECIPE,
     SERVICE_ADD_SHOPPING,
     SERVICE_ADD_STAPLE,
+    SERVICE_APPROVE,
     SERVICE_BUDGET,
     SERVICE_CANCEL,
     SERVICE_CHECK_EXPIRY,
@@ -64,6 +68,7 @@ from .const import (
     SERVICE_MILK_CHOICE,
     SERVICE_OWN_COUNT,
     SERVICE_RATE,
+    SERVICE_READ_RECEIPT,
     SERVICE_REFRESH,
     SERVICE_REMOVE_AVOID,
     SERVICE_REMOVE_FAVORITE,
@@ -84,6 +89,7 @@ from .const import (
     SERVICE_SWAP,
     SERVICE_TIME,
     SERVICE_UPDATE_PANTRY,
+    SERVICE_USE_ALTERNATIVE,
     SERVICE_WISHES,
 )
 from .engine.archive import KEEP_CHOICES
@@ -146,6 +152,16 @@ HISTORY_DAYS_SCHEMA = vol.Schema(
     {vol.Required("days"): vol.All(vol.Coerce(int), vol.In(KEEP_CHOICES))}
 )
 EASY_SCHEMA = vol.Schema({vol.Optional("date"): cv.date})
+READ_RECEIPT_SCHEMA = vol.Schema(
+    {
+        # Et media-source-id, eller det, mediefeltet giver: {"media_content_id": ...}
+        vol.Required("image"): vol.Any(cv.string, dict),
+        vol.Optional("store"): cv.string,
+        vol.Optional("remove_image", default=True): cv.boolean,
+    }
+)
+ALTERNATIVE_SCHEMA = vol.Schema({vol.Required("date"): cv.date, vol.Required("dish"): cv.string})
+APPROVE_SCHEMA = vol.Schema({vol.Optional("approved", default=True): cv.boolean})
 PAID_SCHEMA = vol.Schema(
     {
         vol.Required("key"): cv.string,
@@ -531,6 +547,24 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def dinner_time(call: ServiceCall) -> None:
         await _manager(hass).async_set_dinner_time(call.data["time"], call.data.get("lead"))
 
+    async def use_alternative(call: ServiceCall) -> None:
+        await _manager(hass).async_use_alternative(call.data["date"], call.data["dish"])
+
+    async def read_receipt(call: ServiceCall) -> ServiceResponse:
+        image = call.data["image"]
+        if isinstance(image, dict):
+            image = str(image.get("media_content_id") or "")
+        if not image:
+            raise ServiceValidationError(_manager(hass).tr("receipt_unreadable"))
+        return await _manager(hass).async_read_receipt(
+            image,
+            store=call.data.get("store"),
+            remove_image=call.data["remove_image"],
+        )
+
+    async def approve(call: ServiceCall) -> None:
+        await _manager(hass).async_approve(call.data["approved"])
+
     async def easy_evening(call: ServiceCall) -> None:
         await _manager(hass).async_easy_evening(call.data.get("date"))
 
@@ -601,6 +635,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         (SERVICE_ADD_RECEIPT, add_receipt, RECEIPT_SCHEMA),
         (SERVICE_REMOVE_RECEIPT, remove_receipt, REMOVE_RECEIPT_SCHEMA),
         (SERVICE_EASY_EVENING, easy_evening, EASY_SCHEMA),
+        (SERVICE_USE_ALTERNATIVE, use_alternative, ALTERNATIVE_SCHEMA),
+        (SERVICE_APPROVE, approve, APPROVE_SCHEMA),
         (SERVICE_SET_PAID, set_paid, PAID_SCHEMA),
         (SERVICE_ADD_RECIPE, add_recipe, RECIPE_SCHEMA),
         (SERVICE_REMOVE_RECIPE, remove_recipe, NAME_SCHEMA),
@@ -613,6 +649,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         (SERVICE_HISTORY_DAYS, set_history_days, HISTORY_DAYS_SCHEMA),
     ):
         hass.services.async_register(DOMAIN, name, handler, schema=schema)
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_READ_RECEIPT,
+        read_receipt,
+        schema=READ_RECEIPT_SCHEMA,
+        supports_response=SupportsResponse.OPTIONAL,
+    )
     hass.services.async_register(
         DOMAIN,
         SERVICE_GET_HISTORY,
@@ -672,6 +715,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: MenuMateConfigEntry) -> 
         )
     )
 
+    @callback
+    def _phone_action(event: Event) -> None:
+        # Knapperne på telefonbeskeden (Godkend / Byt dyreste ret).
+        action = str(event.data.get("action") or "")
+        if action in (ACTION_APPROVE, ACTION_SWAP_PRICIEST):
+            hass.async_create_task(_phone(manager, action), name="menumate phone action")
+
+    entry.async_on_unload(hass.bus.async_listen("mobile_app_notification_action", _phone_action))
+
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_reload))
 
@@ -683,6 +735,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: MenuMateConfigEntry) -> 
     entry.async_on_unload(manager.async_stop_sync)
     manager.schedule_sync(force=True)
     return True
+
+
+async def _phone(manager: MenuMateManager, action: str) -> None:
+    try:
+        await manager.async_notification_action(action)
+    except (ServiceValidationError, PlanError) as err:
+        _LOGGER.warning("Knappen på beskeden kunne ikke udføres: %s", err)
+        await manager.async_send_notification(manager.tr("notify_failed_title"), str(err))
+    except Exception:
+        _LOGGER.exception("Uventet fejl ved knappen på beskeden")
 
 
 async def _auto_generate(manager: MenuMateManager) -> None:

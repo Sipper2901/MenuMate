@@ -122,15 +122,16 @@ def test_observe_ignores_unusable_offers():
 
 def test_shopping_list_items_without_price_get_a_guess():
     shopping = build_shopping_list(
-        [dish(Ingredient("hakket oksekød", 1000, "g"), Ingredient("trøffel", 10, "g"))],
+        # 800 g er en hel bakke, så der købes præcis det, menuen bruger.
+        [dish(Ingredient("hakket oksekød", 800, "g"), Ingredient("trøffel", 10, "g"))],
         1.0,
         Pantry(),
         {},
     )
     meat = next(i for i in shopping.items if i.name == "hakket oksekød")
-    assert meat.price is None and meat.guess == pytest.approx(95.0)
+    assert meat.price is None and meat.guess == pytest.approx(76.0)
     assert meat.guess_source == "reference"
-    assert shopping.guessed_total == pytest.approx(95.0 + 20.0)
+    assert shopping.guessed_total == pytest.approx(76.0 + 20.0)
     # og det gemmes
     again = ShoppingList.from_list(shopping.to_list())
     assert again.guessed_total == shopping.guessed_total
@@ -142,12 +143,12 @@ def test_shopping_list_items_without_price_get_a_guess():
 def test_the_price_book_reaches_dish_prices():
     book = PriceBook()
     book.observe({"hakket oksekød": [priced("rema", "Oksekød", 70.0, "business_product")]}, TODAY)
-    cost = price_dishes([dish(Ingredient("hakket oksekød", 500, "g"))], 1.0, Pantry(), {})["Ret"]
+    cost = price_dishes([dish(Ingredient("hakket oksekød", 450, "g"))], 1.0, Pantry(), {})["Ret"]
     remembered = price_dishes(
-        [dish(Ingredient("hakket oksekød", 500, "g"))], 1.0, Pantry(), {}, prices=book
+        [dish(Ingredient("hakket oksekød", 450, "g"))], 1.0, Pantry(), {}, prices=book
     )["Ret"]
-    assert cost.estimated == pytest.approx(47.5)
-    assert remembered.estimated == pytest.approx(35.0)
+    assert cost.estimated == pytest.approx(42.75)
+    assert remembered.estimated == pytest.approx(31.5)
 
 
 # --- ekstra opslag efter normalpriser -----------------------------------------

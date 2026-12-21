@@ -13,6 +13,35 @@ tilbud i butikkerne i nærheden.
 
 ## Hvad den kan
 
+- **Kød i hele bakker:** kød købes i bakker på 450, 700 eller 800 g, så skal menuen bruge 500 g
+  hakket oksekød, står der *700 g* på listen med en note om, at 200 g kommer på lageret. Det
+  samme gælder mælk, fløde, pasta og andre varer i faste pakker. Krydser du varen af, kommer
+  hele bakken på lageret, og når retten er lavet, står resten tilbage til en anden ret. Skønnet
+  over prisen er for det, du faktisk betaler.
+- **Andre forslag uden at vente:** i sparemodus laver kokken flere retter, end der skal bruges.
+  De, der ikke kom med, står nu under *Andre forslag* på hver dag (med tid og pris), og *Brug
+  den* bytter med det samme, uden AI'en. Den gamle ret bliver et forslag i stedet.
+- **Godkend fra telefonen:** beskeden om ugens menu har knapperne *Godkend* og *Byt dyreste
+  ret*. Slå *Vent med at skrive varerne på din liste, til menuen er godkendt* til under
+  *Lister*, så kommer menuens varer først på din almindelige liste, når du har godkendt den (i
+  beskeden, i kortet eller med `menumate.approve_menu`).
+- **Travle dage fra kalenderen:** vælg en eller flere kalendere under *Menuen*. Har I en aftale
+  omkring spisetid, får dagen en ret, der højst tager *Nem aften*-tiden, og dagen viser 📅 og
+  aftalen. Heldagsaftaler tæller ikke.
+- **Lærer af jeres bedømmelser:** har en ting været i to eller flere retter, nogen ikke kunne
+  lide (og ikke i et hit), står den under 🧠 *Lært* i kortet. AI'en bliver bedt om helst ikke
+  at bruge den (uden navne), og + sætter den på *Undgå*.
+- **Kvittering fra et billede:** tryk *Læs fra billede* under *Kvitteringer*, og tag et billede
+  af bonen. AI-opgaven læser totalen og linjerne (kræver en model, der kan se billeder, fx
+  `llava` eller `gemma3` i Ollama). Totalen bliver en kvittering, og linjer, der sikkert passer
+  til en vare på listen, bliver varens betalte pris. Billedet slettes bagefter.
+- **Dagens ret alene:** `view: today` viser kun dagens ret med opskrift, til fx en skærm i
+  køkkenet.
+- **Advarsel om budgettet:** kan resten af indkøbslisten ikke nå at være i månedens budget, står
+  det på menuen og i beskeden om ugens menu.
+- **Assist:** spørg *Hvad skal vi have i dag?*, *Hvad mangler vi?* eller sig *Sæt kaffe på
+  listen*. Se [`docs/assist.md`](docs/assist.md).
+
 - **Egne opskrifter:** gem jeres egne retter (navn, tid, ingredienser og fremgangsmåde) i
   kortet, eller gem en ret fra menuen, I kunne lide. Vælg, hvor mange af dem der højst kommer på
   en ny menu (standard 2); AI'en laver resten. Hits kommer først, og spist-for-nylig, kost og
@@ -293,7 +322,7 @@ menu-sensor), `show_shopping: false`, `show_pantry: false`, `show_economy: false
 `show_steps: false`, `show_palette: false` (skjul 🎨), `theme` (`forest`, `sea`, `berry`,
 `nordic`, `citrus` eller `classic`), `color` og `accent` (egne farver, fx `"#0284c7"`),
 `text_color`, `title_color` og `title_color_2` (tekst, *Menu* og *Mate*) og `view`
-(`menu`, `shopping`, `pantry` eller `economy`), der viser én fane uden faneblade – fx et rent lagerkort:
+(`menu`, `today`, `shopping`, `pantry` eller `economy`), der viser én fane uden faneblade – fx et rent lagerkort:
 
 ```yaml
 type: custom:menumate-card
@@ -347,6 +376,9 @@ opsætning, entitets-id'er og en testguide.
 | `menumate.get_history` | Retterne i en periode (`start_date`, `end_date`; højst et år). Svarer med dagene |
 | `menumate.set_history_days` | Hvor længe madplaner gemmes: `days` 90, 182, 365 eller 730 |
 | `menumate.set_milk` | Jeres mælk: `none`, `soedmaelk`, `letmaelk`, `minimaelk` eller `skummaelk` |
+| `menumate.use_alternative` | Sæt et af de andre forslag på en dag: `date` og `dish`. AI'en bruges ikke |
+| `menumate.approve_menu` | Godkend ugens menu (`approved: false` fortryder) |
+| `menumate.read_receipt` | Læs en kvittering fra et billede: `image` (media-source-id eller mediefeltet), valgfrit `store` og `remove_image`. Svarer med det, der blev læst |
 | `menumate.milk_choice` | Svar på en mælk-besked: `date`, `item` (fx `sødmælk`) og `use_usual` (`false` = behold opskriftens) |
 
 `menumate.generate_plan` tager også `days` og `leftovers` for denne ene gang.
@@ -405,6 +437,12 @@ data:
 - **Varematchning er et kvalificeret gæt.** MenuMate undgår hellere en vare end en forkert vare,
   men læs listen igennem inden du handler. Tilbud med flere varianter, "frit valg" og
   uklare mængder bliver sorteret fra eller markeret.
+- **Bakkestørrelser er faste:** kød regnes i bakker på 450, 700 og 800 g. Har din butik andre
+  størrelser, passer noten om resten ikke helt; et tilbud med en kendt pakkestørrelse bruger
+  altid tilbuddets egen pakke.
+- **Kvitteringer læses af AI'en**, så læs tallene efter. Kun linjer, der sikkert passer til én
+  vare, får en pris; resten står i svaret fra `menumate.read_receipt`. Billedet lægges i Home
+  Assistants mediemappe et øjeblik, hvilket kræver en administrator-bruger.
 - Aldi indgår ikke i kilden. Kun dagligvarekæder med tilbud i eTilbudsavis.
 - Butikkerne vælges ud fra ugens billige standardvarer (kød, grønt, pasta, ris, æg), før menuen
   laves. Det er en god tommelfingerregel, men ikke en samlet optimering af hele kurven.
