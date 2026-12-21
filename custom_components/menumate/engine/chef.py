@@ -36,6 +36,16 @@ PHRASES: dict[str, dict[str, tuple[str, ...]]] = {
             "{chef} læser varedeklarationer",
             "{chef} finder ud af, om 3 for 2 kan betale sig",
             "{chef} snakker med kassedamen om vejret",
+            "{chef} leder efter de gode tilbud bagerst i hylden",
+            "{chef} sammenligner kilopriser",
+            "{chef} lugter til de friske krydderurter",
+            "{chef} finder ud af, hvilken butik der er billigst i dag",
+            "{chef} studerer ugens tilbudsavis med kaffe i hånden",
+            "{chef} tæller pantflasker",
+            "{chef} undrer sig over prisen på avocado",
+            "{chef} lægger mærke til, at agurker er billige",
+            "{chef} kigger efter nedsatte varer",
+            "{chef} tjekker, om der er tilbud på kaffe (vigtigt)",
         ),
         "ai": (
             "{chef} smager på saucen",
@@ -76,6 +86,36 @@ PHRASES: dict[str, dict[str, tuple[str, ...]]] = {
             "{chef} bager brød i tankerne",
             "{chef} giver suppen et kram",
             "{chef} prøver at få kartoflerne til at blive møre af ren viljestyrke",
+            "{chef} lader løgene blive gyldne",
+            "{chef} rister krydderierne, så det dufter",
+            "{chef} smager på sovsen med lillefingeren",
+            "{chef} leder efter låget til den store gryde",
+            "{chef} fjerner en kartoffel, der trillede ud",
+            "{chef} lægger opskrifterne i den rigtige rækkefølge",
+            "{chef} tænker over, hvad der passer til tirsdag",
+            "{chef} lytter til, om vandet koger",
+            "{chef} måler mel med øjemål",
+            "{chef} skruer ned for blusset",
+            "{chef} vender grøntsagerne på panden",
+            "{chef} snupper en gulerod til sig selv",
+            "{chef} holder øje med ovnuret",
+            "{chef} bager boller i tankerne",
+            "{chef} leder efter den sidste dåse tomater",
+            "{chef} slår ugens retter op i kogebogen",
+            "{chef} smager, om der mangler syre",
+            "{chef} river citronskal",
+            "{chef} nipper krydderurter",
+            "{chef} tæller, hvor mange der skal spise",
+            "{chef} dækker bord i tankerne",
+            "{chef} prøver at huske mormors hemmelige ingrediens",
+            "{chef} folder dumplings (det tager tid)",
+            "{chef} koger ris og lader være med at røre",
+            "{chef} leder efter skeen og finder den i munden",
+            "{chef} beder pastaen om at blive al dente",
+            "{chef} får en god idé i brusebadet",
+            "{chef} smager på det en tredje gang. Videnskab",
+            "{chef} danser lidt, mens ovnen varmer op",
+            '{chef} siger "ja, chef!" til sig selv',
         ),
         "shop": (
             "{chef} skriver indkøbssedlen",
@@ -88,6 +128,11 @@ PHRASES: dict[str, dict[str, tuple[str, ...]]] = {
             "{chef} lægger regnestykket sammen to gange",
             "{chef} finder en blyant, der virker",
             "{chef} stryger det, I allerede har",
+            "{chef} lægger tilbuddene ved siden af hinanden",
+            "{chef} tjekker lageret en ekstra gang",
+            "{chef} runder priserne pænt af",
+            "{chef} sætter varerne i den rækkefølge, de står i butikken",
+            "{chef} finder ud af, hvor meget mælk der skal til",
         ),
     },
     "en": {
@@ -112,6 +157,16 @@ PHRASES: dict[str, dict[str, tuple[str, ...]]] = {
             "{chef} is reading the labels",
             "{chef} is working out if 3 for 2 is worth it",
             "{chef} is chatting with the cashier about the weather",
+            "{chef} is looking for deals at the back of the shelf",
+            "{chef} is comparing prices per kilo",
+            "{chef} is smelling the fresh herbs",
+            "{chef} is working out which store is cheapest today",
+            "{chef} is studying this week's flyer over coffee",
+            "{chef} is counting bottle deposits",
+            "{chef} is wondering about the price of avocados",
+            "{chef} has noticed that cucumbers are cheap",
+            "{chef} is looking for reduced items",
+            "{chef} is checking if coffee is on offer (important)",
         ),
         "ai": (
             "{chef} is tasting the sauce",
@@ -152,6 +207,36 @@ PHRASES: dict[str, dict[str, tuple[str, ...]]] = {
             "{chef} is baking bread in their head",
             "{chef} is giving the soup a hug",
             "{chef} is softening the potatoes by sheer willpower",
+            "{chef} is letting the onions turn golden",
+            "{chef} is toasting the spices until they smell great",
+            "{chef} is tasting the sauce with a little finger",
+            "{chef} is looking for the lid to the big pot",
+            "{chef} is rescuing a potato that rolled away",
+            "{chef} is putting the recipes in the right order",
+            "{chef} is thinking about what suits Tuesday",
+            "{chef} is listening for the water to boil",
+            "{chef} is measuring flour by eye",
+            "{chef} is turning down the heat",
+            "{chef} is tossing the vegetables in the pan",
+            "{chef} is sneaking a carrot",
+            "{chef} is keeping an eye on the oven timer",
+            "{chef} is baking buns in their head",
+            "{chef} is looking for the last tin of tomatoes",
+            "{chef} is looking up this week's dishes in the cookbook",
+            "{chef} is checking if it needs more acidity",
+            "{chef} is zesting a lemon",
+            "{chef} is picking herbs",
+            "{chef} is counting how many will be eating",
+            "{chef} is setting the table in their head",
+            "{chef} is trying to remember grandma's secret ingredient",
+            "{chef} is folding dumplings (it takes a while)",
+            "{chef} is cooking rice and not stirring it",
+            "{chef} lost the spoon and found it in their mouth",
+            "{chef} is asking the pasta to be al dente",
+            "{chef} had a great idea in the shower",
+            "{chef} is tasting it a third time. Science",
+            "{chef} is dancing a little while the oven heats up",
+            '{chef} is saying "yes, chef!" to themselves',
         ),
         "shop": (
             "{chef} is writing the shopping list",
@@ -164,6 +249,11 @@ PHRASES: dict[str, dict[str, tuple[str, ...]]] = {
             "{chef} is adding it all up twice",
             "{chef} is finding a pen that works",
             "{chef} is crossing out what you already have",
+            "{chef} is lining up the offers side by side",
+            "{chef} is checking the pantry one more time",
+            "{chef} is rounding the prices nicely",
+            "{chef} is putting items in the order they are in the store",
+            "{chef} is working out how much milk is needed",
         ),
     },
 }
@@ -173,26 +263,36 @@ ROTATE_SECONDS = 6
 
 
 class PhraseBag:
-    """Giver kokkens tekster i tilfældig rækkefølge, uden at den samme kommer igen, før alle
-    i den fase har været vist."""
+    """Giver kokkens tekster. Første runde vises de alle i tilfældig rækkefølge uden gentagelser.
+    Derefter vælges de tilfældigt, men aldrig en af de seneste, så det ikke føles som en løkke,
+    når menuen tager lang tid."""
+
+    RECENT = 8  # så mange af de seneste vises ikke igen lige med det samme
 
     def __init__(self, rng: random.Random | None = None) -> None:
         self._rng = rng or random.Random()
         self._left: dict[tuple[str, str], list[str]] = {}
-        self._last: str | None = None
+        self._seen_all: set[tuple[str, str]] = set()
+        self._recent: list[str] = []
 
     def next(self, phase: str, chef: str, language: str) -> str:
         options = PHRASES.get(language, PHRASES["en"]).get(phase) or ("{chef}",)
         key = (language, phase)
-        left = self._left.get(key)
-        if not left:
-            left = list(options)
-            self._rng.shuffle(left)
-            if len(left) > 1 and left[-1] == self._last:
-                left[0], left[-1] = left[-1], left[0]
-            self._left[key] = left
-        text = left.pop()
-        self._last = text
+        if key not in self._seen_all:
+            left = self._left.get(key)
+            if left is None:
+                left = list(options)
+                self._rng.shuffle(left)
+                self._left[key] = left
+            text = left.pop()
+            if not left:
+                self._seen_all.add(key)
+                del self._left[key]
+        else:
+            keep = min(self.RECENT, len(options) - 1)
+            recent = set(self._recent[-keep:]) if keep > 0 else set()
+            text = self._rng.choice([o for o in options if o not in recent] or list(options))
+        self._recent = [*self._recent[-(self.RECENT * 2) :], text]
         return text.format(chef=chef)
 
 

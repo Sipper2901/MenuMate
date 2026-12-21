@@ -118,3 +118,13 @@ def test_favorites_and_seasoning_in_the_prompt():
     assert "krydret og fuld af smag" not in plain and "Vi kan godt lide" not in plain
     en = build_prompt(PlanRequest(language="en", seasoning="light"), 3, avoid=[], already=[])
     assert "mild and simple" in en
+
+
+def test_after_a_full_round_it_is_random_but_not_the_latest():
+    bag = PhraseBag(random.Random(3))
+    count = len(PHRASES["en"]["market"])
+    [bag.next("market", "X", "en") for _ in range(count)]
+    later = [bag.next("market", "X", "en") for _ in range(300)]
+    assert len(set(later)) > count // 2  # mange forskellige
+    for i in range(1, len(later)):
+        assert later[i] not in later[max(0, i - PhraseBag.RECENT) : i]
