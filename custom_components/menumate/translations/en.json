@@ -46,7 +46,7 @@
             "description": "Vegetarian, vegan and no pork are also checked by MenuMate itself. The other choices are requests to the AI.",
             "data": {
               "diets": "What should the food be?",
-              "spice": "How spicy may the food be?",
+              "spice": "How hot (chilli) may the food be?",
               "wishes": "Other requests to the AI (e.g. no mushrooms)",
               "organic": "Organic"
             },
@@ -189,7 +189,7 @@
     },
     "spice": {
       "options": {
-        "none": "Not spicy",
+        "none": "Not hot",
         "mild": "Mild",
         "medium": "Medium",
         "hot": "Hot",
@@ -424,6 +424,16 @@
         "leftovers": {
           "name": "Leftovers",
           "description": "On: leftovers the next day. Off: the next day gets a new dish."
+        }
+      }
+    },
+    "set_spice": {
+      "name": "How hot the food may be",
+      "description": "Save how hot (chilli) the food may be. Applies from the next menu.",
+      "fields": {
+        "spice": {
+          "name": "Heat",
+          "description": "From not hot to very hot."
         }
       }
     }

@@ -20,6 +20,7 @@ from .const import (
     CONF_AUTO,
     CONF_AUTO_HOUR,
     CONF_AUTO_WEEKDAY,
+    CONF_SPICE,
     DEFAULT_AUTO_HOUR,
     DEFAULT_AUTO_WEEKDAY,
     DOMAIN,
@@ -31,6 +32,7 @@ from .const import (
     SERVICE_REFRESH,
     SERVICE_REMOVE_PANTRY,
     SERVICE_REPLACE,
+    SERVICE_SPICE,
 )
 from .engine.diet import Diet, Spice
 from .engine.i18n import msg
@@ -93,6 +95,7 @@ ADD_PANTRY_SCHEMA = vol.Schema(
     }
 )
 REMOVE_PANTRY_SCHEMA = vol.Schema({vol.Required("name"): cv.string})
+SPICE_SCHEMA = vol.Schema({vol.Required("spice"): vol.In([s.value for s in Spice])})
 LEFTOVERS_SCHEMA = vol.Schema(
     {
         vol.Required("date"): cv.date,
@@ -197,6 +200,15 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def leftovers(call: ServiceCall) -> None:
         await _manager(hass).async_set_leftovers(call.data["date"], call.data["leftovers"])
 
+    async def set_spice(call: ServiceCall) -> None:
+        """Gem, hvor stærk maden må være (chili). Gælder fra næste menu."""
+        _manager(hass)  # fejl, hvis MenuMate ikke er sat op
+        entry = hass.config_entries.async_loaded_entries(DOMAIN)[0]
+        if entry.options.get(CONF_SPICE) != call.data["spice"]:
+            hass.config_entries.async_update_entry(
+                entry, options={**entry.options, CONF_SPICE: call.data["spice"]}
+            )
+
     async def remove_pantry(call: ServiceCall) -> None:
         manager = _manager(hass)
         if not await manager.async_remove_pantry(call.data["name"]):
@@ -213,6 +225,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         DOMAIN, SERVICE_REMOVE_PANTRY, remove_pantry, schema=REMOVE_PANTRY_SCHEMA
     )
     hass.services.async_register(DOMAIN, SERVICE_LEFTOVERS, leftovers, schema=LEFTOVERS_SCHEMA)
+    hass.services.async_register(DOMAIN, SERVICE_SPICE, set_spice, schema=SPICE_SCHEMA)
     return True
 
 

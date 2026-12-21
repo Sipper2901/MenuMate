@@ -46,7 +46,7 @@
             "description": "Vegetarisk, vegansk og uden svinekød bliver også kontrolleret af MenuMate selv. De øvrige valg er ønsker til AI'en.",
             "data": {
               "diets": "Hvad skal maden være?",
-              "spice": "Hvor krydret må maden være?",
+              "spice": "Hvor stærk (chili) må maden være?",
               "wishes": "Andre ønsker til AI'en (fx: ingen svampe)",
               "organic": "Økologi"
             },
@@ -189,9 +189,9 @@
     },
     "spice": {
       "options": {
-        "none": "Ikke krydret",
+        "none": "Ikke stærk",
         "mild": "Mild",
-        "medium": "Middel",
+        "medium": "Mellem",
         "hot": "Stærk",
         "very_hot": "Meget stærk"
       }
@@ -424,6 +424,16 @@
         "leftovers": {
           "name": "Rester",
           "description": "Til: rester dagen efter. Fra: dagen efter får en ny ret."
+        }
+      }
+    },
+    "set_spice": {
+      "name": "Hvor stærk maden må være",
+      "description": "Gem, hvor stærk (chili) maden må være. Gælder fra næste menu.",
+      "fields": {
+        "spice": {
+          "name": "Styrke",
+          "description": "Fra ikke stærk til meget stærk."
         }
       }
     }
