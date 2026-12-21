@@ -38,6 +38,7 @@ from .const import (
     CONF_EXTERNAL_LIST,
     CONF_EXTERNAL_WRITE,
     CONF_FAVORITE_STORES,
+    CONF_HISTORY_DAYS,
     CONF_INCLUDE_ONLINE,
     CONF_LANGUAGE,
     CONF_LEFTOVERS_DAY,
@@ -74,6 +75,7 @@ from .const import (
     MAX_BUDGET,
 )
 from .engine.aisles import format_order, parse_order
+from .engine.archive import DEFAULT_KEEP_DAYS, KEEP_CHOICES, valid_keep_days
 from .engine.avoid import format_avoid, parse_avoid
 from .engine.diet import Diet, Spice, valid_diets, valid_spice
 from .engine.ingredients import DEFAULT_STAPLES
@@ -388,6 +390,7 @@ class MenuMateOptionsFlow(OptionsFlow):
                 CONF_REPEAT_WEEKS: int(rules.get(CONF_REPEAT_WEEKS, DEFAULT_REPEAT_WEEKS)),
                 CONF_DISLIKE_WEEKS: int(rules.get(CONF_DISLIKE_WEEKS, DEFAULT_DISLIKE_WEEKS)),
                 CONF_DISLIKE_FOREVER: bool(rules.get(CONF_DISLIKE_FOREVER, False)),
+                CONF_HISTORY_DAYS: valid_keep_days(rules.get(CONF_HISTORY_DAYS)),
                 CONF_AI_ENTITY: ai.get(CONF_AI_ENTITY) or "",
                 CONF_STAPLES: str(ai.get(CONF_STAPLES) or "").strip(),
                 CONF_AUTO: bool(schedule.get(CONF_AUTO, True)),
@@ -588,6 +591,16 @@ class MenuMateOptionsFlow(OptionsFlow):
             vol.Required(
                 CONF_DISLIKE_FOREVER, default=val("rules", CONF_DISLIKE_FOREVER, False)
             ): selector.BooleanSelector(),
+            vol.Required(
+                CONF_HISTORY_DAYS,
+                default=str(valid_keep_days(val("rules", CONF_HISTORY_DAYS, DEFAULT_KEEP_DAYS))),
+            ): selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=[str(d) for d in KEEP_CHOICES],
+                    translation_key="history_days",
+                    mode=selector.SelectSelectorMode.DROPDOWN,
+                )
+            ),
         }
         ai_fields: dict[Any, Any] = {
             vol.Optional(

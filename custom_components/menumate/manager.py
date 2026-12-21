@@ -6,7 +6,7 @@ import asyncio
 import contextlib
 import logging
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import replace
 from datetime import date, datetime, timedelta
 from typing import Any
@@ -41,6 +41,7 @@ from .const import (
     CONF_EXTERNAL_WRITE,
     CONF_FAVORITE_STORES,
     CONF_FAVORITES,
+    CONF_HISTORY_DAYS,
     CONF_INCLUDE_ONLINE,
     CONF_LANGUAGE,
     CONF_LEFTOVERS_DAY,
@@ -83,6 +84,7 @@ from .const import (
     WEEKDAYS,
 )
 from .engine.aisles import NAMES, classify, parse_order
+from .engine.archive import Archive, ArchivedDinner, valid_keep_days
 from .engine.avoid import format_avoid, parse_avoid
 from .engine.budget import Ledger, MealCost, Purchase, price_meal
 from .engine.chef import MAX_NAME, ROTATE_SECONDS, PhraseBag, chef_name
@@ -238,6 +240,7 @@ class MenuMateManager:
         self.bought: dict[str, PantryItem] = {}
         self.prices = PriceBook()  # priser, MenuMate har set, til skøn over normalpriser
         self.ledger = Ledger()  # køb, kvitteringer og hvad måltiderne kostede
+        self.archive = Archive()  # tidligere menuer, så man kan kigge tilbage
         self.expiry_notified: date | None = None  # dagen, påmindelsen om lager sidst blev sendt
         self.options_snapshot: dict[str, Any] = dict(entry.options)
 
@@ -570,6 +573,7 @@ class MenuMateManager:
         self.milk_ok = {str(k): list(v) for k, v in (data.get("milk_ok") or {}).items()}
         self.prices = PriceBook.from_dict(data.get("prices"))
         self.ledger = Ledger.from_dict(data.get("ledger"))
+        self.archive = Archive.from_list(data.get("archive"))
         notified = data.get("expiry_notified")
         try:
             self.expiry_notified = date.fromisoformat(notified) if notified else None
@@ -619,6 +623,7 @@ class MenuMateManager:
                 "consume_from": self.consume_from.isoformat() if self.consume_from else None,
                 "prices": self.prices.to_dict(),
                 "ledger": self.ledger.to_dict(),
+                "archive": self.archive.to_list(),
                 "expiry_notified": (
                     self.expiry_notified.isoformat() if self.expiry_notified else None
                 ),
@@ -871,6 +876,9 @@ class MenuMateManager:
                     self.tr("notify_failed_title"), self.tr("notify_failed", err=err)
                 )
             raise
+        # De gamle dage, den nye menu ikke dækker, kommer i historikken, før de forsvinder.
+        new_start = min((d.day for d in outcome.dinners), default=dt_util.now().date())
+        self._archive(d for d in self.dinners if d.day < new_start or self._was_cooked(d))
         self._apply(outcome)
         # Egne varer, der er købt (krydset af), hører til den gamle tur og ryger med den.
         self.manual_items = [t for t in self.manual_items if manual_key(t) not in self.checked]
@@ -1388,6 +1396,90 @@ class MenuMateManager:
         await self.async_save()
         self.notify()
 
+    # --- historik ------------------------------------------------------------------
+
+    @property
+    def history_days(self) -> int:
+        return valid_keep_days(self.options.get(CONF_HISTORY_DAYS))
+
+    async def async_set_history_days(self, days: int) -> None:
+        self._set_options(**{CONF_HISTORY_DAYS: valid_keep_days(days)})
+        self.archive.prune(dt_util.now().date(), valid_keep_days(days))
+        await self.async_save()
+        self.notify()
+
+    def _was_cooked(self, dinner: PlannedDinner) -> bool:
+        return dinner.day.isoformat() in self.cooked
+
+    def _archive(self, dinners: Iterable[PlannedDinner]) -> int:
+        """Gem dagene i historikken, som de ser ud nu."""
+        return self.archive.record_all(
+            ArchivedDinner.from_attributes(self.dinner_attributes(d)) for d in dinners
+        )
+
+    async def async_archive_past(self, today: date | None = None) -> int:
+        """Læg de dage, der er gået, i historikken. Kører lige efter midnat."""
+        today = today or dt_util.now().date()
+        count = self._archive(d for d in self.dinners if d.day < today)
+        before = len(self.archive.days)
+        self.archive.prune(today, self.history_days)
+        if count or len(self.archive.days) != before:
+            await self.async_save()
+        return count
+
+    def history_between(self, first: date, last: date) -> dict[str, Any]:
+        """Retterne fra ``first`` til ``last``: historikken, ugens menu (den går forud, så det
+        seneste er med) og, for ældre dage uden historik, bare navnet fra bedømmelserne."""
+        today = dt_util.now().date()
+        oldest = today - timedelta(days=self.history_days)
+        first = max(first, oldest)
+        days: dict[str, dict[str, Any]] = {}
+        if first <= last:
+            for item in self.archive.between(first, last):
+                days[item.day.isoformat()] = {**item.to_dict(), "source": "archive"}
+            for dinner in self.dinners:
+                if first <= dinner.day <= last:
+                    found = ArchivedDinner.from_attributes(self.dinner_attributes(dinner))
+                    if found is not None:
+                        days[dinner.day.isoformat()] = {**found.to_dict(), "source": "menu"}
+            for entry in self.history.entries:
+                key = entry.served_on.isoformat()
+                if first <= entry.served_on <= last and key not in days:
+                    days[key] = {
+                        "day": key,
+                        "dish": entry.dish,
+                        "status": "planned",
+                        "source": "names",
+                    }
+        names = WEEKDAYS[self.language]
+        result = []
+        for key in sorted(days):
+            item = days[key]
+            day = date.fromisoformat(key)
+            entry = self.history.latest_for(item["dish"])
+            verdict = None
+            if entry is not None and entry.verdict is not None:
+                verdict = entry.verdict.value
+            result.append({**item, "weekday": names[day.weekday()], "verdict": verdict})
+        first_known = min(
+            [
+                d
+                for d in (
+                    self.archive.first_day,
+                    min((e.served_on for e in self.history.entries), default=None),
+                    min((d.day for d in self.dinners), default=None),
+                )
+                if d is not None
+            ],
+            default=None,
+        )
+        return {
+            "days": result,
+            "keep_days": self.history_days,
+            "oldest": max(first_known, oldest).isoformat() if first_known else None,
+            "today": today.isoformat(),
+        }
+
     async def async_auto_consume(self, today: date | None = None) -> list[str]:
         """Træk dagene, der er gået, fra lageret, hvis man ikke selv har markeret dem.
 
@@ -1694,7 +1786,8 @@ class MenuMateManager:
     async def async_reset_memory(self, parts: list[str]) -> list[str]:
         """Glem dele af MenuMates hukommelse.
 
-        - ``dishes``: hvilke retter I har haft, og hvad I syntes om dem. Ugens menu bliver
+        - ``dishes``: hvilke retter I har haft (også historikken), og hvad I syntes om dem.
+          Ugens menu bliver
           stående, og dens retter noteres igen som på menuen.
         - ``prices``: de priser, MenuMate har set.
         - ``economy``: køb, kvitteringer og hvad måltiderne kostede.
@@ -1707,6 +1800,7 @@ class MenuMateManager:
             raise ServiceValidationError(self.tr("busy"))
         if "dishes" in chosen:
             self.history = History()
+            self.archive = Archive()
             for dinner in self.dinners:
                 if not dinner.is_leftovers and dinner.day.isoformat() not in self.skipped:
                     self.history.record_served(dinner.dish.name, dinner.day)

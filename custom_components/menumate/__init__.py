@@ -3,18 +3,25 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant, ServiceCall, callback
+from homeassistant.core import (
+    HomeAssistant,
+    ServiceCall,
+    ServiceResponse,
+    SupportsResponse,
+    callback,
+)
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
+from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_AUTO,
@@ -46,7 +53,9 @@ from .const import (
     SERVICE_COOKED,
     SERVICE_EASY_EVENING,
     SERVICE_GENERATE,
+    SERVICE_GET_HISTORY,
     SERVICE_GUESTS,
+    SERVICE_HISTORY_DAYS,
     SERVICE_LEFTOVERS,
     SERVICE_MENU_DAYS,
     SERVICE_MILK,
@@ -71,6 +80,7 @@ from .const import (
     SERVICE_UPDATE_PANTRY,
     SERVICE_WISHES,
 )
+from .engine.archive import KEEP_CHOICES
 from .engine.diet import Diet, Spice
 from .engine.i18n import msg
 from .engine.milk import MILK_CHOICES
@@ -123,6 +133,12 @@ RECEIPT_SCHEMA = vol.Schema(
     }
 )
 REMOVE_RECEIPT_SCHEMA = vol.Schema({vol.Required("id"): cv.string})
+HISTORY_SCHEMA = vol.Schema(
+    {vol.Optional("start_date"): cv.date, vol.Optional("end_date"): cv.date}
+)
+HISTORY_DAYS_SCHEMA = vol.Schema(
+    {vol.Required("days"): vol.All(vol.Coerce(int), vol.In(KEEP_CHOICES))}
+)
 EASY_SCHEMA = vol.Schema({vol.Optional("date"): cv.date})
 RESET_SCHEMA = vol.Schema(
     {vol.Required("what"): vol.All(cv.ensure_list, [vol.In(RESET_PARTS)], vol.Length(min=1))}
@@ -469,6 +485,20 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def reset_memory(call: ServiceCall) -> None:
         await _manager(hass).async_reset_memory(call.data["what"])
 
+    async def get_history(call: ServiceCall) -> ServiceResponse:
+        manager = _manager(hass)
+        today = dt_util.now().date()
+        end = call.data.get("end_date") or today
+        start = call.data.get("start_date") or end - timedelta(days=6)
+        if start > end:
+            raise ServiceValidationError(manager.tr("history_order"))
+        if (end - start).days > 400:
+            raise ServiceValidationError(manager.tr("history_span"))
+        return manager.history_between(start, end)
+
+    async def set_history_days(call: ServiceCall) -> None:
+        await _manager(hass).async_set_history_days(call.data["days"])
+
     async def check_expiring(call: ServiceCall) -> None:
         await _manager(hass).async_check_expiring(force=True)
 
@@ -519,14 +549,23 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         (SERVICE_CLEAR_SHOPPING, clear_shopping, vol.Schema({})),
         (SERVICE_RESET_MEMORY, reset_memory, RESET_SCHEMA),
         (SERVICE_CHECK_EXPIRY, check_expiring, vol.Schema({})),
+        (SERVICE_HISTORY_DAYS, set_history_days, HISTORY_DAYS_SCHEMA),
     ):
         hass.services.async_register(DOMAIN, name, handler, schema=schema)
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_GET_HISTORY,
+        get_history,
+        schema=HISTORY_SCHEMA,
+        supports_response=SupportsResponse.ONLY,
+    )
     return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: MenuMateConfigEntry) -> bool:
     manager = MenuMateManager(hass, entry)
     await manager.async_load()
+    await manager.async_archive_past()  # dage, der er gået, mens Home Assistant var slukket
     entry.runtime_data = manager
 
     if entry.options.get(CONF_AUTO, True):
@@ -597,6 +636,10 @@ async def _auto_consume(manager: MenuMateManager) -> None:
         await manager.async_auto_consume()
     except Exception:
         _LOGGER.exception("Lageret kunne ikke opdateres efter gårsdagens ret")
+    try:
+        await manager.async_archive_past()
+    except Exception:
+        _LOGGER.exception("Gårsdagens ret kunne ikke lægges i historikken")
 
 
 async def _async_reload(hass: HomeAssistant, entry: MenuMateConfigEntry) -> None:

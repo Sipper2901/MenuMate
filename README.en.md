@@ -133,6 +133,11 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
   use skimmed milk, and the AI is told. *Coconut milk* is still coconut milk.
 - **Your own items under each store:** add an item under a store on the card's *Shopping* tab.
   It stays when a new menu is made, until it is ticked off.
+- **History:** tap **History** on the card's *Menu* tab and page back week by week. Each day has
+  the dish with recipe and amounts, whether it was cooked or skipped, your rating and what it
+  cost. **Make again** adds the dish to the requests for the next menu. Choose how long meal
+  plans are kept: 3 months, ½ year, 1 year (default) or 2 years, on the card or under
+  *Configure*. The calendar shows the earlier weeks too.
 - **Regular prices for items not on offer:** an item without an offer gets an estimate by
   amount: 2 kg beef is estimated at about 190 kr., not the same as 300 g. MenuMate first looks
   the item up again with the cheapest prices first, so the stores' regular prices (e.g. REMA 1000
@@ -321,8 +326,10 @@ walkthrough are in [`docs/dashboard.md`](docs/dashboard.md) (Danish).
 | `menumate.add_receipt` / `remove_receipt` | What a trip actually cost: `amount`, optional `date`, `store`, `note`. Delete with `id` (shown in the sensor) |
 | `menumate.easy_evening` | Swap today's dish (or `date`) for something quick and easy, preferably from the pantry |
 | `menumate.clear_shopping_list` | Clear MenuMate's shopping lists. The menu and pantry stay |
-| `menumate.reset_memory` | Forget `what`: `dishes` (dishes and ratings), `prices` (price memory) and/or `economy` |
+| `menumate.reset_memory` | Forget `what`: `dishes` (dishes, history and ratings), `prices` (price memory) and/or `economy` |
 | `menumate.check_expiring` | Send the reminder about pantry items that expire soon now |
+| `menumate.get_history` | The dishes in a period (`start_date`, `end_date`; at most a year). Responds with the days |
+| `menumate.set_history_days` | How long meal plans are kept: `days` 90, 182, 365 or 730 |
 | `menumate.set_milk` | Your milk: `none`, `soedmaelk`, `letmaelk`, `minimaelk` or `skummaelk` |
 | `menumate.milk_choice` | Answer a milk notice: `date`, `item` (e.g. `sødmælk`) and `use_usual` (`false` = keep the recipe's) |
 

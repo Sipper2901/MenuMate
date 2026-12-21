@@ -47,6 +47,7 @@ CONF_DAY_MINUTES = "day_minutes"  # tid pr. ugedag, fx {"5": 90}; ikke nævnt = 
 CONF_BUDGET = "monthly_budget"  # madbudget pr. måned i kr.; 0 = intet budget
 CONF_EXPIRY_DAYS = "expiry_days"  # påmind om lager, der udløber inden for så mange dage; -1 = fra
 CONF_EXPIRY_HOUR = "expiry_hour"  # hvornår på dagen påmindelsen sendes
+CONF_HISTORY_DAYS = "history_days"  # så mange dage gemmes tidligere menuer (90, 182, 365, 730)
 CONF_EASY_MINUTES = "easy_minutes"  # "Nem aften": så lang tid må retten højst tage
 
 DAY_KEYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")  # i handlinger: 0 = mandag
@@ -73,6 +74,7 @@ LIGHT_OPTIONS = frozenset(
         CONF_BUDGET,
         CONF_EXPIRY_DAYS,
         CONF_EASY_MINUTES,
+        CONF_HISTORY_DAYS,
     }
 )
 LEFTOVERS_CHOICES = ("off", "random", *DAY_KEYS)
@@ -134,6 +136,8 @@ SERVICE_EASY_EVENING = "easy_evening"
 SERVICE_CLEAR_SHOPPING = "clear_shopping_list"
 SERVICE_RESET_MEMORY = "reset_memory"
 SERVICE_CHECK_EXPIRY = "check_expiring"
+SERVICE_GET_HISTORY = "get_history"
+SERVICE_HISTORY_DAYS = "set_history_days"
 
 EVENT_PLAN_READY = "menumate_plan_ready"
 EVENT_PLAN_FAILED = "menumate_plan_failed"

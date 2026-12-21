@@ -135,7 +135,11 @@
             "data": {
               "repeat_weeks": "Uger, før en ret må komme igen",
               "dislike_block_weeks": "Uger, før en ret, man ikke kan lide, må komme igen",
-              "dislike_forever": "Servér aldrig en ret igen, hvis ingen kan lide den"
+              "dislike_forever": "Servér aldrig en ret igen, hvis ingen kan lide den",
+              "history_days": "Gem tidligere madplaner i"
+            },
+            "data_description": {
+              "history_days": "Så langt tilbage kan du se madplaner i kortets Historik og i kalenderen. Ældre dage slettes."
             }
           },
           "ai": {
@@ -332,9 +336,17 @@
     },
     "reset_part": {
       "options": {
-        "dishes": "Retter og bedømmelser",
+        "dishes": "Retter, historik og bedømmelser",
         "prices": "Prishukommelse",
         "economy": "Økonomi (køb, kvitteringer og måltider)"
+      }
+    },
+    "history_days": {
+      "options": {
+        "90": "3 måneder",
+        "182": "½ år",
+        "365": "1 år",
+        "730": "2 år"
       }
     }
   },
@@ -914,6 +926,30 @@
     "check_expiring": {
       "name": "Tjek lager, der udløber",
       "description": "Send påmindelsen om lager, der snart udløber, nu."
+    },
+    "get_history": {
+      "name": "Hent historik",
+      "description": "Retterne fra en periode (højst et år ad gangen): opskrift, mængder, pris og om den blev lavet.",
+      "fields": {
+        "start_date": {
+          "name": "Fra",
+          "description": "Tom = en uge før slutdatoen."
+        },
+        "end_date": {
+          "name": "Til",
+          "description": "Tom = i dag."
+        }
+      }
+    },
+    "set_history_days": {
+      "name": "Hvor længe madplaner gemmes",
+      "description": "Så langt tilbage kan du se madplaner. Ældre dage slettes.",
+      "fields": {
+        "days": {
+          "name": "Dage",
+          "description": "90, 182, 365 eller 730."
+        }
+      }
     }
   }
 }

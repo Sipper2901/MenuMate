@@ -135,7 +135,11 @@
             "data": {
               "repeat_weeks": "Weeks before a dish may come back",
               "dislike_block_weeks": "Weeks before a disliked dish may come back",
-              "dislike_forever": "Never serve a dish again if nobody likes it"
+              "dislike_forever": "Never serve a dish again if nobody likes it",
+              "history_days": "Keep earlier meal plans for"
+            },
+            "data_description": {
+              "history_days": "How far back you can see meal plans in the card's History and in the calendar. Older days are deleted."
             }
           },
           "ai": {
@@ -332,9 +336,17 @@
     },
     "reset_part": {
       "options": {
-        "dishes": "Dishes and ratings",
+        "dishes": "Dishes, history and ratings",
         "prices": "Price memory",
         "economy": "Economy (purchases, receipts and meals)"
+      }
+    },
+    "history_days": {
+      "options": {
+        "90": "3 months",
+        "182": "½ year",
+        "365": "1 year",
+        "730": "2 years"
       }
     }
   },
@@ -914,6 +926,30 @@
     "check_expiring": {
       "name": "Check expiring pantry",
       "description": "Send the reminder about pantry items that expire soon now."
+    },
+    "get_history": {
+      "name": "Get history",
+      "description": "The dishes in a period (at most a year at a time): recipe, amounts, price and whether it was cooked.",
+      "fields": {
+        "start_date": {
+          "name": "From",
+          "description": "Empty = a week before the end date."
+        },
+        "end_date": {
+          "name": "To",
+          "description": "Empty = today."
+        }
+      }
+    },
+    "set_history_days": {
+      "name": "How long meal plans are kept",
+      "description": "How far back you can see meal plans. Older days are deleted.",
+      "fields": {
+        "days": {
+          "name": "Days",
+          "description": "90, 182, 365 or 730."
+        }
+      }
     }
   }
 }

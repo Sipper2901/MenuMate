@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "shopping" eller "pantry": vis kun den ene fane, fx et rent lagerkort). */
 
-const CARD_VERSION = "0.10.1";
+const CARD_VERSION = "0.11.0";
 
 const TEXT = {
   da: {
@@ -66,6 +66,23 @@ const TEXT = {
     expiringTitle: "Skal bruges snart",
     colors: "Farver",
     colorsSaved: "Farverne er gemt på denne skærm",
+    history: "Historik",
+    historyBack: "Ugens menu",
+    historyEmpty: "Ingen retter i den uge.",
+    historyNamesOnly: "Fra før historikken kom med: kun navnet er gemt.",
+    keepLabel: "Gem i",
+    keep: { 90: "3 måneder", 182: "½ år", 365: "1 år", 730: "2 år" },
+    keepSaved: "Gemt – så langt tilbage kan du se madplaner",
+    prevWeek: "Ugen før",
+    nextWeek: "Ugen efter",
+    thisWeekShort: "denne uge",
+    cookedShort: "lavet",
+    leftoversShort: "rester",
+    loading: "Henter",
+    again: "Lav igen",
+    againWish: "gerne {dish} igen",
+    againSaved: "Kommer med som ønske til næste menu",
+    againAlready: "Den står allerede i ønskerne til næste menu",
     ownColors: "Egne farver",
     colorMain: "Hoved",
     colorAccent: "Accent",
@@ -372,6 +389,23 @@ const TEXT = {
     expiringTitle: "Use soon",
     colors: "Colours",
     colorsSaved: "The colours are saved on this screen",
+    history: "History",
+    historyBack: "This week's menu",
+    historyEmpty: "No dishes that week.",
+    historyNamesOnly: "From before the history was added: only the name is kept.",
+    keepLabel: "Keep for",
+    keep: { 90: "3 months", 182: "½ year", 365: "1 year", 730: "2 years" },
+    keepSaved: "Saved – this is how far back you can see meal plans",
+    prevWeek: "Previous week",
+    nextWeek: "Next week",
+    thisWeekShort: "this week",
+    cookedShort: "cooked",
+    leftoversShort: "leftovers",
+    loading: "Loading",
+    again: "Make again",
+    againWish: "{dish} again, please",
+    againSaved: "Added as a request for the next menu",
+    againAlready: "It is already among the requests for the next menu",
     ownColors: "Your colours",
     colorMain: "Main",
     colorAccent: "Accent",
@@ -702,6 +736,16 @@ ol.steps.tick li.done > span:last-child { text-decoration: line-through; color: 
 .swap input, .bar input { flex: 1; min-width: 0; padding: 8px 12px; border-radius: 999px; border: 1px solid var(--mm-line); background: var(--card-background-color, #fff); color: var(--primary-text-color); font: inherit; font-size: .86rem; }
 .who { margin-top: 8px; font-size: .82rem; color: var(--secondary-text-color); }
 .bar { position: sticky; bottom: 8px; display: flex; gap: 6px; padding: 8px; margin-top: 4px; border-radius: 18px; background: var(--card-background-color, #fff); border: 1px solid var(--mm-orange); box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+.weeknav { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; margin: 4px 0 10px; text-align: center; }
+.weeknav b { display: block; font-size: 1rem; }
+.weeknav small { color: var(--secondary-text-color); font-size: .8rem; }
+.weeknav .btn { padding: 7px 9px; }
+.hist .keep { font-size: .8rem; color: var(--secondary-text-color); display: inline-flex; gap: 6px; align-items: center; }
+.hist .keep select { padding: 4px 8px; border-radius: 999px; border: 1px solid var(--mm-line); background: var(--card-background-color, #fff); color: var(--primary-text-color); font: inherit; font-size: .8rem; }
+.hday .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.hday .name { font-weight: 650; }
+.hday .pills { display: flex; flex-wrap: wrap; gap: 4px; }
+.hday .pill.ok { background: color-mix(in srgb, var(--mm-a) 16%, transparent); color: var(--mm-green-text); }
 .money { margin-top: 6px; display: flex; flex-direction: column; gap: 10px; }
 .mbox { border: 1px solid var(--mm-line); border-radius: 16px; padding: 12px; }
 .mbox h3 > span, .shop h3 > span, .pantry h3 > span, .store h4 > span { color: var(--mm-green-text); }
@@ -849,6 +893,11 @@ class MenuMateCard extends HTMLElement {
     this._armClear = false; // "Ryd indkøbslisten" venter på et tryk mere
     this._armReset = false;
     this._resetParts = new Set();
+    this._historyOpen = false;
+    this._histWeek = null; // mandagen i den uge, der vises i historikken
+    this._histCache = {}; // mandag -> svar fra menumate.get_history
+    this._histLoading = null;
+    this._histOpenDay = null;
     this.shadowRoot.addEventListener("focusout", () => {
       if (this._pendingRender) setTimeout(() => this._render(), 0);
     });
@@ -1098,8 +1147,9 @@ class MenuMateCard extends HTMLElement {
       : "";
     const tools = dinners.length
       ? `${moveBar}<div class="tools"><span title="${esc(t.dragHint)}">${esc(t.dinners)}</span>
-           <button class="link" data-act="select">${esc(this._selecting ? t.cancel : t.swapMany)}</button></div>`
-      : "";
+           <span><button class="link" data-act="history-open">${this._icon("history")}${esc(t.history)}</button>
+           <button class="link" data-act="select">${esc(this._selecting ? t.cancel : t.swapMany)}</button></span></div>`
+      : `<div class="tools"><span></span><button class="link" data-act="history-open">${this._icon("history")}${esc(t.history)}</button></div>`;
     const bar = this._selecting
       ? `<div class="bar"><input data-wish="__many" placeholder="${esc(t.wishPlaceholder)}" value="${esc(this._wish.__many || "")}">
            <button class="btn orange" data-act="swap-selected" ${this._picked.size && !this._busy ? "" : "disabled"}>${esc(t.swapSelected)} (${this._picked.size})</button></div>`
@@ -1144,7 +1194,7 @@ class MenuMateCard extends HTMLElement {
     const seasoning = `<div class="chili season">🧂 ${esc(t.seasoning)}:${["light", "normal", "rich", "bold"]
       .map((l) => `<button class="${seasonLevel === l ? "on" : ""}" data-act="seasoning" data-level="${l}" ${this._busy ? "disabled" : ""}>${esc(t.seasoningLevels[l])}</button>`)
       .join("")}</div>`;
-    const menuPart = tab === "menu" ? `${chips.length ? `<div class="chips">${chips.join("")}</div>` : ""}${chili}${seasoning}${this._prefsPanel(prefs)}${error}${notes}${empty}${tools}${days}${bar}` : "";
+    const menuPart = tab === "menu" && this._historyOpen ? this._historyView() : tab === "menu" ? `${chips.length ? `<div class="chips">${chips.join("")}</div>` : ""}${chili}${seasoning}${this._prefsPanel(prefs)}${error}${notes}${empty}${tools}${days}${bar}` : "";
     const toast = this._toast ? `<div class="toast ${this._toast.bad ? "bad" : ""}">${esc(this._toast.text)}</div>` : "";
 
     const theme = this._colors();
@@ -1171,6 +1221,101 @@ class MenuMateCard extends HTMLElement {
         </div>
       </ha-card>`;
     this._bind();
+  }
+
+  _monday(iso) {
+    const d = new Date(`${iso}T12:00:00`);
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    const p = (v) => String(v).padStart(2, "0");
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  }
+
+  _shiftDays(iso, days) {
+    const d = new Date(`${iso}T12:00:00`);
+    d.setDate(d.getDate() + days);
+    const p = (v) => String(v).padStart(2, "0");
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  }
+
+  async _loadHistory(monday, force = false) {
+    if (!force && this._histCache[monday]) return;
+    this._histLoading = monday;
+    this._render();
+    try {
+      const res = await this._hass.callWS({
+        type: "call_service",
+        domain: "menumate",
+        service: "get_history",
+        service_data: { start_date: monday, end_date: this._shiftDays(monday, 6) },
+        return_response: true,
+      });
+      this._histCache[monday] = (res && res.response) || { days: [] };
+    } catch (err) {
+      this._histCache[monday] = { days: [], error: (err && err.message) || String(err) };
+    } finally {
+      if (this._histLoading === monday) this._histLoading = null;
+      this._render();
+    }
+  }
+
+  _historyView() {
+    const t = this.t;
+    const thisMonday = this._monday(this._todayIso());
+    const monday = this._histWeek || thisMonday;
+    const data = this._histCache[monday];
+    const sunday = this._shiftDays(monday, 6);
+    const from = this._fmtDate(monday);
+    const to = this._fmtDate(sunday);
+    const oldest = data && data.oldest ? this._monday(data.oldest) : null;
+    const canBack = !data || !oldest || monday > oldest;
+    const canFwd = monday < thisMonday;
+    const keep = (data && data.keep_days) || 365;
+    const keepOpts = [90, 182, 365, 730]
+      .map((d) => `<option value="${d}" ${d === keep ? "selected" : ""}>${esc(t.keep[d])}</option>`)
+      .join("");
+    let body;
+    if (!data || this._histLoading === monday) body = `<div class="empty">${esc(t.loading)}…</div>`;
+    else if (data.error) body = `<div class="error">${esc(data.error)}</div>`;
+    else if (!data.days.length) body = `<div class="empty">${esc(t.historyEmpty)}</div>`;
+    else body = data.days.map((d) => this._historyDay(d)).join("");
+    const spent = data && !data.error
+      ? data.days.reduce((sum, d) => sum + (d.meal_cost != null ? Number(d.meal_cost) : d.estimated_cost != null ? Number(d.estimated_cost) : 0), 0)
+      : 0;
+    const cooked = data && !data.error ? data.days.filter((d) => d.status === "cooked").length : 0;
+    return `<div class="hist">
+        <div class="tools"><button class="link" data-act="history-close">${this._icon("arrow-left")}${esc(t.historyBack)}</button>
+          <label class="keep">${esc(t.keepLabel)} <select data-select="history-days" ${this._busy ? "disabled" : ""}>${keepOpts}</select></label></div>
+        <div class="weeknav">
+          <button class="btn" data-act="history-prev" ${canBack ? "" : "disabled"} aria-label="${esc(t.prevWeek)}">${this._icon("chevron-left")}</button>
+          <div><b>${esc(t.week)} ${this._weekNumber(monday)}</b><small>${from.day}. ${esc(from.month)} – ${to.day}. ${esc(to.month)}${monday === thisMonday ? ` · ${esc(t.thisWeekShort)}` : ""}</small></div>
+          <button class="btn" data-act="history-next" ${canFwd ? "" : "disabled"} aria-label="${esc(t.nextWeek)}">${this._icon("chevron-right")}</button>
+        </div>
+        ${data && !data.error && data.days.length ? `<div class="chips"><span class="chip">${data.days.length} ${esc(t.dinners.toLowerCase())}</span><span class="chip green">${cooked} ${esc(t.cookedShort)}</span>${spent ? `<span class="chip orange">ca. ${esc(this._fmtPrice(spent))}</span>` : ""}</div>` : ""}
+        ${body}
+      </div>`;
+  }
+
+  _historyDay(d) {
+    const t = this.t;
+    const date = this._fmtDate(d.day);
+    const open = this._histOpenDay === d.day;
+    const verdict = { hit: "👍", fine: "🙂", dislike: "👎" }[d.verdict] || "";
+    const status = d.status === "cooked" ? `<span class="pill ok">✓ ${esc(t.cooked)}</span>` : d.status === "skipped" ? `<span class="pill">${esc(t.skipped)}</span>` : "";
+    const cost = d.meal_cost != null ? `<span class="pill">${esc(this._fmtPrice(d.meal_cost))}</span>` : d.estimated_cost != null ? `<span class="pill">ca. ${esc(this._fmtPrice(d.estimated_cost))}</span>` : "";
+    const dish = d.leftovers_from ? `${d.dish} · ${t.leftoversShort}` : d.dish;
+    const detail = open
+      ? `<div class="detail">${d.description ? `<p>${esc(d.description)}</p>` : ""}
+          ${(d.ingredients || []).length ? `<h4>${esc(t.ingredients)}</h4><ul class="ing">${d.ingredients.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}
+          ${(d.steps || []).length ? `<h4>${esc(t.steps)}</h4><ol class="steps">${d.steps.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}
+          ${d.source === "names" ? `<p class="sub">${esc(t.historyNamesOnly)}</p>` : ""}
+          ${d.leftovers_from ? "" : `<div class="acts"><button class="btn primary" data-act="again" data-name="${esc(d.dish)}" ${this._busy ? "disabled" : ""}>${this._icon("repeat")}${esc(t.again)}</button></div>`}
+        </div>`
+      : "";
+    return `<div class="day hday ${open ? "open" : ""}">
+        <button class="row" data-act="history-day" data-date="${esc(d.day)}" aria-expanded="${open}">
+          <span class="date"><b>${esc(date.weekday)}</b><span>${date.day}</span></span>
+          <span class="info"><span class="name">${esc(dish)} ${verdict}</span><span class="pills">${d.minutes ? `<span class="pill">${d.minutes} min</span>` : ""}${status}${cost}</span></span>
+        </button>${detail}</div>`;
   }
 
   _loadTheme() {
@@ -2045,6 +2190,13 @@ class MenuMateCard extends HTMLElement {
     });
     root.querySelectorAll("[data-select]").forEach((sel) =>
       sel.addEventListener("change", () => {
+        if (sel.dataset.select === "history-days") {
+          this._histCache = {};
+          this._call("menumate", "set_history_days", { days: Number(sel.value) }, this.t.keepSaved).then(() =>
+            this._loadHistory(this._histWeek || this._monday(this._todayIso()), true)
+          );
+          return;
+        }
         if (sel.dataset.select === "receipt-store") {
           this._receiptStore = sel.value;
           if (sel.value !== "__other") delete this._in["receipt-store"];
@@ -2130,6 +2282,40 @@ class MenuMateCard extends HTMLElement {
         const stored = this._theme && this._theme.key === "custom" ? this._theme : null;
         this._saveTheme({ key: "custom", a: stored ? stored.a : HEX_RE.test(now.a) ? now.a : "#1fae6a", b: stored ? stored.b : HEX_RE.test(now.b) ? now.b : "#ff8a1f", text: "auto", title: "auto", title2: "auto" });
         this._render();
+        break;
+      }
+      case "history-open":
+        this._historyOpen = true;
+        this._histWeek = this._histWeek || this._monday(this._todayIso());
+        this._loadHistory(this._histWeek, true);
+        break;
+      case "history-close":
+        this._historyOpen = false;
+        this._render();
+        break;
+      case "history-prev":
+      case "history-next": {
+        const step = act === "history-prev" ? -7 : 7;
+        this._histWeek = this._shiftDays(this._histWeek || this._monday(this._todayIso()), step);
+        this._histOpenDay = null;
+        this._loadHistory(this._histWeek);
+        break;
+      }
+      case "history-day":
+        this._histOpenDay = this._histOpenDay === date ? null : date;
+        this._render();
+        break;
+      case "again": {
+        const prefs = this._hass.states[ids.menu].attributes.preferences || {};
+        const wish = this.t.againWish.replace("{dish}", name);
+        const current = String(prefs.next_wishes || "").trim();
+        if (current.toLowerCase().includes(String(name).toLowerCase())) {
+          this._say(this.t.againAlready);
+          this._render();
+          break;
+        }
+        const next = current ? `${current}, ${wish}` : wish;
+        this._call("menumate", "set_wishes", { next_menu: next.slice(0, 255) }, this.t.againSaved);
         break;
       }
       case "palette":

@@ -11,6 +11,7 @@ from homeassistant.util import dt as dt_util
 
 from . import MenuMateConfigEntry
 from .const import WEEKDAYS
+from .engine.archive import ArchivedDinner
 from .engine.planner import PlannedDinner
 from .entity import MenuMateEntity
 from .manager import MenuMateManager
@@ -50,6 +51,24 @@ def _event(manager: MenuMateManager, dinner: PlannedDinner) -> CalendarEvent:
     )
 
 
+def _archived_event(manager: MenuMateManager, item: ArchivedDinner) -> CalendarEvent:
+    parts = [p for p in (item.description, f"{item.minutes} min" if item.minutes else "") if p]
+    if item.ingredients:
+        parts.append("\n".join(f"• {line}" for line in item.ingredients))
+    if item.steps:
+        parts.append("\n".join(f"{i}. {s}" for i, s in enumerate(item.steps, 1)))
+    summary = item.dish
+    if item.leftovers_from is not None:
+        summary = manager.tr("leftovers_name", dish=item.dish)
+    return CalendarEvent(
+        start=item.day,
+        end=item.day + timedelta(days=1),
+        summary=summary,
+        description="\n\n".join(parts) or None,
+        uid=f"menumate-{item.day.isoformat()}",
+    )
+
+
 class MenuCalendar(MenuMateEntity, CalendarEntity):
     """Retterne på menuen som heldagsbegivenheder. Kun til at læse."""
 
@@ -73,8 +92,15 @@ class MenuCalendar(MenuMateEntity, CalendarEntity):
             ends = dt_util.start_of_local_day(day + timedelta(days=1))
             return begins < end_date and ends > start_date
 
-        return [
+        events = [
             _event(self.manager, d)
             for d in sorted(self.manager.dinners, key=lambda d: d.day)
             if overlaps(d.day)
         ]
+        # Tidligere uger fra historikken (de dage, ugens menu ikke selv har)
+        current = {d.day for d in self.manager.dinners}
+        oldest = dt_util.now().date() - timedelta(days=self.manager.history_days)
+        for item in self.manager.archive.between(oldest, dt_util.now().date()):
+            if item.day not in current and overlaps(item.day):
+                events.append(_archived_event(self.manager, item))
+        return sorted(events, key=lambda e: e.start)

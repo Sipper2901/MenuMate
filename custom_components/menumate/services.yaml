@@ -564,3 +564,25 @@ reset_memory:
             - economy
 check_expiring:
   fields: {}
+get_history:
+  fields:
+    start_date:
+      required: false
+      selector:
+        date:
+    end_date:
+      required: false
+      selector:
+        date:
+set_history_days:
+  fields:
+    days:
+      required: true
+      selector:
+        select:
+          translation_key: history_days
+          options:
+            - "90"
+            - "182"
+            - "365"
+            - "730"

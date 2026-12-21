@@ -133,6 +133,11 @@ tilbud i butikkerne i nærheden.
   skummælk, og AI'en får det at vide. *Kokosmælk* er stadig kokosmælk.
 - **Egne varer under hver butik:** skriv en vare under en butik i kortets *Indkøb*-fane. Den
   bliver stående, når der laves en ny menu, indtil den er krydset af.
+- **Historik:** tryk **Historik** på kortets *Menu*-fane, og bladr uge for uge tilbage. Hver dag
+  har retten med opskrift og mængder, om den blev lavet eller sprunget over, jeres bedømmelse og
+  hvad den kostede. **Lav igen** sætter retten på ønskerne til næste menu. Vælg selv, hvor længe
+  madplanerne gemmes: 3 måneder, ½ år, 1 år (standard) eller 2 år, i kortet eller under
+  *Konfigurér*. Kalenderen viser også de tidligere uger.
 - **Normalpriser på varer uden tilbud:** en vare, der ikke er på tilbud, får et skøn efter
   mængden: 2 kg oksekød skønnes til ca. 190 kr., ikke det samme som 300 g. MenuMate slår først
   varen op igen med de billigste priser først, så butikkernes faste priser (fx REMA 1000 og føtex)
@@ -318,8 +323,10 @@ opsætning, entitets-id'er og en testguide.
 | `menumate.add_receipt` / `remove_receipt` | Hvad en tur faktisk kostede: `amount`, valgfrit `date`, `store`, `note`. Slet med `id` (står i sensoren) |
 | `menumate.easy_evening` | Skift dagens ret (eller `date`) ud med noget hurtigt og nemt, helst af lageret |
 | `menumate.clear_shopping_list` | Ryd MenuMates indkøbslister. Menuen og lageret bliver |
-| `menumate.reset_memory` | Glem `what`: `dishes` (retter og bedømmelser), `prices` (prishukommelse) og/eller `economy` |
+| `menumate.reset_memory` | Glem `what`: `dishes` (retter, historik og bedømmelser), `prices` (prishukommelse) og/eller `economy` |
 | `menumate.check_expiring` | Send påmindelsen om lager, der snart udløber, nu |
+| `menumate.get_history` | Retterne i en periode (`start_date`, `end_date`; højst et år). Svarer med dagene |
+| `menumate.set_history_days` | Hvor længe madplaner gemmes: `days` 90, 182, 365 eller 730 |
 | `menumate.set_milk` | Jeres mælk: `none`, `soedmaelk`, `letmaelk`, `minimaelk` eller `skummaelk` |
 | `menumate.milk_choice` | Svar på en mælk-besked: `date`, `item` (fx `sødmælk`) og `use_usual` (`false` = behold opskriftens) |
 
