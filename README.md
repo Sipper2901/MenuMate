@@ -100,8 +100,8 @@ tilbud i butikkerne i nærheden.
 - **Det vil vi ikke have:** skriv fx *svampe, koriander* under *Undgå* i kortet (eller under
   *Kost og smag*). AI'en får det at vide, og MenuMate afviser selv retter med det og laver nye.
   Nogle ord dækker flere varer: *svampe* er også champignon og kantareller, *fisk* er også laks
-  og torsk, *nødder* er også mandler og cashew, og *løg* er også rødløg og skalotteløg – men
-  ikke hvidløg. Hvidløg skrives for sig, og fjerner kun hvidløg.
+  og torsk, og *nødder* er også mandler og cashew. *Løg* er kun almindelige løg – ikke hvidløg,
+  forårsløg, rødløg, skalotteløg eller purløg. Dem skriver du for sig, hvis de skal undgås.
 - **Hits giver mere af samme slags:** retter, I har givet *Et hit*, får kokken at vide, så han
   laver et par retter i samme stil – men ikke de samme retter. *Ganske fin* er fint og ændrer
   ingenting. Ved *Ikke for mig* trykker du på navnene på dem, der ikke kunne lide den, eller
@@ -357,7 +357,7 @@ Assistant-afhængigheder (portioner, historik, planlægning, tilbud, indkøbslis
 et tyndt Home Assistant-lag ovenpå.
 
 **Ny version:** ret `version` i `manifest.json` (og `CARD_VERSION` i kortet og `pyproject.toml` – en test tjekker, at de er ens) og flet ind på
-`main`. Så laver GitHub selv udgivelsen (fx v0.7.3), og Marketplace i Home Assistant viser
+`main`. Så laver GitHub selv udgivelsen (fx v0.7.4), og Marketplace i Home Assistant viser
 versionsnummeret i stedet for et commit-id.
 
 Licens: [MIT](LICENSE).

@@ -198,12 +198,23 @@ def test_avoided_things_are_found_also_by_their_group():
     assert avoided_in(dish("Gryde", 20, Ingredient("kartofler", 500, "g")), avoid) is None
     # Korte ord tæller kun som hele ord eller sidst i et sammensat ord
     onions = parse_avoid("løg")
-    assert avoided_in(dish("A", 10, Ingredient("rødløg", 1, "stk")), onions) == "løg"
-    assert avoided_in(dish("A", 10, Ingredient("skalotteløg", 2, "stk")), onions) == "løg"
-    assert avoided_in(dish("B", 10, Ingredient("løgpulver", 1, "tsk")), onions) is None
-    # Løg er ikke hvidløg, og hvidløg er ikke løg
-    for garlic in ("hvidløg", "Hvidløg", "hvidløgsfed", "hakket hvidløg"):
-        assert avoided_in(dish("C", 10, Ingredient(garlic, 2, "stk")), onions) is None
+    for plain in ("løg", "Løg", "gule løg", "hakket løg"):
+        assert avoided_in(dish("A", 10, Ingredient(plain, 1, "stk")), onions) == "løg"
+    # "Løg" er kun almindelige løg
+    for other in (
+        "rødløg",
+        "røde løg",
+        "skalotteløg",
+        "forårsløg",
+        "perleløg",
+        "purløg",
+        "løgpulver",
+        "hvidløg",
+        "Hvidløg",
+        "hvidløgsfed",
+        "hakket hvidløg",
+    ):
+        assert avoided_in(dish("C", 10, Ingredient(other, 2, "stk")), onions) is None, other
     garlic = parse_avoid("hvidløg")
     assert avoided_in(dish("D", 10, Ingredient("løg", 1, "stk")), garlic) is None
     assert avoided_in(dish("D", 10, Ingredient("rødløg", 1, "stk")), garlic) is None

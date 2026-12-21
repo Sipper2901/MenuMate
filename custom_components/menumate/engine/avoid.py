@@ -57,14 +57,16 @@ GROUPS: dict[str, tuple[str, ...]] = {
     "oliven": ("oliven",),
     "koriander": ("koriander",),
     "rosiner": ("rosin",),
-    "løg": ("løg",),
 }
 
 
-# Ord, der ligner, men er noget andet: "løg" er ikke hvidløg. Hvidløg skrives for sig.
+# Ord, der ligner, men er noget andet. "Løg" er kun almindelige løg: ikke hvidløg, forårsløg,
+# rødløg, skalotteløg, perleløg eller purløg. Dem skriver man for sig, hvis de skal undgås.
 EXCLUDE: dict[str, tuple[str, ...]] = {
-    "løg": ("hvidløg",),
+    "løg": ("hvid", "forår", "rød", "skalot", "perle", "pur", "sylte"),
 }
+# Ord, der kun rammer sig selv som et helt ord, ikke sidst i et sammensat ord.
+WHOLE_WORD = frozenset({"løg"})
 
 
 def parse_avoid(text: str | Iterable[str] | None) -> tuple[str, ...]:
@@ -95,8 +97,12 @@ def _terms(item: str) -> tuple[str, ...]:
 def _hit(name: str, term: str, exclude: tuple[str, ...] = ()) -> bool:
     if not term:
         return False
-    words = [w for w in normalise_name(name).split() if not any(x in w for x in exclude)]
-    if len(term) <= 3:  # korte ord som "løg" og "tun": hele ord eller sidst i et sammensat ord
+    words = normalise_name(name).split()
+    if any(x in w for w in words for x in exclude):
+        return False  # fx "røde løg" eller "hvidløgsfed", når der står "løg" på listen
+    if term in WHOLE_WORD:
+        return term in words
+    if len(term) <= 3:  # korte ord som "tun": hele ord eller sidst i et sammensat ord
         return any(w == term or w.endswith(term) for w in words)
     return term in " ".join(words)
 
