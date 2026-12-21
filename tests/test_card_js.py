@@ -58,6 +58,12 @@ def test_every_service_the_card_calls_exists():
         "add_favorite_item",
         "remove_favorite_item",
         "set_seasoning",
+        "set_budget",
+        "add_receipt",
+        "remove_receipt",
+        "easy_evening",
+        "clear_shopping_list",
+        "reset_memory",
     ):
         assert f'"{name}"' in text
         assert f"\n{name}:" in "\n" + services

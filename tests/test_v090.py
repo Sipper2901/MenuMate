@@ -187,7 +187,9 @@ def test_unknown_items_get_a_typical_price_not_the_average_offer():
     )
     offers = {"laks": [priced("rema", "Laks", 200.0)]}
     cost = price_dishes([dish], 1.0, Pantry(), offers)["Laks"]
-    assert cost.estimated == pytest.approx(cost.cost + typical_price("produce"))
+    # 200 g tomater skønnes efter en kilopris (ca. 35 kr./kg), ikke som laksens pris.
+    assert cost.estimated - cost.cost == pytest.approx(7.0)
+    assert cost.estimated - cost.cost < typical_price("produce")
 
 
 def test_days_add_up_to_the_shopping_total():

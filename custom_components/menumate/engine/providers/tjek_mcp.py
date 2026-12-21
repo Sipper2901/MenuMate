@@ -310,6 +310,8 @@ class TjekMcpProvider:
         queries: list[str],
         department: str | None,
         limit: int = 24,
+        *,
+        sort: str | None = None,
     ) -> dict[str, list[Offer]]:
         result: dict[str, list[Offer]] = {q: [] for q in queries}
         for id_batch in _chunks(business_ids, _ID_BATCH):
@@ -322,6 +324,8 @@ class TjekMcpProvider:
                 }
                 if department:
                     arguments["department"] = department
+                if sort:
+                    arguments["sort"] = sort
                 data = await self._client.call_tool("offers_search", arguments)
                 entries = data.get("queries") if isinstance(data, dict) else None
                 if not isinstance(entries, list):

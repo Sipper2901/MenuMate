@@ -10,6 +10,8 @@ from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.menumate.const import DOMAIN
+from custom_components.menumate.engine.mirror import mirror_text
+from custom_components.menumate.engine.shopping import offer_end_text
 
 from ..fakes import FakeProvider
 from .test_integration import entity_id
@@ -69,7 +71,11 @@ async def test_menu_items_are_written_and_kept_in_step(
     menu_rows = [r for r in manager.rows() if not r.is_external]
     assert menu_rows
     for row in menu_rows:
-        assert (f"{row.text} ({row.store})" if row.store else row.text) in summaries
+        # Butikken og, for avisvarer, hvornår tilbuddet slutter
+        ends = offer_end_text(row.item.offer_ends if row.item else None, None, "da", short=True)
+        assert mirror_text(row.text, row.store, ends) in summaries
+        if row.item and row.item.on_offer:
+            assert "tilbud t.o.m." in mirror_text(row.text, row.store, ends)
     assert "Toiletpapir" in summaries
     # Brugerens egen vare står én gang på MenuMates lister, MenuMates egne ikke to gange
     texts = [r.text for r in manager.rows()]

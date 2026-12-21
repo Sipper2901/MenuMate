@@ -75,10 +75,12 @@ class MirrorPlan:
         return bool(self.add or self.update or self.remove)
 
 
-def mirror_text(text: str, store: str) -> str:
-    """Teksten på den anden liste: varen og, hvis den hører til en butik, butikken i parentes."""
+def mirror_text(text: str, store: str, offer: str = "") -> str:
+    """Teksten på den anden liste: varen og, i parentes, butikken og hvornår tilbuddet slutter,
+    fx "500 g hakket oksekød (REMA 1000, tilbud t.o.m. tor. 24.12)"."""
     text = text.strip()
-    return f"{text} ({store})" if store else text
+    extra = ", ".join(p for p in (store, offer) if p)
+    return f"{text} ({extra})" if extra else text
 
 
 def foreign_items(items: Iterable[ListItem], mirror: Mapping[str, Mirrored]) -> list[ListItem]:

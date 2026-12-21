@@ -59,6 +59,7 @@ og erstat på disse seks, som optræder flere gange:
 | `sensor.menumate_dagens_ret` | Dagens ret |
 | `sensor.menumate_lager` | Lager |
 | `sensor.menumate_skonnet_pris_for_indkob` | Skønnet pris |
+| `sensor.menumate_brugt_pa_mad_i_denne_maned` | Brugt på mad i denne måned (Økonomi-fanen) |
 | `todo.menumate_indkobsliste` | Indkøbsliste |
 | `button.menumate_lav_ugens_menu` | Knappen *Lav ugens menu* |
 

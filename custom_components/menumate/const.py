@@ -44,6 +44,10 @@ CONF_BOUGHT_TO_PANTRY = "bought_to_pantry"  # afkrydset på indkøbslisten lægg
 CONF_FAVORITES = "favorite_items"  # bruges gerne: [{"name": "kylling", "always": false}]
 CONF_SEASONING = "seasoning"  # hvor krydret (smag), for sig fra chili-styrken
 CONF_DAY_MINUTES = "day_minutes"  # tid pr. ugedag, fx {"5": 90}; ikke nævnt = standardtiden
+CONF_BUDGET = "monthly_budget"  # madbudget pr. måned i kr.; 0 = intet budget
+CONF_EXPIRY_DAYS = "expiry_days"  # påmind om lager, der udløber inden for så mange dage; -1 = fra
+CONF_EXPIRY_HOUR = "expiry_hour"  # hvornår på dagen påmindelsen sendes
+CONF_EASY_MINUTES = "easy_minutes"  # "Nem aften": så lang tid må retten højst tage
 
 DAY_KEYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")  # i handlinger: 0 = mandag
 
@@ -66,6 +70,9 @@ LIGHT_OPTIONS = frozenset(
         CONF_SEASONING,
         CONF_MILK,
         CONF_AVOID,
+        CONF_BUDGET,
+        CONF_EXPIRY_DAYS,
+        CONF_EASY_MINUTES,
     }
 )
 LEFTOVERS_CHOICES = ("off", "random", *DAY_KEYS)
@@ -80,6 +87,11 @@ DEFAULT_REPEAT_WEEKS = 3
 DEFAULT_DISLIKE_WEEKS = 12
 DEFAULT_AUTO_WEEKDAY = 6  # søndag
 DEFAULT_AUTO_HOUR = 7
+DEFAULT_EXPIRY_DAYS = 2
+DEFAULT_EXPIRY_HOUR = 15
+DEFAULT_EASY_MINUTES = 20
+MAX_BUDGET = 100_000
+RESET_PARTS = ("dishes", "prices", "economy")  # det, "Nulstil hukommelse" kan glemme
 DEFAULT_POOL_FACTOR = 2  # sparemodus: lav dobbelt så mange retter og vælg de billigste
 
 STORAGE_VERSION = 1
@@ -115,6 +127,13 @@ SERVICE_MILK_CHOICE = "milk_choice"
 SERVICE_ADD_AVOID = "add_avoid_item"
 SERVICE_REMOVE_AVOID = "remove_avoid_item"
 SERVICE_CHEF_NAME = "set_chef_name"
+SERVICE_BUDGET = "set_budget"
+SERVICE_ADD_RECEIPT = "add_receipt"
+SERVICE_REMOVE_RECEIPT = "remove_receipt"
+SERVICE_EASY_EVENING = "easy_evening"
+SERVICE_CLEAR_SHOPPING = "clear_shopping_list"
+SERVICE_RESET_MEMORY = "reset_memory"
+SERVICE_CHECK_EXPIRY = "check_expiring"
 
 EVENT_PLAN_READY = "menumate_plan_ready"
 EVENT_PLAN_FAILED = "menumate_plan_failed"

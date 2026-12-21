@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 
 from .i18n import msg
@@ -207,6 +207,14 @@ class Pantry:
         """Det, der skal bruges først: udløber snarest, derefter resten."""
         wanted = [i for i in self.items if i.use_first]
         return sorted(wanted, key=lambda i: (i.expires or date.max, i.name.casefold()))
+
+    def expiring(self, today: date, days: int) -> list[PantryItem]:
+        """Ting, der er udløbet eller udløber inden for ``days`` dage. Snarest først."""
+        if days < 0:
+            return []
+        limit = today + timedelta(days=days)
+        found = [i for i in self.items if i.expires is not None and i.expires <= limit]
+        return sorted(found, key=lambda i: (i.expires or date.max, i.name.casefold()))
 
     def prompt_items(
         self, today: date, language: str = "da", limit: int = MAX_PROMPT_ITEMS

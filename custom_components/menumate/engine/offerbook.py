@@ -144,8 +144,14 @@ class OfferBook:
     def organic(self) -> str:
         return self._organic
 
-    async def lookup(self, ingredients: list[str]) -> dict[str, list[PricedOffer]]:
-        """Tilbud for hver ingrediens, billigste enhedspris først. Nøgle: normaliseret navn."""
+    async def lookup(
+        self, ingredients: list[str], *, cheapest_first: bool = False
+    ) -> dict[str, list[PricedOffer]]:
+        """Tilbud for hver ingrediens, billigste enhedspris først. Nøgle: normaliseret navn.
+
+        Med ``cheapest_first`` beder kilden selv om de billigste enhedspriser først i stedet for
+        dem, der passer bedst. Det finder butikkernes faste priser, som ellers drukner i aviserne.
+        """
         if not self._business_ids:
             return {}
         by_department: dict[str | None, list[str]] = {}
@@ -155,9 +161,23 @@ class OfferBook:
         result: dict[str, list[PricedOffer]] = {}
         for department, names in by_department.items():
             unique = list(dict.fromkeys(names))
-            found = await self._provider.search_offers(
-                self._location, self._business_ids, self._variants(unique), department, self._limit
-            )
+            if cheapest_first:
+                found = await self._provider.search_offers(
+                    self._location,
+                    self._business_ids,
+                    self._variants(unique),
+                    department,
+                    self._limit,
+                    sort="unit_price_asc",
+                )
+            else:
+                found = await self._provider.search_offers(
+                    self._location,
+                    self._business_ids,
+                    self._variants(unique),
+                    department,
+                    self._limit,
+                )
             for name in unique:
                 offers = found.get(name, []) + found.get(f"{ORGANIC_WORD} {name}", [])
                 result[normalise_name(name)] = self._evaluate(name, offers, department)

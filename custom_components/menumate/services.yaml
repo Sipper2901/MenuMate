@@ -502,3 +502,65 @@ set_chef_name:
       required: false
       selector:
         text:
+set_budget:
+  fields:
+    amount:
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 100000
+          step: 50
+          mode: box
+          unit_of_measurement: kr.
+add_receipt:
+  fields:
+    amount:
+      required: true
+      selector:
+        number:
+          min: 0.01
+          max: 100000
+          step: 0.01
+          mode: box
+          unit_of_measurement: kr.
+    date:
+      required: false
+      selector:
+        date:
+    store:
+      required: false
+      selector:
+        text:
+    note:
+      required: false
+      selector:
+        text:
+remove_receipt:
+  fields:
+    id:
+      required: true
+      selector:
+        text:
+easy_evening:
+  fields:
+    date:
+      required: false
+      selector:
+        date:
+clear_shopping_list:
+  fields: {}
+reset_memory:
+  fields:
+    what:
+      required: true
+      selector:
+        select:
+          multiple: true
+          translation_key: reset_part
+          options:
+            - dishes
+            - prices
+            - economy
+check_expiring:
+  fields: {}

@@ -23,70 +23,50 @@ from .ingredients import (
 from .matcher import collapse
 from .models import PricedOffer
 from .pantry import Pantry
+from .pricebook import (  # noqa: F401 (piece_weight og AVG_PIECE_KG bruges også udefra)
+    AVG_PIECE_KG,
+    DEFAULT_BOOK,
+    TYPICAL_OTHER,
+    TYPICAL_PRICE,
+    PriceBook,
+    piece_weight,
+    typical_for_aisle,
+)
 from .stores import FAVORITE_MARGIN
-
-# Skøn over, hvad en vare uden fundet pris koster, efter afdeling (kr. for det, der købes).
-# Bruges kun som skøn, så retter med ukendte varer ikke ser gratis ud og ikke ser dyre ud.
-TYPICAL_PRICE: dict[str, float] = {
-    "produce": 15.0,
-    "bakery": 20.0,
-    "pantry": 15.0,
-    "drinks": 15.0,
-    "household": 25.0,
-    "meat_fish": 45.0,
-    "dairy": 15.0,
-    "frozen": 25.0,
-}
-TYPICAL_OTHER = 20.0
 
 
 def typical_price(item_or_aisle: ShoppingItem | str) -> float:
-    """Skønnet pris for en vare uden tilbud, ud fra afdelingen."""
-    aisle = item_or_aisle if isinstance(item_or_aisle, str) else item_or_aisle.aisle
-    return TYPICAL_PRICE.get(aisle or "", TYPICAL_OTHER)
+    """Skønnet pris for en vare uden tilbud: varens eget skøn (se ``pricebook``), ellers et fast
+    beløb ud fra afdelingen."""
+    if isinstance(item_or_aisle, str):
+        return typical_for_aisle(item_or_aisle)
+    if item_or_aisle.guess is not None:
+        return item_or_aisle.guess
+    return typical_for_aisle(item_or_aisle.aisle)
 
 
-# Ca. vægt pr. stykke i kg, så "2 løg" kan sammenlignes med en kilopris.
-AVG_PIECE_KG: dict[str, float] = {
-    "løg": 0.15,
-    "rødløg": 0.12,
-    "gulerod": 0.1,
-    "gulerødder": 0.1,
-    "kartoffel": 0.12,
-    "kartofler": 0.12,
-    "tomat": 0.12,
-    "tomater": 0.12,
-    "peberfrugt": 0.2,
-    "agurk": 0.4,
-    "citron": 0.1,
-    "æble": 0.18,
-    "æbler": 0.18,
-    "avocado": 0.2,
-    "hvidløg": 0.05,
-    "porre": 0.2,
-    "broccoli": 0.4,
-    "citroner": 0.1,
-    "lime": 0.07,
-    "ingefær": 0.05,
-    "spidskål": 0.8,
-    "hvidkål": 1.2,
-    "rødkål": 1.0,
-    "salat": 0.3,
-    "icebergsalat": 0.5,
-    "aubergine": 0.3,
-    "fennikel": 0.25,
-    "selleri": 0.6,
-    "knoldselleri": 0.6,
-    "mango": 0.35,
-    "banan": 0.12,
-    "bananer": 0.12,
-    "squash": 0.3,
-    "blomkål": 0.7,
-    "sød kartoffel": 0.3,
-    "pastinak": 0.15,
-    "rødbede": 0.12,
-    "rødbeder": 0.12,
+_SHORT_DAYS = {
+    "da": ("man.", "tir.", "ons.", "tor.", "fre.", "lør.", "søn."),
+    "en": ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"),
 }
+
+
+def offer_end_text(
+    until: date | None, today: date | None, language: str = "da", *, short: bool = False
+) -> str:
+    """Hvornår et tilbud slutter, fx "tilbud til og med tor. 24.12" eller "tilbuddet slutter i
+    morgen". Tom tekst, hvis der ikke er en slutdato."""
+    if until is None:
+        return ""
+    day = f"{_SHORT_DAYS.get(language, _SHORT_DAYS['da'])[until.weekday()]} {until:%d.%m}"
+    if today is not None:
+        if until < today:
+            return msg(language, "offer_ended", date=day)
+        if until == today:
+            return msg(language, "offer_today")
+        if (until - today).days == 1:
+            return msg(language, "offer_tomorrow")
+    return msg(language, "offer_short" if short else "offer_until", date=day)
 
 
 def _money(value: float, language: str = "da") -> str:
@@ -123,6 +103,16 @@ class ShoppingItem:
     note: str = ""
     covered_by_pantry: bool = False
     price_unit: str | None = None  # enheden for ``unit_price``: "kg" | "l" | "stk"
+    # Skønnet normalpris for en vare uden fundet pris, og hvor skønnet kommer fra:
+    # "memory" (set før), "reference" (tabel), "aisle" (afdeling) eller "typical" (fast beløb).
+    guess: float | None = None
+    guess_source: str = ""
+
+    @property
+    def offer_ends(self) -> date | None:
+        """Sidste dag med tilbudsprisen. Kun for avisvarer: butikkens faste priser har også en
+        slutdato fra kilden, men den siger ikke noget om, hvornår prisen stiger."""
+        return self.valid_until if self.on_offer else None
 
     @property
     def pack_price(self) -> float | None:
@@ -177,6 +167,8 @@ class ShoppingItem:
             "note": self.note,
             "covered_by_pantry": self.covered_by_pantry,
             "price_unit": self.price_unit,
+            "guess": self.guess,
+            "guess_source": self.guess_source,
         }
 
     @classmethod
@@ -203,6 +195,8 @@ class ShoppingItem:
             note=data.get("note", ""),
             covered_by_pantry=bool(data.get("covered_by_pantry", False)),
             price_unit=data.get("price_unit"),
+            guess=data.get("guess"),
+            guess_source=str(data.get("guess_source") or ""),
         )
 
 
@@ -251,9 +245,19 @@ class ShoppingList:
             ]
         )
 
-    def store_totals(self, none_label: str = "Uden tilbud") -> dict[str, float]:
+    def store_totals(
+        self, none_label: str = "Uden tilbud", *, with_guess: bool = False
+    ) -> dict[str, float]:
+        """Pris pr. butik. Med ``with_guess`` tæller varer uden pris med deres skøn, så butikkerne
+        tilsammen giver ``total_with_guess``."""
         return {
-            store: round(sum(i.price for i in items if i.price is not None), 2)
+            store: round(
+                sum(
+                    i.price if i.price is not None else (typical_price(i) if with_guess else 0.0)
+                    for i in items
+                ),
+                2,
+            )
             for store, items in self.by_store(none_label).items()
         }
 
@@ -320,17 +324,6 @@ def aggregate_needs(
 
 def _buy(value: float, unit: str | None) -> float:
     return shopping_amount(value, unit) if unit else value
-
-
-def piece_weight(name: str) -> float | None:
-    """Ca. vægt i kg for ét stk af en vare, fx et løg. Kigger også efter sidste ord ("røde løg")."""
-    key = normalise_name(name)
-    if key in AVG_PIECE_KG:
-        return AVG_PIECE_KG[key]
-    for word in reversed(key.split()):
-        if word in AVG_PIECE_KG:
-            return AVG_PIECE_KG[word]
-    return None
 
 
 def _merge_units(
@@ -490,6 +483,23 @@ def _priced_item(
     )
 
 
+def _unpriced_item(rest: Need, note: str, prices: PriceBook, language: str = "da") -> ShoppingItem:
+    """En vare uden fundet pris, med et skøn over normalprisen."""
+    aisle = classify(rest.name)
+    estimate = prices.estimate(rest.name, rest.amount, rest.unit, aisle)
+    return ShoppingItem(
+        name=rest.name,
+        amount=rest.amount,
+        unit=rest.unit,
+        display=_display(rest, language),
+        label=rest.label,
+        aisle=aisle,
+        note=note,
+        guess=estimate.price,
+        guess_source=estimate.source,
+    )
+
+
 def _guarantee_favorites(
     items: list[ShoppingItem],
     slots: dict[int, tuple[Need, str, list[PricedOffer]]],
@@ -531,6 +541,7 @@ def _drop_small_stores(
     prefer: frozenset[str],
     minimum: int,
     language: str = "da",
+    prices: PriceBook = DEFAULT_BOOK,
 ) -> None:
     """Drop en ekstra butik, hvis der kun skal købes få ting dér.
 
@@ -552,15 +563,7 @@ def _drop_small_stores(
         if choice is not None:
             items[index] = _priced_item(rest, note, choice, language=language)
             continue
-        items[index] = ShoppingItem(
-            name=rest.name,
-            amount=rest.amount,
-            unit=rest.unit,
-            display=_display(rest, language),
-            label=rest.label,
-            aisle=classify(rest.name),
-            note=note or msg(language, "no_offer"),
-        )
+        items[index] = _unpriced_item(rest, note or msg(language, "no_offer"), prices, language)
 
 
 def build_shopping_list(
@@ -575,13 +578,16 @@ def build_shopping_list(
     language: str = "da",
     units: Mapping[str, float] | None = None,
     min_extra: int = 0,
+    prices: PriceBook | None = None,
 ) -> ShoppingList:
     """Byg hele indkøbslisten. ``offers`` er nøglet på ingrediensens normaliserede navn.
 
     ``prefer`` er id'erne på brugerens faste butikker, se ``choose_offer``. Med ``guarantee``
     købes mindst så mange varer i hver fast butik, hvis den har tilbud, der passer, også selvom
     det bliver lidt dyrere. Med ``min_extra`` droppes en butik, der ikke er fast, hvis der skal
-    købes færre end så mange varer dér."""
+    købes færre end så mange varer dér. Varer uden pris får et skøn fra ``prices`` (se
+    ``pricebook``)."""
+    prices = prices or DEFAULT_BOOK
     needs = aggregate_needs(dishes, household_units, staples=staples, units=units)
     items: list[ShoppingItem] = []
     slots: dict[int, tuple[Need, str, list[PricedOffer]]] = {}
@@ -606,17 +612,7 @@ def build_shopping_list(
         choice = choose_offer(rest, candidates, prefer=prefer)
         if choice is None:
             reason = note or msg(language, "no_offer" if not candidates else "not_comparable")
-            items.append(
-                ShoppingItem(
-                    name=rest.name,
-                    amount=rest.amount,
-                    unit=rest.unit,
-                    display=_display(rest, language),
-                    label=rest.label,
-                    aisle=classify(rest.name),
-                    note=reason,
-                )
-            )
+            items.append(_unpriced_item(rest, reason, prices, language))
             continue
 
         slots[len(items)] = (rest, note, candidates)
@@ -625,7 +621,7 @@ def build_shopping_list(
     if prefer and guarantee > 0:
         _guarantee_favorites(items, slots, prefer, guarantee, language)
     if prefer and min_extra > 0:
-        _drop_small_stores(items, slots, prefer, min_extra, language)
+        _drop_small_stores(items, slots, prefer, min_extra, language, prices)
 
     items.sort(key=lambda i: (i.covered_by_pantry, (i.store or "~").casefold(), collapse(i.name)))
     return ShoppingList(items)

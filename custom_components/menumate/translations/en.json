@@ -69,14 +69,16 @@
               "language": "Language",
               "menu_days": "Days with dinner",
               "chef_name": "Chef's name",
-              "leftovers_day": "Big dish with leftovers"
+              "leftovers_day": "Big dish with leftovers",
+              "easy_minutes": "“Easy evening”: at most this long"
             },
             "data_description": {
               "detail": "Detailed means oven temperature, programme, times in minutes, hob heat and how to tell it is done. It makes longer answers from the AI.",
               "language": "The language of all of MenuMate: menu, recipes, shopping list, notes and the AI's answers. Applies from the next menu.",
               "menu_days": "E.g. only Monday to Friday. Pick all seven for every day. Unless all days are picked, there is one dish per picked day, and the number of dinners is not used.",
               "chef_name": "Shown in the status line while the menu is made, e.g. «Bob is tasting the sauce». Empty = The chef.",
-              "leftovers_day": "Off by default. Turn it on, and one dish a week is made as a double portion and the leftovers are eaten the next day. Pick the day it is cooked, or a random day."
+              "leftovers_day": "Off by default. Turn it on, and one dish a week is made as a double portion and the leftovers are eaten the next day. Pick the day it is cooked, or a random day.",
+              "easy_minutes": "When you tap “Easy evening” on a dish, it is swapped for something quick, preferably using what is in the pantry."
             }
           },
           "shop": {
@@ -89,11 +91,13 @@
               "town": "Town or postcode (empty = Home Assistant's home location)",
               "radius_km": "How far away the stores may be",
               "include_online": "Include online stores (nemlig, Motatos)",
-              "use_app_price": "Use prices that need the store's app"
+              "use_app_price": "Use prices that need the store's app",
+              "monthly_budget": "Food budget per month"
             },
             "data_description": {
               "max_stores": "How many stores the shopping may be split over. MenuMate picks the ones that together have the cheapest items in this week's leaflets.",
-              "favorite_stores": "Stores that must always be included. Pick from the list or type the name. Their offers are used first, and the menu is chosen so there are items from them."
+              "favorite_stores": "Stores that must always be included. Pick from the list or type the name. Their offers are used first, and the menu is chosen so there are items from them.",
+              "monthly_budget": "What you want to spend on food per month. The card's Economy tab shows what is spent and left. 0 = no budget."
             }
           },
           "lists": {
@@ -115,11 +119,15 @@
             "description": "MenuMate can keep track of what is left in the pantry.",
             "data": {
               "auto_consume": "Subtract the dishes from the pantry when the day has passed",
-              "bought_to_pantry": "Put ticked items in the pantry"
+              "bought_to_pantry": "Put ticked items in the pantry",
+              "expiry_days": "Remind about items that expire soon",
+              "expiry_hour": "Send the reminder at"
             },
             "data_description": {
               "auto_consume": "Just after midnight, what yesterday's dish used is subtracted from the pantry, unless you pressed «Cooked» yourself. Only things with an amount are subtracted.",
-              "bought_to_pantry": "When you tick an item from the menu on the shopping list, it is put in the pantry. Untick it, and it is taken out again."
+              "bought_to_pantry": "When you tick an item from the menu on the shopping list, it is put in the pantry. Untick it, and it is taken out again.",
+              "expiry_days": "Pantry items with an expiry date. You get one message a day (same place as the menu message), and they are shown at the top of the card's Pantry tab.",
+              "expiry_hour": "What time of day the message is sent."
             }
           },
           "rules": {
@@ -310,6 +318,24 @@
         "rich": "Well seasoned",
         "bold": "Richly spiced"
       }
+    },
+    "expiry": {
+      "options": {
+        "off": "Off",
+        "0": "Same day",
+        "1": "1 day before",
+        "2": "2 days before",
+        "3": "3 days before",
+        "5": "5 days before",
+        "7": "7 days before"
+      }
+    },
+    "reset_part": {
+      "options": {
+        "dishes": "Dishes and ratings",
+        "prices": "Price memory",
+        "economy": "Economy (purchases, receipts and meals)"
+      }
     }
   },
   "entity": {
@@ -325,6 +351,9 @@
       },
       "pantry": {
         "name": "Pantry"
+      },
+      "spent_month": {
+        "name": "Spent on food this month"
       }
     },
     "button": {
@@ -815,6 +844,76 @@
           "description": "E.g. Bob."
         }
       }
+    },
+    "set_budget": {
+      "name": "Food budget",
+      "description": "Set the monthly food budget. 0 = no budget.",
+      "fields": {
+        "amount": {
+          "name": "Amount",
+          "description": "DKK per month, e.g. 3400."
+        }
+      }
+    },
+    "add_receipt": {
+      "name": "Add a receipt",
+      "description": "Enter what a shopping trip actually cost. A week with receipts counts with their amounts instead of the estimate.",
+      "fields": {
+        "amount": {
+          "name": "Amount",
+          "description": "What the trip cost in DKK."
+        },
+        "date": {
+          "name": "Date",
+          "description": "Empty = today."
+        },
+        "store": {
+          "name": "Store",
+          "description": "Optional, e.g. REMA 1000."
+        },
+        "note": {
+          "name": "Note",
+          "description": "Optional."
+        }
+      }
+    },
+    "remove_receipt": {
+      "name": "Delete a receipt",
+      "description": "Delete a receipt that was entered by mistake.",
+      "fields": {
+        "id": {
+          "name": "Id",
+          "description": "The receipt's id (shown in the monthly spending sensor)."
+        }
+      }
+    },
+    "easy_evening": {
+      "name": "Easy evening",
+      "description": "Swap a dish for something quick and easy, preferably using what is in the pantry.",
+      "fields": {
+        "date": {
+          "name": "Date",
+          "description": "Empty = today's dish (or the next one)."
+        }
+      }
+    },
+    "clear_shopping_list": {
+      "name": "Clear the shopping list",
+      "description": "Remove the menu's items, your own items and ticks from MenuMate's shopping lists. The menu and pantry stay. The list can be made again with “Recalculate the shopping list”."
+    },
+    "reset_memory": {
+      "name": "Reset memory",
+      "description": "Forget which dishes you have had and your ratings, the prices MenuMate has seen, or the economy.",
+      "fields": {
+        "what": {
+          "name": "What",
+          "description": "What to forget."
+        }
+      }
+    },
+    "check_expiring": {
+      "name": "Check expiring pantry",
+      "description": "Send the reminder about pantry items that expire soon now."
     }
   }
 }

@@ -133,6 +133,38 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
   use skimmed milk, and the AI is told. *Coconut milk* is still coconut milk.
 - **Your own items under each store:** add an item under a store on the card's *Shopping* tab.
   It stays when a new menu is made, until it is ticked off.
+- **Regular prices for items not on offer:** an item without an offer gets an estimate by
+  amount: 2 kg beef is estimated at about 190 kr., not the same as 300 g. MenuMate first looks
+  the item up again with the cheapest prices first, so the stores' regular prices (e.g. REMA 1000
+  and føtex) are found. Otherwise it uses the price it last saw for the item, and otherwise a
+  table of common regular prices. On the card, estimated prices have a *~* in front.
+- **Price memory:** the prices MenuMate sees are remembered for half a year, so next week's
+  estimates get better. A leaflet price gets 30 % added, because the regular price is higher.
+- **What did the food cost?** The card's **Economy** tab shows what you spent this month and
+  this week, week by week. When you tick an item on the shopping list, its price counts. Enter
+  **receipts** (what the trip actually cost) and the week counts with the receipts instead of
+  the estimate – including things that are not on the menu.
+- **Food budget:** enter your budget per month and the card shows what is left, what you can
+  spend per day for the rest of the month, and whether the rest of the shopping list fits.
+- **What the dish cost:** tap **Cooked** on a dish and MenuMate remembers what it cost to make
+  (including what came from the pantry), and per portion. It is shown on the dish and in
+  *Economy*.
+- **Easy evening:** the button on a dish swaps it for something quick (20 minutes by default),
+  preferably using what is in the pantry. The rest of the week is not touched.
+- **Reminder about expiring pantry items:** items with a best-before date are shown at the top
+  of the *Pantry* tab when they expire soon, and you get one message a day (by default 2 days
+  before, at 15:00).
+- **When the offer ends:** on the shopping list every leaflet item shows how long the offer
+  lasts (e.g. *offer until Wed 23.12* or *offer ends tomorrow*), also on your own list if the
+  menu's items are written there.
+- **Clear the shopping list:** the button in *Shopping* empties MenuMate's lists (the menu's
+  items, your own items and ticks), e.g. before a new meal plan. The menu and pantry stay, and
+  the list can be made again with *Recalculate the shopping list*. You are asked first.
+- **Reset memory:** in *Economy* you can make MenuMate forget which dishes you have had (and
+  your ratings), the prices it has seen, or the economy. This week's menu stays.
+- **Two-tone colours:** the top of the card is split in two colours. Tap 🎨 to choose between
+  *Forest and fire*, *Sea*, *Berry*, *Nordic*, *Citrus* and *Classic green*. The choice is
+  remembered on that screen.
 - **Shopping list** as a normal Home Assistant to-do list with store, estimated price and how
   long the offer lasts. Items can be checked off, and you can add your own.
 - **Its own dashboard card** with the week's dishes, prices, offers, recipes, ratings, guests,
@@ -209,7 +241,8 @@ follow Home Assistant's own language.
 | `sensor` This week's menu | Number of dishes. Attributes hold all dishes, recipes, stores and portions |
 | `sensor` Today's dinner | Today's dish with amounts for your household and the method |
 | `sensor` Estimated shopping cost | The whole shop: prices found plus an estimate for items without a price (the same as the days add up to). `known_total` is the prices found only |
-| `sensor` Pantry | What you have |
+| `sensor` Pantry | What you have. `expiring` holds what expires soon |
+| `sensor` Spent on food this month | Receipts, otherwise the prices of ticked items. Attributes hold the budget, what is left, weeks, receipts and what the cooked dishes cost |
 | `todo` Shopping list | All items, store, estimated price and offer period |
 | `todo` Shopping *store* | One list per store, in the store's walking order. Created the first time the store is on a menu |
 | `todo` Pantry list | Shows everything in the pantry (with best-before dates), and you can write e.g. `2 kg potatoes` to add something. Ticking or deleting = used up |
@@ -226,8 +259,8 @@ write it in YAML. It needs no setup:
 type: custom:menumate-card
 ```
 
-The card has three tabs: **Menu**, **Shopping** and **Pantry** (the number is the item
-count). *Menu* shows the week's dishes as day cards with cooking time, estimated price and
+The card has four tabs: **Menu**, **Shopping**, **Pantry** and **Economy** (the number is
+the item count). *Menu* shows the week's dishes as day cards with cooking time, estimated price and
 offers. Tap a dish for the recipe (every item is marked *on offer*, *regular price* or *in the
 pantry*), **nutrition** per 100 g and per portion (kcal, protein, fat, carbs – estimated from
 the ingredients), **core temperature** for meat, poultry and fish, **Who is eating?** (guests
@@ -238,7 +271,9 @@ shows everything you have with best-before dates (what expires first at the top)
 new things there too. The *Pantry* tile at the top jumps straight to the tab. *Make menu* makes
 a new menu with a status line and a clock while the chef is cooking. Optional: `title`,
 `entity` (the weekly menu sensor), `show_shopping: false`, `show_pantry: false`,
-`show_steps: false` and `view` (`menu`, `shopping` or `pantry`), which shows a single tab
+`show_economy: false`, `show_steps: false`, `show_palette: false` (hide 🎨), `theme`
+(`forest`, `sea`, `berry`, `nordic`, `citrus` or `classic`), `color` and `accent` (your own
+colours, e.g. `"#0284c7"`) and `view` (`menu`, `shopping`, `pantry` or `economy`), which shows a single tab
 without the tab bar – for example a pantry-only card:
 
 ```yaml
@@ -278,6 +313,12 @@ walkthrough are in [`docs/dashboard.md`](docs/dashboard.md) (Danish).
 | `menumate.stop_generation` | Stop the chef. The old menu stays |
 | `menumate.add_avoid_item` / `remove_avoid_item` | Things that must not be in the food (`name`, several with commas) |
 | `menumate.set_chef_name` | The chef's name (`name`; empty = The chef). Also a text entity and a field on the card |
+| `menumate.set_budget` | Food budget per month (`amount` in DKK; 0 = no budget) |
+| `menumate.add_receipt` / `remove_receipt` | What a trip actually cost: `amount`, optional `date`, `store`, `note`. Delete with `id` (shown in the sensor) |
+| `menumate.easy_evening` | Swap today's dish (or `date`) for something quick and easy, preferably from the pantry |
+| `menumate.clear_shopping_list` | Clear MenuMate's shopping lists. The menu and pantry stay |
+| `menumate.reset_memory` | Forget `what`: `dishes` (dishes and ratings), `prices` (price memory) and/or `economy` |
+| `menumate.check_expiring` | Send the reminder about pantry items that expire soon now |
 | `menumate.set_milk` | Your milk: `none`, `soedmaelk`, `letmaelk`, `minimaelk` or `skummaelk` |
 | `menumate.milk_choice` | Answer a milk notice: `date`, `item` (e.g. `sødmælk`) and `use_usual` (`false` = keep the recipe's) |
 
@@ -341,8 +382,10 @@ data:
   source has no field for it, so an organic offer without those words is not found.
 - **Saving mode takes longer**, because the AI makes more dishes. On a local model without a
   graphics card a menu can take a few minutes. Set *Save money on offers* to *Off* under
-  *Configure* if that is too slow. A dish with no prices found is counted with an estimate, so
-  it does not look cheap just because its items were not found.
+  *Configure* if that is too slow.
+- **Regular prices are estimates.** The table of regular prices holds average Danish prices,
+  and an item MenuMate does not know is estimated by department (e.g. meat about 100 kr./kg).
+  The economy is therefore an estimate until you enter receipts.
 - The diet check in the code is based on words in dish names and ingredients. It catches the
   common cases but is not a guarantee. **Do not rely on MenuMate alone for allergies.**
 - Recipes are written by an AI model. Small local models can make mistakes or answer in the

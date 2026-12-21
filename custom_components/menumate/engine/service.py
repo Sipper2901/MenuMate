@@ -31,6 +31,7 @@ from .planner import (
 )
 from .portions import HouseholdPortions, day_units, household_portions
 from .preferences import Preference, apply_preferences
+from .pricebook import PriceBook
 from .progress import report
 from .providers.base import OfferProvider, ProviderError
 from .savings import DishCost, any_prices, apply_final_list, choose_cheapest, price_dishes
@@ -344,6 +345,7 @@ async def _select_dishes(
     notes: list[str],
     extra_wishes: str = "",
     limits: list[int] | None = None,
+    prices: PriceBook | None = None,
 ) -> tuple[list[Dish], GenerationResult, dict, dict[str, DishCost]]:
     """Få ``count`` retter. I sparemodus laves en pulje, som prissættes, og de billigste vælges.
 
@@ -398,6 +400,8 @@ async def _select_dishes(
                 offers = await market.book.lookup(wanted)
             except ProviderError as err:
                 notes.append(msg(lang, "offers_failed", err=err))
+            else:
+                await _fill_gaps(market, wanted, offers)
 
     costs = price_dishes(
         dishes,
@@ -407,6 +411,7 @@ async def _select_dishes(
         staples=settings.staples,
         prefer=market.prefer,
         language=lang,
+        prices=prices,
     )
     if saving and len(dishes) > count:
         if any_prices(costs):
@@ -426,6 +431,25 @@ async def _select_dishes(
     elif len(dishes) > count:
         dishes = dishes[:count]
     return dishes, generation, offers, {d.name: costs[d.name] for d in dishes}
+
+
+async def _fill_gaps(market: _Market, wanted: list[str], offers: dict) -> None:
+    """Slå varerne uden fund op igen, billigste enhedspris først.
+
+    Første opslag sorteres efter, hvor godt varen passer, og ugens aviser fylder meget. Butikkens
+    faste priser (fx REMA 1000 og føtex) kan derfor blive skubbet ud. Et ekstra opslag for netop
+    de varer finder ofte en normalpris, så varen ikke skal skønnes."""
+    missing = [n for n in dict.fromkeys(wanted) if not offers.get(normalise_name(n))]
+    if not missing:
+        return
+    try:
+        found = await market.book.lookup(missing, cheapest_first=True)
+    except ProviderError as err:
+        _LOGGER.debug("Ekstra opslag efter normalpriser fejlede: %s", err)
+        return
+    for key, candidates in found.items():
+        if candidates:
+            offers[key] = candidates
 
 
 def _favorite_notes(
@@ -459,6 +483,9 @@ def _final_list(
     market: _Market,
     units: dict[str, float],
     notes: list[str],
+    *,
+    prices: PriceBook | None = None,
+    today: date | None = None,
 ) -> tuple[ShoppingList, str | None, dict[str, DishCost]]:
     """Ugens indkøbsliste, butikken til varer uden tilbud og prisen pr. ret.
 
@@ -466,6 +493,8 @@ def _final_list(
     som prisen for hele indkøbet."""
     report("list")
     lang = settings.language
+    if prices is not None and today is not None:
+        prices.observe(offers, today)
     shopping = build_shopping_list(
         dishes,
         portions.total_units,
@@ -477,6 +506,7 @@ def _final_list(
         language=lang,
         units=units,
         min_extra=MIN_EXTRA_STORE_ITEMS,
+        prices=prices,
     )
     notes.extend(_favorite_notes(shopping, market.stores, lang))
     change = stores_line(
@@ -494,6 +524,7 @@ def _final_list(
         prefer=market.prefer,
         language=lang,
         units=units,
+        prices=prices,
     )
     costs = apply_final_list(
         costs,
@@ -552,6 +583,7 @@ async def make_plan(
     today: date,
     start: date | None = None,
     previous: list[PlannedDinner] | None = None,
+    prices: PriceBook | None = None,
 ) -> PlanOutcome:
     """Lav en ny menu. Ændrer ``history``: retterne noteres som sat på menuen."""
     if not persons:
@@ -591,6 +623,7 @@ async def make_plan(
         notes=notes,
         extra_wishes=extra,
         limits=[settings.limit_for(d) for d in cook_days] if varied else None,
+        prices=prices,
     )
     limit_for = settings.limit_for if varied else None
     if big_day and len(dishes) == count:
@@ -600,7 +633,7 @@ async def make_plan(
     notes.extend(_slow_notes(settings, planned))
     cooked, units = _cooking(planned, portions)
     shopping, main, costs = _final_list(
-        cooked, portions, pantry, offers, settings, market, units, notes
+        cooked, portions, pantry, offers, settings, market, units, notes, prices=prices, today=today
     )
 
     # En ny menu erstatter den gamle: fjern gamle, uvurderede poster for dage, der ikke er gået.
@@ -638,10 +671,13 @@ async def replace_dishes(
     current: list[PlannedDinner],
     days: list[date],
     wishes: str = "",
+    prices: PriceBook | None = None,
+    max_minutes: int | None = None,
 ) -> PlanOutcome:
     """Skift retterne på nogle dage ud med nye. De øvrige dage og deres retter røres ikke.
 
     De gamle retter foreslås ikke igen, og indkøbslisten og priserne regnes om for hele menuen.
+    Med ``max_minutes`` må de nye retter højst tage så lang tid (fx en nem aften).
     """
     if not persons:
         raise PlanError(msg(settings.language, "no_persons"))
@@ -655,6 +691,10 @@ async def replace_dishes(
         raise PlanError(msg(settings.language, "nobody_eats"))
 
     removed = [p for p in current if p.day in chosen_days]
+    if max_minutes is not None:
+        settings = replace(
+            settings, max_minutes=min(max_minutes, settings.max_minutes), day_minutes=()
+        )
 
     market = await _open_market(provider, location, settings, today, notes)
     new_dishes, generation, offers, _ = await _select_dishes(
@@ -670,6 +710,7 @@ async def replace_dishes(
         notes=notes,
         extra_wishes=wishes,
         limits=[settings.limit_for(p.day) for p in removed],
+        prices=prices,
     )
 
     # Nye retter overtager de gamle retters dage, i samme rækkefølge. En restedag, der skiftes,
@@ -700,9 +741,20 @@ async def replace_dishes(
                 offers.update(await market.book.lookup(missing))
             except ProviderError as err:
                 notes.append(msg(lang, "offers_failed", err=err))
+            else:
+                await _fill_gaps(market, missing, offers)
 
     shopping, main, all_costs = _final_list(
-        all_dishes, portions, pantry, offers, settings, market, units, notes
+        all_dishes,
+        portions,
+        pantry,
+        offers,
+        settings,
+        market,
+        units,
+        notes,
+        prices=prices,
+        today=today,
     )
     # Først nu røres historikken, og kun for de dage, der faktisk fik en ny ret. Kom der færre
     # nye retter end bedt om, beholder de gamle retter deres plads i historikken.
@@ -737,6 +789,7 @@ async def refresh_menu(
     today: date,
     current: list[PlannedDinner],
     generation: GenerationResult | None = None,
+    prices: PriceBook | None = None,
 ) -> PlanOutcome:
     """Regn indkøbsliste og priser om for en menu, der allerede findes. AI'en bruges ikke.
 
@@ -768,9 +821,11 @@ async def refresh_menu(
                 offers = await market.book.lookup(wanted)
             except ProviderError as err:
                 notes.append(msg(lang, "offers_failed", err=err))
+            else:
+                await _fill_gaps(market, wanted, offers)
 
     shopping, main, costs = _final_list(
-        dishes, portions, pantry, offers, settings, market, units, notes
+        dishes, portions, pantry, offers, settings, market, units, notes, prices=prices, today=today
     )
     return PlanOutcome(
         dinners=planned,

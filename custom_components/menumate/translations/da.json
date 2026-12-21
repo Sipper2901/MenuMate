@@ -69,14 +69,16 @@
               "language": "Sprog",
               "menu_days": "Dage med aftensmad",
               "chef_name": "Kokkens navn",
-              "leftovers_day": "Stor ret med rester"
+              "leftovers_day": "Stor ret med rester",
+              "easy_minutes": "«Nem aften»: højst så lang tid"
             },
             "data_description": {
               "detail": "Detaljeret betyder ovntemperatur, program, tider i minutter, blusstyrke og hvordan du ser, at maden er færdig. Det giver længere svar fra AI'en.",
               "language": "Sproget i hele MenuMate: menu, opskrifter, indkøbsliste, noter og AI'ens svar. Gælder fra næste menu.",
               "menu_days": "Fx kun mandag til fredag. Vælg alle syv for hver dag. Er ikke alle dage valgt, laves der én ret pr. valgt dag, og antal aftensmåltider bruges ikke.",
               "chef_name": "Det står i statuslinjen, mens menuen laves, fx «Bent smager på saucen». Tom = Kokken.",
-              "leftovers_day": "Slået fra som standard. Slå til, så laves én ret om ugen i dobbelt portion, og resterne spises dagen efter. Vælg dagen, retten laves, eller tilfældig."
+              "leftovers_day": "Slået fra som standard. Slå til, så laves én ret om ugen i dobbelt portion, og resterne spises dagen efter. Vælg dagen, retten laves, eller tilfældig.",
+              "easy_minutes": "Når du trykker «Nem aften» på en ret, skiftes den til noget hurtigt, helst af det, der er på lageret."
             }
           },
           "shop": {
@@ -89,11 +91,13 @@
               "town": "By eller postnummer (tom = Home Assistants hjemmeplacering)",
               "radius_km": "Hvor langt væk må butikkerne ligge",
               "include_online": "Tag netbutikker med (nemlig, Motatos)",
-              "use_app_price": "Brug priser, der kræver butikkens app"
+              "use_app_price": "Brug priser, der kræver butikkens app",
+              "monthly_budget": "Madbudget pr. måned"
             },
             "data_description": {
               "max_stores": "Hvor mange butikker indkøbet må fordeles på. MenuMate vælger dem, der samlet har de billigste varer i ugens aviser.",
-              "favorite_stores": "Butikker, der altid skal med. Vælg fra listen, eller skriv navnet. Deres tilbud bruges først, og menuen vælges, så der er varer derfra."
+              "favorite_stores": "Butikker, der altid skal med. Vælg fra listen, eller skriv navnet. Deres tilbud bruges først, og menuen vælges, så der er varer derfra.",
+              "monthly_budget": "Hvad I vil bruge på mad om måneden. Kortets Økonomi-fane viser, hvad der er brugt og tilbage. 0 = intet budget."
             }
           },
           "lists": {
@@ -115,11 +119,15 @@
             "description": "MenuMate kan selv holde styr på, hvad der er tilbage på lageret.",
             "data": {
               "auto_consume": "Træk retterne fra lageret, når dagen er gået",
-              "bought_to_pantry": "Læg afkrydsede varer på lageret"
+              "bought_to_pantry": "Læg afkrydsede varer på lageret",
+              "expiry_days": "Påmind om ting, der snart udløber",
+              "expiry_hour": "Påmindelsen sendes kl."
             },
             "data_description": {
               "auto_consume": "Lige efter midnat trækkes det, gårsdagens ret brugte, fra lageret, hvis du ikke selv har trykket «Lavet». Kun ting med en mængde trækkes.",
-              "bought_to_pantry": "Når du krydser en vare fra menuen af på indkøbslisten, lægges den på lageret. Fjernes krydset, tages den af igen."
+              "bought_to_pantry": "Når du krydser en vare fra menuen af på indkøbslisten, lægges den på lageret. Fjernes krydset, tages den af igen.",
+              "expiry_days": "Ting på lageret med en udløbsdato. Du får én besked om dagen (samme sted som beskeden om menuen), og de står øverst på kortets Lager-fane.",
+              "expiry_hour": "Hvornår på dagen beskeden kommer."
             }
           },
           "rules": {
@@ -310,6 +318,24 @@
         "rich": "Godt krydret",
         "bold": "Meget krydret"
       }
+    },
+    "expiry": {
+      "options": {
+        "off": "Fra",
+        "0": "Samme dag",
+        "1": "1 dag før",
+        "2": "2 dage før",
+        "3": "3 dage før",
+        "5": "5 dage før",
+        "7": "7 dage før"
+      }
+    },
+    "reset_part": {
+      "options": {
+        "dishes": "Retter og bedømmelser",
+        "prices": "Prishukommelse",
+        "economy": "Økonomi (køb, kvitteringer og måltider)"
+      }
     }
   },
   "entity": {
@@ -325,6 +351,9 @@
       },
       "pantry": {
         "name": "Lager"
+      },
+      "spent_month": {
+        "name": "Brugt på mad i denne måned"
       }
     },
     "button": {
@@ -815,6 +844,76 @@
           "description": "Fx Svend."
         }
       }
+    },
+    "set_budget": {
+      "name": "Madbudget",
+      "description": "Sæt madbudgettet pr. måned. 0 = intet budget.",
+      "fields": {
+        "amount": {
+          "name": "Beløb",
+          "description": "Kr. pr. måned, fx 3400."
+        }
+      }
+    },
+    "add_receipt": {
+      "name": "Skriv en kvittering",
+      "description": "Skriv, hvad en indkøbstur faktisk kostede. En uge med kvitteringer tæller med kvitteringernes beløb i stedet for skønnet.",
+      "fields": {
+        "amount": {
+          "name": "Beløb",
+          "description": "Hvad turen kostede i kr."
+        },
+        "date": {
+          "name": "Dato",
+          "description": "Tom = i dag."
+        },
+        "store": {
+          "name": "Butik",
+          "description": "Valgfrit, fx REMA 1000."
+        },
+        "note": {
+          "name": "Note",
+          "description": "Valgfrit."
+        }
+      }
+    },
+    "remove_receipt": {
+      "name": "Slet en kvittering",
+      "description": "Slet en kvittering, der er skrevet forkert.",
+      "fields": {
+        "id": {
+          "name": "Id",
+          "description": "Kvitteringens id (står i sensoren for månedens forbrug)."
+        }
+      }
+    },
+    "easy_evening": {
+      "name": "Nem aften",
+      "description": "Skift en ret ud med noget hurtigt og nemt, helst af det, der er på lageret.",
+      "fields": {
+        "date": {
+          "name": "Dato",
+          "description": "Tom = dagens ret (eller den næste)."
+        }
+      }
+    },
+    "clear_shopping_list": {
+      "name": "Ryd indkøbslisten",
+      "description": "Fjern menuens varer, egne varer og flueben fra MenuMates indkøbslister. Menuen og lageret bliver. Listen kan laves igen med «Regn indkøbslisten om»."
+    },
+    "reset_memory": {
+      "name": "Nulstil hukommelse",
+      "description": "Glem hvilke retter I har haft og jeres bedømmelser, de priser MenuMate har set, eller økonomien.",
+      "fields": {
+        "what": {
+          "name": "Hvad",
+          "description": "Det, der skal glemmes."
+        }
+      }
+    },
+    "check_expiring": {
+      "name": "Tjek lager, der udløber",
+      "description": "Send påmindelsen om lager, der snart udløber, nu."
     }
   }
 }

@@ -29,5 +29,8 @@ class OfferProvider(Protocol):
         queries: list[str],
         department: str | None,
         limit: int = 24,
+        *,
+        sort: str | None = None,
     ) -> dict[str, list[Offer]]:
-        """Avisvarer pr. søgeord."""
+        """Avisvarer og butikkens faste varer pr. søgeord. ``sort="unit_price_asc"`` giver de
+        billigste enhedspriser først; uden ``sort`` kommer de, der passer bedst, først."""

@@ -25,12 +25,16 @@ from .const import (
     CONF_AUTO_WEEKDAY,
     CONF_AVOID,
     CONF_BOUGHT_TO_PANTRY,
+    CONF_BUDGET,
     CONF_CHEF_NAME,
     CONF_DETAIL,
     CONF_DIETS,
     CONF_DINNERS,
     CONF_DISLIKE_FOREVER,
     CONF_DISLIKE_WEEKS,
+    CONF_EASY_MINUTES,
+    CONF_EXPIRY_DAYS,
+    CONF_EXPIRY_HOUR,
     CONF_EXTERNAL_LIST,
     CONF_EXTERNAL_WRITE,
     CONF_FAVORITE_STORES,
@@ -59,11 +63,15 @@ from .const import (
     DEFAULT_AUTO_WEEKDAY,
     DEFAULT_DINNERS,
     DEFAULT_DISLIKE_WEEKS,
+    DEFAULT_EASY_MINUTES,
+    DEFAULT_EXPIRY_DAYS,
+    DEFAULT_EXPIRY_HOUR,
     DEFAULT_MAX_MINUTES,
     DEFAULT_POOL_FACTOR,
     DEFAULT_RADIUS_KM,
     DEFAULT_REPEAT_WEEKS,
     DOMAIN,
+    MAX_BUDGET,
 )
 from .engine.aisles import format_order, parse_order
 from .engine.avoid import format_avoid, parse_avoid
@@ -358,6 +366,10 @@ class MenuMateOptionsFlow(OptionsFlow):
                 CONF_CHEF_NAME: " ".join(str(menu.get(CONF_CHEF_NAME) or "").split())[:30],
                 CONF_AUTO_CONSUME: bool(pantry.get(CONF_AUTO_CONSUME, True)),
                 CONF_BOUGHT_TO_PANTRY: bool(pantry.get(CONF_BOUGHT_TO_PANTRY, True)),
+                CONF_EXPIRY_DAYS: _expiry(pantry.get(CONF_EXPIRY_DAYS)),
+                CONF_EXPIRY_HOUR: int(pantry.get(CONF_EXPIRY_HOUR, DEFAULT_EXPIRY_HOUR)),
+                CONF_BUDGET: int(float(shop.get(CONF_BUDGET) or 0)),
+                CONF_EASY_MINUTES: int(menu.get(CONF_EASY_MINUTES, DEFAULT_EASY_MINUTES)),
                 CONF_ORGANIC: str(food.get(CONF_ORGANIC) or "off"),
                 CONF_LANGUAGE: str(menu.get(CONF_LANGUAGE) or "auto"),
                 CONF_DETAIL: str(menu.get(CONF_DETAIL) or "normal"),
@@ -490,6 +502,9 @@ class MenuMateOptionsFlow(OptionsFlow):
             vol.Optional(
                 CONF_CHEF_NAME, description={"suggested_value": val("menu", CONF_CHEF_NAME, "")}
             ): selector.TextSelector(),
+            vol.Required(
+                CONF_EASY_MINUTES, default=val("menu", CONF_EASY_MINUTES, DEFAULT_EASY_MINUTES)
+            ): _number(5, 60, "min", step=5),
         }
         pantry_fields: dict[Any, Any] = {
             vol.Required(
@@ -498,6 +513,19 @@ class MenuMateOptionsFlow(OptionsFlow):
             vol.Required(
                 CONF_BOUGHT_TO_PANTRY, default=val("pantry", CONF_BOUGHT_TO_PANTRY, True)
             ): selector.BooleanSelector(),
+            vol.Required(
+                CONF_EXPIRY_DAYS,
+                default=_expiry_choice(val("pantry", CONF_EXPIRY_DAYS, DEFAULT_EXPIRY_DAYS)),
+            ): selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=list(EXPIRY_CHOICES),
+                    translation_key="expiry",
+                    mode=selector.SelectSelectorMode.DROPDOWN,
+                )
+            ),
+            vol.Required(
+                CONF_EXPIRY_HOUR, default=val("pantry", CONF_EXPIRY_HOUR, DEFAULT_EXPIRY_HOUR)
+            ): _number(0, 23, words["hour"]),
         }
         shop_fields: dict[Any, Any] = {
             vol.Required(
@@ -529,6 +557,9 @@ class MenuMateOptionsFlow(OptionsFlow):
             vol.Required(
                 CONF_USE_APP_PRICE, default=val("shop", CONF_USE_APP_PRICE, True)
             ): selector.BooleanSelector(),
+            vol.Required(CONF_BUDGET, default=val("shop", CONF_BUDGET, 0) or 0): _number(
+                0, MAX_BUDGET, "kr.", step=50
+            ),
         }
         order_text = val("lists", CONF_STORE_ORDER, "")
         lists_fields: dict[Any, Any] = {
@@ -618,6 +649,30 @@ class MenuMateOptionsFlow(OptionsFlow):
                 "persons": ", ".join(_label(p, today, self._lang) for p in persons)
             },
         )
+
+
+EXPIRY_CHOICES = ("off", "0", "1", "2", "3", "5", "7")
+
+
+def _expiry(value: Any) -> int:
+    """Påmindelse om lager: "off" (eller -1) er fra, ellers dage før udløb."""
+    if value in (None, ""):
+        return DEFAULT_EXPIRY_DAYS
+    if value == "off":
+        return -1
+    try:
+        return max(-1, min(int(value), 14))
+    except (TypeError, ValueError):
+        return DEFAULT_EXPIRY_DAYS
+
+
+def _expiry_choice(value: Any) -> str:
+    """Det valg i listen, der passer bedst til en gemt værdi."""
+    days = _expiry(value)
+    if days < 0:
+        return "off"
+    choices = [int(c) for c in EXPIRY_CHOICES if c != "off"]
+    return str(min(choices, key=lambda c: (abs(c - days), c)))
 
 
 def _number(low: int, high: int, unit: str, step: int = 1) -> selector.NumberSelector:

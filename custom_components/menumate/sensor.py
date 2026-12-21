@@ -25,6 +25,7 @@ async def async_setup_entry(
             TodaySensor(manager),
             PriceSensor(manager),
             PantrySensor(manager),
+            EconomySensor(manager),
         ]
     )
 
@@ -123,7 +124,7 @@ class PriceSensor(MenuMateEntity, SensorEntity):
         shopping = self.manager.shopping
         manager = self.manager
         return {
-            "by_store": shopping.store_totals(manager.tr("shopping_generic")),
+            "by_store": shopping.store_totals(manager.tr("shopping_generic"), with_guess=True),
             "items_without_price": shopping.unpriced,
             "known_total": shopping.estimated_total,
             "guessed_total": shopping.guessed_total,
@@ -165,4 +166,38 @@ class PantrySensor(MenuMateEntity, SensorEntity):
             "preferred": [
                 {"item": ", ".join(p.generic), "preferred": p.preferred} for p in manager.preferred
             ],
+            "expiry_days": manager.expiry_days,
+            "expiring": [
+                {
+                    "name": item.name,
+                    "text": item.text(language),
+                    "expires": item.expires.isoformat() if item.expires else None,
+                }
+                for item in manager.expiring()
+            ],
         }
+
+
+class EconomySensor(MenuMateEntity, SensorEntity):
+    """Hvad maden har kostet i denne måned (kvitteringer, ellers de afkrydsede varers priser).
+
+    Attributterne har budgettet, hvad der er tilbage, ugerne, kvitteringerne og hvad de lavede
+    måltider kostede. Uden ``state_class``: tallet starter forfra hver måned."""
+
+    _unrecorded_attributes = frozenset({"weeks", "meals", "receipts"})
+    _attr_device_class = SensorDeviceClass.MONETARY
+    _attr_native_unit_of_measurement = "DKK"
+    _attr_icon = "mdi:cash-register"
+
+    def __init__(self, manager) -> None:
+        super().__init__(manager, "spent_month")
+
+    @property
+    def native_value(self) -> float:
+        return self.manager.economy()["spent"]
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        data = dict(self.manager.economy())
+        data.pop("spent", None)
+        return data

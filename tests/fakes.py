@@ -45,6 +45,8 @@ class FakeProvider:
         queries: list[str],
         department: str | None,
         limit: int = 24,
+        *,
+        sort: str | None = None,
     ) -> dict[str, list[Offer]]:
         if self.fail == "offers":
             raise ProviderError("nede")
@@ -164,6 +166,8 @@ class StoreProvider:
         queries: list[str],
         department: str | None,
         limit: int = 24,
+        *,
+        sort: str | None = None,
     ) -> dict[str, list[Offer]]:
         self.search_calls.append(
             {"queries": list(queries), "department": department, "business_ids": list(business_ids)}

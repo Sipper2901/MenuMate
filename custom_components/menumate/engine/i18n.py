@@ -340,8 +340,28 @@ MESSAGES: dict[str, dict[str, str]] = {
         "rej_duplicate": "samme ret er allerede valgt",
         "rej_blocked": "spærret",
         # --- todo ---
+        # --- økonomi, nem aften og lager ---
+        "receipt_amount": "Skriv et beløb over 0 kr.",
+        "receipt_unknown": "Kvitteringen findes ikke (måske er den allerede slettet)",
+        "easy_no_day": "Der er ingen ret i dag eller senere på menuen",
+        "easy_cooked": "Retten er allerede lavet. Fortryd 'Lavet' først, hvis den skal skiftes",
+        "easy_leftovers": "Det er en restedag. Vælg dagen med den store ret i stedet",
+        "easy_wish": (
+            "Nem aften: en hurtig og nem ret på højst {minutes} minutter med få trin og få "
+            "gryder. Brug helst det, der er på lageret, så der skal købes så lidt ind som muligt"
+        ),
+        "expired_on": "udløb {date}",
+        "expires_today": "udløber i dag",
+        "expires_tomorrow": "udløber i morgen",
+        "expires_in": "udløber om {days} dage",
+        "expiry_title": "MenuMate: {n} ting på lageret skal bruges snart",
+        "reset_what": "Vælg, hvad der skal nulstilles: retter, priser eller økonomi",
         "approx_price": "ca. {price} kr.",
-        "offer_until": "tilbud til {date}",
+        "offer_until": "tilbud til og med {date}",
+        "offer_today": "tilbuddet slutter i dag",
+        "offer_tomorrow": "tilbuddet slutter i morgen",
+        "offer_ended": "tilbuddet sluttede {date}",
+        "offer_short": "tilbud t.o.m. {date}",
         "store_list_name": "Indkøb {store}",
     },
     "en": {
@@ -663,8 +683,28 @@ MESSAGES: dict[str, dict[str, str]] = {
         "rej_no_steps": "has no method",
         "rej_duplicate": "the same dish is already chosen",
         "rej_blocked": "blocked",
+        # --- economy, easy evening and pantry ---
+        "receipt_amount": "Enter an amount above 0",
+        "receipt_unknown": "The receipt does not exist (maybe it was already deleted)",
+        "easy_no_day": "There is no dish today or later on the menu",
+        "easy_cooked": "The dish is already cooked. Undo 'Cooked' first if it should change",
+        "easy_leftovers": "That is a leftovers day. Choose the day with the big dish instead",
+        "easy_wish": (
+            "Easy evening: a quick, simple dish of at most {minutes} minutes with few steps and "
+            "few pans. Preferably use what is in the pantry, so little needs to be bought"
+        ),
+        "expired_on": "expired {date}",
+        "expires_today": "expires today",
+        "expires_tomorrow": "expires tomorrow",
+        "expires_in": "expires in {days} days",
+        "expiry_title": "MenuMate: {n} pantry items should be used soon",
+        "reset_what": "Choose what to reset: dishes, prices or economy",
         "approx_price": "approx. {price} kr.",
         "offer_until": "offer until {date}",
+        "offer_today": "offer ends today",
+        "offer_tomorrow": "offer ends tomorrow",
+        "offer_ended": "offer ended {date}",
+        "offer_short": "offer until {date}",
         "store_list_name": "Shopping {store}",
     },
 }

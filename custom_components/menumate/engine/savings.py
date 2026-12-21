@@ -17,6 +17,7 @@ from .ingredients import DEFAULT_STAPLES, normalise_name, to_base
 from .matcher import collapse
 from .models import PricedOffer
 from .pantry import Pantry
+from .pricebook import PriceBook
 from .shopping import ShoppingItem, ShoppingList, build_shopping_list
 from .similarity import protein_of
 from .stores import MIN_FAVORITE_ITEMS, same_store
@@ -198,11 +199,12 @@ def price_dishes(
     prefer: frozenset[str] = frozenset(),
     language: str = "da",
     units: Mapping[str, float] | None = None,
+    prices: PriceBook | None = None,
 ) -> dict[str, DishCost]:
     """Pris for hver ret for sig, nøglet på retnavnet.
 
-    Varer uden pris tæller med et skøn (``fallback`` pr. vare, ellers en almindelig pris for
-    afdelingen, se ``shopping.typical_price``), så en ret ikke virker billig, bare fordi dens
+    Varer uden pris tæller med et skøn (``fallback`` pr. vare, ellers en normalpris efter mængde,
+    se ``pricebook``), så en ret ikke virker billig, bare fordi dens
     varer ikke blev fundet. Tidligere blev gennemsnittet af de fundne priser brugt, men det er
     tilbud på kød og fisk, så et bundt gulerødder kunne blive skønnet til 80 kr.
     """
@@ -216,6 +218,7 @@ def price_dishes(
             prefer=prefer,
             language=language,
             units=units,
+            prices=prices,
         )
         for dish in dishes
     }

@@ -20,22 +20,31 @@ from .const import (
     CONF_AUTO,
     CONF_AUTO_HOUR,
     CONF_AUTO_WEEKDAY,
+    CONF_EXPIRY_HOUR,
     CONF_SPICE,
     DAY_KEYS,
     DEFAULT_AUTO_HOUR,
     DEFAULT_AUTO_WEEKDAY,
+    DEFAULT_EXPIRY_HOUR,
     DOMAIN,
     LEFTOVERS_CHOICES,
     LIGHT_OPTIONS,
+    MAX_BUDGET,
+    RESET_PARTS,
     SEASONINGS,
     SERVICE_ADD_AVOID,
     SERVICE_ADD_FAVORITE,
     SERVICE_ADD_PANTRY,
+    SERVICE_ADD_RECEIPT,
     SERVICE_ADD_SHOPPING,
     SERVICE_ADD_STAPLE,
+    SERVICE_BUDGET,
     SERVICE_CANCEL,
+    SERVICE_CHECK_EXPIRY,
     SERVICE_CHEF_NAME,
+    SERVICE_CLEAR_SHOPPING,
     SERVICE_COOKED,
+    SERVICE_EASY_EVENING,
     SERVICE_GENERATE,
     SERVICE_GUESTS,
     SERVICE_LEFTOVERS,
@@ -48,8 +57,10 @@ from .const import (
     SERVICE_REMOVE_FAVORITE,
     SERVICE_REMOVE_PANTRY,
     SERVICE_REMOVE_PREFERRED,
+    SERVICE_REMOVE_RECEIPT,
     SERVICE_REMOVE_STAPLE,
     SERVICE_REPLACE,
+    SERVICE_RESET_MEMORY,
     SERVICE_SEASONING,
     SERVICE_SET_PREFERRED,
     SERVICE_SKIP,
@@ -97,6 +108,24 @@ DAYS_SCHEMA = vol.Schema(
         vol.Optional("days"): vol.All(cv.ensure_list, [vol.In(DAY_KEYS)], vol.Length(min=1)),
         vol.Optional("leftovers"): vol.In(LEFTOVERS_CHOICES),
     }
+)
+
+
+BUDGET_SCHEMA = vol.Schema(
+    {vol.Required("amount"): vol.All(vol.Coerce(float), vol.Range(min=0, max=MAX_BUDGET))}
+)
+RECEIPT_SCHEMA = vol.Schema(
+    {
+        vol.Required("amount"): vol.All(vol.Coerce(float), vol.Range(min=0.01, max=MAX_BUDGET)),
+        vol.Optional("date"): cv.date,
+        vol.Optional("store", default=""): vol.All(cv.string, vol.Length(max=60)),
+        vol.Optional("note", default=""): vol.All(cv.string, vol.Length(max=120)),
+    }
+)
+REMOVE_RECEIPT_SCHEMA = vol.Schema({vol.Required("id"): cv.string})
+EASY_SCHEMA = vol.Schema({vol.Optional("date"): cv.date})
+RESET_SCHEMA = vol.Schema(
+    {vol.Required("what"): vol.All(cv.ensure_list, [vol.In(RESET_PARTS)], vol.Length(min=1))}
 )
 
 
@@ -417,6 +446,32 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             next_menu=call.data.get("next_menu"), always=call.data.get("always")
         )
 
+    async def set_budget(call: ServiceCall) -> None:
+        await _manager(hass).async_set_budget(call.data["amount"])
+
+    async def add_receipt(call: ServiceCall) -> None:
+        await _manager(hass).async_add_receipt(
+            call.data["amount"],
+            day=call.data.get("date"),
+            store=call.data["store"],
+            note=call.data["note"],
+        )
+
+    async def remove_receipt(call: ServiceCall) -> None:
+        await _manager(hass).async_remove_receipt(call.data["id"])
+
+    async def easy_evening(call: ServiceCall) -> None:
+        await _manager(hass).async_easy_evening(call.data.get("date"))
+
+    async def clear_shopping(call: ServiceCall) -> None:
+        await _manager(hass).async_clear_shopping()
+
+    async def reset_memory(call: ServiceCall) -> None:
+        await _manager(hass).async_reset_memory(call.data["what"])
+
+    async def check_expiring(call: ServiceCall) -> None:
+        await _manager(hass).async_check_expiring(force=True)
+
     async def remove_pantry(call: ServiceCall) -> None:
         manager = _manager(hass)
         if not await manager.async_remove_pantry(call.data["name"]):
@@ -457,6 +512,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         (SERVICE_REMOVE_AVOID, remove_avoid, NAME_SCHEMA),
         (SERVICE_CHEF_NAME, set_chef_name, CHEF_SCHEMA),
         (SERVICE_MILK_CHOICE, milk_choice, MILK_CHOICE_SCHEMA),
+        (SERVICE_BUDGET, set_budget, BUDGET_SCHEMA),
+        (SERVICE_ADD_RECEIPT, add_receipt, RECEIPT_SCHEMA),
+        (SERVICE_REMOVE_RECEIPT, remove_receipt, REMOVE_RECEIPT_SCHEMA),
+        (SERVICE_EASY_EVENING, easy_evening, EASY_SCHEMA),
+        (SERVICE_CLEAR_SHOPPING, clear_shopping, vol.Schema({})),
+        (SERVICE_RESET_MEMORY, reset_memory, RESET_SCHEMA),
+        (SERVICE_CHECK_EXPIRY, check_expiring, vol.Schema({})),
     ):
         hass.services.async_register(DOMAIN, name, handler, schema=schema)
     return True
@@ -490,6 +552,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: MenuMateConfigEntry) -> 
 
     entry.async_on_unload(async_track_time_change(hass, _new_day, hour=0, minute=0, second=1))
 
+    @callback
+    def _expiry_check(now: datetime) -> None:
+        hass.async_create_task(_check_expiring(manager), name="menumate pantry reminder")
+
+    expiry_hour = int(entry.options.get(CONF_EXPIRY_HOUR, DEFAULT_EXPIRY_HOUR))
+    entry.async_on_unload(
+        async_track_time_change(
+            hass, _expiry_check, hour=max(0, min(expiry_hour, 23)), minute=0, second=5
+        )
+    )
+
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_reload))
 
@@ -510,6 +583,13 @@ async def _auto_generate(manager: MenuMateManager) -> None:
         _LOGGER.warning("Den automatiske menu kunne ikke laves: %s", err)
     except Exception:
         _LOGGER.exception("Uventet fejl, da den automatiske menu skulle laves")
+
+
+async def _check_expiring(manager: MenuMateManager) -> None:
+    try:
+        await manager.async_check_expiring()
+    except Exception:
+        _LOGGER.exception("Påmindelsen om lager, der udløber, kunne ikke sendes")
 
 
 async def _auto_consume(manager: MenuMateManager) -> None:

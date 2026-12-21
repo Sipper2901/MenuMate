@@ -15,11 +15,13 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.util import dt as dt_util
 
 from . import MenuMateConfigEntry
 from .engine.ingredients import normalise_name
 from .engine.lists import Row, slug
 from .engine.pantry import PantryItem, parse_pantry_text, split_pantry_text
+from .engine.shopping import offer_end_text
 from .entity import MenuMateEntity
 from .manager import MenuMateManager, signal
 
@@ -79,8 +81,9 @@ def _description(manager: MenuMateManager, row: Row) -> str | None:
         parts.append(price)
     if item.offer_name:
         parts.append(item.offer_name)
-    if item.valid_until:
-        parts.append(manager.tr("offer_until", date=item.valid_until.strftime("%d.%m")))
+    ends = offer_end_text(item.offer_ends, dt_util.now().date(), manager.language)
+    if ends:
+        parts.append(ends)
     if item.note:
         parts.append(item.note)
     return " · ".join(parts) or None

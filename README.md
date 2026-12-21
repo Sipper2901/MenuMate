@@ -133,6 +133,35 @@ tilbud i butikkerne i nærheden.
   skummælk, og AI'en får det at vide. *Kokosmælk* er stadig kokosmælk.
 - **Egne varer under hver butik:** skriv en vare under en butik i kortets *Indkøb*-fane. Den
   bliver stående, når der laves en ny menu, indtil den er krydset af.
+- **Normalpriser på varer uden tilbud:** en vare, der ikke er på tilbud, får et skøn efter
+  mængden: 2 kg oksekød skønnes til ca. 190 kr., ikke det samme som 300 g. MenuMate slår først
+  varen op igen med de billigste priser først, så butikkernes faste priser (fx REMA 1000 og føtex)
+  findes. Ellers bruges den pris, MenuMate senest har set for varen, og ellers en tabel med
+  almindelige normalpriser. På kortet står skønnede priser med *~* foran.
+- **Prishukommelse:** de priser, MenuMate ser, huskes i et halvt år, så næste uges skøn bliver
+  bedre. En avispris lægges der 30 % til, fordi normalprisen er højere.
+- **Hvad har maden kostet?** Kortets **Økonomi**-fane viser, hvad I har brugt i måneden og
+  denne uge, uge for uge. Når du krydser en vare af på indkøbslisten, tæller dens pris med. Skriv
+  **kvitteringer** ind (det, turen faktisk kostede), så tæller ugen med kvitteringernes beløb i
+  stedet for skønnet – også det, der ikke står på menuen.
+- **Madbudget:** skriv jeres budget pr. måned, så viser kortet, hvad der er tilbage, hvad I kan
+  bruge pr. dag resten af måneden, og om resten af indkøbslisten kan nå at være der.
+- **Hvad retten kostede:** tryk **Lavet** på en ret, så husker MenuMate, hvad den kostede at lave
+  (også det, der kom fra lageret), og pr. portion. Det står på retten og i *Økonomi*.
+- **Nem aften:** knappen på en ret skifter den ud med noget hurtigt (standard 20 minutter), helst
+  af det, der er på lageret. Resten af ugen røres ikke.
+- **Påmindelse om lager, der udløber:** ting med en udløbsdato står øverst på *Lager*-fanen,
+  når de snart er for gamle, og du får én besked om dagen (som standard 2 dage før, kl. 15).
+- **Hvornår tilbuddet slutter:** på indkøbslisten står der ved hver avisvare, hvor længe
+  tilbuddet gælder (fx *tilbud til og med ons. 23.12* eller *tilbuddet slutter i morgen*), også
+  på din egen liste, hvis menuens varer skrives over på den.
+- **Ryd indkøbslisten:** knappen i *Indkøb* tømmer MenuMates lister (menuens varer, egne varer
+  og flueben), fx før en ny madplan. Menuen og lageret bliver, og listen kan laves igen med
+  *Regn indkøbslisten om*. Du bliver spurgt, før den ryddes.
+- **Nulstil hukommelse:** i *Økonomi* kan du få MenuMate til at glemme hvilke retter I har haft
+  (og jeres bedømmelser), de priser den har set, eller økonomien. Ugens menu bliver.
+- **Todelte farver:** toppen af kortet er delt i to farver. Tryk på 🎨 for at vælge mellem
+  *Skov og ild*, *Hav*, *Bær*, *Nordisk*, *Citrus* og *Klassisk grøn*. Valget huskes på skærmen.
 - **Indkøbsliste** som almindelig Home Assistant-todoliste med kæde, skønnet pris og
   hvor længe tilbuddet gælder. Den kan krydses af og udvides med egne varer.
 - **Eget kort** til dashboardet med ugens retter, priser, tilbud, opskrifter, bedømmelser,
@@ -210,7 +239,8 @@ Home Assistants eget sprog.
 | `sensor` Ugens menu | Antal retter. Attributterne har alle retter, opskrifter, kæder og husstandens portioner |
 | `sensor` Dagens ret | Dagens ret med mængder til jer og fremgangsmåde |
 | `sensor` Skønnet pris | Hele indkøbet: fundne priser plus et skøn for varer uden pris (samme tal, som dagenes priser giver tilsammen). `known_total` er kun de fundne priser |
-| `sensor` Lager | Hvad I har |
+| `sensor` Lager | Hvad I har. `expiring` har det, der snart udløber |
+| `sensor` Brugt på mad i denne måned | Kvitteringer, ellers de afkrydsede varers priser. Attributterne har budget, hvad der er tilbage, uger, kvitteringer og hvad de lavede retter kostede |
 | `todo` Indkøbsliste | Alle varer, kæde, skønnet pris og tilbudsperiode |
 | `todo` Indkøb *butik* | Én liste pr. butik, i butikkens rækkefølge. Laves, første gang butikken er med på en menu |
 | `todo` Lagerliste | Viser alt på lageret (med holdbarhed), og du kan skrive fx `2 kg kartofler` for at lægge noget på. Flueben eller slet = brugt op |
@@ -227,7 +257,7 @@ eller skrives i YAML. Der er ingen opsætning:
 type: custom:menumate-card
 ```
 
-Kortet har tre faner: **Menu**, **Indkøb** og **Lager** (tallet i fanen er antal ting).
+Kortet har fire faner: **Menu**, **Indkøb**, **Lager** og **Økonomi** (tallet i fanen er antal ting).
 *Menu* viser ugens retter som dagskort med tilberedningstid, skønnet pris og tilbud. Tryk på
 en ret for opskrift (hver vare er mærket *tilbud*, *normalpris* eller *på lager*),
 **næringsindhold** pr. 100 g og pr. portion (kcal, protein, fedt, kulhydrat – skønnet ud fra
@@ -238,8 +268,10 @@ fordelt på butikker og indkøbslisterne pr. butik med stykpris (tryk for at kry
 viser alt, I har, med holdbarhed (det, der snart er for gammelt, øverst), og her skriver du
 også nye ting ind. Feltet *Lager* øverst i kortet hopper direkte til fanen. *Lav menu* laver en
 ny menu med en statuslinje og et ur, mens kokken kokkerer. Valgfrit: `title`, `entity` (ugens
-menu-sensor), `show_shopping: false`, `show_pantry: false`, `show_steps: false` og `view`
-(`menu`, `shopping` eller `pantry`), der viser én fane uden faneblade – fx et rent lagerkort:
+menu-sensor), `show_shopping: false`, `show_pantry: false`, `show_economy: false`,
+`show_steps: false`, `show_palette: false` (skjul 🎨), `theme` (`forest`, `sea`, `berry`,
+`nordic`, `citrus` eller `classic`), `color` og `accent` (egne farver, fx `"#0284c7"`) og `view`
+(`menu`, `shopping`, `pantry` eller `economy`), der viser én fane uden faneblade – fx et rent lagerkort:
 
 ```yaml
 type: custom:menumate-card
@@ -278,6 +310,12 @@ opsætning, entitets-id'er og en testguide.
 | `menumate.stop_generation` | Stop kokken. Den gamle menu bliver stående |
 | `menumate.add_avoid_item` / `remove_avoid_item` | Ting, der ikke må være i maden (`name`, gerne flere med komma) |
 | `menumate.set_chef_name` | Kokkens navn (`name`; tomt = Kokken). Findes også som tekstfeltet *Kokkens navn* og i kortet |
+| `menumate.set_budget` | Madbudget pr. måned (`amount` i kr.; 0 = intet budget) |
+| `menumate.add_receipt` / `remove_receipt` | Hvad en tur faktisk kostede: `amount`, valgfrit `date`, `store`, `note`. Slet med `id` (står i sensoren) |
+| `menumate.easy_evening` | Skift dagens ret (eller `date`) ud med noget hurtigt og nemt, helst af lageret |
+| `menumate.clear_shopping_list` | Ryd MenuMates indkøbslister. Menuen og lageret bliver |
+| `menumate.reset_memory` | Glem `what`: `dishes` (retter og bedømmelser), `prices` (prishukommelse) og/eller `economy` |
+| `menumate.check_expiring` | Send påmindelsen om lager, der snart udløber, nu |
 | `menumate.set_milk` | Jeres mælk: `none`, `soedmaelk`, `letmaelk`, `minimaelk` eller `skummaelk` |
 | `menumate.milk_choice` | Svar på en mælk-besked: `date`, `item` (fx `sødmælk`) og `use_usual` (`false` = behold opskriftens) |
 
@@ -351,8 +389,10 @@ data:
   intet felt for det, så et økologisk tilbud uden de ord bliver ikke fundet.
 - **Sparemodus tager længere tid**, fordi AI'en laver flere retter. På en lokal model uden
   grafikkort kan en menu tage nogle minutter. Sæt *Spar penge på tilbud* til *Fra* under
-  *Konfigurér*, hvis det er for langsomt. En ret uden fundne priser tæller med et skøn, så den
-  ikke ser billig ud blot fordi varerne ikke blev fundet.
+  *Konfigurér*, hvis det er for langsomt.
+- **Normalpriser er skøn.** Tabellen over normalpriser er gennemsnitlige danske priser, og en
+  vare, MenuMate ikke kender, skønnes efter afdelingen (fx kød ca. 100 kr./kg). Økonomien er
+  derfor et skøn, indtil du skriver kvitteringer ind.
 - Kostkontrollen i koden bygger på ord i retnavn og ingredienser. Den fanger de almindelige
   tilfælde, men er ikke en garanti. **Brug ikke MenuMate som eneste sikring ved allergi.**
 - Opskrifterne er skrevet af en AI-model. Små lokale modeller kan lave fejl eller svare på
