@@ -226,7 +226,10 @@ async def test_refresh_menu_scales_one_day_without_the_ai(family):
     name = meatballs.dish.name
     assert refreshed.dish_costs[name].estimated >= outcome.dish_costs[name].estimated
     other = next(d.dish.name for d in outcome.dinners if d.dish.name == "Kyllingegryde")
-    assert refreshed.dish_costs[other].estimated == outcome.dish_costs[other].estimated
+    # Varer, retterne deler (fx løg), fordeles efter forbruget, så den kan rykke en smule.
+    assert refreshed.dish_costs[other].estimated == pytest.approx(
+        outcome.dish_costs[other].estimated, abs=2
+    )
 
 
 async def test_refresh_menu_with_someone_away_buys_less(family):

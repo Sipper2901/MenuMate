@@ -114,9 +114,99 @@ def to_base(amount: float, unit: str) -> Amount | None:
     return Amount(amount * factor, family)
 
 
+def clean_name(name: str) -> str:
+    """Varenavnet uden bemærkninger i parentes.
+
+    AI'en skriver tit butik eller en note i navnet, fx "rugbrød (brug allerede hjemme)" eller
+    "kartofler (REMA 1000)". Så passer navnet ikke til lageret, og butikken står to gange på
+    listen. Er der kun parentes, beholdes navnet, som det er."""
+    text = re.sub(r"\s*\([^)]*\)", " ", str(name))
+    text = re.sub(r"\s*\([^)]*$", " ", text)  # en parentes, der aldrig blev lukket
+    text = " ".join(text.split()).strip(" ,.-")
+    return text or " ".join(str(name).split())
+
+
+# Ord, der ikke ændrer, hvilken basisvare det er: "karrypulver" er "karry", "stødt kanel" er kanel.
+_STAPLE_WORDS = frozenset({"tørret", "stødt", "malet", "friskkværnet", "krydderi", "groft", "fint"})
+_STAPLE_SUFFIXES = ("pulver", "krydderi")
+
+
+def _staple_key(name: str) -> str:
+    words = [w for w in normalise_name(name).split() if w not in _STAPLE_WORDS]
+    if len(words) == 1:
+        for suffix in _STAPLE_SUFFIXES:
+            if words[0].endswith(suffix) and len(words[0]) > len(suffix) + 2:
+                words[0] = words[0][: -len(suffix)]
+                break
+    return " ".join(words)
+
+
 def is_staple(name: str, staples: tuple[str, ...] | list[str] = DEFAULT_STAPLES) -> bool:
     key = normalise_name(name)
-    return any(key == normalise_name(s) for s in staples)
+    if any(key == normalise_name(s) for s in staples):
+        return True
+    loose = _staple_key(name)
+    return bool(loose) and any(loose == _staple_key(s) for s in staples)
+
+
+# Ting, man normalt måler i liter eller kilo. "2 mælk" betyder 2 l, og "2 mel" 2 kg.
+# Værdien er en almindelig pakke i grundenhed, så "+" på "mælk" uden mængde giver 1 l.
+PACKAGE_SIZE: dict[str, tuple[float, str]] = {
+    "mælk": (1.0, "l"),
+    "sødmælk": (1.0, "l"),
+    "letmælk": (1.0, "l"),
+    "minimælk": (1.0, "l"),
+    "skummetmælk": (1.0, "l"),
+    "kærnemælk": (1.0, "l"),
+    "havremælk": (1.0, "l"),
+    "sojamælk": (1.0, "l"),
+    "mandelmælk": (1.0, "l"),
+    "fløde": (0.25, "l"),
+    "piskefløde": (0.25, "l"),
+    "madlavningsfløde": (0.25, "l"),
+    "kaffefløde": (0.25, "l"),
+    "creme fraiche": (0.2, "l"),
+    "yoghurt": (1.0, "l"),
+    "a38": (1.0, "l"),
+    "skyr": (1.0, "l"),
+    "juice": (1.0, "l"),
+    "appelsinjuice": (1.0, "l"),
+    "saft": (1.0, "l"),
+    "olie": (1.0, "l"),
+    "olivenolie": (0.5, "l"),
+    "rapsolie": (1.0, "l"),
+    "solsikkeolie": (1.0, "l"),
+    "eddike": (0.5, "l"),
+    "bouillon": (1.0, "l"),
+    "kokosmælk": (0.4, "l"),
+    "sojasauce": (0.15, "l"),
+    "mel": (1.0, "kg"),
+    "hvedemel": (1.0, "kg"),
+    "rugmel": (1.0, "kg"),
+    "sukker": (1.0, "kg"),
+    "flormelis": (0.5, "kg"),
+    "ris": (1.0, "kg"),
+    "pasta": (0.5, "kg"),
+    "spaghetti": (0.5, "kg"),
+    "havregryn": (1.0, "kg"),
+    "smør": (0.25, "kg"),
+}
+
+
+def package_size(name: str) -> tuple[float, str] | None:
+    """En almindelig pakke af varen i kg eller l, fx (1.0, "l") for mælk. Også "øko-letmælk"."""
+    key = normalise_name(clean_name(name))
+    if key in PACKAGE_SIZE:
+        return PACKAGE_SIZE[key]
+    words = key.split()
+    if words and words[-1] in PACKAGE_SIZE:
+        return PACKAGE_SIZE[words[-1]]
+    # Sammensatte ord: "økomælk", "valnøddeolie": se på slutningen af ordet.
+    last = words[-1] if words else ""
+    for ending in ("mælk", "olie", "fløde", "juice", "mel"):
+        if last.endswith(ending) and len(last) > len(ending) + 1:
+            return PACKAGE_SIZE[ending]
+    return None
 
 
 def _half_up(value: float) -> int:

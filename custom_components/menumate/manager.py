@@ -83,7 +83,13 @@ from .engine.doneness import core_temps
 from .engine.geo import Location
 from .engine.history import History, RepeatRules, same_dish
 from .engine.i18n import msg, valid_language
-from .engine.ingredients import DEFAULT_STAPLES, format_amount, normalise_name, to_base
+from .engine.ingredients import (
+    DEFAULT_STAPLES,
+    clean_name,
+    format_amount,
+    normalise_name,
+    to_base,
+)
 from .engine.lists import Row, build_rows, group_by_store, looks_like_ours, manual_key
 from .engine.milk import milk_name, other_milks, swap_milk, valid_milk
 from .engine.mirror import (
@@ -104,6 +110,7 @@ from .engine.pantry import (
     consume,
     parse_pantry_text,
     split_pantry_text,
+    step_pantry_item,
 )
 from .engine.planner import PlannedDinner
 from .engine.portions import MAX_GUESTS, day_units, household_portions
@@ -520,6 +527,10 @@ class MenuMateManager:
         self.mirror_entity = data.get("mirror_entity")
         self.main_store = data.get("main_store")
         self.list_stale = bool(data.get("list_stale", False))
+        if self.dinners and any(i.name != clean_name(i.name) for i in self.shopping.items):
+            # Listen er lavet før 0.9.0, hvor "rugbrød (brug allerede hjemme)" ikke blev fundet på
+            # lageret. Vis knappen, så den kan regnes om (uden at spørge AI'en).
+            self.list_stale = True
         duration = data.get("last_duration")
         self.last_duration = float(duration) if duration is not None else None
         self.notes = list(data.get("notes", []))
@@ -1247,18 +1258,22 @@ class MenuMateManager:
         item = current
         if amount is not None:
             item = replace(item, amount=float(amount), unit=unit or item.unit or "stk")
-        elif unit is not None and item.amount is not None:
+            unit = None  # enheden hører til mængden og er brugt
+        elif unit is not None and item.amount is not None and delta is None:
             item = replace(item, unit=unit)
         if delta is not None:
-            if item.amount is None:
-                raise ServiceValidationError(self.tr("pantry_no_amount", name=current.name))
-            item = replace(item, amount=round(item.amount + float(delta), 3))
+            try:
+                item = step_pantry_item(item, float(delta), unit)
+            except ValueError as err:
+                raise ServiceValidationError(
+                    self.tr("pantry_other_unit_change", name=current.name, unit=unit or "")
+                ) from err
         if use_first is not None:
             item = replace(item, use_first=use_first)
         if expires is not None or clear_expires:
             item = replace(item, expires=expires)
         result: PantryItem | None = item
-        if item.amount is not None and item.amount <= 0:
+        if item.amount is not None and item.amount <= 1e-9:
             result = None
         self.pantry.set_item(current.name, result)
         self._pantry_changed()

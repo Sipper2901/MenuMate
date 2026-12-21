@@ -9,7 +9,15 @@ from datetime import date
 from typing import Any
 
 from .i18n import msg
-from .ingredients import SMALL_UNITS, UNIT_TABLE, Amount, format_amount, normalise_name, to_base
+from .ingredients import (
+    SMALL_UNITS,
+    UNIT_TABLE,
+    Amount,
+    format_amount,
+    normalise_name,
+    package_size,
+    to_base,
+)
 from .matcher import name_matches
 
 MAX_PROMPT_ITEMS = 30  # så mange ting på lageret fortæller vi AI'en om
@@ -26,6 +34,17 @@ _TRAILING = re.compile(
     rf"^(?P<name>.+?)\s+(?P<n>{_NUMBER})\s*(?:(?P<u>{_UNITS})(?![{_LETTER}])\.?)?$", re.IGNORECASE
 )
 _SPLIT = re.compile(r"(?<!\d),(?!\d)|[;\n]")
+
+
+def _without_unit(name: str, amount: float) -> PantryItem:
+    """Et tal uden enhed: "2 mælk" er 2 l, "2 mel" 2 kg og "500 mælk" 500 ml. Ellers stk."""
+    size = package_size(name)
+    if size is None:
+        return PantryItem(name=name, amount=amount, unit="stk")
+    per_package, unit = size
+    if amount >= 20:  # "500 mælk", "750 mel": så store tal er ml eller g
+        return PantryItem(name=name, amount=round(amount / 1000, 4), unit=unit)
+    return PantryItem(name=name, amount=round(amount * per_package, 4), unit=unit)
 
 
 def split_pantry_text(text: str) -> list[str]:
@@ -47,8 +66,10 @@ def parse_pantry_text(text: str) -> PantryItem:
         if not name or not re.search(rf"[{_LETTER}]", name) or name.casefold() in UNIT_TABLE:
             continue
         amount = float(match.group("n").replace(",", "."))
-        unit = (match.group("u") or "stk").casefold()
-        return PantryItem(name=name, amount=amount, unit=unit)
+        unit = (match.group("u") or "").casefold().rstrip(".")
+        if unit and not (unit == "stk" and package_size(name)):
+            return PantryItem(name=name, amount=amount, unit=match.group("u").casefold())
+        return _without_unit(name, amount)
     words = [w for w in raw.casefold().split() if w.rstrip(".") not in UNIT_TABLE]
     if not any(re.search(rf"[{_LETTER}]", w) for w in words):
         raise ValueError("no name")
@@ -70,6 +91,8 @@ class PantryItem:
             plain = self.unit.casefold().rstrip(".") in {"stk", "stykke", "stykker", "pcs", "pc"}
             if base.unit == "stk" and not plain:
                 return f"{self.amount:g} {self.unit}"  # "3 dåser", "1 pose"
+            if base.unit == "l" and base.value < 1:
+                return f"{round(base.value * 1000):g} ml"  # på lageret: liter eller ml, ikke dl
             return format_amount(base.value, base.unit, language)
         if self.amount is not None and self.unit:
             return f"{self.amount:g} {self.unit}"
@@ -97,13 +120,34 @@ class PantryItem:
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> PantryItem:
         expires = data.get("expires")
+        amount = float(data["amount"]) if data.get("amount") is not None else None
+        unit = data.get("unit")
+        name = str(data["name"])
+        if amount is not None and unit == "stk" and package_size(name):
+            # Ældre lagre har "2 stk mælk". Mælk og mel måles i liter og kilo.
+            converted = _without_unit(name, amount)
+            amount, unit = converted.amount, converted.unit
         return cls(
-            name=str(data["name"]),
-            amount=float(data["amount"]) if data.get("amount") is not None else None,
-            unit=data.get("unit"),
+            name=name,
+            amount=amount,
+            unit=unit,
             use_first=bool(data.get("use_first", True)),
             expires=date.fromisoformat(expires) if expires else None,
         )
+
+    def step(self) -> tuple[float, str]:
+        """Hvor meget "+" og "−" lægger til eller trækker fra: ½ l, ½ kg, 100 g/ml eller 1 stk."""
+        unit = (self.unit or "").casefold()
+        if unit in ("l", "liter", "kg"):
+            return 0.5, unit
+        if unit in ("g", "gram", "ml"):
+            return 100.0, unit
+        if unit == "dl":
+            return 1.0, unit
+        if unit:
+            return 1.0, unit
+        size = package_size(self.name)
+        return (size[0], size[1]) if size else (1.0, "stk")
 
 
 @dataclass(slots=True)
@@ -198,6 +242,26 @@ class Pantry:
     @classmethod
     def from_list(cls, data: list[dict[str, Any]] | None) -> Pantry:
         return cls([PantryItem.from_dict(d) for d in data or []])
+
+
+def step_pantry_item(item: PantryItem, delta: float, unit: str | None = None) -> PantryItem:
+    """Læg ``delta`` til (eller træk fra) en ting på lageret.
+
+    ``unit`` er enheden for ``delta``; uden den gælder tingens egen enhed. "+½ l" på "1 l mælk"
+    giver 1,5 l, og "-250 ml" giver 750 ml. En ting uden mængde ("rugbrød") kan også ændres:
+    "−" betyder, at den er brugt op (mængden bliver 0, så tingen fjernes), og "+" giver den en
+    mængde fra 0, i stk eller i varens normale enhed (liter for mælk)."""
+    if item.amount is None or not item.unit:
+        if delta <= 0:
+            return replace(item, amount=0.0, unit=item.unit or "stk")
+        return replace(item, amount=round(delta, 4), unit=unit or item.step()[1])
+    if unit and unit.casefold() != item.unit.casefold():
+        have, change = item.base_amount(), to_base(delta, unit)
+        own = to_base(1.0, item.unit)
+        if have is None or change is None or own is None or have.unit != change.unit:
+            raise ValueError("unit")
+        return replace(item, amount=round((have.value + change.value) / own.value, 4))
+    return replace(item, amount=round(item.amount + delta, 4))
 
 
 # Under så meget regnes en ting for brugt op og fjernes fra lageret.

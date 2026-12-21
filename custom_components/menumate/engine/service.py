@@ -37,11 +37,13 @@ from .savings import DishCost, any_prices, apply_final_list, choose_cheapest, pr
 from .shopping import ShoppingList, build_shopping_list
 from .stores import (
     FAVORITE_HINTS,
+    MIN_EXTRA_STORE_ITEMS,
     MIN_FAVORITE_ITEMS,
     StorePlan,
     main_store,
     plan_stores,
     same_store,
+    stores_line,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -448,6 +450,62 @@ def _favorite_notes(
     return notes
 
 
+def _final_list(
+    dishes: list[Dish],
+    portions: HouseholdPortions,
+    pantry: Pantry,
+    offers: dict[str, list[PricedOffer]],
+    settings: PlanSettings,
+    market: _Market,
+    units: dict[str, float],
+    notes: list[str],
+) -> tuple[ShoppingList, str | None, dict[str, DishCost]]:
+    """Ugens indkøbsliste, butikken til varer uden tilbud og prisen pr. ret.
+
+    Retternes priser fordeles ud fra den samlede liste, så dagene tilsammen giver det samme
+    som prisen for hele indkøbet."""
+    report("list")
+    lang = settings.language
+    shopping = build_shopping_list(
+        dishes,
+        portions.total_units,
+        pantry,
+        offers,
+        staples=settings.staples,
+        prefer=market.prefer,
+        guarantee=MIN_FAVORITE_ITEMS,
+        language=lang,
+        units=units,
+        min_extra=MIN_EXTRA_STORE_ITEMS,
+    )
+    notes.extend(_favorite_notes(shopping, market.stores, lang))
+    change = stores_line(
+        market.stores, (i.business_id for i in shopping.to_buy if i.offer_id), lang
+    )
+    if change and change[0] in notes:
+        notes[notes.index(change[0])] = change[1]
+    shopping, main = _finish_list(shopping, market)
+    costs = price_dishes(
+        dishes,
+        portions.total_units,
+        pantry,
+        offers,
+        staples=settings.staples,
+        prefer=market.prefer,
+        language=lang,
+        units=units,
+    )
+    costs = apply_final_list(
+        costs,
+        dishes,
+        shopping,
+        household_units=portions.total_units,
+        units=units,
+        staples=settings.staples,
+    )
+    return shopping, main, costs
+
+
 def _finish_list(shopping: ShoppingList, market: _Market) -> tuple[ShoppingList, str | None]:
     """Giv varer uden tilbud en butik, så der kan laves én indkøbsliste pr. butik."""
     chosen = main_store(
@@ -541,32 +599,9 @@ async def make_plan(
         planned = assign_days(dishes, start, settings.weekdays, limit_for)
     notes.extend(_slow_notes(settings, planned))
     cooked, units = _cooking(planned, portions)
-    report("list")
-    shopping = build_shopping_list(
-        cooked,
-        portions.total_units,
-        pantry,
-        offers,
-        staples=settings.staples,
-        prefer=market.prefer,
-        guarantee=MIN_FAVORITE_ITEMS,
-        language=settings.language,
-        units=units,
+    shopping, main, costs = _final_list(
+        cooked, portions, pantry, offers, settings, market, units, notes
     )
-    notes.extend(_favorite_notes(shopping, market.stores, settings.language))
-    shopping, main = _finish_list(shopping, market)
-    if units:  # den store ret koster mere, når der laves dobbelt
-        costs = price_dishes(
-            cooked,
-            portions.total_units,
-            pantry,
-            offers,
-            staples=settings.staples,
-            prefer=market.prefer,
-            language=settings.language,
-            units=units,
-        )
-    costs = apply_final_list(costs, cooked, shopping)
 
     # En ny menu erstatter den gamle: fjern gamle, uvurderede poster for dage, der ikke er gået.
     if previous:
@@ -666,31 +701,9 @@ async def replace_dishes(
             except ProviderError as err:
                 notes.append(msg(lang, "offers_failed", err=err))
 
-    report("list")
-    shopping = build_shopping_list(
-        all_dishes,
-        portions.total_units,
-        pantry,
-        offers,
-        staples=settings.staples,
-        prefer=market.prefer,
-        guarantee=MIN_FAVORITE_ITEMS,
-        language=settings.language,
-        units=units,
+    shopping, main, all_costs = _final_list(
+        all_dishes, portions, pantry, offers, settings, market, units, notes
     )
-    notes.extend(_favorite_notes(shopping, market.stores, settings.language))
-    shopping, main = _finish_list(shopping, market)
-    all_costs = price_dishes(
-        all_dishes,
-        portions.total_units,
-        pantry,
-        offers,
-        staples=settings.staples,
-        prefer=market.prefer,
-        language=settings.language,
-        units=units,
-    )
-    all_costs = apply_final_list(all_costs, all_dishes, shopping)
     # Først nu røres historikken, og kun for de dage, der faktisk fik en ny ret. Kom der færre
     # nye retter end bedt om, beholder de gamle retter deres plads i historikken.
     replaced = [p for p in removed if p.day in replacements]
@@ -756,31 +769,9 @@ async def refresh_menu(
             except ProviderError as err:
                 notes.append(msg(lang, "offers_failed", err=err))
 
-    report("list")
-    shopping = build_shopping_list(
-        dishes,
-        portions.total_units,
-        pantry,
-        offers,
-        staples=settings.staples,
-        prefer=market.prefer,
-        guarantee=MIN_FAVORITE_ITEMS,
-        language=lang,
-        units=units,
+    shopping, main, costs = _final_list(
+        dishes, portions, pantry, offers, settings, market, units, notes
     )
-    notes.extend(_favorite_notes(shopping, market.stores, lang))
-    shopping, main = _finish_list(shopping, market)
-    costs = price_dishes(
-        dishes,
-        portions.total_units,
-        pantry,
-        offers,
-        staples=settings.staples,
-        prefer=market.prefer,
-        language=lang,
-        units=units,
-    )
-    costs = apply_final_list(costs, dishes, shopping)
     return PlanOutcome(
         dinners=planned,
         shopping=shopping,

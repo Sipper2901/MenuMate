@@ -25,6 +25,27 @@ from .models import PricedOffer
 from .pantry import Pantry
 from .stores import FAVORITE_MARGIN
 
+# Skøn over, hvad en vare uden fundet pris koster, efter afdeling (kr. for det, der købes).
+# Bruges kun som skøn, så retter med ukendte varer ikke ser gratis ud og ikke ser dyre ud.
+TYPICAL_PRICE: dict[str, float] = {
+    "produce": 15.0,
+    "bakery": 20.0,
+    "pantry": 15.0,
+    "drinks": 15.0,
+    "household": 25.0,
+    "meat_fish": 45.0,
+    "dairy": 15.0,
+    "frozen": 25.0,
+}
+TYPICAL_OTHER = 20.0
+
+
+def typical_price(item_or_aisle: ShoppingItem | str) -> float:
+    """Skønnet pris for en vare uden tilbud, ud fra afdelingen."""
+    aisle = item_or_aisle if isinstance(item_or_aisle, str) else item_or_aisle.aisle
+    return TYPICAL_PRICE.get(aisle or "", TYPICAL_OTHER)
+
+
 # Ca. vægt pr. stykke i kg, så "2 løg" kan sammenlignes med en kilopris.
 AVG_PIECE_KG: dict[str, float] = {
     "løg": 0.15,
@@ -200,6 +221,16 @@ class ShoppingList:
     @property
     def unpriced(self) -> int:
         return sum(1 for i in self.to_buy if i.price is None)
+
+    @property
+    def guessed_total(self) -> float:
+        """Skøn for varerne uden pris (se ``typical_price``)."""
+        return round(sum(typical_price(i) for i in self.to_buy if i.price is None), 2)
+
+    @property
+    def total_with_guess(self) -> float:
+        """Kendte priser plus skønnet for resten: det samme tal, som dagenes priser summer til."""
+        return round(self.estimated_total + self.guessed_total, 2)
 
     def by_store(self, none_label: str = "Uden tilbud") -> dict[str, list[ShoppingItem]]:
         groups: dict[str, list[ShoppingItem]] = {}
@@ -494,6 +525,44 @@ def _guarantee_favorites(
             have += 1
 
 
+def _drop_small_stores(
+    items: list[ShoppingItem],
+    slots: dict[int, tuple[Need, str, list[PricedOffer]]],
+    prefer: frozenset[str],
+    minimum: int,
+    language: str = "da",
+) -> None:
+    """Drop en ekstra butik, hvis der kun skal købes få ting dér.
+
+    Med faste butikker er det ikke turen værd at køre i Lidl for én vare på tilbud. Varerne
+    flyttes til den faste butik med det bedste tilbud på varen, eller købes uden tilbud i
+    hovedbutikken (se ``ShoppingList.assign_store``)."""
+    counts: dict[str, int] = {}
+    for item in items:
+        if item.business_id and not item.covered_by_pantry:
+            counts[item.business_id] = counts.get(item.business_id, 0) + 1
+    small = {b for b, n in counts.items() if b not in prefer and n < minimum}
+    if not small:
+        return
+    for index, (rest, note, candidates) in slots.items():
+        if items[index].business_id not in small:
+            continue
+        own = [c for c in candidates if c.offer.business_id in prefer]
+        choice = choose_offer(rest, own)
+        if choice is not None:
+            items[index] = _priced_item(rest, note, choice, language=language)
+            continue
+        items[index] = ShoppingItem(
+            name=rest.name,
+            amount=rest.amount,
+            unit=rest.unit,
+            display=_display(rest, language),
+            label=rest.label,
+            aisle=classify(rest.name),
+            note=note or msg(language, "no_offer"),
+        )
+
+
 def build_shopping_list(
     dishes: list[Dish],
     household_units: float,
@@ -505,12 +574,14 @@ def build_shopping_list(
     guarantee: int = 0,
     language: str = "da",
     units: Mapping[str, float] | None = None,
+    min_extra: int = 0,
 ) -> ShoppingList:
     """Byg hele indkøbslisten. ``offers`` er nøglet på ingrediensens normaliserede navn.
 
     ``prefer`` er id'erne på brugerens faste butikker, se ``choose_offer``. Med ``guarantee``
     købes mindst så mange varer i hver fast butik, hvis den har tilbud, der passer, også selvom
-    det bliver lidt dyrere."""
+    det bliver lidt dyrere. Med ``min_extra`` droppes en butik, der ikke er fast, hvis der skal
+    købes færre end så mange varer dér."""
     needs = aggregate_needs(dishes, household_units, staples=staples, units=units)
     items: list[ShoppingItem] = []
     slots: dict[int, tuple[Need, str, list[PricedOffer]]] = {}
@@ -553,6 +624,8 @@ def build_shopping_list(
 
     if prefer and guarantee > 0:
         _guarantee_favorites(items, slots, prefer, guarantee, language)
+    if prefer and min_extra > 0:
+        _drop_small_stores(items, slots, prefer, min_extra, language)
 
     items.sort(key=lambda i: (i.covered_by_pantry, (i.store or "~").casefold(), collapse(i.name)))
     return ShoppingList(items)

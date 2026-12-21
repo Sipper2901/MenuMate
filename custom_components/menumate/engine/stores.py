@@ -21,6 +21,8 @@ MAX_FAVORITES = 2
 FAVORITE_MARGIN = 0.2
 # Så mange varer skal der mindst være fra hver fast butik, før den tæller som "fundet noget".
 MIN_FAVORITE_ITEMS = 2
+# En butik, der ikke er fast, kommer kun med, hvis der skal købes mindst så mange varer dér.
+MIN_EXTRA_STORE_ITEMS = 3
 # Så mange af en fast butiks tilbud nævnes for AI'en ud over dem, der alligevel er billigst.
 FAVORITE_HINTS = 5
 # Et tilbud, der findes i få butikker, tæller som en besparelse i forhold til dette tillæg.
@@ -221,3 +223,30 @@ def main_store(
     # ``allowed`` er sorteret nærmest først, og ``max`` tager den første ved lighed.
     best = max(allowed, key=lambda c: counts.get(c.business.id, 0))
     return best.business.id, best.business.name
+
+
+def stores_line(
+    plan: StorePlan, used_ids: Iterable[str | None], language: str = "da"
+) -> tuple[str, str] | None:
+    """(den gamle linje, den nye) om butikkerne, når indkøbslisten bruger færre end planlagt.
+
+    Butikkerne vælges, før menuen laves. Bliver en butik ikke brugt alligevel (fx fordi der kun
+    var én vare dér), skal noten ikke sige, at der handles i den. Faste butikker står altid med.
+    """
+    if not plan.restricted or not plan.allowed_ids:
+        return None
+    used = set(used_ids)
+    names = dict(zip(plan.allowed_ids, plan.allowed_names, strict=False))
+
+    def line(ids: list[str]) -> str:
+        label = ", ".join(
+            msg(language, "favorite_mark", name=names[i]) if i in plan.favorite_ids else names[i]
+            for i in ids
+        )
+        key = "stores_one" if len(ids) == 1 else "stores_many"
+        return msg(language, key, count=len(ids), label=label)
+
+    keep = [i for i in plan.allowed_ids if i in plan.favorite_ids or i in used]
+    if not keep or len(keep) == len(plan.allowed_ids):
+        return None
+    return line(list(plan.allowed_ids)), line(keep)

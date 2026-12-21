@@ -115,7 +115,8 @@ class PriceSensor(MenuMateEntity, SensorEntity):
 
     @property
     def native_value(self) -> float:
-        return self.manager.shopping.estimated_total
+        # Kendte priser plus et skøn for varerne uden pris: samme tal, som dagenes priser giver.
+        return self.manager.shopping.total_with_guess
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
@@ -124,6 +125,8 @@ class PriceSensor(MenuMateEntity, SensorEntity):
         return {
             "by_store": shopping.store_totals(manager.tr("shopping_generic")),
             "items_without_price": shopping.unpriced,
+            "known_total": shopping.estimated_total,
+            "guessed_total": shopping.guessed_total,
             "lists": manager.store_lists(),
         }
 
@@ -147,7 +150,13 @@ class PantrySensor(MenuMateEntity, SensorEntity):
         language = manager.language
         return {
             "items": [
-                {**item.to_dict(), "text": item.text(language)} for item in manager.pantry.items
+                {
+                    **item.to_dict(),
+                    "text": item.text(language),
+                    "step": item.step()[0],
+                    "step_unit": item.step()[1],
+                }
+                for item in manager.pantry.items
             ],
             "list_stale": manager.list_stale and bool(manager.dinners),
             "staples": manager.staples_state(),

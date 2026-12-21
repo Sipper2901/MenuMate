@@ -7,7 +7,6 @@ fundet, og koden vælger de billigste, men ikke så mange af samme slags, at uge
 from __future__ import annotations
 
 import math
-import statistics
 from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
@@ -21,9 +20,6 @@ from .pantry import Pantry
 from .shopping import ShoppingItem, ShoppingList, build_shopping_list
 from .similarity import protein_of
 from .stores import MIN_FAVORITE_ITEMS, same_store
-
-FALLBACK_ITEM_PRICE = 20.0  # laveste skøn for en vare uden pris (kr.)
-FALLBACK_MARKUP = 1.25  # varer uden tilbud koster normalt mere end dem, der er på tilbud
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,7 +76,13 @@ class DishCost:
 
 
 def apply_final_list(
-    costs: dict[str, DishCost], dishes: list[Dish], shopping: ShoppingList
+    costs: dict[str, DishCost],
+    dishes: list[Dish],
+    shopping: ShoppingList,
+    *,
+    household_units: float | None = None,
+    units: Mapping[str, float] | None = None,
+    staples: tuple[str, ...] | list[str] = DEFAULT_STAPLES,
 ) -> dict[str, DishCost]:
     """Ret hver rets tilbudsmærker, så de passer til den indkøbsliste, der faktisk skal handles.
 
@@ -88,6 +90,9 @@ def apply_final_list(
     gulerødder i én ret vælger en lille pakke til normalpris, mens ugens 1,1 kg gulerødder i alt
     vælger tilbuddet. Det er varen på den samlede liste, der står i kurven, så den afgør, hvad der
     markeres som tilbud under retten.
+
+    Med ``household_units`` fordeles listens priser også ud på retterne (se ``allocate_costs``),
+    så dagenes priser tilsammen er prisen for hele indkøbet.
     """
     final: dict[str, ShoppingItem] = {}
     for item in shopping.to_buy:
@@ -116,7 +121,66 @@ def apply_final_list(
         result[dish.name] = replace(
             cost, on_offer=on_offer, stores=stores or cost.stores, item_info=tuple(info)
         )
+    if household_units is None:
+        return result
+    shares = allocate_costs(dishes, shopping, household_units, units=units, staples=staples)
+    for name, (known, unpriced, guessed) in shares.items():
+        if name in result:
+            result[name] = replace(
+                result[name],
+                cost=round(known, 2),
+                unpriced=unpriced,
+                estimated=round(known + guessed, 2),
+            )
     return result
+
+
+def allocate_costs(
+    dishes: list[Dish],
+    shopping: ShoppingList,
+    household_units: float,
+    *,
+    units: Mapping[str, float] | None = None,
+    staples: tuple[str, ...] | list[str] = DEFAULT_STAPLES,
+) -> dict[str, tuple[float, int, float]]:
+    """Fordel indkøbslistens priser på retterne: (kendt pris, varer uden pris, skøn) pr. ret.
+
+    En vare, flere retter bruger (fx 1,2 kg kartofler), deles efter hvor meget hver ret bruger.
+    Ting fra lageret koster ingenting, og varer uden pris tæller med et skøn efter afdeling.
+    Summen over retterne er derfor præcis ``ShoppingList.total_with_guess``."""
+    from .shopping import aggregate_needs, typical_price  # undgå ring-import
+
+    uses: dict[str, list[tuple[str, float | None, str | None]]] = {}
+    for dish in dishes:
+        for need in aggregate_needs([dish], household_units, staples=staples, units=units):
+            uses.setdefault(normalise_name(need.name), []).append(
+                (dish.name, need.amount, need.unit)
+            )
+    result: dict[str, list[float]] = {d.name: [0.0, 0.0, 0.0] for d in dishes}
+    for item in shopping.to_buy:
+        users = uses.get(normalise_name(item.name))
+        if not users:
+            continue
+        same_unit = len({u for _n, _a, u in users}) == 1
+        weights = [a if same_unit and a else 0.0 for _n, a, _u in users]
+        total = sum(weights)
+        if total <= 0:
+            weights, total = [1.0] * len(users), float(len(users))
+        for (name, _amount, _unit), weight in zip(users, weights, strict=True):
+            share = weight / total
+            if item.price is not None:
+                result[name][0] += item.price * share
+            else:
+                result[name][1] += 1
+                result[name][2] += typical_price(item) * share
+    return {name: (v[0], int(v[1]), v[2]) for name, v in result.items()}
+
+
+def _guess(shopping: ShoppingList, fallback: float | None) -> float:
+    """Skøn for varerne uden pris: ``fallback`` pr. vare, ellers efter afdeling."""
+    if fallback is not None:
+        return shopping.unpriced * fallback
+    return shopping.guessed_total
 
 
 def _offer_sources(offers: dict[str, list[PricedOffer]]) -> dict[str, str]:
@@ -137,9 +201,10 @@ def price_dishes(
 ) -> dict[str, DishCost]:
     """Pris for hver ret for sig, nøglet på retnavnet.
 
-    Varer uden pris tæller med et skøn (``fallback``, ellers gennemsnittet af de kendte varepriser
-    plus et tillæg, men mindst 20 kr.), så en ret ikke virker billig, bare fordi dens varer
-    ikke blev fundet.
+    Varer uden pris tæller med et skøn (``fallback`` pr. vare, ellers en almindelig pris for
+    afdelingen, se ``shopping.typical_price``), så en ret ikke virker billig, bare fordi dens
+    varer ikke blev fundet. Tidligere blev gennemsnittet af de fundne priser brugt, men det er
+    tilbud på kød og fisk, så et bundt gulerødder kunne blive skønnet til 80 kr.
     """
     lists = {
         dish.name: build_shopping_list(
@@ -150,18 +215,10 @@ def price_dishes(
             staples=staples,
             prefer=prefer,
             language=language,
+            units=units,
         )
         for dish in dishes
     }
-    if fallback is None:
-        known = [
-            item.price
-            for shopping in lists.values()
-            for item in shopping.to_buy
-            if item.price is not None
-        ]
-        average = statistics.fmean(known) if known else 0.0
-        fallback = max(FALLBACK_ITEM_PRICE, average * FALLBACK_MARKUP)
     sources = _offer_sources(offers)
 
     costs: dict[str, DishCost] = {}
@@ -190,7 +247,7 @@ def price_dishes(
             name=name,
             cost=round(cost, 2),
             unpriced=unpriced,
-            estimated=round(cost + unpriced * fallback, 2),
+            estimated=round(cost + _guess(shopping, fallback), 2),
             on_offer=on_offer,
             stores=stores,
             store_items=store_items,

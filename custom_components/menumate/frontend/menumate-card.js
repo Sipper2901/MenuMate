@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "shopping" eller "pantry": vis kun den ene fane, fx et rent lagerkort). */
 
-const CARD_VERSION = "0.8.0";
+const CARD_VERSION = "0.9.0";
 
 const TEXT = {
   da: {
@@ -73,7 +73,7 @@ const TEXT = {
     swapSelected: "Skift valgte",
     shopping: "Indkøb",
     pantry: "Lager",
-    pantryHint: "Alt, du skriver her, bruges først, når menuen laves.",
+    pantryHint: "Alt, du skriver her, bruges først, når menuen laves. Antal er valgfrit: \"rugbrød\" betyder, at I har noget. Tryk på en ting for at skrive en anden mængde.",
     pantryPlaceholder: "Fx 2 kg kartofler, 6 æg, mælk",
     pantryAdd: "Læg på lager",
     pantryEmpty: "Intet på lageret endnu.",
@@ -144,7 +144,7 @@ const TEXT = {
     skipUndo: "Ikke sprunget over alligevel",
     less: "Mindre",
     more: "Mere",
-    editAmount: "Ret mængde (fx 6 eller 500 g)",
+    editAmount: "Ret mængde: 6, 1,5 l – eller +0,25 l / -100 g",
     makeStaple: "Gør til basisvare",
     staples: "Basisvarer",
     staplesHint: "Ting, I altid har hjemme. Tryk på en, når den mangler, så kommer den på indkøbslisten.",
@@ -241,7 +241,7 @@ const TEXT = {
     swapSelected: "Swap selected",
     shopping: "Shopping",
     pantry: "Pantry",
-    pantryHint: "Everything you write here is used first when the menu is made.",
+    pantryHint: "Everything you write here is used first when the menu is made. An amount is optional: \"rye bread\" means you have some. Tap an item to type another amount.",
     pantryPlaceholder: "E.g. 2 kg potatoes, 6 eggs, milk",
     pantryAdd: "Add to pantry",
     pantryEmpty: "Nothing in the pantry yet.",
@@ -331,7 +331,7 @@ const TEXT = {
     skipUndo: "Not skipped after all",
     less: "Less",
     more: "More",
-    editAmount: "Change amount (e.g. 6 or 500 g)",
+    editAmount: "Change amount: 6, 1.5 l – or +0.25 l / -100 g",
     makeStaple: "Make it a staple",
     staples: "Staples",
     staplesHint: "Things you always have at home. Tap one when it runs out, and it goes on the shopping list.",
@@ -1188,7 +1188,7 @@ class MenuMateCard extends HTMLElement {
 
   _step(unit) {
     const u = String(unit || "stk").toLowerCase();
-    return { kg: 0.1, g: 100, l: 0.1, dl: 1, ml: 100 }[u] ?? 1;
+    return { kg: 0.5, g: 100, l: 0.5, dl: 1, ml: 100 }[u] ?? 1;
   }
 
   _milk(state) {
@@ -1246,9 +1246,12 @@ class MenuMateCard extends HTMLElement {
             const label = editing
               ? `<input class="edit" data-input="edit" data-enter="edit-save" data-name="${esc(i.name)}" placeholder="${esc(t.editAmount)}" value="${esc(this._in.edit ?? (i.amount != null ? `${i.amount} ${i.unit || ""}`.trim() : ""))}">`
               : `<span class="pn"><span class="tap" data-act="edit" data-name="${esc(i.name)}" title="${esc(t.editAmount)}">${esc(i.text || i.name)}</span>${info.length ? `<small class="${cls}">${esc(info.join(" · "))}</small>` : ""}</span>`;
-            const steps = i.amount != null && !editing
-              ? `<span class="amt"><button data-act="pantry-step" data-name="${esc(i.name)}" data-delta="-${this._step(i.unit)}" title="${esc(t.less)}" aria-label="${esc(t.less)}">−</button>
-                 <button data-act="pantry-step" data-name="${esc(i.name)}" data-delta="${this._step(i.unit)}" title="${esc(t.more)}" aria-label="${esc(t.more)}">+</button></span>`
+            // + og − på alle ting, også dem uden mængde ("rugbrød"): − betyder brugt op.
+            const step = i.step != null ? Number(i.step) : this._step(i.unit);
+            const stepUnit = i.step_unit || i.unit || "";
+            const steps = !editing
+              ? `<span class="amt"><button data-act="pantry-step" data-name="${esc(i.name)}" data-delta="-${step}" data-unit="${esc(stepUnit)}" title="${esc(t.less)}" aria-label="${esc(t.less)}">−</button>
+                 <button data-act="pantry-step" data-name="${esc(i.name)}" data-delta="${step}" data-unit="${esc(stepUnit)}" title="${esc(t.more)}" aria-label="${esc(t.more)}">+</button></span>`
               : "";
             const star = staples.has(String(i.name).toLowerCase())
               ? ""
@@ -1795,9 +1798,13 @@ class MenuMateCard extends HTMLElement {
         this._call("menumate", "skip_dish", { date, skipped: !dinner.skipped }, dinner.skipped ? this.t.skipUndo : this.t.skipSaved);
         break;
       }
-      case "pantry-step":
-        this._call("menumate", "update_pantry_item", { name, change: Number(delta) }, null);
+      case "pantry-step": {
+        const data = { name, change: Number(delta) };
+        const unit = el.dataset.unit;
+        if (unit) data.unit = unit;
+        this._call("menumate", "update_pantry_item", data, null);
         break;
+      }
       case "edit":
         this._edit = name;
         delete this._in.edit;
@@ -1808,13 +1815,16 @@ class MenuMateCard extends HTMLElement {
         const raw = this._take("edit");
         this._edit = null;
         if (this.shadowRoot.activeElement) this.shadowRoot.activeElement.blur();
-        const m = raw.replace(",", ".").match(/^(\d+(?:\.\d+)?)\s*([a-zA-ZæøåÆØÅ.]*)$/);
+        // "2 l" sætter mængden, "+0,25 l" og "-100 g" lægger til eller trækker fra.
+        const m = raw.replace(",", ".").replace("−", "-").trim().match(/^([+-]?)\s*(\d+(?:\.\d+)?)\s*([a-zA-ZæøåÆØÅ.]*)$/);
         if (!m) {
           this._render();
           break;
         }
-        const data = { name, amount: Number(m[1]) };
-        if (m[2]) data.unit = m[2];
+        const data = m[1]
+          ? { name, change: Number(m[1] + m[2]) }
+          : { name, amount: Number(m[2]) };
+        if (m[3]) data.unit = m[3];
         this._call("menumate", "update_pantry_item", data, null);
         break;
       }

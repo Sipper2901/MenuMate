@@ -322,6 +322,7 @@ update_pantry_item:
             - g
             - l
             - dl
+            - ml
             - stk
     change:
       required: false

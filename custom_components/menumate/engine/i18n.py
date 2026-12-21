@@ -90,7 +90,8 @@ MESSAGES: dict[str, dict[str, str]] = {
         "variety_all": "kød, fisk og grønt",
         "prompt_units": (
             "Skriv alle mængder til {servings} voksenportioner. "
-            "Brug kun enhederne g, kg, ml, dl, l, stk, tsk, spsk, fed."
+            "Brug kun enhederne g, kg, ml, dl, l, stk, tsk, spsk, fed. "
+            "Skriv kun selve varen som navn, uden butik og uden bemærkninger i parentes."
         ),
         "prompt_offers_saving": (
             "Det vigtigste er, at maden bliver billig. Disse varer er på tilbud denne uge. "
@@ -281,6 +282,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "not_a_staple": "'{name}' er ikke en basisvare",
         "pantry_amount": "Angiv en mængde, en ændring eller noget andet, der skal rettes",
         "pantry_no_amount": "'{name}' har ingen mængde på lageret. Angiv mængde og enhed.",
+        "pantry_other_unit_change": "'{name}' kan ikke ændres med {unit}. Brug samme slags enhed.",
         "no_such_store": "Kender ikke butikken '{store}'. Butikker: {known}",
         "not_cooked_yet": "{day} er ikke markeret som lavet",
         "cooked_used": "Brugt fra lageret: {items}",
@@ -414,7 +416,9 @@ MESSAGES: dict[str, dict[str, str]] = {
         "variety_all": "meat, fish and vegetables",
         "prompt_units": (
             "Write all amounts for {servings} adult portions. "
-            "Use only the units g, kg, ml, dl, l, pcs, tsp, tbsp, clove."
+            "Use only the units g, kg, ml, dl, l, pcs, tsp, tbsp, clove. "
+            "Write only the item itself as the name, without a store and without notes in "
+            "brackets."
         ),
         "prompt_offers_saving": (
             "The most important thing is that the food is cheap. These items are on offer this "
@@ -601,6 +605,9 @@ MESSAGES: dict[str, dict[str, str]] = {
         "not_a_staple": "'{name}' is not a staple",
         "pantry_amount": "Give an amount, a change or something else to update",
         "pantry_no_amount": "'{name}' has no amount in the pantry. Give an amount and a unit.",
+        "pantry_other_unit_change": (
+            "'{name}' cannot be changed by {unit}. Use the same kind of unit."
+        ),
         "no_such_store": "Unknown store '{store}'. Stores: {known}",
         "not_cooked_yet": "{day} is not marked as cooked",
         "cooked_used": "Used from the pantry: {items}",

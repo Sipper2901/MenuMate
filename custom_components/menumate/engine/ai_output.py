@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .i18n import msg
-from .ingredients import EXTRA_SMALL_UNITS, UNIT_TABLE, to_base
+from .ingredients import EXTRA_SMALL_UNITS, UNIT_TABLE, clean_name, to_base
 
 MAX_STEPS = 20  # flere trin end før, så detaljerede opskrifter kan være med
 BASE_SERVINGS = 4.0  # opskrifter bedes om at gælde 4 voksenportioner; koden skalerer selv
@@ -56,11 +56,13 @@ class Ingredient:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Ingredient:
+        # Ældre menuer kan have "rugbrød (brug allerede hjemme)": ryd op, når de læses.
+        danish = str(data.get("name_da") or "")
         return cls(
-            str(data["name"]),
+            clean_name(str(data["name"])),
             float(data["amount"]),
             str(data["unit"]),
-            str(data.get("name_da") or ""),
+            clean_name(danish) if danish else "",
         )
 
 
@@ -186,9 +188,11 @@ def _parse_ingredient(raw: Any, lang: str = "da") -> Ingredient | str:
     unit_key = unit.casefold()
     if not _known_unit(unit_key):
         return msg(lang, "rej_unknown_unit", unit=unit, name=name)
-    if name_da.casefold() == str(name).strip().casefold():
+    name = clean_name(str(name))
+    name_da = clean_name(name_da) if name_da else ""
+    if name_da.casefold() == name.casefold():
         name_da = ""
-    return Ingredient(str(name).strip(), float(amount), unit_key, name_da)
+    return Ingredient(name, float(amount), unit_key, name_da)
 
 
 def _parse_steps(raw: Any) -> tuple[str, ...]:

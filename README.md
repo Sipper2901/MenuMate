@@ -28,6 +28,8 @@ tilbud i butikkerne i nærheden.
   butikkens tilbud at bygge på, retter med varer derfra foretrækkes i sparemodus, deres tilbud
   vælges, hvis de højst er 20 % dyrere end den billigste vare, og der købes mindst to varer
   dér (hvis butikken har tilbud, der passer). Mangler det, står det som en note på menuen.
+  En butik, der ikke er fast, kommer kun med, hvis der skal købes mindst 3 varer dér; ellers
+  købes varerne i de faste butikker, så man ikke skal en tur i fx Lidl efter én ting.
 - **Kost og smag:** børnevenlig, fedtfattig, højt proteinindhold, kulhydratfattig, vegetarisk,
   vegansk, glutenfri, laktosefri, uden svinekød, én gryde og ekstra grønt. Hvor krydret maden må
   være: ikke krydret, mild, middel, stærk eller meget stærk. *Vegetarisk*, *vegansk* og
@@ -88,7 +90,10 @@ tilbud i butikkerne i nærheden.
   tekstfeltet *Ønsker til næste menu*). Det bruges én gang og ryddes, når menuen er lavet. Faste
   ønsker, der gælder alle menuer, har sit eget felt.
 - **Lageret holder sig selv opdateret:** ret antallet med **−/+** eller tryk på mængden og skriv
-  en ny (10 æg → 9). Tryk **Lavet** på en ret, så trækkes det, den brugte, fra lageret (fx 4 æg
+  en ny (10 æg → 9) eller en ændring (`+0,25 l`, `-100 g`). Antal er valgfrit: `rugbrød` betyder,
+  at I har noget, så det ikke kommer på listen, og − på en ting uden antal betyder brugt op.
+  Mælk, fløde, olie og den slags står i liter eller ml (`2 mælk` = 2 l, − og + flytter ½ l),
+  mel, sukker og ris i kilo. Tryk **Lavet** på en ret, så trækkes det, den brugte, fra lageret (fx 4 æg
   og 520 g kartofler, også når opskriften tæller stk og lageret gram). Glemmer du det, gør
   MenuMate det selv lige efter midnat. **Sprunget over** betyder, at retten ikke blev lavet: så
   trækkes intet, og retten tæller ikke som spist. Krydser du en vare fra menuen af på
@@ -204,7 +209,7 @@ Home Assistants eget sprog.
 | --- | --- |
 | `sensor` Ugens menu | Antal retter. Attributterne har alle retter, opskrifter, kæder og husstandens portioner |
 | `sensor` Dagens ret | Dagens ret med mængder til jer og fremgangsmåde |
-| `sensor` Skønnet pris | Pris for de varer, der er fundet på tilbud |
+| `sensor` Skønnet pris | Hele indkøbet: fundne priser plus et skøn for varer uden pris (samme tal, som dagenes priser giver tilsammen). `known_total` er kun de fundne priser |
 | `sensor` Lager | Hvad I har |
 | `todo` Indkøbsliste | Alle varer, kæde, skønnet pris og tilbudsperiode |
 | `todo` Indkøb *butik* | Én liste pr. butik, i butikkens rækkefølge. Laves, første gang butikken er med på en menu |

@@ -28,7 +28,9 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
   stores** that are always included: the AI gets the store's offers to build on, dishes with
   items from there are preferred in saving mode, their offers win if they cost at most 20 %
   more than the cheapest item, and at least two items are bought there (if the store has
-  offers that fit). If that falls short, a note on the menu says so.
+  offers that fit). If that falls short, a note on the menu says so. A store that is not a
+  favourite is only used if at least 3 items are bought there; otherwise those items are bought
+  in the favourite stores, so you don't make a trip to, say, Lidl for one thing.
 - **Diet and taste:** kid-friendly, low fat, high protein, low carb, vegetarian, vegan, gluten
   free, lactose free, no pork, one pot and extra vegetables. How spicy the food may be: not
   spicy, mild, medium, hot or very hot. *Vegetarian*, *vegan* and *no pork* are also checked by
@@ -89,7 +91,10 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
   in the text entity). It is used once and cleared when the menu is made. Standing requests
   have their own field.
 - **The pantry keeps itself up to date:** change amounts with **−/+** or tap the amount and type
-  a new one. Press **Cooked** on a dish, and what it used is subtracted from the pantry (also
+  a new one or a change (`+0.25 l`, `-100 g`). An amount is optional: `rye bread` means you have
+  some, so it stays off the list, and − on an item without an amount means it is used up. Milk,
+  cream, oil and the like are kept in litres or ml (`2 milk` = 2 l, − and + move ½ l), flour,
+  sugar and rice in kilos. Press **Cooked** on a dish, and what it used is subtracted from the pantry (also
   when the recipe counts pieces and the pantry grams). If you forget, MenuMate does it just after
   midnight. **Skipped** means the dish was not made: nothing is subtracted, and it does not count
   as eaten. Ticking a menu item on the shopping list puts it in the pantry (and unticking takes
@@ -203,7 +208,7 @@ follow Home Assistant's own language.
 | --- | --- |
 | `sensor` This week's menu | Number of dishes. Attributes hold all dishes, recipes, stores and portions |
 | `sensor` Today's dinner | Today's dish with amounts for your household and the method |
-| `sensor` Estimated shopping cost | Price of the items found on offer |
+| `sensor` Estimated shopping cost | The whole shop: prices found plus an estimate for items without a price (the same as the days add up to). `known_total` is the prices found only |
 | `sensor` Pantry | What you have |
 | `todo` Shopping list | All items, store, estimated price and offer period |
 | `todo` Shopping *store* | One list per store, in the store's walking order. Created the first time the store is on a menu |
