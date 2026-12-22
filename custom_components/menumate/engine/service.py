@@ -9,6 +9,7 @@ from datetime import date, datetime, time, timedelta
 from typing import Any
 
 from .ai_output import Dish
+from .aisles import classify
 from .geo import Location, NearbyChain, nearby_chains
 from .history import History, RepeatRules, same_dish
 from .i18n import DEFAULT_LANGUAGE, msg
@@ -107,6 +108,8 @@ class PlanSettings:
     search_as: tuple[tuple[str, str], ...] = ()
     now: datetime | None = None  # til at regne ud, hvad der når at tø op; None = regn ikke
     dinner_time: time | None = None
+    freezer_first: bool = False  # skal det i fryseren også bruges først?
+    stock_repeat: bool = True  # må en ret komme igen, når den bruger noget fra lageret?
     food_waste: tuple[str, ...] = ()  # nedsatte varer med kort dato, AI'en gerne må bruge
 
     def limit_for(self, day: date) -> int:
@@ -407,6 +410,20 @@ def thaw_later(
     return result
 
 
+# Findes i næsten alle retter, så de siger ikke noget om, at retten bruger lageret op.
+_EVERYWHERE = ("løg", "hvidløg", "rødløg", "citron", "smør", "mælk")
+
+
+def ageing(pantry: Pantry, today: date, settings: PlanSettings) -> tuple[str, ...]:
+    """Ting på lageret, der bliver for gamle: friske varer og alt med en udløbsdato."""
+    return tuple(
+        i.name
+        for i in pantry.use_first(today, freezer=settings.freezer_first)
+        if normalise_name(i.name) not in _EVERYWHERE
+        and (i.expires or i.frozen or classify(i.name) in ("produce", "meat_fish", "dairy"))
+    )
+
+
 def _request(
     settings: PlanSettings,
     portions: HouseholdPortions,
@@ -430,7 +447,13 @@ def _request(
         time_limits=_pool_limits(limits, count) if limits else (),
         adults=max(portions.adults, 1),
         children_ages=children,
-        use_first=tuple(pantry.prompt_items(today, settings.language)),
+        use_first=tuple(
+            pantry.prompt_items(today, settings.language, freezer=settings.freezer_first)
+        ),
+        freezer=()
+        if settings.freezer_first
+        else tuple(pantry.in_freezer(today, settings.language)),
+        stock=ageing(pantry, today, settings) if settings.stock_repeat else (),
         liked=tuple(history.liked_dishes())[:6],
         featured_offers=tuple(f.line() for f in market.featured[:limit]),
         wishes=wishes,
@@ -468,6 +491,7 @@ async def _select_dishes(
     limits: list[int] | None = None,
     prices: PriceBook | None = None,
     spares: list[Spare] | None = None,
+    recent: list[str] | None = None,
 ) -> tuple[list[Dish], GenerationResult, dict, dict[str, DishCost]]:
     """Få ``count`` retter. I sparemodus laves en pulje, som prissættes, og de billigste vælges.
 
@@ -485,7 +509,7 @@ async def _select_dishes(
         max_minutes=max(limits) if limits else settings.max_minutes,
         diets=settings.diets,
         avoid=settings.avoid,
-        exclude=avoid_extra,
+        exclude=avoid_extra + (recent or []),
         language=lang,
     )
     if own:
@@ -530,6 +554,7 @@ async def _select_dishes(
         max_attempts=attempts,
         extra_avoid=avoid_extra,
         batch_size=batch,
+        recent=recent,
     )
     dishes = [settings.adapt(d) for d in generation.dishes]
     if not dishes and not own:
@@ -557,7 +582,8 @@ async def _select_dishes(
     costs = price_dishes(
         dishes,
         portions.total_units,
-        pantry,
+        # Ellers ville alt med noget fra fryseren vinde på at være gratis
+        pantry if settings.freezer_first else pantry.without_freezer(),
         offers,
         staples=settings.staples,
         prefer=market.prefer,
@@ -770,12 +796,17 @@ def _finish_list(shopping: ShoppingList, market: _Market) -> tuple[ShoppingList,
 
 
 def pantry_notes(
-    pantry: Pantry, dishes: list[Dish], today: date, language: str = DEFAULT_LANGUAGE
+    pantry: Pantry,
+    dishes: list[Dish],
+    today: date,
+    language: str = DEFAULT_LANGUAGE,
+    *,
+    freezer: bool = False,
 ) -> list[str]:
     """Fortæl, hvilke ting fra lageret der ikke kom med i menuen. Regnes ud, hver gang den vises."""
     names = [i.match_name for d in dishes for i in d.ingredients]
-    unused = pantry.unused(today, names)
-    if not unused or (len(unused) == len(pantry.use_first(today)) and not dishes):
+    unused = pantry.unused(today, names, freezer=freezer)
+    if not unused or (len(unused) == len(pantry.use_first(today, freezer=freezer)) and not dishes):
         return []
     return [msg(language, "pantry_unused", items=", ".join(i.text(language) for i in unused[:12]))]
 
@@ -822,7 +853,7 @@ async def make_plan(
 
     # De gamle retter må ikke foreslås igen. Historikken røres først, når den nye menu er klar,
     # så en menu, der ikke kan laves, ikke sletter noget.
-    avoid_extra = [p.dish.name for p in previous or []]
+    recent = [p.dish.name for p in previous or []]
 
     # En stor ret med rester dagen efter: der skal bruges én ret færre.
     days = menu_days(start, settings.count, settings.weekdays)
@@ -851,7 +882,8 @@ async def make_plan(
         history=history,
         today=today,
         count=count,
-        avoid_extra=avoid_extra,
+        avoid_extra=[],
+        recent=recent,
         notes=notes,
         extra_wishes=extra,
         limits=[settings.limit_for(d) for d in cook_days] if varied else None,

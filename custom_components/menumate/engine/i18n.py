@@ -133,6 +133,14 @@ MESSAGES: dict[str, dict[str, str]] = {
             "Lav retterne ud fra så mange af dem som muligt, og lad dem gå forud for tilbuddene. "
             "Hvis en ting er angivet med en mængde, så brug højst så meget."
         ),
+        "prompt_freezer": (
+            "I fryseren har vi: {items}. Det holder længe og haster ikke: brug det gerne i en "
+            "eller to retter, hvis det passer, men lad det andet, vi har hjemme, gå forud."
+        ),
+        "prompt_recent": (
+            "Disse retter har vi fået for nylig: {items}. Lav dem kun igen, eller noget der ligner "
+            "dem, hvis de bruger noget af det, der skal bruges først."
+        ),
         "pantry_expires": "udløber {date}",
         "pantry_keep": "bruges ikke først",
         "pantry_unused": "Ikke brugt i menuen, men stadig på lageret: {items}.",
@@ -611,6 +619,14 @@ MESSAGES: dict[str, dict[str, str]] = {
             "IMPORTANT: We already have these at home, and they must be used first: {items}. "
             "Build the dishes around as many of them as possible, and put them before the "
             "offers. If an item has an amount, use no more than that."
+        ),
+        "prompt_freezer": (
+            "In the freezer we have: {items}. It keeps for long and is not urgent: feel free to "
+            "use it in one or two dishes if it fits, but let the other things we have come first."
+        ),
+        "prompt_recent": (
+            "We had these dishes recently: {items}. Only make them again, or something similar, if "
+            "they use something that must be used first."
         ),
         "pantry_expires": "expires {date}",
         "pantry_keep": "not used first",

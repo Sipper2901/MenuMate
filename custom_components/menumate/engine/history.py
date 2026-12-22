@@ -113,6 +113,7 @@ class BlockInfo:
     blocked: bool
     reason: str = ""
     until: date | None = None  # None og blocked=True: blokeret for altid
+    disliked: bool = False  # spærret, fordi nogen ikke kan lide den, ikke kun for nylig spist
 
 
 @dataclass(slots=True)
@@ -141,7 +142,9 @@ class History:
                     # Kun nogle kan ikke lide den: blokér ikke for altid.
                     weeks = max(1, round(52 * rules.partial_dislike_factor))
                 else:
-                    return BlockInfo(True, "Ingen kan lide den, og den må ikke komme igen")
+                    return BlockInfo(
+                        True, "Ingen kan lide den, og den må ikke komme igen", disliked=True
+                    )
             else:
                 weeks = rules.dislike_block_weeks
                 if entry.disliked_by:
@@ -158,7 +161,7 @@ class History:
 
         until = entry.served_on + timedelta(weeks=weeks)
         if today < until:
-            return BlockInfo(True, reason, until)
+            return BlockInfo(True, reason, until, entry.verdict is Verdict.DISLIKE)
         return BlockInfo(False)
 
     def blocked_dishes(self, today: date, rules: RepeatRules) -> list[tuple[str, BlockInfo]]:

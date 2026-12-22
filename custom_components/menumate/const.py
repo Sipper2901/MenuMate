@@ -15,6 +15,8 @@ CONF_SALLING_STORES = "salling_stores"  # valgte butikker; tom = den nærmeste i
 CONF_FOOD_WASTE = "food_waste"  # "off" | "show" | "notify"
 FOOD_WASTE_CHOICES = ("off", "show", "notify")
 CONF_AI_REVIEW = "ai_review"  # gennemgå listen med AI efter den automatiske menu
+CONF_FREEZER_FIRST = "freezer_first"  # brug også det i fryseren først
+CONF_STOCK_REPEAT = "stock_repeat"  # retter må gentages, når de bruger lageret op
 CONF_THAW = "thaw_reminder"  # besked aftenen før om at tage kød op af fryseren
 CONF_THAW_HOUR = "thaw_hour"
 CONF_COOKS = "cooks"  # "Hvem laver mad" slået til

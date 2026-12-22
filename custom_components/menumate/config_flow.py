@@ -45,6 +45,7 @@ from .const import (
     CONF_EXTERNAL_WRITE,
     CONF_FAVORITE_STORES,
     CONF_FOOD_WASTE,
+    CONF_FREEZER_FIRST,
     CONF_HISTORY_DAYS,
     CONF_INCLUDE_ONLINE,
     CONF_LANGUAGE,
@@ -68,6 +69,7 @@ from .const import (
     CONF_SKIP_DATES,
     CONF_SPICE,
     CONF_STAPLES,
+    CONF_STOCK_REPEAT,
     CONF_STORE_ORDER,
     CONF_THAW,
     CONF_THAW_HOUR,
@@ -403,6 +405,8 @@ class MenuMateOptionsFlow(OptionsFlow):
                 CONF_BOUGHT_TO_PANTRY: bool(pantry.get(CONF_BOUGHT_TO_PANTRY, True)),
                 CONF_EXPIRY_DAYS: _expiry(pantry.get(CONF_EXPIRY_DAYS)),
                 CONF_EXPIRY_HOUR: int(pantry.get(CONF_EXPIRY_HOUR, DEFAULT_EXPIRY_HOUR)),
+                CONF_FREEZER_FIRST: bool(pantry.get(CONF_FREEZER_FIRST, False)),
+                CONF_STOCK_REPEAT: bool(pantry.get(CONF_STOCK_REPEAT, True)),
                 CONF_THAW: bool(pantry.get(CONF_THAW, True)),
                 CONF_THAW_HOUR: int(pantry.get(CONF_THAW_HOUR, DEFAULT_THAW_HOUR)),
                 CONF_COOKS: bool(menu.get(CONF_COOKS, False)),
@@ -593,6 +597,12 @@ class MenuMateOptionsFlow(OptionsFlow):
             vol.Required(
                 CONF_EXPIRY_HOUR, default=val("pantry", CONF_EXPIRY_HOUR, DEFAULT_EXPIRY_HOUR)
             ): _number(0, 23, words["hour"]),
+            vol.Required(
+                CONF_FREEZER_FIRST, default=val("pantry", CONF_FREEZER_FIRST, False)
+            ): selector.BooleanSelector(),
+            vol.Required(
+                CONF_STOCK_REPEAT, default=val("pantry", CONF_STOCK_REPEAT, True)
+            ): selector.BooleanSelector(),
             vol.Required(
                 CONF_THAW, default=val("pantry", CONF_THAW, True)
             ): selector.BooleanSelector(),

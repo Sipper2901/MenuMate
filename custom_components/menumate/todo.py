@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date
 
 from homeassistant.components.todo import (
@@ -228,7 +229,13 @@ class PantryTodo(MenuMateEntity, TodoListEntity):
             await self.manager.async_remove_pantry(current.name)
             for new in parsed:
                 await self.manager.async_add_pantry(
-                    PantryItem(new.name, new.amount, new.unit, current.use_first, current.expires)
+                    replace(
+                        current,
+                        name=new.name,
+                        amount=new.amount,
+                        unit=new.unit,
+                        frozen=current.frozen or new.frozen,
+                    )
                 )
 
     async def async_delete_todo_items(self, uids: list[str]) -> None:

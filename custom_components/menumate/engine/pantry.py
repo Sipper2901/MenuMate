@@ -222,9 +222,12 @@ class Pantry:
         self.items = [i for i in self.items if normalise_name(i.name) != key]
         return len(self.items) < before
 
-    def use_first(self, today: date) -> list[PantryItem]:
-        """Det, der skal bruges først: udløber snarest, derefter resten."""
-        wanted = [i for i in self.items if i.use_first]
+    def use_first(self, today: date, *, freezer: bool = False) -> list[PantryItem]:
+        """Det, der skal bruges først: udløber snarest, derefter resten.
+
+        Det i fryseren holder længe og haster ikke, så det er kun med, når det har en
+        udløbsdato, eller når ``freezer`` er slået til."""
+        wanted = [i for i in self.items if i.use_first and (freezer or not i.frozen or i.expires)]
         return sorted(wanted, key=lambda i: (i.expires or date.max, i.name.casefold()))
 
     def expiring(self, today: date, days: int) -> list[PantryItem]:
@@ -236,11 +239,16 @@ class Pantry:
         return sorted(found, key=lambda i: (i.expires or date.max, i.name.casefold()))
 
     def prompt_items(
-        self, today: date, language: str = "da", limit: int = MAX_PROMPT_ITEMS
+        self,
+        today: date,
+        language: str = "da",
+        limit: int = MAX_PROMPT_ITEMS,
+        *,
+        freezer: bool = False,
     ) -> list[str]:
         """Det, der skal bruges først, som tekst til AI'en: "kartofler (2 kg)", udløb først."""
         lines: list[str] = []
-        for item in self.use_first(today)[:limit]:
+        for item in self.use_first(today, freezer=freezer)[:limit]:
             details = [d for d in (item.amount_text(language),) if d]
             if item.expires:
                 stamp = item.expires.strftime("%d.%m" if language == "da" else "%d/%m")
@@ -248,12 +256,26 @@ class Pantry:
             lines.append(f"{item.name} ({', '.join(details)})" if details else item.name)
         return lines
 
-    def unused(self, today: date, ingredients: Iterable[str]) -> list[PantryItem]:
+    def in_freezer(self, today: date, language: str = "da") -> list[str]:
+        """Det i fryseren, der gerne må bruges, men ikke haster, som tekst til AI'en."""
+        urgent = {normalise_name(i.name) for i in self.use_first(today)}
+        return [
+            i.text(language)
+            for i in self.items
+            if i.frozen and normalise_name(i.name) not in urgent
+        ][:MAX_PROMPT_ITEMS]
+
+    def without_freezer(self) -> Pantry:
+        return Pantry([i for i in self.items if not i.frozen])
+
+    def unused(
+        self, today: date, ingredients: Iterable[str], *, freezer: bool = False
+    ) -> list[PantryItem]:
         """Ting, der skulle bruges først, men ikke er i nogen af ingredienserne."""
         names = list(ingredients)
         return [
             item
-            for item in self.use_first(today)
+            for item in self.use_first(today, freezer=freezer)
             if not any(name_matches(name, item.name) for name in names)
         ]
 

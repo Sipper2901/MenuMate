@@ -16,6 +16,7 @@ from .diet import Diet, prompt_lines
 from .diet import violation as diet_violation
 from .history import History, RepeatRules, same_dish
 from .i18n import msg
+from .matcher import name_matches
 from .progress import report
 from .similarity import protein_of, too_similar
 
@@ -29,6 +30,9 @@ class PlanRequest:
     adults: int = 2
     children_ages: tuple[int, ...] = ()
     use_first: tuple[str, ...] = ()  # fra lageret
+    freezer: tuple[str, ...] = ()  # i fryseren: må gerne bruges, men haster ikke
+    # Ting på lageret, der bliver for gamle: retter med dem må gerne komme igen
+    stock: tuple[str, ...] = ()
     liked: tuple[str, ...] = ()  # retter, der var hits
     featured_offers: tuple[str, ...] = ()  # fx "Kartofler 3,00 kr/kg (Netto)"
     wishes: str = ""  # fri tekst fra brugeren, fx "ingen fisk"
@@ -110,6 +114,7 @@ def build_prompt(
     *,
     avoid: list[str],
     already: list[str],
+    recent: list[str] | None = None,
 ) -> str:
     """Prompten er på menuens sprog og beder om kun JSON. Ingen navne eller køn sendes."""
     lang = request.language
@@ -168,6 +173,8 @@ def build_prompt(
     if request.use_first:
         # Det, brugeren selv har skrevet ind, går forud for alt andet.
         lines.append(msg(lang, "prompt_use_first", items=", ".join(request.use_first)))
+    if request.freezer:
+        lines.append(msg(lang, "prompt_freezer", items=", ".join(request.freezer)))
     if request.featured_offers:
         lines.append(
             msg(lang, "prompt_offers_saving" if request.prefer_offers else "prompt_offers")
@@ -184,6 +191,8 @@ def build_prompt(
         lines.append(msg(lang, "prompt_liked", items=", ".join(request.liked[:6])))
     if avoid:
         lines.append(msg(lang, "prompt_avoid", items=", ".join(avoid[:40])))
+    if recent:
+        lines.append(msg(lang, "prompt_recent", items=", ".join(recent[:40])))
     if already:
         lines.append(msg(lang, "prompt_already", items=", ".join(already)))
     if request.wishes.strip():
@@ -191,6 +200,11 @@ def build_prompt(
 
     lines.append(msg(lang, "prompt_json"))
     return "\n".join(lines)
+
+
+def uses_stock(dish: Dish, stock: tuple[str, ...]) -> bool:
+    """Bruger retten noget på lageret, der ellers bliver for gammelt?"""
+    return any(name_matches(i.match_name, item) for i in dish.ingredients for item in stock)
 
 
 def protein_cap(dinners: int) -> int:
@@ -208,6 +222,7 @@ async def generate_dishes(
     max_attempts: int = 3,
     extra_avoid: list[str] | None = None,
     batch_size: int | None = None,
+    recent: list[str] | None = None,
 ) -> GenerationResult:
     """Få nok gode retter ud af AI'en. Prøver igen, indtil der er nok, eller forsøgene er brugt.
 
@@ -216,7 +231,15 @@ async def generate_dishes(
     """
     result = GenerationResult()
     cap = protein_cap(request.dinners)
-    avoid = [name for name, _ in history.blocked_dishes(today, rules)] + list(extra_avoid or [])
+    blocked = history.blocked_dishes(today, rules)
+    avoid = [name for name, _ in blocked] + list(extra_avoid or [])
+    # Spist for nylig: må gerne komme igen, hvis retten bruger noget, der ellers bliver for
+    # gammelt. Det, nogen ikke kan lide, er stadig spærret.
+    lately = [*(name for name, info in blocked if not info.disliked), *(recent or [])]
+    if request.stock:
+        avoid = [name for name, info in blocked if info.disliked] + list(extra_avoid or [])
+    else:
+        avoid += recent or []
 
     for attempt in range(1, max_attempts + 1):
         missing = request.dinners - len(result.dishes)
@@ -232,6 +255,7 @@ async def generate_dishes(
             asked,
             avoid=avoid + [name for name, _ in result.rejected],
             already=[d.name for d in result.dishes],
+            recent=lately if request.stock else None,
         )
         report("ask", asked=asked, have=len(result.dishes), want=request.dinners, attempt=attempt)
         answer = await ask(prompt)
@@ -252,8 +276,10 @@ async def generate_dishes(
                     (dish.name, msg(request.language, "rej_too_similar", other=twin.name))
                 )
                 continue
+            saves = uses_stock(dish, request.stock)
             protein = protein_of(dish)
-            if protein and sum(1 for d in result.dishes if protein_of(d) == protein) >= cap:
+            most = cap + 1 if saves else cap
+            if protein and sum(1 for d in result.dishes if protein_of(d) == protein) >= most:
                 result.rejected.append(
                     (dish.name, msg(request.language, "rej_same_protein", protein=protein))
                 )
@@ -273,10 +299,12 @@ async def generate_dishes(
                 result.rejected.append((dish.name, problem))
                 continue
             info = history.check(dish.name, today, rules)
-            if info.blocked:
+            if info.blocked and (info.disliked or not saves):
                 result.rejected.append((dish.name, f"{info.reason.lower()}"))
                 continue
-            if any(same_dish(dish.name, name) for name in avoid):
+            if any(same_dish(dish.name, name) for name in avoid) or (
+                not saves and any(same_dish(dish.name, name) for name in lately)
+            ):
                 result.rejected.append((dish.name, msg(request.language, "rej_blocked")))
                 continue
             result.dishes.append(dish)

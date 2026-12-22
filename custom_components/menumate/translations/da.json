@@ -143,7 +143,9 @@
               "expiry_days": "Påmind om ting, der snart udløber",
               "expiry_hour": "Påmindelsen sendes kl.",
               "thaw_reminder": "Husk mig på at tage kød op af fryseren",
-              "thaw_hour": "Tø op-beskeden sendes kl."
+              "thaw_hour": "Tø op-beskeden sendes kl.",
+              "freezer_first": "Brug også det i fryseren først",
+              "stock_repeat": "Gentag gerne retter, der bruger lageret op"
             },
             "data_description": {
               "auto_consume": "Lige efter midnat trækkes det, gårsdagens ret brugte, fra lageret, hvis du ikke selv har trykket «Lavet». Kun ting med en mængde trækkes.",
@@ -151,7 +153,9 @@
               "expiry_days": "Ting på lageret med en udløbsdato. Du får én besked om dagen (samme sted som beskeden om menuen), og de står øverst på kortets Lager-fane.",
               "expiry_hour": "Hvornår på dagen beskeden kommer.",
               "thaw_reminder": "Skal en ret bruge noget, der ligger i fryseren, får du besked i så god tid, at det når at tø op i køleskabet: hakket kød dagen før, en stor steg flere dage før. Tryk ❄️ ud for tingen på kortets Lager-fane for at vise, at den er frossen.",
-              "thaw_hour": "Hvornår på dagen beskeden kommer."
+              "thaw_hour": "Hvornår på dagen beskeden kommer.",
+              "freezer_first": "Fra: det i køleskab og skab bruges først, og det i fryseren bruges kun, når det passer. Til: fryseren tæller lige så meget. Ting med en udløbsdato bruges altid først.",
+              "stock_repeat": "En ret, I har fået for nylig, må komme igen, hvis den bruger friske varer fra lageret eller noget med en udløbsdato. Retter, nogen ikke kan lide, er stadig spærret."
             }
           },
           "rules": {

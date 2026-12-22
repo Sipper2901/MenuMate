@@ -143,7 +143,9 @@
               "expiry_days": "Remind about items that expire soon",
               "expiry_hour": "Send the reminder at",
               "thaw_reminder": "Remind me to take meat out of the freezer",
-              "thaw_hour": "The thaw reminder is sent at"
+              "thaw_hour": "The thaw reminder is sent at",
+              "freezer_first": "Use what is in the freezer first too",
+              "stock_repeat": "Repeat dishes that use up the pantry"
             },
             "data_description": {
               "auto_consume": "Just after midnight, what yesterday's dish used is subtracted from the pantry, unless you pressed «Cooked» yourself. Only things with an amount are subtracted.",
@@ -151,7 +153,9 @@
               "expiry_days": "Pantry items with an expiry date. You get one message a day (same place as the menu message), and they are shown at the top of the card's Pantry tab.",
               "expiry_hour": "What time of day the message is sent.",
               "thaw_reminder": "If a dish uses something in the freezer, you are told in time for it to thaw in the fridge: minced meat the day before, a large roast several days before. Press ❄️ next to the item on the card's Pantry tab to mark it as frozen.",
-              "thaw_hour": "What time of day the message is sent."
+              "thaw_hour": "What time of day the message is sent.",
+              "freezer_first": "Off: what is in the fridge and cupboard is used first, and the freezer only when it fits. On: the freezer counts just as much. Items with an expiry date always come first.",
+              "stock_repeat": "A dish you had recently may come back if it uses fresh pantry items or something with an expiry date. Dishes someone dislikes are still blocked."
             }
           },
           "rules": {

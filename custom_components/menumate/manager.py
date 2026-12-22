@@ -48,6 +48,7 @@ from .const import (
     CONF_EXTERNAL_WRITE,
     CONF_FAVORITE_STORES,
     CONF_FAVORITES,
+    CONF_FREEZER_FIRST,
     CONF_HISTORY_DAYS,
     CONF_INCLUDE_ONLINE,
     CONF_LANGUAGE,
@@ -72,6 +73,7 @@ from .const import (
     CONF_SPICE,
     CONF_STAPLES,
     CONF_START_LEAD,
+    CONF_STOCK_REPEAT,
     CONF_STORE_ORDER,
     CONF_TOWN,
     CONF_USE_APP_PRICE,
@@ -555,6 +557,8 @@ class MenuMateManager(ExtrasMixin, SallingMixin, ReviewMixin):
             max_cold=self.cold_max,
             blocked=tuple((k, tuple(v)) for k, v in self.blocked.items()),
             search_as=tuple(self.search_as.items()),
+            freezer_first=bool(self.options.get(CONF_FREEZER_FIRST, False)),
+            stock_repeat=bool(self.options.get(CONF_STOCK_REPEAT, True)),
             now=dt_util.now(),
             dinner_time=self.dinner_time,
             skip_dates=tuple(
@@ -2510,7 +2514,17 @@ class MenuMateManager(ExtrasMixin, SallingMixin, ReviewMixin):
         """Noterne fra menuen og det, der er nyt om lageret siden."""
         today = dt_util.now().date()
         dishes = [d.dish for d in self.dinners]
-        extra = pantry_notes(self.pantry, dishes, today, self.language) if dishes else []
+        extra = (
+            pantry_notes(
+                self.pantry,
+                dishes,
+                today,
+                self.language,
+                freezer=bool(self.options.get(CONF_FREEZER_FIRST, False)),
+            )
+            if dishes
+            else []
+        )
         names = WEEKDAYS[self.language]
         milk = [
             self.tr(

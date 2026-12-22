@@ -33,6 +33,10 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
   something must thaw first, the dish says so. The chef makes two suggestions and
   picks the one with the least to buy. *Add to the list* puts what is missing on the shopping list,
   and *Cooked* takes what was used from the pantry. The weekly menu is not changed.
+- **Fridge before freezer:** the menu is first built from the fridge and cupboard. The freezer may be
+  used but is not urgent. To empty it, turn on *Use what is in the freezer first too* under
+  *Pantry*. A dish you had recently may come back when it uses up fresh items (can be turned off);
+  dishes someone dislikes are still blocked.
 - **Thaw reminder:** press ❄️ next to pantry items that are in the freezer (or write
   *1 kg hakket oksekød (frost)*). MenuMate shows about how long it takes to thaw in the fridge and
   the earliest day it can be used: a day for minced meat, fillets and fish, and a day for every 1.8

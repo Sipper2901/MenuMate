@@ -33,6 +33,10 @@ tilbud i butikkerne i nærheden.
   noget tø op først, står det på retten. Kokken laver to forslag og vælger det, hvor
   der mangler mindst. *Skriv på listen* sætter det manglende på indkøbslisten, og *Lavet* trækker
   det brugte fra lageret. Ugens menu ændres ikke.
+- **Køleskab før fryser:** menuen bygges først over det i køleskab og skab. Det i fryseren må gerne
+  bruges, men haster ikke. Vil I hellere tømme fryseren, så slå *Brug også det i fryseren først*
+  til under *Lager*. En ret, I har fået for nylig, må komme igen, når den bruger friske varer op
+  (kan slås fra); retter, nogen ikke kan lide, er stadig spærret.
 - **Besked om at tø op:** tryk ❄️ ud for det på lageret, der ligger i fryseren (eller skriv
   *1 kg hakket oksekød (frost)*). MenuMate skriver, hvor længe det ca. skal tø op i køleskabet, og
   hvilken dag det tidligst kan bruges: et døgn for hakket kød, filet og fisk, og et døgn pr.

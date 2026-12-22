@@ -6,6 +6,7 @@ from dataclasses import replace
 from datetime import timedelta
 
 import pytest
+from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_mock_service
 
@@ -58,3 +59,23 @@ async def test_pantry_shows_the_time(hass, setup) -> None:
         s.attributes["items"] for s in hass.states.async_all("sensor") if "items" in s.attributes
     )
     assert {i["name"]: i["thaw_hours"] for i in items} == {"hakket oksekød": 24, "ærter": None}
+
+
+async def test_editing_a_frozen_item_on_the_list_keeps_it_frozen(hass, setup) -> None:
+    await _do(hass, "add_pantry_item", name="500 g hakket oksekød (frost), 1 kg porrer")
+    registry = er.async_get(hass)
+    todo = next(
+        e.entity_id for e in registry.entities.values() if e.translation_key == "pantry_list"
+    )
+    await hass.services.async_call(
+        "todo",
+        "update_item",
+        {"entity_id": todo, "item": "hakket oksekød", "rename": "300 g hakket oksekød"},
+        blocking=True,
+    )
+    item = setup.runtime_data.pantry.get("hakket oksekød")
+    assert item.frozen and item.amount == 300
+    items = next(
+        s.attributes["items"] for s in hass.states.async_all("sensor") if "items" in s.attributes
+    )
+    assert {i["name"]: i["use_first"] for i in items} == {"hakket oksekød": False, "porrer": True}

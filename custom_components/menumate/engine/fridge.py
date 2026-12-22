@@ -150,8 +150,8 @@ async def make_fridge_dish(
         raise PlanError(msg(lang, "nobody_eats"))
 
     # Det, der er skrevet ind, er det, man står og kigger på: det nævnes først.
-    first = Pantry(list(have)).prompt_items(today, lang)
-    rest = [t for t in Pantry(chosen).prompt_items(today, lang) if t not in first]
+    first = Pantry(list(have)).prompt_items(today, lang, freezer=True)
+    rest = [t for t in Pantry(chosen).prompt_items(today, lang, freezer=True) if t not in first]
     wish = msg(lang, "fridge_wish")
     if source == "freezer":
         cupboard = [i.name for i in pantry.items if not i.frozen][:MAX_ALSO]
