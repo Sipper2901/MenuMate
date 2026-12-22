@@ -211,11 +211,19 @@
               "auto_hour": "Time (whole hour)",
               "notify": "Notify when the automatic menu is ready or failed",
               "notify_target": "Send messages to (choose one or more)",
-              "change_notice": "Show changes in Home Assistant"
+              "change_notice": "Show changes in Home Assistant",
+              "store_notice": "Message in the store",
+              "store_minutes": "Wait before the message is sent",
+              "store_km": "How far from home it applies",
+              "store_skip_zones": "No message in these zones"
             },
             "data_description": {
               "notify_target": "Choose phones or other receivers from the list. None chosen = a notification in Home Assistant.",
-              "change_notice": "When the menu or the shopping list changes, it is shown under Notifications in Home Assistant. It is not a push message. Push is only sent when you choose a phone on the card."
+              "change_notice": "When the menu or the shopping list changes, it is shown under Notifications in Home Assistant. It is not a push message. Push is only sent when you choose a phone on the card.",
+              "store_notice": "When one of you is in a grocery store, only that person gets what is missing on the list. Choose people and phones on the card.",
+              "store_minutes": "So you get no message by just driving past.",
+              "store_km": "Stores further away give no message.",
+              "store_skip_zones": "E.g. work, if there is a store right next to it. Home is always left out."
             }
           }
         }
@@ -1456,6 +1464,28 @@
           "description": "E.g. notify.mobile_app_phone"
         }
       }
+    },
+    "set_store_notice": {
+      "name": "Set message in the store",
+      "description": "Turn it on or off, or choose a person's phone.",
+      "fields": {
+        "enabled": {
+          "name": "Enabled",
+          "description": "Should messages be sent?"
+        },
+        "person": {
+          "name": "Person",
+          "description": "The one to follow"
+        },
+        "phone": {
+          "name": "Phone",
+          "description": "E.g. notify.mobile_app_phone. Empty = no message"
+        }
+      }
+    },
+    "test_store_notice": {
+      "name": "Test the message in the store",
+      "description": "Sends the message now to the chosen phones."
     }
   }
 }

@@ -945,3 +945,20 @@ send_to_phones:
       selector:
         text:
           multiple: true
+set_store_notice:
+  fields:
+    enabled:
+      required: false
+      selector:
+        boolean:
+    person:
+      required: false
+      selector:
+        entity:
+          domain: person
+    phone:
+      required: false
+      selector:
+        text:
+test_store_notice:
+  fields: {}

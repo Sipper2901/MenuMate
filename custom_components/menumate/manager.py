@@ -186,6 +186,7 @@ from .engine.title_check import missing_from_steps, missing_from_title
 from .engine.units import price_offer
 from .engine.why import keyed
 from .extras import ExtrasMixin
+from .instore_ha import StoreNoticeMixin
 from .kitchen_ha import KitchenMixin
 from .list_ha import NoticeMixin, OwnPriceMixin
 from .rema_app import RemaAppMixin
@@ -228,6 +229,7 @@ class MenuMateManager(
     AdjustMixin,
     OwnPriceMixin,
     NoticeMixin,
+    StoreNoticeMixin,
 ):
     """Ejer personer, lager, historik, ugens menu og indkøbsliste."""
 
@@ -253,6 +255,7 @@ class MenuMateManager(
         self.setup_adjust()
         self.setup_own_prices()
         self.setup_notices()
+        self.setup_store_notice()
         self.setup_rema_app()
 
         self.pantry = Pantry()
@@ -683,6 +686,7 @@ class MenuMateManager(
         self.own_prices = dict(data.get("own_prices") or {})
         self.told = data.get("told")
         self.pushed = data.get("pushed")
+        self.load_store_notice(data.get("store_notice") or {})
         self.rema_sent = dict(data.get("rema_sent") or {})
         self.cooked = {
             str(day): [PantryItem.from_dict(i) for i in items]
@@ -778,6 +782,7 @@ class MenuMateManager(
                 "own_prices": self.own_prices,
                 "told": self.told,
                 "pushed": self.pushed,
+                "store_notice": self.save_store_notice(),
                 "rema_sent": self.rema_sent,
                 "cooked": {day: [i.to_dict() for i in items] for day, items in self.cooked.items()},
                 "bought": {k: i.to_dict() for k, i in self.bought.items()},
@@ -814,6 +819,7 @@ class MenuMateManager(
         self.schedule_sync()
         self.schedule_own_prices()
         self.schedule_notice()
+        self.watch_stores()
 
     @callback
     def _push(self) -> None:
@@ -3553,6 +3559,7 @@ class MenuMateManager(
             "thaw": self.thaw_on,
             **self.kitchen_state(),
             "phones": self.phones(),
+            "store_notice": self.store_notice_state(),
             "rema_accounts": [a["name"] for a in self.rema_accounts],
         }
 

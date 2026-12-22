@@ -75,7 +75,11 @@ from .const import (
     CONF_SPICE,
     CONF_STAPLES,
     CONF_STOCK_REPEAT,
+    CONF_STORE_KM,
+    CONF_STORE_MINUTES,
+    CONF_STORE_NOTICE,
     CONF_STORE_ORDER,
+    CONF_STORE_SKIP_ZONES,
     CONF_THAW,
     CONF_THAW_HOUR,
     CONF_TOWN,
@@ -93,6 +97,8 @@ from .const import (
     DEFAULT_POOL_FACTOR,
     DEFAULT_RADIUS_KM,
     DEFAULT_REPEAT_WEEKS,
+    DEFAULT_STORE_KM,
+    DEFAULT_STORE_MINUTES,
     DEFAULT_THAW_HOUR,
     DOMAIN,
     FOOD_WASTE_CHOICES,
@@ -515,6 +521,10 @@ class MenuMateOptionsFlow(OptionsFlow):
                 CONF_AUTO_HOUR: int(schedule.get(CONF_AUTO_HOUR, DEFAULT_AUTO_HOUR)),
                 CONF_NOTIFY: bool(schedule.get(CONF_NOTIFY, True)),
                 CONF_CHANGE_NOTICE: bool(schedule.get(CONF_CHANGE_NOTICE, True)),
+                CONF_STORE_NOTICE: bool(schedule.get(CONF_STORE_NOTICE, False)),
+                CONF_STORE_MINUTES: int(schedule.get(CONF_STORE_MINUTES, DEFAULT_STORE_MINUTES)),
+                CONF_STORE_KM: int(schedule.get(CONF_STORE_KM, DEFAULT_STORE_KM)),
+                CONF_STORE_SKIP_ZONES: [str(z) for z in schedule.get(CONF_STORE_SKIP_ZONES) or []],
                 CONF_NOTIFY_TARGET: notify_targets(schedule.get(CONF_NOTIFY_TARGET)),
             }
         )
@@ -875,6 +885,22 @@ class MenuMateOptionsFlow(OptionsFlow):
             vol.Required(
                 CONF_CHANGE_NOTICE, default=val("schedule", CONF_CHANGE_NOTICE, True)
             ): selector.BooleanSelector(),
+            vol.Required(
+                CONF_STORE_NOTICE, default=val("schedule", CONF_STORE_NOTICE, False)
+            ): selector.BooleanSelector(),
+            vol.Required(
+                CONF_STORE_MINUTES,
+                default=val("schedule", CONF_STORE_MINUTES, DEFAULT_STORE_MINUTES),
+            ): _number(1, 15, "min"),
+            vol.Required(
+                CONF_STORE_KM, default=val("schedule", CONF_STORE_KM, DEFAULT_STORE_KM)
+            ): _number(2, 50, "km"),
+            vol.Optional(
+                CONF_STORE_SKIP_ZONES,
+                description={
+                    "suggested_value": list(val("schedule", CONF_STORE_SKIP_ZONES, []) or [])
+                },
+            ): selector.EntitySelector(selector.EntitySelectorConfig(domain="zone", multiple=True)),
             vol.Optional(
                 CONF_NOTIFY_TARGET,
                 description={

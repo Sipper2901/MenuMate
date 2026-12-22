@@ -108,8 +108,10 @@ from .const import (
     SERVICE_SKIP,
     SERVICE_SPICE,
     SERVICE_STAPLE_MISSING,
+    SERVICE_STORE_NOTICE,
     SERVICE_SWAP,
     SERVICE_TELL,
+    SERVICE_TEST_STORE,
     SERVICE_THEME,
     SERVICE_TIME,
     SERVICE_UNDO_ADJUST,
@@ -704,6 +706,16 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         lines = await _manager(hass).async_tell_phones(call.data["phones"])
         return {"message": "\n".join(lines)}
 
+    async def store_notice(call: ServiceCall) -> None:
+        await _manager(hass).async_set_store_notice(
+            enabled=call.data.get("enabled"),
+            person=call.data.get("person"),
+            phone=call.data.get("phone"),
+        )
+
+    async def test_store(call: ServiceCall) -> ServiceResponse:
+        return {"message": await _manager(hass).async_test_store_notice()}
+
     async def undo_adjust(call: ServiceCall) -> None:
         await _manager(hass).async_undo_adjust(call.data["date"])
 
@@ -838,6 +850,17 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         (SERVICE_FIXED_DAYS, fixed_days, FIXED_DAYS_SCHEMA),
         (SERVICE_WEEKLY, weekly, WEEKLY_SCHEMA),
         (SERVICE_THEME, set_theme, THEME_SCHEMA),
+        (
+            SERVICE_STORE_NOTICE,
+            store_notice,
+            vol.Schema(
+                {
+                    vol.Optional("enabled"): cv.boolean,
+                    vol.Optional("person"): cv.string,
+                    vol.Optional("phone"): cv.string,
+                }
+            ),
+        ),
         (SERVICE_UNDO_ADJUST, undo_adjust, vol.Schema({vol.Required("date"): cv.date})),
         (SERVICE_REMOVE_AVOID, remove_avoid, NAME_SCHEMA),
         (SERVICE_CHEF_NAME, set_chef_name, CHEF_SCHEMA),
@@ -894,6 +917,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     )
     for name, handler, schema in (
         (SERVICE_OWN_PRICES, own_prices, vol.Schema({})),
+        (SERVICE_TEST_STORE, test_store, vol.Schema({})),
         (
             SERVICE_TELL,
             tell,
@@ -1025,6 +1049,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: MenuMateConfigEntry) -> 
         entry.async_on_unload(unsubscribe)
     entry.async_on_unload(manager.async_stop_sync)
     entry.async_on_unload(manager.async_stop_lists)
+    entry.async_on_unload(manager.async_stop_stores)
+    manager.watch_stores()
     manager.schedule_sync(force=True)
     return True
 

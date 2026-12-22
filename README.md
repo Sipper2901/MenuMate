@@ -47,6 +47,11 @@ tilbud i butikkerne i nærheden.
 - **Besked om ændringer:** vælg en eller flere mobiler på kortet, og tryk *Send besked*. Valget huskes
   ikke, så der sendes kun, når I beder om det. Ændringer står også under *Notifikationer* i Home
   Assistant, uden push (kan slås fra under *Automatisk menu*).
+- **Besked i butikken (fra som standard):** slå den til på kortet, og vælg en mobil til hver person.
+  Står personen ved en dagligvarebutik i 3 minutter, får kun den mobil det, der mangler, med det til
+  netop den butik først. Hjemme giver ingen besked, og andre steder, fx arbejde, kan vælges fra. Den
+  samme butik giver højst én besked på 3 timer. Butikkerne hentes fra eTilbudsavis for området om
+  hjemmet; jeres positioner bliver i Home Assistant.
 - **Mangler der noget?** Bruger trinene en vare, der ikke står i ingredienserne, spørger kortet, om I
   har den. *Skal købes* sætter den på listen med pris; er mængden ikke nævnt, er den et gæt. Står
   varen på lageret eller blandt basisvarerne, spørges der ikke.
@@ -573,6 +578,9 @@ data:
 - **Sparemodus tager længere tid**, fordi AI'en laver flere retter. På en lokal model uden
   grafikkort kan en menu tage nogle minutter. Sæt *Spar penge på tilbud* til *Fra* under
   *Konfigurér*, hvis det er for langsomt.
+- **Besked i butikken er kun så god som telefonens position.** iPhone melder den tit først efter ca.
+  500 meter. MenuMate beder telefonen om en ny position nær en butik, men det kan slå fejl. Lav en zone
+  i Home Assistant om de butikker, I bruger mest: så melder telefonen sig, når I kommer.
 - **REMA-appen er uofficiel at sende til** og kan holde op med at virke. E-mail og adgangskode ligger
   ukrypteret i jeres egen Home Assistant (som andre integrationers) og er med i dens
   sikkerhedskopier. De sendes kun til REMA's eget login. REMA har ikke noget kendt kald til

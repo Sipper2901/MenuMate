@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry" eller "economy": vis kun den ene fane, fx et rent lagerkort). */
 
-const CARD_VERSION = "0.23.0";
+const CARD_VERSION = "0.24.0";
 
 const TEXT = {
   da: {
@@ -283,6 +283,14 @@ const TEXT = {
     tellPick: "Vælg mobil …",
     tellSend: "Send besked",
     tellSent: "Beskeden er sendt",
+    storeTitle: "Besked i butikken",
+    storeOffHint: "Står du i en butik, får du det, der mangler på listen.",
+    storeHint: "Kun den, der står i butikken, får beskeden. {n} butikker i nærheden er med.",
+    storeNoHint: "Butikkerne hentes. Se igen om lidt.",
+    storeNoPerson: "Der er ingen personer i Home Assistant endnu.",
+    storeNone: "Ingen besked",
+    storeTry: "Prøv nu",
+    storeTried: "Beskeden er sendt, som om du stod i butikken",
     adjust: "Ret retten",
     adjustEmpty: "Skriv først, hvad der skal ændres, fx uden rødkål",
     adjustDone: "Retten er rettet, og indkøbslisten er regnet om",
@@ -524,6 +532,14 @@ const TEXT = {
     tellPick: "Choose phone …",
     tellSend: "Send message",
     tellSent: "The message is sent",
+    storeTitle: "Message in the store",
+    storeOffHint: "When you are in a store, you get what is missing on the list.",
+    storeHint: "Only the one in the store gets the message. {n} stores nearby are included.",
+    storeNoHint: "The stores are being fetched. Look again in a moment.",
+    storeNoPerson: "There are no people in Home Assistant yet.",
+    storeNone: "No message",
+    storeTry: "Try now",
+    storeTried: "The message is sent as if you were in the store",
     adjust: "Change dish",
     adjustEmpty: "First write what to change, e.g. without red cabbage",
     adjustDone: "The dish is changed, and the shopping list is recalculated",
@@ -2133,6 +2149,7 @@ class MenuMateCard extends HTMLElement {
         ${this._learnedLine(prefs)}
         ${this._dinnerLine(prefs)}
         ${this._cooksPrefs()}
+        ${this._storePrefs()}
         ${this._recipesLine(prefs)}
         <div class="line"><span>👨‍🍳 ${esc(t.chefName)}</span>
           <input data-input="chef" data-enter="chef-save" placeholder="${esc(t.chefDefault)}" value="${esc(chef)}">
@@ -2509,6 +2526,29 @@ class MenuMateCard extends HTMLElement {
     return `<div class="cookline"><span>👩‍🍳 ${esc(t.cookTitle)}</span>
         <select data-select="cook" data-date="${esc(d.date)}" aria-label="${esc(t.cookTitle)}" ${this._busy ? "disabled" : ""}>${opts}</select>
         ${d.cook ? `<button class="btn" data-act="cook-weekly" data-date="${esc(d.date)}" data-name="${esc(d.cook)}" ${this._busy ? "disabled" : ""}>🔁 ${esc(t.cookWeekly.replace("{day}", day))}</button>` : ""}</div>`;
+  }
+
+  _storePrefs() {
+    const t = this.t;
+    const s = this._prefs().store_notice;
+    if (!s) return "";
+    const off = this._busy ? "disabled" : "";
+    const toggle = `<button class="btn" data-act="store-toggle" ${off}>${esc(s.on ? t.cookOff : t.cookOn)}</button>`;
+    if (!s.on) return `<div class="line"><span>🛒 ${esc(t.storeTitle)}</span>${toggle}<small class="sub">${esc(t.storeOffHint)}</small></div>`;
+    const phones = this._prefs().phones || [];
+    const rows = (s.people || [])
+      .map((p) => {
+        const known = phones.some((o) => o.value === p.phone);
+        const opts = [["", t.storeNone], ...(p.phone && !known ? [[p.phone, p.phone]] : []), ...phones.map((o) => [o.value, o.label])]
+          .map(([v, label]) => `<option value="${esc(v)}" ${v === p.phone ? "selected" : ""}>${esc(label)}</option>`)
+          .join("");
+        return `<div class="cookline"><span>${esc(p.name)}</span><select data-select="store-phone" data-name="${esc(p.id)}" aria-label="${esc(p.name)}" ${off}>${opts}</select></div>`;
+      })
+      .join("");
+    const any = (s.people || []).some((p) => p.phone);
+    const hint = !(s.people || []).length ? t.storeNoPerson : !any ? "" : s.shops ? t.storeHint.replace("{n}", s.shops) : t.storeNoHint;
+    return `<div class="line"><span>🛒 ${esc(t.storeTitle)}</span>${toggle}${any ? `<button class="btn" data-act="store-try" ${off}>${this._icon("send")}${esc(t.storeTry)}</button>` : ""}</div>${rows}
+        ${hint ? `<small class="sub">${esc(hint)}</small>` : ""}`;
   }
 
   _cooksPrefs() {
@@ -3262,6 +3302,7 @@ class MenuMateCard extends HTMLElement {
         if (sel.dataset.select === "rema-all") this._remaAll = !!sel.value;
         if (sel.dataset.select === "weekly") this._call("menumate", "set_weekly_dish", { name: sel.dataset.name, times: Number(sel.value) }, this.t.weeklySaved);
         if (sel.dataset.select === "cook") this._call("menumate", "set_cook", { date: sel.dataset.date, person: sel.value }, this.t.cookSaved);
+        if (sel.dataset.select === "store-phone") this._call("menumate", "set_store_notice", { person: sel.dataset.name, phone: sel.value }, this.t.saved);
         if (sel.dataset.select === "cook-phone") this._call("menumate", "set_cook_options", { person: sel.dataset.name, phone: sel.value }, this.t.cookSaved);
         if (sel.dataset.select === "milk") this._call("menumate", "set_milk", { milk: sel.value }, this.t.milkSaved);
         if (sel.dataset.select === "time-std") this._call("menumate", "set_cooking_time", { minutes: Number(sel.value) }, this.t.timeSaved);
@@ -3885,6 +3926,12 @@ class MenuMateCard extends HTMLElement {
         break;
       case "rema-send":
         this._remaSend();
+        break;
+      case "store-toggle":
+        this._call("menumate", "set_store_notice", { enabled: !(this._prefs().store_notice || {}).on }, null);
+        break;
+      case "store-try":
+        this._call("menumate", "test_store_notice", {}, this.t.storeTried);
         break;
       case "cooks-toggle":
         this._call("menumate", "set_cook_options", { enabled: !this._cooks().on }, null);
