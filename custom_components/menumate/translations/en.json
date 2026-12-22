@@ -74,7 +74,11 @@
               "busy_calendars": "Busy days from the calendar",
               "cold_max": "At most this many cold dishes",
               "skip_dates": "Days without dinner",
-              "cooks": "Choose who cooks"
+              "cooks": "Choose who cooks",
+              "kitchen": "Kitchen machines",
+              "fixed_days_on": "Use fixed days",
+              "fixed_days": "Fixed days",
+              "weekly": "What we want every week"
             },
             "data_description": {
               "detail": "Detailed means oven temperature, programme, times in minutes, hob heat and how to tell it is done. It makes longer answers from the AI.",
@@ -86,7 +90,11 @@
               "busy_calendars": "Pick one or more calendars. If you have an event around dinner time (from 2 hours before to 2 hours after, or 4–8 pm if no dinner time is set), that day gets a dish that takes at most the «Easy evening» time. All-day events do not count.",
               "cold_max": "E.g. open sandwiches or a cold salad. 0 = only hot dinners.",
               "skip_dates": "Dates when MenuMate makes no dinner, separated by commas. «24.12» applies every year, «24.12.2026» only that day. By default Christmas Eve and New Year's Eve.",
-              "cooks": "Turn on to choose a person for each day in the card, also as a weekly habit. Messages about starting and thawing go to that person's phone, if you have chosen one."
+              "cooks": "Turn on to choose a person for each day in the card, also as a weekly habit. Messages about starting and thawing go to that person's phone, if you have chosen one.",
+              "kitchen": "One per line: just the type (pizza oven, air fryer) or the model (Ooni Koda 16). If the AI knows the model, the recipe can be more precise. Dishes that need a machine you do not have are rejected.",
+              "fixed_days_on": "Off: the chef decides every day. The text below is remembered.",
+              "fixed_days": "One per line, e.g.: friday = pizza. Write freely, e.g. tuesday = something with fish.",
+              "weekly": "One per line with a number, e.g.: meat = 3, chicken = 2, fish = 1, soup = 1. The chef makes at least that many on each menu and decides the rest. A chicken soup counts as both chicken and soup."
             }
           },
           "shop": {
@@ -132,6 +140,19 @@
               "external_list": "Pick a to-do list, for example your regular shopping list. MenuMate puts its items on the store lists, and when you tick them off here they are ticked off on your list too.",
               "external_write": "Turn on to put the menu's items on your regular list too, for example so it works in the app and with your notifications. Each item shows its store in brackets. Ticks and deletions go both ways, and when a new menu is made MenuMate removes its old items again. Your own items are left alone. If you turn it off, MenuMate takes its items off the list.",
               "approve_first": "Turn on to put the menu's items on your usual list only after you press «Approve» on the card or in the phone notification. Needs «Also write the menu's items to your list»."
+            }
+          },
+          "rema_app": {
+            "name": "Shopping list in the REMA app",
+            "description": "Optional. Add one or more REMA accounts, e.g. one per phone, and choose on the card who gets the list. Unofficial: REMA can change it without notice. E-mail and password are stored in your own Home Assistant (also in its backups) and are only sent to REMA's own login.",
+            "data": {
+              "remove": "Remove these accounts",
+              "account_name": "New account: name, e.g. Mum's phone",
+              "email": "New account: e-mail at REMA",
+              "password": "New account: password at REMA"
+            },
+            "data_description": {
+              "password": "The account is tested when you press Submit. Use the same name again to change an account."
             }
           },
           "pantry": {
@@ -204,7 +225,11 @@
       "last_person": "At least one person must stay in the household",
       "age_required": "Enter an age for the new person",
       "too_many_favorites": "Pick at most two favourite stores",
-      "max_below_favorites": "You picked more favourite stores than the limit allows. Raise the limit or remove a favourite"
+      "max_below_favorites": "You picked more favourite stores than the limit allows. Raise the limit or remove a favourite",
+      "rema_fields": "Enter name, e-mail and password for the REMA account",
+      "rema_login": "REMA 1000 rejected the e-mail or password",
+      "rema_unreachable": "REMA 1000's login did not answer as expected. Try again later, or leave the fields empty",
+      "rema_too_many": "There can be at most 6 REMA accounts"
     }
   },
   "selector": {
@@ -502,6 +527,10 @@
         "leftovers": {
           "name": "Big dish with leftovers",
           "description": "One dish is made as a double portion and the leftovers are eaten the next day. Off, a random day, or the day it is cooked."
+        },
+        "theme": {
+          "name": "Theme",
+          "description": "E.g. Italian. Left out = the theme chosen on the card, otherwise the chef decides"
         }
       }
     },
@@ -1291,6 +1320,82 @@
         "item": {
           "name": "Item",
           "description": "The item on the list now."
+        }
+      }
+    },
+    "add_kitchen_item": {
+      "name": "Add kitchen machine",
+      "description": "Tell the chef that you have a machine. Enter the type or the model.",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "E.g. pizza oven or Ooni Koda 16"
+        }
+      }
+    },
+    "remove_kitchen_item": {
+      "name": "Remove kitchen machine",
+      "description": "The machine is no longer used in new dishes.",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "As it is written in the kitchen"
+        }
+      }
+    },
+    "set_fixed_days": {
+      "name": "Set fixed days",
+      "description": "Turn fixed days on or off, or write what a weekday must be.",
+      "fields": {
+        "enabled": {
+          "name": "Enabled",
+          "description": "Should the fixed days be used?"
+        },
+        "days": {
+          "name": "Days",
+          "description": "The weekdays the text is for"
+        },
+        "text": {
+          "name": "What should it be?",
+          "description": "E.g. pizza. Empty = the chef decides"
+        }
+      }
+    },
+    "set_theme": {
+      "name": "Set theme for the next menu",
+      "description": "Only for the next menu. Empty = the chef decides.",
+      "fields": {
+        "theme": {
+          "name": "Theme",
+          "description": "E.g. Italian"
+        }
+      }
+    },
+    "send_to_rema_app": {
+      "name": "Send the list to the REMA app",
+      "description": "Puts the open items on the shopping list in the REMA 1000 app. Nothing is ever deleted or doubled.",
+      "fields": {
+        "account": {
+          "name": "Account",
+          "description": "The name of the account. Can be left out when there is only one"
+        },
+        "everything": {
+          "name": "Whole list",
+          "description": "Also items chosen for other stores"
+        }
+      }
+    },
+    "set_weekly_dish": {
+      "name": "Set something you want every week",
+      "description": "At least this many dishes with it on each new menu.",
+      "fields": {
+        "name": {
+          "name": "What",
+          "description": "E.g. chicken, fish, vegetarian or soup"
+        },
+        "times": {
+          "name": "Number",
+          "description": "0 = remove it again"
         }
       }
     }

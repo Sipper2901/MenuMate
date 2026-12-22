@@ -74,7 +74,11 @@
               "busy_calendars": "Travle dage fra kalenderen",
               "cold_max": "Højst så mange kolde retter",
               "skip_dates": "Dage uden aftensmad",
-              "cooks": "Vælg, hvem der laver mad"
+              "cooks": "Vælg, hvem der laver mad",
+              "kitchen": "Køkkenmaskiner",
+              "fixed_days_on": "Brug faste dage",
+              "fixed_days": "Faste dage",
+              "weekly": "Det vil vi have hver uge"
             },
             "data_description": {
               "detail": "Detaljeret betyder ovntemperatur, program, tider i minutter, blusstyrke og hvordan du ser, at maden er færdig. Det giver længere svar fra AI'en.",
@@ -86,7 +90,11 @@
               "busy_calendars": "Vælg en eller flere kalendere. Har I en aftale omkring spisetid (fra 2 timer før til 2 timer efter, eller fra kl. 16-20, hvis der ikke er valgt en spisetid), får den dag en ret, der højst tager «Nem aften»-tiden. Heldagsaftaler tæller ikke.",
               "cold_max": "Fx smørrebrød, rugbrød med pålæg eller en kold salat. 0 = kun varm aftensmad.",
               "skip_dates": "Datoer, hvor MenuMate ikke laver aftensmad, adskilt af komma. «24.12» gælder hvert år, «24.12.2026» kun den dag. Som standard juleaften og nytårsaften.",
-              "cooks": "Slå til, så kan I vælge en person for hver dag i kortet, også fast hver uge. Beskeder om at gå i gang og tø op går til den persons telefon, hvis I har valgt en."
+              "cooks": "Slå til, så kan I vælge en person for hver dag i kortet, også fast hver uge. Beskeder om at gå i gang og tø op går til den persons telefon, hvis I har valgt en.",
+              "kitchen": "Én pr. linje: enten bare typen (pizzaovn, airfryer) eller modellen (Ooni Koda 16). Kender AI'en modellen, kan opskriften blive mere præcis. Retter, der kræver en maskine, I ikke har, bliver afvist.",
+              "fixed_days_on": "Fra: kokken bestemmer selv alle dage. Teksten herunder bliver husket.",
+              "fixed_days": "Én pr. linje, fx: fredag = pizza. Skriv frit, fx tirsdag = noget med fisk.",
+              "weekly": "Én pr. linje med et antal, fx: kød = 3, kylling = 2, fisk = 1, suppe = 1. Kokken laver mindst så mange på hver menu og bestemmer resten. En kyllingesuppe tæller både som kylling og suppe."
             }
           },
           "shop": {
@@ -132,6 +140,19 @@
               "external_list": "Vælg en to-do-liste, fx din almindelige indkøbsliste. MenuMate lægger varerne derfra ind på butikslisterne, og når du krydser dem af her, krydses de også af på din liste.",
               "external_write": "Slå til, hvis du vil have menuens varer over på din almindelige liste, fx så den virker i appen og med dine notifikationer. Hver vare står med butikken i parentes. Flueben og sletninger går begge veje, og når der laves en ny menu, fjerner MenuMate sine gamle varer igen. Dine egne varer rører MenuMate ikke. Slår du det fra, tager MenuMate sine varer af listen.",
               "approve_first": "Slå til, så kommer menuens varer først over på din almindelige liste, når du har trykket «Godkend» i kortet eller på telefonbeskeden. Kræver, at «Skriv også menuens varer på din liste» er slået til."
+            }
+          },
+          "rema_app": {
+            "name": "Indkøbslisten i REMA-appen",
+            "description": "Valgfrit. Tilføj en eller flere REMA-konti, fx jeres telefoner hver for sig, og vælg på kortet, hvem listen skal over til. Uofficielt: REMA kan ændre det uden varsel. E-mail og adgangskode gemmes i jeres egen Home Assistant (også i dens sikkerhedskopier) og sendes kun til REMA's eget login.",
+            "data": {
+              "remove": "Fjern disse konti",
+              "account_name": "Ny konto: navn, fx Mors telefon",
+              "email": "Ny konto: e-mail hos REMA",
+              "password": "Ny konto: adgangskode hos REMA"
+            },
+            "data_description": {
+              "password": "Kontoen afprøves, når du trykker Send. Skriv samme navn igen for at rette en konto."
             }
           },
           "pantry": {
@@ -204,7 +225,11 @@
       "last_person": "Der skal mindst være én person i husstanden",
       "age_required": "Skriv en alder til den nye person",
       "too_many_favorites": "Vælg højst to faste butikker",
-      "max_below_favorites": "Du har valgt flere faste butikker, end der må handles i. Hæv grænsen, eller fjern en fast butik"
+      "max_below_favorites": "Du har valgt flere faste butikker, end der må handles i. Hæv grænsen, eller fjern en fast butik",
+      "rema_fields": "Skriv både navn, e-mail og adgangskode til REMA-kontoen",
+      "rema_login": "REMA 1000 afviste e-mail eller adgangskode",
+      "rema_unreachable": "REMA 1000's login svarede ikke som ventet. Prøv igen senere, eller lad felterne være tomme",
+      "rema_too_many": "Der kan højst være 6 REMA-konti"
     }
   },
   "selector": {
@@ -502,6 +527,10 @@
         "leftovers": {
           "name": "Stor ret med rester",
           "description": "Én ret laves i dobbelt portion, og resterne spises dagen efter. Fra, tilfældig dag eller dagen, retten laves."
+        },
+        "theme": {
+          "name": "Tema",
+          "description": "Fx italiensk. Udeladt = det tema, der er valgt på kortet, ellers bestemmer kokken"
         }
       }
     },
@@ -1291,6 +1320,82 @@
         "item": {
           "name": "Vare",
           "description": "Varen, der står på listen nu."
+        }
+      }
+    },
+    "add_kitchen_item": {
+      "name": "Tilføj køkkenmaskine",
+      "description": "Fortæl kokken, at I har en maskine. Skriv typen eller modellen.",
+      "fields": {
+        "name": {
+          "name": "Navn",
+          "description": "Fx pizzaovn eller Ooni Koda 16"
+        }
+      }
+    },
+    "remove_kitchen_item": {
+      "name": "Fjern køkkenmaskine",
+      "description": "Maskinen bruges ikke mere i nye retter.",
+      "fields": {
+        "name": {
+          "name": "Navn",
+          "description": "Som det står i køkkenet"
+        }
+      }
+    },
+    "set_fixed_days": {
+      "name": "Sæt faste dage",
+      "description": "Slå faste dage til eller fra, eller skriv, hvad en ugedag skal være.",
+      "fields": {
+        "enabled": {
+          "name": "Slået til",
+          "description": "Skal de faste dage bruges?"
+        },
+        "days": {
+          "name": "Dage",
+          "description": "De ugedage, teksten gælder"
+        },
+        "text": {
+          "name": "Hvad skal det være?",
+          "description": "Fx pizza. Tom = kokken bestemmer"
+        }
+      }
+    },
+    "set_theme": {
+      "name": "Sæt tema til næste menu",
+      "description": "Gælder kun den næste menu. Tom = kokken bestemmer.",
+      "fields": {
+        "theme": {
+          "name": "Tema",
+          "description": "Fx italiensk"
+        }
+      }
+    },
+    "send_to_rema_app": {
+      "name": "Send listen til REMA-appen",
+      "description": "Lægger de åbne varer på indkøbslisten i REMA 1000-appen. Der slettes aldrig noget, og intet bliver dobbelt.",
+      "fields": {
+        "account": {
+          "name": "Konto",
+          "description": "Navnet på kontoen. Kan udelades, når der kun er én"
+        },
+        "everything": {
+          "name": "Hele listen",
+          "description": "Også varer, der er valgt til andre butikker"
+        }
+      }
+    },
+    "set_weekly_dish": {
+      "name": "Sæt noget, I vil have hver uge",
+      "description": "Mindst så mange retter med det på hver ny menu.",
+      "fields": {
+        "name": {
+          "name": "Hvad",
+          "description": "Fx kylling, fisk, vegetar eller suppe"
+        },
+        "times": {
+          "name": "Antal",
+          "description": "0 = fjern det igen"
         }
       }
     }

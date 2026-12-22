@@ -37,6 +37,20 @@ tilbud i butikkerne i nærheden.
   bruges, men haster ikke. Vil I hellere tømme fryseren, så slå *Brug også det i fryseren først*
   til under *Lager*. En ret, I har fået for nylig, må komme igen, når den bruger friske varer op
   (kan slås fra); retter, nogen ikke kan lide, er stadig spærret.
+- **Køkkenmaskiner:** skriv, hvad I har, enten bare typen (*pizzaovn*, *airfryer*) eller modellen
+  (*Ooni Koda 16*). Kokken får det at vide og må bygge en ret eller to op om dem. Retter, der kræver
+  en maskine, I ikke har, bliver afvist. Ovn og komfur er med fra start og kan slettes.
+- **Faste dage (fra som standard):** skriv frit, hvad en ugedag skal være, fx *fredag = pizza* eller
+  *tirsdag = noget med fisk*. Tomme dage vælger kokken selv.
+- **Hver uge:** fx *kød 3, kylling 2, fisk 1, suppe 1*. Kokken laver mindst så mange på hver menu.
+- **Tema for næste menu:** vælg fx *Italiensk* på kortet, eller skriv selv. Uden et valg bestemmer
+  kokken, og temaet gælder kun én menu.
+- **Hvorfor denne ret?** Under hver ret står, hvorfor den kom med: en fast dag, noget fra lageret,
+  et tilbud. Det skrives af koden, ikke af AI'en.
+- **Indkøbslisten i REMA 1000-appen (valgfrit):** tilføj en eller flere REMA-konti under
+  *Konfigurér*, og vælg på kortet, hvem listen skal over til. Der slettes aldrig noget på REMA's
+  liste, og sendes den igen, bliver intet dobbelt. Kortlægningen af REMA's kald er lavet af
+  [ha-rema1000](https://github.com/Dinnsen/ha-rema1000) (MIT).
 - **Besked om at tø op:** tryk ❄️ ud for det på lageret, der ligger i fryseren (eller skriv
   *1 kg hakket oksekød (frost)*). MenuMate skriver, hvor længe det ca. skal tø op i køleskabet, og
   hvilken dag det tidligst kan bruges: et døgn for hakket kød, filet og fisk, og et døgn pr.
@@ -539,6 +553,10 @@ data:
 - **Sparemodus tager længere tid**, fordi AI'en laver flere retter. På en lokal model uden
   grafikkort kan en menu tage nogle minutter. Sæt *Spar penge på tilbud* til *Fra* under
   *Konfigurér*, hvis det er for langsomt.
+- **REMA-appen er uofficiel at sende til** og kan holde op med at virke. E-mail og adgangskode ligger
+  ukrypteret i jeres egen Home Assistant (som andre integrationers) og er med i dens
+  sikkerhedskopier. De sendes kun til REMA's eget login. REMA har ikke noget kendt kald til
+  kvitteringer, så Scan & Go-kvitteringer læses fra skærmbilleder.
 - **REMA's API er uofficielt.** REMA 1000 har ikke dokumenteret det og kan ændre det uden varsel;
   så går MenuMate tilbage til skøn. Prisen er REMA's egen, men varen er valgt ud fra navnet, så
   se efter på listen. MenuMate er ikke tilknyttet REMA 1000.

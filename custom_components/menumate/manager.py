@@ -180,9 +180,13 @@ from .engine.stores import (
     store_choices,
 )
 from .engine.taste import Learned, learned_dislikes
+from .engine.themes import MAX_THEME
 from .engine.title_check import missing_from_steps, missing_from_title
 from .engine.units import price_offer
+from .engine.why import keyed
 from .extras import ExtrasMixin
+from .kitchen_ha import KitchenMixin
+from .rema_app import RemaAppMixin
 from .review_ha import ReviewMixin
 from .salling_ha import SallingMixin
 from .targets import notify_targets
@@ -213,7 +217,7 @@ def default_start(today: date) -> date:
     return today
 
 
-class MenuMateManager(ExtrasMixin, SallingMixin, ReviewMixin):
+class MenuMateManager(ExtrasMixin, SallingMixin, ReviewMixin, KitchenMixin, RemaAppMixin):
     """Ejer personer, lager, historik, ugens menu og indkøbsliste."""
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -234,6 +238,8 @@ class MenuMateManager(ExtrasMixin, SallingMixin, ReviewMixin):
 
         self.setup_salling()
         self.setup_review()
+        self.setup_kitchen()
+        self.setup_rema_app()
 
         self.pantry = Pantry()
         self.history = History()
@@ -561,6 +567,7 @@ class MenuMateManager(ExtrasMixin, SallingMixin, ReviewMixin):
             stock_repeat=bool(self.options.get(CONF_STOCK_REPEAT, True)),
             now=dt_util.now(),
             dinner_time=self.dinner_time,
+            **self.kitchen_settings(),
             skip_dates=tuple(
                 sorted(
                     {
@@ -655,6 +662,9 @@ class MenuMateManager(ExtrasMixin, SallingMixin, ReviewMixin):
         generated = data.get("generated_at")
         self.generated_at = dt_util.parse_datetime(generated) if generated else None
         self.next_wishes = str(data.get("next_wishes") or "")
+        self.next_theme = str(data.get("next_theme") or "")
+        self.why = keyed(data.get("why") or {})
+        self.rema_sent = dict(data.get("rema_sent") or {})
         self.cooked = {
             str(day): [PantryItem.from_dict(i) for i in items]
             for day, items in (data.get("cooked") or {}).items()
@@ -742,6 +752,9 @@ class MenuMateManager(ExtrasMixin, SallingMixin, ReviewMixin):
                 "dish_costs": [c.to_dict() for c in self.dish_costs.values()],
                 "generated_at": self.generated_at.isoformat() if self.generated_at else None,
                 "next_wishes": self.next_wishes,
+                "next_theme": self.next_theme,
+                "why": self.why,
+                "rema_sent": self.rema_sent,
                 "cooked": {day: [i.to_dict() for i in items] for day, items in self.cooked.items()},
                 "bought": {k: i.to_dict() for k, i in self.bought.items()},
                 "skipped": sorted(self.skipped),
@@ -1004,6 +1017,7 @@ class MenuMateManager(ExtrasMixin, SallingMixin, ReviewMixin):
         dinners: int | None = None,
         max_minutes: int | None = None,
         wishes: str | None = None,
+        theme: str | None = None,
         start: date | None = None,
         diets: list[str] | None = None,
         spice: str | None = None,
@@ -1037,6 +1051,10 @@ class MenuMateManager(ExtrasMixin, SallingMixin, ReviewMixin):
             elif used_wishes:
                 extra = self.tr("next_wishes_prompt", wishes=used_wishes)
                 overrides["wishes"] = " ".join(w for w in (settings.wishes, extra) if w)
+            if used_theme:
+                extra = self.tr("next_theme_prompt", theme=used_theme)
+                before = overrides.get("wishes", settings.wishes)
+                overrides["wishes"] = " ".join(w for w in (before, extra) if w)
             if diets is not None:
                 overrides["diets"] = valid_diets(diets)
             if spice is not None:
@@ -1055,7 +1073,7 @@ class MenuMateManager(ExtrasMixin, SallingMixin, ReviewMixin):
             waste = await self.async_waste_hints(begin)
             if waste:
                 settings = replace(settings, food_waste=tuple(waste))
-            return await make_plan(
+            outcome = await make_plan(
                 ask=self.ask_ai,
                 provider=self.provider(),
                 location=self.location,
@@ -1069,8 +1087,12 @@ class MenuMateManager(ExtrasMixin, SallingMixin, ReviewMixin):
                 prices=self._price_book(today),
                 shelves=self.shelves,
             )
+            if used_theme:
+                outcome.notes.insert(0, self.tr("next_theme_note", theme=used_theme))
+            return outcome
 
         used_wishes = self.next_wishes.strip() if wishes is None else ""
+        used_theme = " ".join((self.next_theme if theme is None else theme).split())[:MAX_THEME]
         if not self.generating:
             today = dt_util.now().date()
             await self.async_update_busy(start or default_start(today))
@@ -1107,6 +1129,8 @@ class MenuMateManager(ExtrasMixin, SallingMixin, ReviewMixin):
         self.paid = {}
         if used_wishes and self.next_wishes.strip() == used_wishes:
             self.next_wishes = ""
+        if used_theme and self.next_theme == used_theme:
+            self.next_theme = ""
         self._prune_cooked()
         self.skipped = {
             k for k in self.skipped if any(d.day.isoformat() == k for d in self.dinners)
@@ -1432,6 +1456,8 @@ class MenuMateManager(ExtrasMixin, SallingMixin, ReviewMixin):
     def _apply(self, outcome: PlanOutcome, *, refresh: bool = False) -> None:
         self.dinners = outcome.dinners
         self.shopping = outcome.shopping
+        names = {d.dish.name for d in outcome.dinners}
+        self.why = {k: v for k, v in {**self.why, **outcome.why}.items() if k in names}
         if refresh:
             # Samme menu, nye mængder: de gamle noter om valg af retter og butikker gælder stadig.
             self.notes = [*self.notes, *(n for n in outcome.notes if n not in self.notes)]
@@ -2005,22 +2031,32 @@ class MenuMateManager(ExtrasMixin, SallingMixin, ReviewMixin):
         return receipt.id
 
     async def async_read_receipt(
-        self, image: str, *, store: str | None = None, remove_image: bool = True
+        self, images: str | list[str], *, store: str | None = None, remove_image: bool = True
     ) -> dict[str, Any]:
         """Læs en kvittering fra et billede med AI-opgaven (kræver en model, der kan se billeder).
 
+        Flere billeder er dele af den samme kvittering, fx skærmbilleder fra butikkens app.
+
         Totalen bliver en kvittering, og linjer, der sikkert passer til en vare på listen, bliver
         varens betalte pris (og varen krydses af). Svarer med det, der blev læst."""
-        mime = "image/png" if image.lower().endswith(".png") else "image/jpeg"
+        images = [images] if isinstance(images, str) else list(images)
         try:
             text = await self.ask_ai(
-                receipt_prompt(self.language),
-                [{"media_content_id": image, "media_content_type": mime}],
+                receipt_prompt(self.language, len(images)),
+                [
+                    {
+                        "media_content_id": image,
+                        "media_content_type": "image/png"
+                        if image.lower().endswith(".png")
+                        else "image/jpeg",
+                    }
+                    for image in images
+                ],
             )
         except PlanError as err:
             raise ServiceValidationError(self.tr("receipt_read_failed", err=err)) from err
         finally:
-            if remove_image:
+            for image in images if remove_image else ():
                 await self._remove_media(image)
         try:
             receipt = parse_receipt(text)
@@ -2692,6 +2728,7 @@ class MenuMateManager(ExtrasMixin, SallingMixin, ReviewMixin):
             # Hvad der skal op af fryseren dagen før
             "thaw": self.thaw_items(dinner),
             "thaw_info": self.thaw_info(dinner),
+            **self.why_state(dinner),
         }
 
     # --- vi spiser ude ---------------------------------------------------------------
@@ -3479,6 +3516,8 @@ class MenuMateManager(ExtrasMixin, SallingMixin, ReviewMixin):
             "approve_first": self.approve_first,
             "cooks": self.cooks_state(),
             "thaw": self.thaw_on,
+            **self.kitchen_state(),
+            "rema_accounts": [a["name"] for a in self.rema_accounts],
         }
 
     def household_summary(self) -> list[dict[str, Any]]:

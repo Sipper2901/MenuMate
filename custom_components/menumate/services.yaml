@@ -21,6 +21,10 @@ generate_plan:
       selector:
         text:
           multiline: true
+    theme:
+      required: false
+      selector:
+        text:
     start_date:
       required: false
       selector:
@@ -700,6 +704,7 @@ read_receipt:
       selector:
         media:
           image_upload: true
+          multiple: true
           accept:
             - image/*
     store:
@@ -834,3 +839,70 @@ undo_swap:
       required: true
       selector:
         text:
+add_kitchen_item:
+  fields:
+    name:
+      required: true
+      selector:
+        text:
+remove_kitchen_item:
+  fields:
+    name:
+      required: true
+      selector:
+        text:
+set_fixed_days:
+  fields:
+    enabled:
+      required: false
+      selector:
+        boolean:
+    days:
+      required: false
+      selector:
+        select:
+          multiple: true
+          translation_key: day
+          options:
+            - mon
+            - tue
+            - wed
+            - thu
+            - fri
+            - sat
+            - sun
+    text:
+      required: false
+      selector:
+        text:
+set_weekly_dish:
+  fields:
+    name:
+      required: true
+      selector:
+        text:
+    times:
+      required: false
+      default: 1
+      selector:
+        number:
+          min: 0
+          max: 7
+          mode: box
+set_theme:
+  fields:
+    theme:
+      required: false
+      selector:
+        text:
+send_to_rema_app:
+  fields:
+    account:
+      required: false
+      selector:
+        text:
+    everything:
+      required: false
+      default: false
+      selector:
+        boolean:

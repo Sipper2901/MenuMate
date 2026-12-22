@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Collection
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Any
@@ -16,9 +16,12 @@ from .diet import Diet, prompt_lines
 from .diet import violation as diet_violation
 from .history import History, RepeatRules, same_dish
 from .i18n import msg
+from .kitchen import missing_machine
+from .kitchen import prompt_lines as kitchen_lines
 from .matcher import name_matches
 from .progress import report
 from .similarity import protein_of, too_similar
+from .themes import fits
 
 AskFn = Callable[[str], Awaitable[str]]
 
@@ -55,6 +58,8 @@ class PlanRequest:
     )
     # Når tiden er forskellig fra dag til dag: ((minutter, antal retter), ...). Tom = kun max.
     time_limits: tuple[tuple[int, int], ...] = ()
+    kitchen: tuple[str, ...] = ()  # køkkenmaskiner; tom = ingen kontrol
+    must: str = ""  # alle retterne skal være dette, fx "pizza" (en fast dag) eller "fisk"
 
 
 @dataclass(frozen=True, slots=True)
@@ -151,6 +156,9 @@ def build_prompt(
             request.diets, request.spice, has_children=bool(request.children_ages), language=lang
         )
     )
+    lines.extend(kitchen_lines(request.kitchen, lang))
+    if request.must:
+        lines.append(msg(lang, "prompt_must", text=request.must))
     if request.organic in ("prefer", "only"):
         lines.append(msg(lang, f"prompt_organic_{request.organic}"))
     if request.detail == "detailed":
@@ -190,7 +198,9 @@ def build_prompt(
     if request.liked:
         lines.append(msg(lang, "prompt_liked", items=", ".join(request.liked[:6])))
     if avoid:
-        lines.append(msg(lang, "prompt_avoid", items=", ".join(avoid[:40])))
+        # To pizzaer ligner altid hinanden: på en fast dag skal det bare være en anden udgave.
+        key = "prompt_must_other" if request.must else "prompt_avoid"
+        lines.append(msg(lang, key, items=", ".join(avoid[:40])))
     if recent:
         lines.append(msg(lang, "prompt_recent", items=", ".join(recent[:40])))
     if already:
@@ -230,7 +240,7 @@ async def generate_dishes(
     hurtigere og er mere pålidelige på en lokal model, når der skal bruges mange retter.
     """
     result = GenerationResult()
-    cap = protein_cap(request.dinners)
+    cap = request.dinners if request.must else protein_cap(request.dinners)
     blocked = history.blocked_dishes(today, rules)
     avoid = [name for name, _ in blocked] + list(extra_avoid or [])
     # Spist for nylig: må gerne komme igen, hvis retten bruger noget, der ellers bliver for
@@ -295,6 +305,12 @@ async def generate_dishes(
             unwanted = avoided_in(dish, request.avoid) if not problem else None
             if unwanted:
                 problem = msg(request.language, "rej_avoid", item=unwanted)
+            if not problem and request.must and not fits(dish, request.must, request.language):
+                problem = msg(request.language, "rej_theme", theme=request.must)
+            if not problem:
+                machine = missing_machine(dish, request.kitchen, request.language)
+                if machine:
+                    problem = msg(request.language, "rej_machine", machine=machine)
             if problem:
                 result.rejected.append((dish.name, problem))
                 continue
@@ -409,15 +425,24 @@ def parse_skip_dates(text: object, start: date, span_days: int = 70) -> tuple[da
     return tuple(sorted(found))
 
 
-def leftovers_source(days: list[date], choice: str, rng: Any = None) -> date | None:
+def leftovers_source(
+    days: list[date], choice: str, rng: Any = None, fixed: Collection[date] = ()
+) -> date | None:
     """Dagen, den store ret laves, så resterne kan spises dagen efter.
 
     ``choice`` er "off", "random" eller en ugedag ("0" = mandag). Dagen efter skal også være på
-    menuen. Passer den valgte ugedag ikke, bruges en tilfældig dag i stedet."""
+    menuen. Passer den valgte ugedag ikke, bruges en tilfældig dag i stedet. ``fixed`` er faste
+    dage: de skal have deres egen ret og kan ikke være rester."""
     if choice in ("", "off"):
         return None
     on_menu = set(days)
-    possible = [d for d in days if d + timedelta(days=1) in on_menu]
+    possible = [
+        d
+        for d in days
+        if d + timedelta(days=1) in on_menu
+        and d not in fixed
+        and d + timedelta(days=1) not in fixed
+    ]
     if not possible:
         return None
     if choice.isdigit():

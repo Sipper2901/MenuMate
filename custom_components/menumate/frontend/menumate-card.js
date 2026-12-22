@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry" eller "economy": vis kun den ene fane, fx et rent lagerkort). */
 
-const CARD_VERSION = "0.19.0";
+const CARD_VERSION = "0.20.0";
 
 const TEXT = {
   da: {
@@ -59,7 +59,8 @@ const TEXT = {
     learnedTitle: "Lært",
     learnedHint: "Har været i flere retter, {who} ikke kunne lide. Tryk + for at sætte det på Undgå.",
     learnedAll: "I",
-    receiptPhoto: "Læs fra billede",
+    receiptPhoto: "Læs fra billeder",
+    receiptPhotoHint: "Tag et billede, eller vælg skærmbilleder af kvitteringen i butikkens app, fx Scan & Go. Er den lang, så vælg flere på én gang.",
     receiptReading: "AI'en læser kvitteringen …",
     receiptRead: "Kvitteringen er læst: {total} · {n} varer fundet på listen",
     receiptNoAdmin: "Kun en administrator kan lægge billeder op i Home Assistant",
@@ -390,6 +391,34 @@ const TEXT = {
     avoidPlaceholder: "Fx svampe, koriander",
     avoidAdd: "Tilføj",
     avoidAdded: "Retter med det bliver afvist fra næste menu",
+    themeTitle: "Tema for næste menu",
+    themeNone: "Kokken bestemmer",
+    themeOwn: "Skriv selv …",
+    themePlaceholder: "Fx fransk bistro",
+    themeSaved: "Temaet gælder for næste menu",
+    themePresets: ["Dansk hverdag", "Italiensk", "Asiatisk", "Mexicansk", "Indisk", "Græsk", "Burgere og streetfood", "Hygge og langtidsretter", "Let og sundt", "Billig uge"],
+    moreTitle: "Faste dage, hver uge og maskiner",
+    kitchenTitle: "Køkkenmaskiner",
+    kitchenPlaceholder: "Fx pizzaovn eller model",
+    kitchenSaved: "Kokken tager hensyn til det fra næste menu",
+    kitchenHint: "Skriv bare typen eller modellen, fx Ooni Koda 16.",
+    fixedTitle: "Faste dage",
+    fixedOffHint: "Vælg selv, hvad en ugedag skal være, fx fredag = pizza.",
+    fixedPlaceholder: "Kokken bestemmer",
+    fixedSaved: "De faste dage er gemt",
+    weeklyTitle: "Hver uge",
+    weeklyPlaceholder: "Fx kylling, fisk, suppe",
+    weeklyHint: "Mindst så mange på hver ny menu. Kokken vælger resten.",
+    weeklySaved: "Gælder fra næste menu",
+    whyTitle: "Hvorfor denne ret?",
+    usesMachine: "Laves i: {items}",
+    remaTitle: "REMA-appen",
+    remaSend: "Send til REMA-appen",
+    remaWho: "Hvem skal have listen?",
+    remaAll: "Hele listen",
+    remaOnly: "Kun REMA-varer",
+    remaSending: "Sender til REMA-appen …",
+    remaSent: "{account}: {n} varer sendt til «{list}», {same} stod der i forvejen",
     chefName: "Kokkens navn",
     chefSaved: "Kokken har fået nyt navn",
   },
@@ -534,7 +563,8 @@ const TEXT = {
     learnedTitle: "Learned",
     learnedHint: "Was in several dishes {who} did not like. Press + to put it on Avoid.",
     learnedAll: "you",
-    receiptPhoto: "Read from picture",
+    receiptPhoto: "Read from pictures",
+    receiptPhotoHint: "Take a picture, or choose screenshots of the receipt in the store's app, e.g. Scan & Go. If it is long, choose several at once.",
     receiptReading: "The AI is reading the receipt …",
     receiptRead: "The receipt is read: {total} · {n} items found on the list",
     receiptNoAdmin: "Only an administrator can upload pictures to Home Assistant",
@@ -777,6 +807,34 @@ const TEXT = {
     avoidPlaceholder: "E.g. mushrooms, coriander",
     avoidAdd: "Add",
     avoidAdded: "Dishes with it are rejected from the next menu",
+    themeTitle: "Theme for the next menu",
+    themeNone: "The chef decides",
+    themeOwn: "Write your own …",
+    themePlaceholder: "E.g. French bistro",
+    themeSaved: "The theme applies to the next menu",
+    themePresets: ["Danish classics", "Italian", "Asian", "Mexican", "Indian", "Greek", "Burgers and street food", "Cosy slow food", "Light and healthy", "Budget week"],
+    moreTitle: "Fixed days, every week and machines",
+    kitchenTitle: "Kitchen machines",
+    kitchenPlaceholder: "E.g. pizza oven or model",
+    kitchenSaved: "The chef takes it into account from the next menu",
+    kitchenHint: "Just write the type or the model, e.g. Ooni Koda 16.",
+    fixedTitle: "Fixed days",
+    fixedOffHint: "Decide what a weekday must be, e.g. Friday = pizza.",
+    fixedPlaceholder: "The chef decides",
+    fixedSaved: "The fixed days are saved",
+    weeklyTitle: "Every week",
+    weeklyPlaceholder: "E.g. chicken, fish, soup",
+    weeklyHint: "At least this many on each new menu. The chef picks the rest.",
+    weeklySaved: "Applies from the next menu",
+    whyTitle: "Why this dish?",
+    usesMachine: "Made in: {items}",
+    remaTitle: "The REMA app",
+    remaSend: "Send to the REMA app",
+    remaWho: "Who gets the list?",
+    remaAll: "Whole list",
+    remaOnly: "REMA items only",
+    remaSending: "Sending to the REMA app …",
+    remaSent: "{account}: {n} items sent to «{list}», {same} were already there",
     chefName: "Chef's name",
     chefSaved: "The chef has a new name",
   },
@@ -1100,6 +1158,17 @@ ol.steps.tick li.done > span:last-child { text-decoration: line-through; color: 
 .prow input.edit { flex: 1; min-width: 0; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--mm-green); background: var(--card-background-color, #fff); color: var(--primary-text-color); font: inherit; }
 .sub-h { margin: 14px 2px 4px; font-size: .9rem; font-weight: 650; display: flex; justify-content: space-between; }
 .staples { display: flex; flex-wrap: wrap; gap: 6px; }
+.staple select { min-width: 0; width: auto; flex: 0 0 auto; padding: 0 2px; border: 0; background: transparent; color: inherit; font-size: .82rem; }
+.fixedday { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+.fixedday span { flex: 0 0 5.2em; font-size: .85rem; }
+.fixedday input { flex: 1; min-width: 0; }
+.prefs input[data-input="kitchen"], .prefs input[data-input="weekly"] { flex: 1 1 170px; }
+.morebtn { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; width: 100%; padding: 8px 0; text-align: left; color: inherit; font-size: .86rem; }
+.morebtn small { flex: 1 0 100%; color: var(--secondary-text-color); }
+.more { padding: 0 0 6px 10px; border-left: 3px solid var(--mm-line); }
+.remabox select { padding: 6px 10px; border-radius: 999px; border: 1px solid var(--mm-line); background: var(--card-background-color, #fff); color: var(--primary-text-color); font: inherit; font-size: .82rem; }
+.why { font-size: .86rem; }
+.remabox { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 12px 0; padding: 10px; border: 1px solid var(--mm-line); border-radius: 12px; }
 .staple { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border-radius: 999px; background: var(--card-background-color, #fff); border: 1px solid var(--mm-line); font-size: .82rem; }
 .staple.missing { background: color-mix(in srgb, var(--mm-orange) 16%, transparent); border-color: var(--mm-orange); color: var(--mm-orange-text); font-weight: 650; }
 .staple button { padding: 0 4px; border-radius: 999px; color: inherit; }
@@ -1927,7 +1996,8 @@ class MenuMateCard extends HTMLElement {
           <p>${esc(t.receiptHint)}</p>
           <div class="form">${this._input("receipt", t.receiptAmount, 'inputmode="decimal" data-enter="receipt-add"')}${this._storeSelect(a.stores || [])}
             <button class="btn primary" data-act="receipt-add" ${this._busy ? "disabled" : ""}>${this._icon("receipt-text-plus-outline")}${esc(t.receiptAdd)}</button>
-            <label class="btn filebtn ${this._busy ? "disabled" : ""}">${this._icon("camera-outline")}${esc(t.receiptPhoto)}<input type="file" accept="image/*" capture="environment" data-receipt-file ${this._busy ? "disabled" : ""}></label></div>
+            <label class="btn filebtn ${this._busy ? "disabled" : ""}">${this._icon("camera-outline")}${esc(t.receiptPhoto)}<input type="file" accept="image/*" multiple data-receipt-file ${this._busy ? "disabled" : ""}></label></div>
+          <p>${esc(t.receiptPhotoHint)}</p>
           ${receipts ? `<div class="rlist">${receipts}</div>` : ""}
           ${this._byStore(a.receipts_by_store || {})}
         </div>
@@ -2003,6 +2073,7 @@ class MenuMateCard extends HTMLElement {
       .map((x) => `<span class="staple"><span>${esc(x)}</span><button class="x" data-act="avoid-remove" data-name="${esc(x)}" aria-label="${esc(t.pantryRemove)}">×</button></span>`)
       .join("");
     return `<div class="prefs">
+        ${this._themeLine(prefs)}
         <div class="line"><span>${esc(t.days)}</span>${days}
           <button class="link" data-act="days-preset" data-days="0,1,2,3,4">${esc(t.workdays)}</button>
           <button class="link" data-act="days-preset" data-days="0,1,2,3,4,5,6">${esc(t.allDays)}</button></div>
@@ -2011,6 +2082,7 @@ class MenuMateCard extends HTMLElement {
           <input data-input="wishes" data-enter="wishes-save" placeholder="${esc(t.wishesPlaceholder)}" value="${esc(wish)}">
           <button class="btn primary" data-act="wishes-save" ${this._busy ? "disabled" : ""}>${esc(t.save)}</button></div>
         ${this._timeLine(prefs)}
+        ${this._moreLines(prefs, names)}
         ${this._favoritesLine(prefs)}
         <div class="line"><span>🚫 ${esc(t.avoid)}</span>${avoid}
           <input data-input="avoid" data-enter="avoid-add" placeholder="${esc(t.avoidPlaceholder)}" value="${esc(this._in.avoid || "")}">
@@ -2023,6 +2095,130 @@ class MenuMateCard extends HTMLElement {
           <input data-input="chef" data-enter="chef-save" placeholder="${esc(t.chefDefault)}" value="${esc(chef)}">
           <button class="btn" data-act="chef-save" ${this._busy ? "disabled" : ""}>${esc(t.save)}</button></div>
       </div>`;
+  }
+
+  // Faste dage, det til hver uge og køkkenmaskiner er foldet sammen: de ændres sjældent.
+  _moreLines(prefs, names) {
+    const t = this.t;
+    const open = !!this._moreOpen;
+    const n = (prefs.kitchen || []).length;
+    const parts = [
+      prefs.fixed_days_on ? `${t.fixedTitle}: ${Object.keys(prefs.fixed_days || {}).length}` : "",
+      (prefs.weekly || []).length ? `${t.weeklyTitle}: ${prefs.weekly.map((x) => `${x.times} × ${x.name}`).join(", ")}` : "",
+      n ? `${t.kitchenTitle}: ${n}` : "",
+    ].filter(Boolean);
+    const head = `<button class="morebtn" data-act="more-toggle" aria-expanded="${open}"><b>📌 ${esc(t.moreTitle)}</b>${this._icon(open ? "chevron-up" : "chevron-down")}${open ? "" : `<small>${esc(parts.join(" · "))}</small>`}</button>`;
+    return open ? `${head}<div class="more">${this._fixedLine(prefs, names)}${this._weeklyLine(prefs)}${this._kitchenLine(prefs)}</div>` : head;
+  }
+
+  _themeLine(prefs) {
+    const t = this.t;
+    const now = prefs.next_theme || "";
+    const off = this._busy ? "disabled" : "";
+    const own = now && !t.themePresets.includes(now);
+    const opts = [["", t.themeNone], ...(own ? [[now, now]] : []), ...t.themePresets.map((x) => [x, x]), ["__own", t.themeOwn]]
+      .map(([v, label]) => `<option value="${esc(v)}" ${v === (this._themeOwn ? "__own" : now) ? "selected" : ""}>${esc(label)}</option>`)
+      .join("");
+    const box = this._themeOwn
+      ? `${this._input("theme", t.themePlaceholder, 'data-enter="theme-save" maxlength="60"')}<button class="btn primary" data-act="theme-save" ${off}>${esc(t.save)}</button>`
+      : "";
+    return `<div class="line"><span>🎨 ${esc(t.themeTitle)}</span><select data-select="theme" aria-label="${esc(t.themeTitle)}" ${off}>${opts}</select>${box}</div>`;
+  }
+
+  _fixedLine(prefs, names) {
+    const t = this.t;
+    const on = !!prefs.fixed_days_on;
+    const off = this._busy ? "disabled" : "";
+    const toggle = `<button class="btn" data-act="fixed-toggle" ${off}>${esc(on ? t.cookOff : t.cookOn)}</button>`;
+    if (!on) return `<div class="line"><span>📌 ${esc(t.fixedTitle)}</span>${toggle}<small class="sub">${esc(t.fixedOffHint)}</small></div>`;
+    const days = prefs.fixed_days || {};
+    const rows = names
+      .map((n, i) => {
+        const value = this._in[`fixed${i}`] !== undefined ? this._in[`fixed${i}`] : days[String(i)] || "";
+        return `<label class="fixedday"><span>${esc(n)}</span><input data-input="fixed${i}" data-enter="fixed-save" maxlength="60" placeholder="${esc(t.fixedPlaceholder)}" value="${esc(value)}"></label>`;
+      })
+      .join("");
+    return `<div class="line"><span>📌 ${esc(t.fixedTitle)}</span>${toggle}</div>${rows}
+        <div class="acts"><button class="btn primary" data-act="fixed-save" ${off}>${esc(t.save)}</button></div>`;
+  }
+
+  _weeklyLine(prefs) {
+    const t = this.t;
+    const off = this._busy ? "disabled" : "";
+    const times = (n, now) => [1, 2, 3, 4, 5, 6, 7].map((v) => `<option value="${v}" ${v === now ? "selected" : ""}>${v} ×</option>`).join("");
+    const chips = (prefs.weekly || [])
+      .map((x) => `<span class="staple"><select data-select="weekly" data-name="${esc(x.name)}" aria-label="${esc(x.name)}" ${off}>${times(x.name, x.times)}</select><span>${esc(x.name)}</span><button class="x" data-act="weekly-remove" data-name="${esc(x.name)}" aria-label="${esc(t.pantryRemove)}">×</button></span>`)
+      .join("");
+    return `<div class="line"><span>🔁 ${esc(t.weeklyTitle)}</span>${chips}
+          ${this._input("weekly", t.weeklyPlaceholder, 'data-enter="weekly-add" maxlength="60"')}
+          <button class="btn" data-act="weekly-add" ${off}>${esc(t.avoidAdd)}</button>
+          <small class="sub">${esc(t.weeklyHint)}</small></div>`;
+  }
+
+  _kitchenLine(prefs) {
+    const t = this.t;
+    const chips = (prefs.kitchen || [])
+      .map((x) => `<span class="staple"><span>${esc(x)}</span><button class="x" data-act="kitchen-remove" data-name="${esc(x)}" aria-label="${esc(t.pantryRemove)}">×</button></span>`)
+      .join("");
+    return `<div class="line"><span>🍳 ${esc(t.kitchenTitle)}</span>${chips}
+          ${this._input("kitchen", t.kitchenPlaceholder, 'data-enter="kitchen-add" maxlength="60"')}
+          <button class="btn" data-act="kitchen-add" ${this._busy ? "disabled" : ""}>${esc(t.avoidAdd)}</button>
+          <small class="sub">${esc(t.kitchenHint)}</small></div>`;
+  }
+
+  _whyBox(d) {
+    const t = this.t;
+    const why = (d.why || []).length ? `<p class="why"><b>💡 ${esc(t.whyTitle)}</b> ${esc(d.why.join(" · "))}</p>` : "";
+    const machines = (d.machines || []).length ? `<p class="why">🍳 ${esc(t.usesMachine.replace("{items}", d.machines.join(", ")))}</p>` : "";
+    return why + machines;
+  }
+
+  _remaBox() {
+    const t = this.t;
+    const accounts = this._prefs().rema_accounts || [];
+    if (!accounts.length) return "";
+    const off = this._busy ? "disabled" : "";
+    const chosen = accounts.includes(this._remaAccount) ? this._remaAccount : accounts[0];
+    const who = accounts.length > 1
+      ? `<select data-select="rema-account" aria-label="${esc(t.remaWho)}" ${off}>${accounts.map((n) => `<option ${n === chosen ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>`
+      : "";
+    const what = `<select data-select="rema-all" aria-label="${esc(t.remaTitle)}" ${off}><option value="" ${this._remaAll ? "" : "selected"}>${esc(t.remaOnly)}</option><option value="1" ${this._remaAll ? "selected" : ""}>${esc(t.remaAll)}</option></select>`;
+    return `<div class="remabox">${accounts.length > 1 ? `<span>${esc(t.remaWho)}</span>` : ""}${who}${what}
+        <button class="btn primary" data-act="rema-send" ${off}>${this._icon("cellphone-arrow-down")}${esc(t.remaSend)}</button></div>`;
+  }
+
+  async _remaSend() {
+    const t = this.t;
+    const accounts = this._prefs().rema_accounts || [];
+    if (this._busy || !accounts.length) return;
+    this._busy = true;
+    this._say(t.remaSending);
+    this._render();
+    try {
+      const account = accounts.includes(this._remaAccount) ? this._remaAccount : accounts[0];
+      const out = await this._hass.callService("menumate", "send_to_rema_app", { account, everything: !!this._remaAll }, undefined, false, true);
+      const x = (out && out.response) || {};
+      this._say(t.remaSent.replace("{account}", x.account).replace("{n}", (x.added || 0) + (x.changed || 0)).replace("{list}", x.list || t.remaTitle).replace("{same}", x.already_there || 0));
+    } catch (err) {
+      this._say(`${t.failed}: ${(err && err.message) || err}`, true);
+    } finally {
+      this._busy = false;
+      this._render();
+    }
+  }
+
+  async _saveFixed() {
+    const days = this._prefs().fixed_days || {};
+    const keys = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+    const changed = keys
+      .map((key, i) => ({ key, i, text: this._in[`fixed${i}`] }))
+      .filter((x) => x.text !== undefined && x.text.trim() !== (days[String(x.i)] || ""));
+    if (this.shadowRoot.activeElement) this.shadowRoot.activeElement.blur();
+    for (const x of changed) {
+      await this._call("menumate", "set_fixed_days", { days: [x.key], text: x.text.trim() }, this.t.fixedSaved);
+      delete this._in[`fixed${x.i}`];
+    }
+    if (!changed.length) this._say(this.t.fixedSaved);
   }
 
   _dinnerLine(prefs) {
@@ -2196,6 +2392,7 @@ class MenuMateCard extends HTMLElement {
         ${mismatch}${stepsMissing}${own}${start}${this._cookLine(d)}
         ${this._thawBox(d)}
         ${d.description ? `<p>${esc(d.description)}</p>` : ""}
+        ${this._whyBox(d)}
         ${this._eatPanel(d)}${leftovers}
         ${this._milkNotice(d)}
         ${this._nutrition(d)}
@@ -2402,23 +2599,26 @@ class MenuMateCard extends HTMLElement {
     return `<div class="empty">${esc(t.todayNone + tail)}</div>`;
   }
 
-  async _readReceipt(file) {
+  async _readReceipt(files) {
     const t = this.t;
-    if (!file || this._busy) return;
+    if (!files.length || this._busy) return;
     this._busy = true;
     this._say(t.receiptReading);
     this._render();
     try {
-      const ext = /png$/i.test(file.type) ? "png" : "jpg";
-      const form = new FormData();
-      form.append("media_content_id", "media-source://media_source/local/.");
-      form.append("file", file, `menumate-receipt-${Date.now()}.${ext}`);
-      const res = await this._hass.fetchWithAuth("/api/media_source/local_source/upload", { method: "POST", body: form });
-      if (res.status === 401 || res.status === 403) throw new Error(t.receiptNoAdmin);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const uploaded = await res.json();
+      const images = [];
+      for (const [i, file] of files.entries()) {
+        const ext = /png$/i.test(file.type) ? "png" : "jpg";
+        const form = new FormData();
+        form.append("media_content_id", "media-source://media_source/local/.");
+        form.append("file", file, `menumate-receipt-${Date.now()}-${i}.${ext}`);
+        const res = await this._hass.fetchWithAuth("/api/media_source/local_source/upload", { method: "POST", body: form });
+        if (res.status === 401 || res.status === 403) throw new Error(t.receiptNoAdmin);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        images.push((await res.json()).media_content_id);
+      }
       const picked = this._receiptStore && this._receiptStore !== "__other" ? this._receiptStore : "";
-      const data = picked ? { image: uploaded.media_content_id, store: picked } : { image: uploaded.media_content_id };
+      const data = picked ? { image: images, store: picked } : { image: images };
       const out = await this._hass.callService("menumate", "read_receipt", data, undefined, false, true);
       const r = (out && out.response) || {};
       this._say(t.receiptRead.replace("{total}", this._fmtPrice(r.total)).replace("{n}", (r.matched || []).length));
@@ -2628,6 +2828,7 @@ class MenuMateCard extends HTMLElement {
         ${stale ? `<div class="stale"><span>${esc(t.listStale)}</span></div>` : ""}
         ${this._reviewBox((price && price.attributes.review) || {})}
         ${lists}
+        ${this._remaBox()}
         ${this._wasteBox((price && price.attributes.food_waste) || [])}
         <div class="shopbar">
           <button class="btn ${stale ? "orange" : ""}" data-act="recalc" title="${esc(t.recalcHint)}" ${this._busy ? "disabled" : ""}>${this._icon("cart-arrow-down")}${esc(t.recalc)}</button>
@@ -2909,9 +3110,9 @@ class MenuMateCard extends HTMLElement {
     const root = this.shadowRoot;
     root.querySelectorAll("[data-receipt-file]").forEach((input) =>
       input.addEventListener("change", () => {
-        const file = input.files && input.files[0];
+        const files = [...(input.files || [])].slice(0, 8);
         input.value = "";
-        this._readReceipt(file);
+        this._readReceipt(files);
       })
     );
     root.querySelectorAll("[data-wish]").forEach((input) => {
@@ -2960,6 +3161,15 @@ class MenuMateCard extends HTMLElement {
           }
           return;
         }
+        if (sel.dataset.select === "theme") {
+          this._themeOwn = sel.value === "__own";
+          if (this._themeOwn) this._render();
+          else this._call("menumate", "set_theme", { theme: sel.value }, this.t.themeSaved);
+          return;
+        }
+        if (sel.dataset.select === "rema-account") this._remaAccount = sel.value;
+        if (sel.dataset.select === "rema-all") this._remaAll = !!sel.value;
+        if (sel.dataset.select === "weekly") this._call("menumate", "set_weekly_dish", { name: sel.dataset.name, times: Number(sel.value) }, this.t.weeklySaved);
         if (sel.dataset.select === "cook") this._call("menumate", "set_cook", { date: sel.dataset.date, person: sel.value }, this.t.cookSaved);
         if (sel.dataset.select === "cook-phone") this._call("menumate", "set_cook_options", { person: sel.dataset.name, phone: sel.value }, this.t.cookSaved);
         if (sel.dataset.select === "milk") this._call("menumate", "set_milk", { milk: sel.value }, this.t.milkSaved);
@@ -3520,6 +3730,45 @@ class MenuMateCard extends HTMLElement {
         break;
       case "cook-weekly":
         this._call("menumate", "set_cook", { date, person: name, every_week: true }, this.t.cookSaved);
+        break;
+      case "more-toggle":
+        this._moreOpen = !this._moreOpen;
+        this._render();
+        break;
+      case "theme-save": {
+        const text = this._take("theme");
+        if (this.shadowRoot.activeElement) this.shadowRoot.activeElement.blur();
+        this._themeOwn = false;
+        if (text) this._call("menumate", "set_theme", { theme: text }, this.t.themeSaved);
+        else this._render();
+        break;
+      }
+      case "fixed-toggle":
+        this._call("menumate", "set_fixed_days", { enabled: !this._prefs().fixed_days_on }, null);
+        break;
+      case "fixed-save":
+        this._saveFixed();
+        break;
+      case "weekly-add": {
+        const text = this._take("weekly");
+        if (this.shadowRoot.activeElement) this.shadowRoot.activeElement.blur();
+        if (text) this._call("menumate", "set_weekly_dish", { name: text, times: 1 }, this.t.weeklySaved);
+        break;
+      }
+      case "weekly-remove":
+        this._call("menumate", "set_weekly_dish", { name, times: 0 }, null);
+        break;
+      case "kitchen-add": {
+        const text = this._take("kitchen");
+        if (this.shadowRoot.activeElement) this.shadowRoot.activeElement.blur();
+        if (text) this._call("menumate", "add_kitchen_item", { name: text }, this.t.kitchenSaved);
+        break;
+      }
+      case "kitchen-remove":
+        this._call("menumate", "remove_kitchen_item", { name }, null);
+        break;
+      case "rema-send":
+        this._remaSend();
         break;
       case "cooks-toggle":
         this._call("menumate", "set_cook_options", { enabled: !this._cooks().on }, null);

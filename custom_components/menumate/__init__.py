@@ -47,6 +47,7 @@ from .const import (
     SEASONINGS,
     SERVICE_ADD_AVOID,
     SERVICE_ADD_FAVORITE,
+    SERVICE_ADD_KITCHEN,
     SERVICE_ADD_PANTRY,
     SERVICE_ADD_RECEIPT,
     SERVICE_ADD_RECIPE,
@@ -67,6 +68,7 @@ from .const import (
     SERVICE_DINNER_TIME,
     SERVICE_EASY_EVENING,
     SERVICE_EAT_OUT,
+    SERVICE_FIXED_DAYS,
     SERVICE_FRIDGE,
     SERVICE_FRIDGE_DONE,
     SERVICE_FRIDGE_SAVE,
@@ -85,6 +87,7 @@ from .const import (
     SERVICE_REFRESH,
     SERVICE_REMOVE_AVOID,
     SERVICE_REMOVE_FAVORITE,
+    SERVICE_REMOVE_KITCHEN,
     SERVICE_REMOVE_PANTRY,
     SERVICE_REMOVE_PREFERRED,
     SERVICE_REMOVE_RECEIPT,
@@ -95,6 +98,7 @@ from .const import (
     SERVICE_REVIEW,
     SERVICE_SAVE_RECIPE,
     SERVICE_SEASONING,
+    SERVICE_SEND_REMA,
     SERVICE_SET_COOK,
     SERVICE_SET_PAID,
     SERVICE_SET_PREFERRED,
@@ -102,10 +106,12 @@ from .const import (
     SERVICE_SPICE,
     SERVICE_STAPLE_MISSING,
     SERVICE_SWAP,
+    SERVICE_THEME,
     SERVICE_TIME,
     SERVICE_UNDO_SWAP,
     SERVICE_UPDATE_PANTRY,
     SERVICE_USE_ALTERNATIVE,
+    SERVICE_WEEKLY,
     SERVICE_WISHES,
 )
 from .engine.archive import KEEP_CHOICES
@@ -130,6 +136,7 @@ GENERATE_SCHEMA = vol.Schema(
         vol.Optional("dinners"): vol.All(vol.Coerce(int), vol.Range(min=1, max=14)),
         vol.Optional("max_minutes"): vol.All(vol.Coerce(int), vol.Range(min=5, max=240)),
         vol.Optional("wishes"): cv.string,
+        vol.Optional("theme"): vol.All(cv.string, vol.Length(max=60)),
         vol.Optional("start_date"): cv.date,
         vol.Optional("diets"): vol.All(cv.ensure_list, [vol.In([d.value for d in Diet])]),
         vol.Optional("spice"): vol.In([s.value for s in Spice]),
@@ -176,10 +183,29 @@ CHECK_REMA_SCHEMA = vol.Schema(
         )
     }
 )
+FIXED_DAYS_SCHEMA = vol.Schema(
+    {
+        vol.Optional("enabled"): cv.boolean,
+        vol.Optional("days"): vol.All(cv.ensure_list, [vol.In(DAY_KEYS)]),
+        vol.Optional("text"): vol.All(cv.string, vol.Length(max=60)),
+    }
+)
+WEEKLY_SCHEMA = vol.Schema(
+    {
+        vol.Required("name"): vol.All(cv.string, vol.Length(max=60)),
+        vol.Optional("times", default=1): vol.All(vol.Coerce(int), vol.Range(min=0, max=7)),
+    }
+)
+THEME_SCHEMA = vol.Schema(
+    {vol.Optional("theme", default=""): vol.All(cv.string, vol.Length(max=60))}
+)
+SEND_REMA_SCHEMA = vol.Schema(
+    {vol.Optional("account"): cv.string, vol.Optional("everything", default=False): cv.boolean}
+)
 READ_RECEIPT_SCHEMA = vol.Schema(
     {
         # Et media-source-id, eller det, mediefeltet giver: {"media_content_id": ...}
-        vol.Required("image"): vol.Any(cv.string, dict),
+        vol.Required("image"): vol.Any(cv.string, dict, [vol.Any(cv.string, dict)]),
         vol.Optional("store"): cv.string,
         vol.Optional("remove_image", default=True): cv.boolean,
     }
@@ -395,6 +421,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             dinners=call.data.get("dinners"),
             max_minutes=call.data.get("max_minutes"),
             wishes=call.data.get("wishes"),
+            theme=call.data.get("theme"),
             start=call.data.get("start_date"),
             diets=call.data.get("diets"),
             spice=call.data.get("spice"),
@@ -615,15 +642,41 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         await _manager(hass).async_use_alternative(call.data["date"], call.data["dish"])
 
     async def read_receipt(call: ServiceCall) -> ServiceResponse:
-        image = call.data["image"]
-        if isinstance(image, dict):
-            image = str(image.get("media_content_id") or "")
-        if not image:
+        given = call.data["image"]
+        images = [
+            str(x.get("media_content_id") or "") if isinstance(x, dict) else x
+            for x in (given if isinstance(given, list) else [given])
+        ]
+        if not images or not all(images):
             raise ServiceValidationError(_manager(hass).tr("receipt_unreadable"))
         return await _manager(hass).async_read_receipt(
-            image,
+            images,
             store=call.data.get("store"),
             remove_image=call.data["remove_image"],
+        )
+
+    async def add_kitchen(call: ServiceCall) -> None:
+        await _manager(hass).async_add_kitchen(call.data["name"])
+
+    async def remove_kitchen(call: ServiceCall) -> None:
+        await _manager(hass).async_remove_kitchen(call.data["name"])
+
+    async def fixed_days(call: ServiceCall) -> None:
+        await _manager(hass).async_set_fixed_days(
+            enabled=call.data.get("enabled"),
+            days=[DAY_KEYS.index(d) for d in call.data.get("days", [])],
+            text=call.data.get("text"),
+        )
+
+    async def weekly(call: ServiceCall) -> None:
+        await _manager(hass).async_set_weekly(call.data["name"], call.data["times"])
+
+    async def set_theme(call: ServiceCall) -> None:
+        await _manager(hass).async_set_theme(call.data["theme"])
+
+    async def send_rema(call: ServiceCall) -> ServiceResponse:
+        return await _manager(hass).async_send_to_rema(
+            call.data.get("account"), call.data["everything"]
         )
 
     async def set_cook(call: ServiceCall) -> None:
@@ -744,6 +797,11 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         (SERVICE_MENU_DAYS, set_menu_days, DAYS_SCHEMA),
         (SERVICE_MILK, set_milk, MILK_SCHEMA),
         (SERVICE_ADD_AVOID, add_avoid, NAME_SCHEMA),
+        (SERVICE_ADD_KITCHEN, add_kitchen, NAME_SCHEMA),
+        (SERVICE_REMOVE_KITCHEN, remove_kitchen, NAME_SCHEMA),
+        (SERVICE_FIXED_DAYS, fixed_days, FIXED_DAYS_SCHEMA),
+        (SERVICE_WEEKLY, weekly, WEEKLY_SCHEMA),
+        (SERVICE_THEME, set_theme, THEME_SCHEMA),
         (SERVICE_REMOVE_AVOID, remove_avoid, NAME_SCHEMA),
         (SERVICE_CHEF_NAME, set_chef_name, CHEF_SCHEMA),
         (SERVICE_MILK_CHOICE, milk_choice, MILK_CHOICE_SCHEMA),
@@ -789,6 +847,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         check_salling,
         schema=CHECK_REMA_SCHEMA,
         supports_response=SupportsResponse.ONLY,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_SEND_REMA,
+        send_rema,
+        schema=SEND_REMA_SCHEMA,
+        supports_response=SupportsResponse.OPTIONAL,
     )
     hass.services.async_register(
         DOMAIN,

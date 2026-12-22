@@ -171,6 +171,7 @@ async def make_fridge_dish(
         detail=settings.detail,
         avoid=settings.avoid,
         soft_avoid=settings.soft_avoid,
+        kitchen=settings.kitchen,
     )
     report("target", count=SUGGESTIONS, pool=SUGGESTIONS)
     # Gentagelsesreglerne gælder ugens menu. Her bestemmer køleskabet, så kun tidligere forslag

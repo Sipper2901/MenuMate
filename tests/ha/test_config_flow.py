@@ -56,6 +56,7 @@ SECTIONS = (
     "menu",
     "shop",
     "lists",
+    "rema_app",
     "pantry",
     "rules",
     "ai",

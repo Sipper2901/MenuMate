@@ -44,10 +44,13 @@ from .const import (
     CONF_EXTERNAL_LIST,
     CONF_EXTERNAL_WRITE,
     CONF_FAVORITE_STORES,
+    CONF_FIXED_DAYS,
+    CONF_FIXED_DAYS_ON,
     CONF_FOOD_WASTE,
     CONF_FREEZER_FIRST,
     CONF_HISTORY_DAYS,
     CONF_INCLUDE_ONLINE,
+    CONF_KITCHEN,
     CONF_LANGUAGE,
     CONF_LEFTOVERS_DAY,
     CONF_MAX_MINUTES,
@@ -62,6 +65,7 @@ from .const import (
     CONF_POOL_FACTOR,
     CONF_PREFERRED,
     CONF_RADIUS,
+    CONF_REMA_ACCOUNTS,
     CONF_REMA_PRICES,
     CONF_REPEAT_WEEKS,
     CONF_SALLING_KEY,
@@ -75,6 +79,7 @@ from .const import (
     CONF_THAW_HOUR,
     CONF_TOWN,
     CONF_USE_APP_PRICE,
+    CONF_WEEKLY,
     CONF_WISHES,
     DEFAULT_AUTO_HOUR,
     DEFAULT_AUTO_WEEKDAY,
@@ -98,11 +103,28 @@ from .engine.avoid import format_avoid, parse_avoid
 from .engine.cold import DEFAULT_MAX_COLD
 from .engine.diet import Diet, Spice, valid_diets, valid_spice
 from .engine.ingredients import DEFAULT_STAPLES
+from .engine.kitchen import parse_kitchen
 from .engine.milk import MILK_CHOICES, valid_milk
 from .engine.models import Kind, Person, Sex
 from .engine.packs import MEAT_PACKS_KG, format_packs, parse_packs
 from .engine.planner import DEFAULT_SKIP_DATES
 from .engine.stores import MAX_FAVORITES, clean_favorites, store_choices
+from .engine.themes import (
+    clean_themes,
+    clean_weekly,
+    format_themes,
+    format_weekly,
+    parse_themes,
+    parse_weekly,
+)
+from .rema_app import (
+    MAX_ACCOUNTS,
+    RemaAppError,
+    RemaLoginError,
+    async_check_login,
+    clean_accounts,
+    make_account,
+)
 from .targets import notify_options, notify_targets
 
 SEX_SELECTOR = selector.SelectSelector(
@@ -291,6 +313,8 @@ class MenuMateOptionsFlow(OptionsFlow):
         if user_input is not None:
             options, errors = self._apply(user_input)
             if not errors:
+                errors = await self._apply_rema(user_input.get("rema_app", {}), options)
+            if not errors:
                 if user_input.get("change", {}).get("add_more"):
                     # Gem nu, og vis siden igen, så der kan tilføjes flere personer.
                     self.hass.config_entries.async_update_entry(self.config_entry, options=options)
@@ -298,11 +322,45 @@ class MenuMateOptionsFlow(OptionsFlow):
                 return self.async_create_entry(data=options)
         return self._form(user_input or {}, errors)
 
+    async def _apply_rema(self, ui: dict[str, Any], options: dict[str, Any]) -> dict[str, str]:
+        """Tilføj, ret eller fjern REMA-konti. En ny konto afprøves, før den gemmes."""
+        remove = set(ui.get("remove") or [])
+        accounts = [
+            a for a in clean_accounts(options.get(CONF_REMA_ACCOUNTS)) if a["id"] not in remove
+        ]
+        name = " ".join(str(ui.get("account_name") or "").split())[:30]
+        email = str(ui.get("email") or "").strip()
+        password = str(ui.get("password") or "")
+        if name or email or password:
+            if not (name and email and password):
+                return {"base": "rema_fields"}
+            try:
+                await async_check_login(self.hass, email, password)
+            except RemaLoginError:
+                return {"base": "rema_login"}
+            except RemaAppError:
+                return {"base": "rema_unreachable"}
+            new = make_account(name, email, password)
+            same = next((a for a in accounts if a["name"].casefold() == name.casefold()), None)
+            if same is not None:  # samme navn: kontoen rettes
+                accounts[accounts.index(same)] = {**new, "id": same["id"]}
+            elif len(accounts) >= MAX_ACCOUNTS:
+                return {"base": "rema_too_many"}
+            else:
+                accounts.append(new)
+        options[CONF_REMA_ACCOUNTS] = accounts
+        return {}
+
     # --- læs og gem ------------------------------------------------------------
 
     @property
     def _lang(self) -> str:
         return "da" if self.hass.config.language.startswith("da") else "en"
+
+    @property
+    def _menu_lang(self) -> str:
+        chosen = str(self.config_entry.options.get(CONF_LANGUAGE) or "auto")
+        return chosen if chosen in ("da", "en") else ("da" if self._lang == "da" else "en")
 
     def _age_key(self, person: Person) -> str:
         return f"{person.name} – {'alder' if self._lang == 'da' else 'age'}"
@@ -410,6 +468,12 @@ class MenuMateOptionsFlow(OptionsFlow):
                 CONF_THAW: bool(pantry.get(CONF_THAW, True)),
                 CONF_THAW_HOUR: int(pantry.get(CONF_THAW_HOUR, DEFAULT_THAW_HOUR)),
                 CONF_COOKS: bool(menu.get(CONF_COOKS, False)),
+                CONF_KITCHEN: list(parse_kitchen(str(menu.get(CONF_KITCHEN) or ""))),
+                CONF_FIXED_DAYS_ON: bool(menu.get(CONF_FIXED_DAYS_ON, False)),
+                CONF_FIXED_DAYS: {
+                    str(d): t for d, t in parse_themes(menu.get(CONF_FIXED_DAYS)).items()
+                },
+                CONF_WEEKLY: parse_weekly(menu.get(CONF_WEEKLY)),
                 CONF_BUDGET: int(float(shop.get(CONF_BUDGET) or 0)),
                 CONF_EASY_MINUTES: int(menu.get(CONF_EASY_MINUTES, DEFAULT_EASY_MINUTES)),
                 CONF_COLD_MAX: int(menu.get(CONF_COLD_MAX, DEFAULT_MAX_COLD)),
@@ -523,6 +587,15 @@ class MenuMateOptionsFlow(OptionsFlow):
             ): selector.TextSelector(selector.TextSelectorConfig(multiline=True)),
         }
         all_days = [str(d) for d in range(7)]
+        kitchen = val("menu", CONF_KITCHEN, None)
+        if not isinstance(kitchen, str):
+            kitchen = "\n".join(parse_kitchen(kitchen, self._menu_lang))
+        themes = val("menu", CONF_FIXED_DAYS, {})
+        if not isinstance(themes, str):
+            themes = format_themes(clean_themes(themes), self._menu_lang)
+        weekly = val("menu", CONF_WEEKLY, {})
+        if not isinstance(weekly, str):
+            weekly = format_weekly(clean_weekly(weekly))
         menu_fields: dict[Any, Any] = {
             vol.Required(
                 CONF_MENU_DAYS,
@@ -576,6 +649,18 @@ class MenuMateOptionsFlow(OptionsFlow):
             vol.Required(
                 CONF_COOKS, default=val("menu", CONF_COOKS, False)
             ): selector.BooleanSelector(),
+            vol.Optional(
+                CONF_KITCHEN, description={"suggested_value": kitchen}
+            ): selector.TextSelector(selector.TextSelectorConfig(multiline=True)),
+            vol.Required(
+                CONF_FIXED_DAYS_ON, default=val("menu", CONF_FIXED_DAYS_ON, False)
+            ): selector.BooleanSelector(),
+            vol.Optional(
+                CONF_FIXED_DAYS, description={"suggested_value": themes}
+            ): selector.TextSelector(selector.TextSelectorConfig(multiline=True)),
+            vol.Optional(
+                CONF_WEEKLY, description={"suggested_value": weekly}
+            ): selector.TextSelector(selector.TextSelectorConfig(multiline=True)),
         }
         pantry_fields: dict[Any, Any] = {
             vol.Required(
@@ -699,6 +784,35 @@ class MenuMateOptionsFlow(OptionsFlow):
                 CONF_APPROVE_FIRST, default=val("lists", CONF_APPROVE_FIRST, False)
             ): selector.BooleanSelector(),
         }
+        accounts = clean_accounts(o.get(CONF_REMA_ACCOUNTS))
+        typed = entered.get("rema_app", {})
+        rema_fields: dict[Any, Any] = {}
+        if accounts:
+            rema_fields[vol.Optional("remove", default=list(typed.get("remove") or []))] = (
+                selector.SelectSelector(
+                    selector.SelectSelectorConfig(
+                        options=[
+                            selector.SelectOptionDict(value=a["id"], label=a["name"])
+                            for a in accounts
+                        ],
+                        multiple=True,
+                        mode=selector.SelectSelectorMode.LIST,
+                    )
+                )
+            )
+        # Adgangskoden vises aldrig igen, heller ikke efter en fejl.
+        for key, kind in (
+            ("account_name", selector.TextSelectorType.TEXT),
+            ("email", selector.TextSelectorType.EMAIL),
+        ):
+            rema_fields[vol.Optional(key, description={"suggested_value": typed.get(key, "")})] = (
+                selector.TextSelector(selector.TextSelectorConfig(type=kind, autocomplete="off"))
+            )
+        rema_fields[vol.Optional("password")] = selector.TextSelector(
+            selector.TextSelectorConfig(
+                type=selector.TextSelectorType.PASSWORD, autocomplete="new-password"
+            )
+        )
         rules_fields: dict[Any, Any] = {
             vol.Required(
                 CONF_REPEAT_WEEKS, default=val("rules", CONF_REPEAT_WEEKS, DEFAULT_REPEAT_WEEKS)
@@ -781,6 +895,9 @@ class MenuMateOptionsFlow(OptionsFlow):
                 vol.Required("menu"): section(vol.Schema(menu_fields), {"collapsed": False}),
                 vol.Required("shop"): section(vol.Schema(shop_fields), {"collapsed": False}),
                 vol.Required("lists"): section(vol.Schema(lists_fields), {"collapsed": False}),
+                vol.Optional("rema_app", default={}): section(
+                    vol.Schema(rema_fields), {"collapsed": True}
+                ),
                 vol.Required("pantry"): section(vol.Schema(pantry_fields), {"collapsed": True}),
                 vol.Required("rules"): section(vol.Schema(rules_fields), {"collapsed": True}),
                 vol.Required("ai"): section(vol.Schema(ai_fields), {"collapsed": True}),

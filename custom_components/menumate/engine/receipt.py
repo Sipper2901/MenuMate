@@ -44,7 +44,22 @@ class Receipt:
     lines: list[ReceiptLine] = field(default_factory=list)
 
 
-def receipt_prompt(language: str = "da") -> str:
+def receipt_prompt(language: str = "da", pictures: int = 1) -> str:
+    text = _receipt_prompt(language)
+    if pictures <= 1:
+        return text
+    if language == "en":
+        return (
+            f"{text} There are {pictures} pictures, all parts of the same receipt in order. "
+            "They may overlap: count each line only once."
+        )
+    return (
+        f"{text} Der er {pictures} billeder, som alle er dele af den samme kvittering i "
+        "rækkefølge. De kan overlappe: tag kun hver linje med én gang."
+    )
+
+
+def _receipt_prompt(language: str) -> str:
     if language == "en":
         return (
             "This is a photo of a receipt from a shop. Read it and answer ONLY with JSON:\n"

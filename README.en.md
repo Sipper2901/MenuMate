@@ -37,6 +37,16 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
   used but is not urgent. To empty it, turn on *Use what is in the freezer first too* under
   *Pantry*. A dish you had recently may come back when it uses up fresh items (can be turned off);
   dishes someone dislikes are still blocked.
+- **Kitchen machines:** write what you have, just the type (*pizza oven*, *air fryer*) or the model
+  (*Ooni Koda 16*). Dishes that need a machine you do not have are rejected.
+- **Fixed days (off by default):** write freely what a weekday must be, e.g. *friday = pizza*.
+- **Every week:** e.g. *meat 3, chicken 2, fish 1*: at least that many on each menu.
+- **Theme for the next menu:** choose one on the card, or write your own. It applies to one menu.
+- **Why this dish?** The code, not the AI, tells why each dish was chosen.
+- **Shopping list in the REMA 1000 app (optional):** add one or more REMA accounts under *Configure*
+  and choose on the card who gets the list. Unofficial. E-mail and password are stored unencrypted in
+  your own Home Assistant and its backups, and are only sent to REMA's own login. The calls were
+  mapped by [ha-rema1000](https://github.com/Dinnsen/ha-rema1000) (MIT).
 - **Thaw reminder:** press ❄️ next to pantry items that are in the freezer (or write
   *1 kg hakket oksekød (frost)*). MenuMate shows about how long it takes to thaw in the fridge and
   the earliest day it can be used: a day for minced meat, fillets and fish, and a day for every 1.8

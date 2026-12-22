@@ -4,14 +4,16 @@ from __future__ import annotations
 
 import logging
 import math
+from collections.abc import Collection
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
 from .ai_output import Dish
 from .aisles import classify
+from .diet import Diet
 from .geo import Location, NearbyChain, nearby_chains
-from .history import History, RepeatRules, same_dish
+from .history import History, RepeatRules, Verdict, same_dish
 from .i18n import DEFAULT_LANGUAGE, msg
 from .ingredients import DEFAULT_STAPLES, SMALL_UNITS, is_staple, normalise_name
 from .matcher import name_matches
@@ -53,6 +55,8 @@ from .stores import (
     stores_line,
 )
 from .thaw import dish_needs, earliest_day, longest
+from .themes import can_check, fits, needs_animal
+from .why import reasons
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -110,6 +114,9 @@ class PlanSettings:
     dinner_time: time | None = None
     freezer_first: bool = False  # skal det i fryseren også bruges først?
     stock_repeat: bool = True  # må en ret komme igen, når den bruger noget fra lageret?
+    kitchen: tuple[str, ...] = ()  # køkkenmaskiner, fx "ovn", "Ooni Koda 16"
+    themes: tuple[tuple[int, str], ...] = ()  # faste dage: ((ugedag, "pizza"), ...)
+    weekly: tuple[tuple[str, int], ...] = ()  # hver uge mindst: (("fisk", 1), ("kylling", 2))
     food_waste: tuple[str, ...] = ()  # nedsatte varer med kort dato, AI'en gerne må bruge
 
     def limit_for(self, day: date) -> int:
@@ -117,6 +124,10 @@ class PlanSettings:
         usual = dict(self.day_minutes).get(day.weekday(), self.max_minutes)
         busy = dict(self.date_minutes).get(day)
         return min(usual, busy) if busy is not None else usual
+
+    def theme_for(self, day: date) -> str:
+        """Det, dagen fast skal være, fx "pizza". Tom, når kokken selv bestemmer."""
+        return dict(self.themes).get(day.weekday(), "")
 
     def adapt(self, dish: Dish) -> Dish:
         """Retten med jeres mælk, jeres foretrukne varer og ét navn pr. vare."""
@@ -144,6 +155,7 @@ class PlanOutcome:
     # Retter fra sparemodus-puljen, der ikke kom på menuen: andre forslag, man kan bytte til
     # uden at spørge AI'en igen. None = uændret (fx når listen bare regnes om).
     spares: list[Spare] | None = None
+    why: dict[str, list[str]] = field(default_factory=dict)  # retnavn -> hvorfor den er valgt
 
 
 @dataclass(frozen=True, slots=True)
@@ -436,6 +448,7 @@ def _request(
     saving: bool,
     extra_wishes: str = "",
     limits: list[int] | None = None,
+    must: str = "",
 ) -> PlanRequest:
     # Børnenes alder bruges til AI'en; navne og køn sendes aldrig.
     children = tuple(sorted(p.age for p in portions.people if not p.is_adult))
@@ -472,6 +485,8 @@ def _request(
         soft_avoid=settings.soft_avoid,
         max_cold=settings.max_cold,
         food_waste=settings.food_waste,
+        kitchen=settings.kitchen,
+        must=must,
     )
 
 
@@ -492,24 +507,27 @@ async def _select_dishes(
     prices: PriceBook | None = None,
     spares: list[Spare] | None = None,
     recent: list[str] | None = None,
+    must: str = "",
 ) -> tuple[list[Dish], GenerationResult, dict, dict[str, DishCost]]:
     """Få ``count`` retter. I sparemodus laves en pulje, som prissættes, og de billigste vælges.
 
     Returnerer retterne, resultatet fra AI'en, de tilbud der blev slået op, og priserne. De retter
-    fra puljen, der ikke blev valgt, lægges i ``spares`` (billigste først).
+    fra puljen, der ikke blev valgt, lægges i ``spares`` (billigste først). Med ``must`` skal alle
+    retterne være det, fx "pizza".
     """
     lang = settings.language
     # Egne opskrifter først; AI'en laver resten.
     own = pick_own(
-        list(settings.own_recipes),
+        [r for r in settings.own_recipes if not must or fits(r, must, lang)],
         min(settings.own_count, count),
-        history=history,
+        # Jeres egen pizza må gerne komme igen hver fredag, medmindre nogen ikke kan lide den.
+        history=_dislikes(history) if must else history,
         rules=settings.rules,
         today=today,
         max_minutes=max(limits) if limits else settings.max_minutes,
         diets=settings.diets,
         avoid=settings.avoid,
-        exclude=avoid_extra + (recent or []),
+        exclude=avoid_extra + ([] if must else recent or []),
         language=lang,
     )
     if own:
@@ -538,6 +556,7 @@ async def _select_dishes(
         saving=saving,
         extra_wishes=extra_wishes,
         limits=limits,
+        must=must,
     )
     report("target", count=count, pool=pool)
     attempts = settings.max_attempts
@@ -824,6 +843,98 @@ def _forget_unrated(history: History, dinners: list[PlannedDinner], start: date)
     ]
 
 
+def _dislikes(history: History) -> History:
+    return History([e for e in history.entries if e.verdict is Verdict.DISLIKE])
+
+
+@dataclass(slots=True)
+class _Chosen:
+    """Retterne fra flere runder: faste dage, det til hver uge, og resten."""
+
+    offers: dict = field(default_factory=dict)
+    generation: GenerationResult = field(default_factory=GenerationResult)
+    names: list[str] = field(default_factory=list)
+    quota: dict[str, str] = field(default_factory=dict)  # retnavn -> det, I ville have
+    own: int = 0
+
+    def add(self, dishes: list[Dish], generation: GenerationResult, offers: dict) -> None:
+        self.offers.update(offers)
+        self.names += [d.name for d in dishes]
+        self.own += sum(1 for d in dishes if d.own)
+        total = self.generation
+        total.dishes += generation.dishes
+        total.rejected += generation.rejected
+        total.attempts += generation.attempts
+        total.last_error = generation.last_error or total.last_error
+        total.complete = generation.complete
+
+
+async def _themed(
+    chosen: _Chosen, must: str, count: int, *, settings: PlanSettings, notes: list[str], **args: Any
+) -> list[Dish]:
+    """Retter, der skal være noget bestemt. Kan det ikke lade sig gøre, står det i noterne, og
+    kokken vælger selv til de dage."""
+    lang = settings.language
+    own_notes: list[str] = []
+    try:
+        dishes, generation, offers, _ = await _select_dishes(
+            settings=replace(settings, own_count=max(0, settings.own_count - chosen.own)),
+            count=count,
+            must=must,
+            avoid_extra=[*args.pop("avoid_extra", []), *chosen.names],
+            notes=own_notes,
+            **args,
+        )
+    except PlanError as err:
+        notes.append(msg(lang, "theme_failed", theme=must, err=err))
+        return []
+    chosen.add(dishes, generation, offers)
+    if len(dishes) < count:
+        notes.append(msg(lang, "theme_few", theme=must, n=len(dishes), count=count))
+    return dishes
+
+
+def _still_wanted(settings: PlanSettings, text: str, times: int, dishes: list[Dish]) -> int:
+    """Hvor mange retter der mangler af noget, I gerne vil have hver uge.
+
+    En kyllingesuppe tæller både som kylling og suppe. Kan koden ikke selv se, om en ret passer,
+    tæller de andre retter ikke med."""
+    meat_free = {Diet.VEGETARIAN, Diet.VEGAN} & {Diet(d) for d in settings.diets}
+    if meat_free and needs_animal(text):
+        return 0
+    if not can_check(text):
+        return times
+    return max(0, times - sum(fits(d, text, settings.language) for d in dishes))
+
+
+def _explain(
+    dinners: list[PlannedDinner],
+    settings: PlanSettings,
+    pantry: Pantry,
+    history: History,
+    today: date,
+    costs: dict[str, DishCost],
+    quota: dict[str, str],
+    themed: Collection[date],
+) -> dict[str, list[str]]:
+    return {
+        p.dish.name: reasons(
+            p.dish,
+            pantry=pantry,
+            history=history,
+            today=today,
+            on_offer=costs[p.dish.name].on_offer if p.dish.name in costs else (),
+            theme=settings.theme_for(p.day) if p.day in themed else "",
+            quota=quota.get(p.dish.name, ""),
+            minutes=limit if (limit := settings.limit_for(p.day)) < settings.max_minutes else None,
+            freezer_first=settings.freezer_first,
+            language=settings.language,
+        )
+        for p in dinners
+        if not p.is_leftovers
+    }
+
+
 async def make_plan(
     *,
     ask: AskFn,
@@ -864,31 +975,81 @@ async def make_plan(
         notes.append(msg(settings.language, "skip_dates_note", days=names))
         if not days:
             raise PlanError(msg(settings.language, "skip_dates_all"))
-    big_day = leftovers_source(days, settings.leftovers) if len(days) > 1 else None
+    market = await _open_market(provider, location, settings, today, notes, shelves=shelves)
+    spares: list[Spare] = []
+    chosen = _Chosen()
+    common: dict[str, Any] = {
+        "ask": ask,
+        "portions": portions,
+        "market": market,
+        "pantry": pantry,
+        "history": history,
+        "today": today,
+        "prices": prices,
+        "spares": spares,
+        "recent": recent,
+    }
+
+    # Faste dage først: de har hver deres krav og bliver liggende på dagen.
+    fixed: dict[date, Dish] = {}
+    groups: dict[str, list[date]] = {}
+    for day in days:
+        if settings.theme_for(day):
+            groups.setdefault(settings.theme_for(day), []).append(day)
+    for theme, at in groups.items():
+        found = await _themed(
+            chosen,
+            theme,
+            len(at),
+            settings=settings,
+            notes=notes,
+            limits=[settings.limit_for(d) for d in at],
+            **common,
+        )
+        fixed.update(fit_to_days(found, at, settings.limit_for))
+
+    all_days = days
+    big_day = leftovers_source(days, settings.leftovers, fixed=fixed) if len(days) > 1 else None
+    days = [d for d in days if d not in fixed]
     count = len(days) - 1 if big_day else len(days)
     extra = msg(settings.language, "leftovers_wish") if big_day else ""
     cook_days = [d for d in days if not big_day or d != big_day + timedelta(days=1)]
-    varied = _varied(settings, cook_days)
+    varied = _varied(settings, [d for d in all_days if d in cook_days or d in fixed])
+    limits = sorted(settings.limit_for(d) for d in cook_days)
 
-    market = await _open_market(provider, location, settings, today, notes, shelves=shelves)
-    spares: list[Spare] = []
-    dishes, generation, offers, costs = await _select_dishes(
-        spares=spares,
-        ask=ask,
-        settings=settings,
-        portions=portions,
-        market=market,
-        pantry=pantry,
-        history=history,
-        today=today,
-        count=count,
-        avoid_extra=[],
-        recent=recent,
-        notes=notes,
-        extra_wishes=extra,
-        limits=[settings.limit_for(d) for d in cook_days] if varied else None,
-        prices=prices,
-    )
+    # Så det, I gerne vil have hver uge. Det kan ligge på hvilken som helst af de andre dage.
+    dishes: list[Dish] = []
+    for must, times in settings.weekly:
+        have = [*fixed.values(), *dishes]
+        need = min(_still_wanted(settings, must, times, have), count - len(dishes))
+        if need <= 0:
+            continue
+        found = await _themed(
+            chosen,
+            must,
+            need,
+            settings=settings,
+            notes=notes,
+            limits=limits[-need:] if varied else None,
+            **common,
+        )
+        chosen.quota.update({d.name: must for d in found})
+        dishes += found
+        limits = limits[: len(limits) - len(found)]
+
+    if count > len(dishes):
+        rest, generation, offers, _ = await _select_dishes(
+            settings=replace(settings, own_count=max(0, settings.own_count - chosen.own)),
+            count=count - len(dishes),
+            avoid_extra=list(chosen.names),
+            notes=notes,
+            extra_wishes=extra,
+            limits=limits if varied else None,
+            **common,
+        )
+        chosen.add(rest, generation, offers)
+        dishes += rest
+    offers = chosen.offers
     limit_for = settings.limit_for if varied else None
     if big_day and len(dishes) == count:
         planned = with_leftovers(dishes, days, big_day, limit_for)
@@ -897,11 +1058,16 @@ async def make_plan(
     if settings.food_waste and not varied:
         planned = waste_first(planned, settings.food_waste)
     planned = thaw_later(planned, pantry, settings)
+    planned = sorted(
+        [*planned, *(PlannedDinner(d, dish) for d, dish in fixed.items())], key=lambda p: p.day
+    )
     notes.extend(_slow_notes(settings, planned))
     cooked, units = _cooking(planned, portions)
     shopping, main, costs = _final_list(
         cooked, portions, pantry, offers, settings, market, units, notes, prices=prices, today=today
     )
+
+    why = _explain(planned, settings, pantry, history, today, costs, chosen.quota, fixed)
 
     # En ny menu erstatter den gamle: fjern gamle, uvurderede poster for dage, der ikke er gået.
     if previous:
@@ -916,13 +1082,14 @@ async def make_plan(
         shopping=shopping,
         household=portions,
         chains=market.chains,
-        generation=generation,
+        generation=chosen.generation,
         notes=notes,
         created_on=today,
         featured=market.featured,
         dish_costs=costs,
         main_store=main,
         spares=spares,
+        why=why,
     )
 
 
@@ -968,28 +1135,81 @@ async def replace_dishes(
         )
 
     market = await _open_market(provider, location, settings, today, notes, shelves=shelves)
-    new_dishes, generation, offers, _ = await _select_dishes(
-        ask=ask,
-        settings=settings,
-        portions=portions,
-        market=market,
-        pantry=pantry,
-        history=history,
-        today=today,
-        count=len(removed),
-        avoid_extra=[p.dish.name for p in current],
-        notes=notes,
-        extra_wishes=wishes,
-        limits=[settings.limit_for(p.day) for p in removed],
-        prices=prices,
-    )
-
-    # Nye retter overtager de gamle retters dage, i samme rækkefølge. En restedag, der skiftes,
-    # bliver en almindelig dag. Rester af en ret, der skiftes, bliver rester af den nye ret.
-    if _varied(settings, [p.day for p in removed]):
-        replacements = fit_to_days(new_dishes, [p.day for p in removed], settings.limit_for)
-    else:
-        replacements = {p.day: dish for p, dish in zip(removed, new_dishes, strict=False)}
+    chosen = _Chosen()
+    replacements: dict[date, Dish] = {}
+    kept = [p.dish for p in current if p.day not in chosen_days and not p.is_leftovers]
+    common: dict[str, Any] = {
+        "ask": ask,
+        "portions": portions,
+        "market": market,
+        "pantry": pantry,
+        "history": history,
+        "today": today,
+        "prices": prices,
+    }
+    old = [p.dish.name for p in current]
+    left = [p.day for p in removed]
+    themed: set[date] = set()
+    # Uden et ønske følger en ny ret stadig den faste dag. Et ønske eller en nem aften går forud.
+    if not wishes.strip() and max_minutes is None:
+        for day in list(left):
+            theme = settings.theme_for(day)
+            if not theme:
+                continue
+            found = await _themed(
+                chosen,
+                theme,
+                1,
+                settings=settings,
+                notes=notes,
+                avoid_extra=old,
+                limits=[settings.limit_for(day)],
+                **common,
+            )
+            if found:
+                replacements[day] = found[0]
+                themed.add(day)
+                left.remove(day)
+        for must, times in settings.weekly:
+            have = [*kept, *replacements.values()]
+            need = min(_still_wanted(settings, must, times, have), len(left))
+            # Er teksten for lang til at kontrollere, ved vi ikke, om det var den ret, der blev
+            # byttet, så her vælger kokken frit.
+            if need <= 0 or not can_check(must):
+                continue
+            days_for = left[:need]
+            found = await _themed(
+                chosen,
+                must,
+                need,
+                settings=settings,
+                notes=notes,
+                avoid_extra=old,
+                limits=[settings.limit_for(d) for d in days_for],
+                **common,
+            )
+            chosen.quota.update({d.name: must for d in found})
+            placed = fit_to_days(found, days_for, settings.limit_for)
+            replacements.update(placed)
+            left = [d for d in left if d not in placed]
+    if left:
+        new_dishes, generation, offers, _ = await _select_dishes(
+            settings=settings,
+            count=len(left),
+            avoid_extra=[*old, *chosen.names],
+            notes=notes,
+            extra_wishes=wishes,
+            limits=[settings.limit_for(d) for d in left],
+            **common,
+        )
+        chosen.add(new_dishes, generation, offers)
+        # Nye retter overtager de gamle retters dage, i samme rækkefølge. En restedag, der skiftes,
+        # bliver en almindelig dag. Rester af en ret, der skiftes, bliver rester af den nye ret.
+        if _varied(settings, left):
+            replacements.update(fit_to_days(new_dishes, left, settings.limit_for))
+        else:
+            replacements.update(dict(zip(left, new_dishes, strict=False)))
+    offers = chosen.offers
     planned = []
     for p in sorted(current, key=lambda x: x.day):
         if p.day in replacements:
@@ -1027,6 +1247,16 @@ async def replace_dishes(
         prices=prices,
         today=today,
     )
+    why = _explain(
+        [p for p in planned if p.day in replacements],
+        settings,
+        pantry,
+        history,
+        today,
+        all_costs,
+        chosen.quota,
+        themed,
+    )
     # Først nu røres historikken, og kun for de dage, der faktisk fik en ny ret. Kom der færre
     # nye retter end bedt om, beholder de gamle retter deres plads i historikken.
     replaced = [p for p in removed if p.day in replacements]
@@ -1041,12 +1271,13 @@ async def replace_dishes(
         shopping=shopping,
         household=portions,
         chains=market.chains,
-        generation=generation,
+        generation=chosen.generation,
         notes=notes,
         created_on=today,
         featured=market.featured,
         dish_costs={d.name: all_costs[d.name] for d in all_dishes if d.name in all_costs},
         main_store=main,
+        why=why,
     )
 
 

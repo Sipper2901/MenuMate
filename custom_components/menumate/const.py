@@ -17,6 +17,11 @@ FOOD_WASTE_CHOICES = ("off", "show", "notify")
 CONF_AI_REVIEW = "ai_review"  # gennemgå listen med AI efter den automatiske menu
 CONF_FREEZER_FIRST = "freezer_first"  # brug også det i fryseren først
 CONF_STOCK_REPEAT = "stock_repeat"  # retter må gentages, når de bruger lageret op
+CONF_KITCHEN = "kitchen"  # køkkenmaskiner, type eller model
+CONF_FIXED_DAYS_ON = "fixed_days_on"
+CONF_FIXED_DAYS = "fixed_days"  # {"4": "pizza"}
+CONF_WEEKLY = "weekly"  # {"kylling": 2, "suppe": 1}
+CONF_REMA_ACCOUNTS = "rema_accounts"  # [{"id", "name", "email", "password"}]
 CONF_THAW = "thaw_reminder"  # besked aftenen før om at tage kød op af fryseren
 CONF_THAW_HOUR = "thaw_hour"
 CONF_COOKS = "cooks"  # "Hvem laver mad" slået til
@@ -103,6 +108,10 @@ LIGHT_OPTIONS = frozenset(
         CONF_COOKS,
         CONF_COOK_DAYS,
         CONF_COOK_PHONES,
+        CONF_KITCHEN,
+        CONF_FIXED_DAYS_ON,
+        CONF_FIXED_DAYS,
+        CONF_WEEKLY,
     }
 )
 LEFTOVERS_CHOICES = ("off", "random", *DAY_KEYS)
@@ -128,6 +137,12 @@ RESET_PARTS = ("dishes", "prices", "economy")  # det, "Nulstil hukommelse" kan g
 DEFAULT_POOL_FACTOR = 2  # sparemodus: lav dobbelt så mange retter og vælg de billigste
 
 STORAGE_VERSION = 1
+SERVICE_ADD_KITCHEN = "add_kitchen_item"
+SERVICE_REMOVE_KITCHEN = "remove_kitchen_item"
+SERVICE_FIXED_DAYS = "set_fixed_days"
+SERVICE_WEEKLY = "set_weekly_dish"
+SERVICE_THEME = "set_theme"
+SERVICE_SEND_REMA = "send_to_rema_app"
 SERVICE_GENERATE = "generate_plan"
 SERVICE_RATE = "rate_dish"
 SERVICE_REPLACE = "replace_dish"

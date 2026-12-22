@@ -141,6 +141,55 @@ MESSAGES: dict[str, dict[str, str]] = {
             "Disse retter har vi fået for nylig: {items}. Lav dem kun igen, eller noget der ligner "
             "dem, hvis de bruger noget af det, der skal bruges først."
         ),
+        "prompt_kitchen": (
+            "Vores køkken har: {items}. Retterne skal kunne laves med det og almindelige "
+            "gryder, pander og redskaber. Brug ikke andre maskiner."
+        ),
+        "prompt_kitchen_special": (
+            "Når det passer, så lav gerne en eller to af retterne, så de udnytter: {items}."
+            " Skriv temperatur, tid og indstilling, der passer til netop den maskine. "
+            "Kender du ikke modellen, så skriv det, der gælder for typen, og find ikke på "
+            "funktioner."
+        ),
+        "prompt_must": (
+            "VIGTIGT: Alle retterne skal være eller passe til: {text}. Det går forud for "
+            "tilbuddene."
+        ),
+        "prompt_must_other": "Lav en anden udgave end disse: {items}.",
+        "rej_theme": "er ikke {theme}",
+        "rej_machine": "kræver {machine}, som ikke er i køkkenet",
+        "theme_failed": ("Kokken fandt ikke en ret til «{theme}», så den dag er valgt frit: {err}"),
+        "theme_few": (
+            "Kokken fandt kun {n} af {count} retter til «{theme}». Resten er valgt frit."
+        ),
+        "next_theme_prompt": (
+            "Ugens tema er: {theme}. De fleste af retterne skal passe til temaet, men de "
+            "skal stadig være forskellige."
+        ),
+        "next_theme_note": "Tema for ugen: {theme}",
+        "why_theme": "Fast dag: {theme}",
+        "why_weekly": "Hver uge: {text}",
+        "why_pantry": "Bruger fra lageret: {items}",
+        "why_offer": "På tilbud: {items}",
+        "why_own": "Jeres egen opskrift",
+        "why_hit": "I har givet den et hit",
+        "why_freezer": "Bruger fra fryseren: {items}",
+        "why_quick": "Hurtig nok til dagen ({minutes} min)",
+        "why_chef": "Kokkens eget valg",
+        "weekly_missing": "{name} står ikke på listen over det, I vil have hver uge",
+        "weekly_full": "Der kan højst stå {n} ting på listen",
+        "kitchen_exists": "{name} står allerede i køkkenet",
+        "kitchen_missing": "{name} står ikke i køkkenet",
+        "rema_app_none": (
+            "Der er ingen REMA-konto. Tilføj en under Konfigurér → Indkøbslisten i REMA-appen"
+        ),
+        "rema_app_which": "Vælg, hvilken REMA-konto listen skal over til: {names}",
+        "rema_app_empty": "Der er ikke noget at sende: ingen åbne varer til REMA 1000 på listen",
+        "rema_app_login": (
+            "REMA 1000 afviste login for {name}. Ret e-mail eller adgangskode under Konfigurér"
+        ),
+        "rema_app_failed": "Listen kom ikke over i REMA-appen: {err}",
+        "rema_app_partly": "Kun {n} af {count} varer kom over i REMA-appen: {err}",
         "pantry_expires": "udløber {date}",
         "pantry_keep": "bruges ikke først",
         "pantry_unused": "Ikke brugt i menuen, men stadig på lageret: {items}.",
@@ -628,6 +677,56 @@ MESSAGES: dict[str, dict[str, str]] = {
             "We had these dishes recently: {items}. Only make them again, or something similar, if "
             "they use something that must be used first."
         ),
+        "prompt_kitchen": (
+            "Our kitchen has: {items}. The dishes must work with that and ordinary pots, "
+            "pans and utensils. Do not use other machines."
+        ),
+        "prompt_kitchen_special": (
+            "Where it fits, make one or two of the dishes so they make good use of: "
+            "{items}. Give the temperature, time and setting for that very machine. If you "
+            "do not know the model, give what applies to the type, and do not invent "
+            "features."
+        ),
+        "prompt_must": (
+            "IMPORTANT: All the dishes must be or fit: {text}. This comes before the offers."
+        ),
+        "prompt_must_other": "Make a different version than these: {items}.",
+        "rej_theme": "is not {theme}",
+        "rej_machine": "needs {machine}, which is not in the kitchen",
+        "theme_failed": (
+            "The chef found no dish for «{theme}», so that day was chosen freely: {err}"
+        ),
+        "theme_few": (
+            "The chef found only {n} of {count} dishes for «{theme}». The rest were chosen freely."
+        ),
+        "next_theme_prompt": (
+            "The theme of the week is: {theme}. Most of the dishes must fit the theme, but "
+            "they must still be different."
+        ),
+        "next_theme_note": "Theme of the week: {theme}",
+        "why_theme": "Fixed day: {theme}",
+        "why_weekly": "Every week: {text}",
+        "why_pantry": "Uses from the pantry: {items}",
+        "why_offer": "On offer: {items}",
+        "why_own": "Your own recipe",
+        "why_hit": "You rated it a hit",
+        "why_freezer": "Uses from the freezer: {items}",
+        "why_quick": "Quick enough for the day ({minutes} min)",
+        "why_chef": "The chef's own choice",
+        "weekly_missing": "{name} is not on the list of what you want every week",
+        "weekly_full": "There can be at most {n} things on the list",
+        "kitchen_exists": "{name} is already in the kitchen",
+        "kitchen_missing": "{name} is not in the kitchen",
+        "rema_app_none": (
+            "There is no REMA account. Add one under Configure → Shopping list in the REMA app"
+        ),
+        "rema_app_which": "Choose which REMA account to send the list to: {names}",
+        "rema_app_empty": "Nothing to send: no open items for REMA 1000 on the list",
+        "rema_app_login": (
+            "REMA 1000 rejected the login for {name}. Change the e-mail or password under Configure"
+        ),
+        "rema_app_failed": "The list did not reach the REMA app: {err}",
+        "rema_app_partly": "Only {n} of {count} items reached the REMA app: {err}",
         "pantry_expires": "expires {date}",
         "pantry_keep": "not used first",
         "pantry_unused": "Not used in the menu, but still in the pantry: {items}.",
