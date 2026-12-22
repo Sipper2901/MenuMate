@@ -620,6 +620,79 @@ update_receipt_line:
             - frozen
             - household
             - other
+    price:
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 100000
+          step: 0.01
+          mode: box
+          unit_of_measurement: kr.
+    text:
+      required: false
+      selector:
+        text:
+add_receipt_line:
+  fields:
+    id:
+      required: true
+      selector:
+        text:
+    name:
+      required: true
+      selector:
+        text:
+    price:
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 100000
+          step: 0.01
+          mode: box
+          unit_of_measurement: kr.
+    amount:
+      required: false
+      selector:
+        text:
+    category:
+      required: false
+      selector:
+        select:
+          translation_key: purchase_category
+          options:
+            - meat
+            - cold_cuts
+            - fish
+            - produce
+            - dairy
+            - bread
+            - sauces
+            - spices
+            - pantry
+            - snacks
+            - drinks
+            - frozen
+            - household
+            - other
+remove_receipt_line:
+  fields:
+    id:
+      required: true
+      selector:
+        text:
+    line:
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 200
+          mode: box
+    text:
+      required: false
+      selector:
+        text:
 get_purchases:
   fields:
     start_date:

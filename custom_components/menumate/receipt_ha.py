@@ -18,6 +18,7 @@ from homeassistant.util import dt as dt_util
 from .const import CONF_REMA_PRICES
 from .engine.budget import KEEP_DAYS, SAME_TRIP_DAYS, Purchase, Receipt
 from .engine.ingredients import format_amount, is_staple
+from .engine.lists import Row
 from .engine.matcher import collapse
 from .engine.ownprice import read
 from .engine.pantry import Use, consume, scale_item
@@ -28,6 +29,7 @@ from .engine.purchases import (
     Bought,
     categorise,
     category_label,
+    leading_count,
     line_amount,
     overview,
     parse_amount,
@@ -244,6 +246,51 @@ class ReceiptMixin(_Base):
             ],
         }
 
+    def _take_line(self, line: Bought) -> bool:
+        """Tag en linje af lageret igen. False, hvis der er brugt af varen, eller den er rettet."""
+        item = line.pantry_item()
+        have = self.pantry.get(item.name) if line.stored and item else None
+        base = have.base_amount() if have else None
+        if item is None or have is None or base is None or not item.amount or not item.unit:
+            return False
+        left = convert_amount(item.name, base.value, base.unit, item.unit)
+        if left is None or left < item.amount * 0.999:
+            return False
+        rest = base.value * (1 - item.amount / left)
+        if rest < 0.001 * base.value:
+            self.pantry.remove(have.name)
+        else:
+            self.pantry.set_item(have.name, scale_item(have, rest))
+        return True
+
+    def _take_rest(self, line: Bought) -> bool:
+        """Kvitteringen slettes helt: tag også det, der er tilbage af en vare, I har brugt af."""
+        if not line.stored or not line.amount or not line.unit:
+            return False
+        return bool(consume(self.pantry, [Use(line.name, line.amount, line.unit)]))
+
+    def claim_line(self, name: str, key: str) -> str:
+        """En vare krydses af, efter at kvitteringen er læst: så er den allerede på lageret.
+
+        Svarer med kvitteringens id, eller tomt. Hver linje kan kun bruges til én vare."""
+        today = dt_util.now().date()
+        for receipt in reversed(self.ledger.receipts):
+            if not 0 <= (today - receipt.day).days <= 1:
+                continue
+            free = [x for x in receipt.lines if x.stored and not x.claimed]
+            lines = [ReceiptLine(f"{x.text} {x.name}", x.price) for x in free]
+            found = match_lines([(key, name)], lines, whole=[key]).get(key)
+            if found is not None:
+                next(x for x, y in zip(free, lines, strict=True) if y is found).claimed = key
+                return receipt.id
+        return ""
+
+    def release_line(self, key: str) -> None:
+        for receipt in self.ledger.receipts:
+            for line in receipt.lines:
+                if line.claimed == key:
+                    line.claimed = ""
+
     def _swap_line(self, receipt: Receipt, index: int, new: Bought) -> bool:
         """Skift en linje ud, også på lageret. False, når lageret ikke blev rørt.
 
@@ -253,15 +300,10 @@ class ReceiptMixin(_Base):
         if after is not None and (not self.bought_to_pantry or is_staple(after.name, self.staples)):
             after = None
         new.stored = False
+        new.claimed = old.claimed
         moved = False
-        if old.stored and before is not None and before.amount and before.unit:
-            have = self.pantry.get(before.name)
-            base = have.base_amount() if have else None
-            left = convert_amount(before.name, base.value, base.unit, before.unit) if base else None
-            if have is not None and left is not None and left >= before.amount * 0.999:
-                rest = base.value * max(0.0, 1 - before.amount / left)
-                self.pantry.set_item(have.name, scale_item(have, rest))
-                moved = True
+        if old.stored:
+            moved = self._take_line(old)
         elif before is None or is_staple(before.name, self.staples):
             # Var ukendt, ikke mad eller en basisvare og kom derfor aldrig på lageret.
             moved = after is not None
@@ -278,6 +320,79 @@ class ReceiptMixin(_Base):
             self._pantry_changed()
         return moved
 
+    def _line_at(self, receipt: Receipt, index: int, text: str | None) -> Bought:
+        """Linjen, og kun hvis det stadig er den, kortet viste (``text``)."""
+        if not 0 <= index < len(receipt.lines):
+            raise ServiceValidationError(self.tr("receipt_line_unknown"))
+        line = receipt.lines[index]
+        if text is not None and text != line.text:
+            raise ServiceValidationError(self.tr("receipt_line_unknown"))
+        return line
+
+    def _line_fields(
+        self, name: str, amount: str | None, category: str | None, text: str
+    ) -> dict[str, Any]:
+        clean = " ".join(name.split())[:60]
+        if not clean:
+            raise ServiceValidationError(self.tr("item_needs_name"))
+        given = parse_amount(amount) if amount and amount.strip() else None
+        if amount and amount.strip() and given is None:
+            raise ServiceValidationError(self.tr("receipt_line_amount"))
+        qty, unit = given or line_amount(text, clean)
+        return {
+            "name": clean,
+            "amount": qty,
+            "unit": unit,
+            "category": category if category in CATEGORIES else categorise(clean),
+            "sized": given is not None and unit != "stk",
+            "fixed": True,
+        }
+
+    async def async_add_line(
+        self,
+        receipt_id: str,
+        *,
+        name: str,
+        price: float = 0.0,
+        amount: str | None = None,
+        category: str | None = None,
+    ) -> dict[str, Any]:
+        """Skriv en vare på kvitteringen, som mangler. Beløbet i alt ændres ikke."""
+        receipt = self._receipt_by_id(receipt_id)
+        line = Bought(
+            " ".join(name.split())[:60],
+            round(price, 2),
+            **self._line_fields(name, amount, category, name),
+        )
+        receipt.lines.append(line)
+        item = line.pantry_item()
+        if self.bought_to_pantry and item and not is_staple(item.name, self.staples):
+            self.pantry.add(item)
+            line.stored = True
+            self._pantry_changed()
+        if line.price and line.amount and line.unit:
+            self.prices.learn_receipt(
+                line.name, line.amount, line.unit, line.price, receipt.day, sized=line.sized
+            )
+        await self.async_save()
+        self.notify()
+        return {"pantry": line.stored}
+
+    async def async_remove_line(
+        self, receipt_id: str, index: int, *, text: str | None = None
+    ) -> dict[str, Any]:
+        """Slet en linje, der ikke er en vare. Varen tages af lageret, hvis den stadig er der."""
+        receipt = self._receipt_by_id(receipt_id)
+        line = self._line_at(receipt, index, text)
+        moved = self._take_line(line)
+        del receipt.lines[index]
+        self.prices.forget_paid(line.name, line.amount, line.price)
+        if moved:
+            self._pantry_changed()
+        await self.async_save()
+        self.notify()
+        return {"pantry": moved}
+
     async def async_update_line(
         self,
         receipt_id: str,
@@ -286,32 +401,21 @@ class ReceiptMixin(_Base):
         name: str,
         amount: str | None = None,
         category: str | None = None,
+        price: float | None = None,
+        text: str | None = None,
     ) -> dict[str, Any]:
         """Ret en linje. Rettelsen huskes til næste gang, den samme tekst står på en bon."""
         receipt = self._receipt_by_id(receipt_id)
-        if not 0 <= index < len(receipt.lines):
-            raise ServiceValidationError(self.tr("receipt_line_unknown"))
-        old = receipt.lines[index]
-        clean = " ".join(name.split())[:60]
-        if not clean:
-            raise ServiceValidationError(self.tr("item_needs_name"))
-        given = parse_amount(amount) if amount and amount.strip() else None
-        if amount and amount.strip() and given is None:
-            raise ServiceValidationError(self.tr("receipt_line_amount"))
-        qty, unit = given or line_amount(old.text, clean)
-        fix = {
-            "name": clean,
-            "amount": qty,
-            "unit": unit,
-            "category": category if category in CATEGORIES else categorise(clean),
-            "sized": given is not None and unit != "stk",
-            "fixed": True,
-        }
+        old = self._line_at(receipt, index, text)
+        fix = self._line_fields(name, amount, category, old.text)
         key = self._name_key(receipt.store, old.text)
         self.receipt_names.pop(key, None)
         self.receipt_names[key] = fix
         self.receipt_names = dict(list(self.receipt_names.items())[-MAX_NAMES:])
-        moved = self._swap_line(receipt, index, replace(old, **fix))
+        new = replace(old, **fix)
+        if price is not None:
+            new.price = round(price, 2)
+        moved = self._swap_line(receipt, index, new)
         await self.async_save()
         self.notify()
         return {"pantry": moved}
@@ -319,11 +423,15 @@ class ReceiptMixin(_Base):
     async def async_recheck_receipt(self, receipt_id: str) -> dict[str, Any]:
         """Slå en gemt kvittering op igen i butikkens sortiment. Jeres egne rettelser bliver."""
         receipt = self._receipt_by_id(receipt_id)
-        fresh = await self._recognise(list(receipt.lines), receipt.store, receipt.day)
+        before = list(receipt.lines)
+        fresh = await self._recognise(before, receipt.store, receipt.day)
         changed = []
-        for index, new in enumerate(fresh):
-            old = receipt.lines[index]
+        for old, new in zip(before, fresh, strict=True):
             if old.fixed or (old.name, old.amount, old.unit) == (new.name, new.amount, new.unit):
+                continue
+            # Linjen kan være rettet eller slettet fra en anden telefon, mens der blev slået op.
+            index = next((i for i, x in enumerate(receipt.lines) if x is old), None)
+            if index is None:
                 continue
             moved = self._swap_line(receipt, index, replace(new))
             changed.append({"line": old.text, "from": old.name, "to": new.name, "pantry": moved})
@@ -363,6 +471,7 @@ class ReceiptMixin(_Base):
                 listed = rows[key]
                 if listed.item is not None or self.own_price(listed).get("on_offer"):
                     self._known_lines.add(index)
+            self._amount_from_list(receipt.lines[index], rows[key])
             purchase = self._purchase_for(key)
             if purchase is not None:
                 purchase.receipt = receipt.id
@@ -374,6 +483,14 @@ class ReceiptMixin(_Base):
             {"line": x.text, "price": x.price} for x in receipt.lines if x.text not in used
         ]
         return in_pantry
+
+    def _amount_from_list(self, line: Bought, row: Row) -> None:
+        """Bonen siger bare "APPELSINER", men listen siger 1 kg: så er det nettet, der er købt."""
+        if line.sized or line.fixed or leading_count(line.text) > 1 or row.item is not None:
+            return
+        want = read(self.shown_text(row))
+        if want is not None and want.amount and want.unit in ("kg", "l"):
+            line.amount, line.unit = round(want.amount, 4), want.unit
 
     def _match_earlier(
         self, receipt: Receipt, lines: list[ReceiptLine], taken: set[int]
@@ -433,11 +550,9 @@ class ReceiptMixin(_Base):
         receipt = next((r for r in self.ledger.receipts if r.id == receipt_id), None)
         if receipt is None:
             raise ServiceValidationError(self.tr("receipt_unknown"))
-        stored = [
-            Use(x.name, x.amount, x.unit) for x in receipt.lines if x.stored and x.amount and x.unit
-        ]
+        moved = [self._take_line(line) or self._take_rest(line) for line in receipt.lines]
         self.ledger.remove_receipt(receipt_id)
-        if stored and consume(self.pantry, stored):
+        if any(moved):
             self._pantry_changed()
         await self.async_save()
         self.notify()

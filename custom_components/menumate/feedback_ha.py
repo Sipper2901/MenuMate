@@ -82,6 +82,7 @@ class OwnPurchaseMixin(_Base):
             return
         day = day or dt_util.now().date()
         want = read(self.shown_text(row))
+        receipt = self.claim_line(want.name, row.key) if want else ""
         self.ledger.record_purchase(
             Purchase(
                 id=self._own_purchase_id(row.key, day),
@@ -93,11 +94,13 @@ class OwnPurchaseMixin(_Base):
                 product=want.name if want else "",
                 qty=want.amount or (want.packs if want.packs > 1 else None) if want else None,
                 unit=want.unit or "stk" if want else None,
+                receipt=receipt,
             )
         )
 
     def forget_own_purchase(self, key: str, days: int = UNDO_DAYS) -> date | None:
         """Krydset er fjernet. Returnerer dagen, købet stod på."""
+        self.release_line(key)
         today = dt_util.now().date()
         for back in range(days + 1):
             day = today - timedelta(days=back)

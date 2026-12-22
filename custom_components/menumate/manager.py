@@ -2018,6 +2018,7 @@ class MenuMateManager(
         self._record_purchases(rows, done, undone)
         changed = False
         for key in undone:
+            self.release_line(key)
             item = self.bought.pop(key, None)
             if item is not None and item.amount is not None and item.unit:
                 consume(self.pantry, [Use(item.name, item.amount, item.unit)])
@@ -2034,6 +2035,11 @@ class MenuMateManager(
             # Hele pakken kommer på lageret: menuen trækker sit, når retten er lavet, og resten
             # (fx 200 g af en bakke på 700 g) står tilbage til en anden gang.
             amount = shop.bought_amount if shop.bought_amount else shop.amount
+            purchase = self.ledger.purchases.get(f"{self.menu_id}|{key}")
+            if receipt := self.claim_line(shop.label or shop.name, key):
+                if purchase is not None:
+                    purchase.receipt = receipt
+                continue
             # Frisk kød, der bliver tilovers, holder ikke længe: sæt en holdbarhed på, så det
             # kommer øverst på lageret, i påmindelsen og først i næste menu.
             expires = (
@@ -2044,7 +2050,7 @@ class MenuMateManager(
             item = PantryItem(name=shop.name, amount=amount, unit=shop.unit, expires=expires)
             self.pantry.add(item)
             self.bought[key] = item
-            if purchase := self.ledger.purchases.get(f"{self.menu_id}|{key}"):
+            if purchase is not None:
                 purchase.stored = True
             changed = True
         return changed

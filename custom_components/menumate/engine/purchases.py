@@ -112,6 +112,7 @@ class Bought:
     unit: str | None = None  # kg, l eller stk
     category: str = OTHER
     stored: bool = False  # er den lagt på lageret?
+    claimed: str = ""  # varen på listen, der er krydset af bagefter for den her linje
     fixed: bool = False  # rettet af jer selv: må ikke ændres igen
     sized: bool = False  # stod vægten eller literne på bonen, eller er mængden et gæt?
 
@@ -126,6 +127,7 @@ class Bought:
             "stored": self.stored,
             "sized": self.sized,
             "fixed": self.fixed,
+            "claimed": self.claimed,
         }
 
     @classmethod
@@ -146,6 +148,7 @@ class Bought:
             stored=bool(data.get("stored", False)),
             sized=bool(data.get("sized", False)),
             fixed=bool(data.get("fixed", False)),
+            claimed=str(data.get("claimed") or ""),
         )
 
     def pantry_item(self) -> PantryItem | None:

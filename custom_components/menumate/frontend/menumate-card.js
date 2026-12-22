@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry" eller "economy": vis kun den ene fane, fx et rent lagerkort). */
 
-const CARD_VERSION = "0.30.0";
+const CARD_VERSION = "0.31.0";
 const MAX_BON = 8; // billeder ad gangen
 
 const TEXT = {
@@ -75,6 +75,7 @@ const TEXT = {
     receiptTrayMany: "Er det én lang kvittering, eller er det flere forskellige?",
     receiptFull: "Der kan højst være {max} billeder ad gangen",
     receiptDrop: "Fjern billedet",
+    receiptBadImage: "Billedet kan ikke læses. Tag det igen, eller vælg et andet",
     receiptClear: "Fjern alle",
     receiptPhotoHint: "Tag et eller flere fotos, eller vælg skærmbilleder fra butikkens app, fx Scan & Go. Intet læses, før du trykker læs.",
     receiptNoAdmin: "Kun en administrator kan lægge billeder op i Home Assistant",
@@ -93,6 +94,13 @@ const TEXT = {
     lineAmount: "Mængde, fx 200 g",
     lineCat: "Kategori",
     lineCancel: "Fortryd",
+    lineOpen: "vis varer",
+    linePrice: "Pris i alt, fx 14,95",
+    lineBadPrice: "Skriv prisen som fx 14,95",
+    lineAdd: "Tilføj en vare, der mangler",
+    lineRemove: "Slet linjen",
+    lineSure: "Tryk igen for at slette",
+    lineSays: "På bonen står der",
     lineRecheck: "Slå varerne op hos REMA igen",
     lineChanged: "{n} linjer er rettet",
     lineSame: "Der var intet at rette",
@@ -732,6 +740,7 @@ const TEXT = {
     receiptTrayMany: "Is it one long receipt, or several different ones?",
     receiptFull: "At most {max} pictures at a time",
     receiptDrop: "Remove the picture",
+    receiptBadImage: "The picture cannot be read. Take it again or choose another",
     receiptClear: "Remove all",
     receiptPhotoHint: "Take one or more photos, or choose screenshots from the store's app, e.g. Scan & Go. Nothing is read until you press read.",
     receiptNoAdmin: "Only an administrator can upload pictures to Home Assistant",
@@ -750,6 +759,13 @@ const TEXT = {
     lineAmount: "Amount, e.g. 200 g",
     lineCat: "Category",
     lineCancel: "Cancel",
+    lineOpen: "show items",
+    linePrice: "Total price, e.g. 14.95",
+    lineBadPrice: "Write the price as e.g. 14.95",
+    lineAdd: "Add an item that is missing",
+    lineRemove: "Delete the line",
+    lineSure: "Tap again to delete",
+    lineSays: "The receipt says",
     lineRecheck: "Look the items up at REMA again",
     lineChanged: "{n} lines corrected",
     lineSame: "There was nothing to correct",
@@ -1441,6 +1457,9 @@ ol.steps.tick li.done > span:last-child { text-decoration: line-through; color: 
 .rrow.line i { font-style: normal; font-size: .8rem; }
 .lineform { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 10px; background: var(--mm-soft); }
 .lineform input, .lineform select { width: 100%; box-sizing: border-box; padding: 9px 12px; border: 1px solid var(--mm-line); border-radius: 10px; font: inherit; font-size: 16px; color: inherit; background: var(--card-background-color, #fff); }
+.lineform label { display: block; min-width: 0; }
+.lineform .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.lineform .acts { flex-wrap: wrap; }
 .lineform .acts { display: flex; gap: 8px; }
 .bontray { margin: 10px 0; padding: 10px; border-radius: 12px; background: var(--mm-soft); }
 .bontray small { color: var(--secondary-text-color); }
@@ -1781,6 +1800,8 @@ class MenuMateCard extends HTMLElement {
       this._toast = null;
       this._render();
     }, 4000);
+    // Vises altid: mange kald sker, uden at kortet ellers bliver tegnet bagefter.
+    queueMicrotask(() => this._render());
   }
 
   // Kortet tegnes forfra, når noget ændrer sig. Det må ikke flytte skærmen: gem, hvor man er
@@ -2281,7 +2302,7 @@ class MenuMateCard extends HTMLElement {
         const when = edit
           ? `${r.no_date ? `<b class="nodate">⚠️ ${esc(t.noDate)}</b> ` : ""}<span class="datein"><input type="date" max="${this._todayIso()}" data-input="date:${esc(r.id)}" data-enter="receipt-date" data-id="${esc(r.id)}" aria-label="${esc(t.noDate)}" value="${esc(this._in[`date:${r.id}`] || (r.no_date ? "" : r.day))}"><button class="btn" data-act="receipt-date" data-id="${esc(r.id)}" ${this._busy ? "disabled" : ""}>${esc(t.dateSave)}</button></span>`
           : `<button class="link" data-act="receipt-date-open" data-id="${esc(r.id)}" title="${esc(t.dateEdit)}">${esc(d.weekday)} ${d.day}. ${esc(d.month)}</button>`;
-        return `<div class="rrow"><span>${when}${r.items ? ` <button class="link lines" data-act="bon-lines" data-id="${esc(r.id)}" aria-expanded="${this._linesOpen === r.id}">${esc(info)}${r.unknown ? ` · ⚠️ ${r.unknown}` : ""} ${this._linesOpen === r.id ? "▴" : "▾"}</button>` : info ? ` <small>· ${esc(info)}</small>` : ""}</span><b>${esc(this._fmtPrice(r.amount))}</b>
+        return `<div class="rrow"><span>${when}${r.id ? ` <button class="link lines" data-act="bon-lines" data-id="${esc(r.id)}" aria-expanded="${this._linesOpen === r.id}">${esc(info || t.lineOpen)}${r.unknown ? ` · ⚠️ ${r.unknown}` : ""} ${this._linesOpen === r.id ? "▴" : "▾"}</button>` : info ? ` <small>· ${esc(info)}</small>` : ""}</span><b>${esc(this._fmtPrice(r.amount))}</b>
           <button data-act="receipt-remove" data-id="${esc(r.id)}" title="${esc(t.receiptRemove)}" aria-label="${esc(t.receiptRemove)}">×</button></div>${this._linesOpen === r.id ? this._bonLines(r.id) : ""}`;
       })
       .join("");
@@ -3147,21 +3168,38 @@ class MenuMateCard extends HTMLElement {
     const off = this._busy ? "disabled" : "";
     const rows = d.lines
       .map((x, i) => {
-        if (this._lineEdit === i) {
-          const val = (k, v) => esc(this._in[k] ?? v);
-          const opts = Object.entries(d.categories).map(([k, v]) => `<option value="${esc(k)}" ${k === (this._lineCat || x.category) ? "selected" : ""}>${esc(v)}</option>`).join("");
-          return `<div class="lineform"><small>${esc(x.text)} · ${esc(this._fmtPrice(x.price))}</small>
-              <input data-input="line-name" data-enter="line-save" placeholder="${esc(t.lineName)}" aria-label="${esc(t.lineName)}" value="${val("line-name", x.name)}">
-              <input data-input="line-amount" data-enter="line-save" placeholder="${esc(t.lineAmount)}" aria-label="${esc(t.lineAmount)}" value="${val("line-amount", x.amount)}">
-              <select data-select="line-cat" aria-label="${esc(t.lineCat)}">${opts}</select>
-              <div class="acts"><button class="btn primary" data-act="line-save" ${off}>${esc(t.save)}</button><button class="btn" data-act="line-cancel">${esc(t.lineCancel)}</button></div></div>`;
-        }
+        if (this._lineEdit === i) return this._lineForm(d, x);
         const what = x.name ? `${esc(x.name)} <small>${esc(x.amount)}</small>` : `<b class="nodate">⚠️ ${esc(t.lineWhat)}</b>`;
         return `<button class="rrow line" data-act="line-edit" data-i="${i}" title="${esc(t.lineFix)}"><span>${what}<br><small>${esc(x.text)}</small></span><b>${esc(this._fmtPrice(x.price))}</b><i>✏️</i></button>`;
       })
       .join("");
     const again = d.can_recheck ? `<button class="btn" data-act="bon-recheck" data-id="${esc(id)}" ${off}>${esc(t.lineRecheck)}</button>` : "";
-    return `<div class="bonlines"><small>${esc(t.lineHint)}</small>${rows}${again}</div>`;
+    const add = this._lineEdit === "new"
+      ? this._lineForm(d, { text: "", price: "", name: "", amount: "", category: "" })
+      : `<button class="btn" data-act="line-edit" data-i="new" ${off}>＋ ${esc(t.lineAdd)}</button>`;
+    return `<div class="bonlines"><small>${esc(t.lineHint)}</small>${rows}${add}${again}</div>`;
+  }
+
+  _lineForm(d, x) {
+    const t = this.t;
+    const off = this._busy ? "disabled" : "";
+    const fresh = this._lineEdit === "new";
+    const val = (k, v) => esc(this._in[k] ?? v);
+    const chosen = this._lineCat || x.category;
+    const opts = `${chosen ? "" : `<option value="">${esc(t.lineCat)}</option>`}${Object.entries(d.categories).map(([k, v]) => `<option value="${esc(k)}" ${k === chosen ? "selected" : ""}>${esc(v)}</option>`).join("")}`;
+    const input = (key, label, v, more = "") => `<label><small>${esc(label)}</small><input data-input="${key}" data-enter="line-save" value="${val(key, v)}" ${more}></label>`;
+    return `<div class="lineform">${x.text ? `<small>${esc(t.lineSays)}: ${esc(x.text)}</small>` : ""}
+        ${input("line-name", t.lineName, x.name)}
+        <div class="two">${input("line-amount", t.lineAmount, x.amount)}${input("line-price", t.linePrice, x.price === "" ? "" : String(x.price).replace(".", ","), 'inputmode="decimal"')}</div>
+        <select data-select="line-cat" aria-label="${esc(t.lineCat)}">${opts}</select>
+        <div class="acts"><button class="btn primary" data-act="line-save" ${off}>${esc(t.save)}</button><button class="btn" data-act="line-cancel">${esc(t.lineCancel)}</button>${fresh ? "" : `<button class="btn" data-act="line-remove" ${off}>${esc(this._lineArm ? t.lineSure : t.lineRemove)}</button>`}</div></div>`;
+  }
+
+  _lineReset(edit) {
+    this._lineEdit = edit;
+    this._lineCat = null;
+    this._lineArm = false;
+    for (const k of ["line-name", "line-amount", "line-price"]) delete this._in[k];
   }
 
   async _bonChange(service, data) {
@@ -3174,8 +3212,7 @@ class MenuMateCard extends HTMLElement {
       const out = (res && res.response) || {};
       if (service === "recheck_receipt") this._say(out.changed.length ? t.lineChanged.replace("{n}", out.changed.length) : t.lineSame);
       else this._say(out.pantry ? t.lineSaved : t.lineSavedOnly);
-      delete this._in["line-name"];
-      delete this._in["line-amount"];
+      this._lineReset(null);
       this._busy = false;
       await this._loadLines(data.id);
     } catch (err) {
@@ -3219,6 +3256,32 @@ class MenuMateCard extends HTMLElement {
         ${n > 1 ? `<small>${esc(t.receiptTrayMany)}</small>` : ""}<div class="acts">${go}<button class="link" data-act="bon-clear" ${off}>${esc(t.receiptClear)}</button></div></div>`;
   }
 
+  // iPhone kan sende HEIC, som AI'en ikke kan læse, og store fotos er langsomme. Begge dele bliver
+  // til en almindelig JPEG. Lange skærmbilleder beholder skarpheden: det er arealet, der begrænses.
+  async _bonFile(file) {
+    const plain = /^image\/(jpe?g|png)$/i.test(file.type);
+    if (plain && file.size < 2.5e6) return file;
+    let url;
+    try {
+      url = URL.createObjectURL(file);
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      const k = Math.min(1, Math.sqrt(8e6 / (img.naturalWidth * img.naturalHeight)));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(img.naturalWidth * k);
+      canvas.height = Math.round(img.naturalHeight * k);
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise((done) => canvas.toBlob(done, "image/jpeg", 0.9));
+      if (blob && blob.size) return blob;
+    } catch (err) {
+      if (!plain) throw new Error(this.t.receiptBadImage);
+    } finally {
+      if (url) URL.revokeObjectURL(url);
+    }
+    return file;
+  }
+
   async _readReceipt(separate) {
     const t = this.t;
     if (!this._bon.length || this._busy) return;
@@ -3227,10 +3290,11 @@ class MenuMateCard extends HTMLElement {
     try {
       for (const [i, x] of this._bon.entries()) {
         if (x.id) continue; // lagt op før en fejl: skal ikke ligge der to gange
-        const ext = /png$/i.test(x.file.type) ? "png" : "jpg";
+        const file = await this._bonFile(x.file);
+        const ext = /png$/i.test(file.type) ? "png" : "jpg";
         const form = new FormData();
         form.append("media_content_id", "media-source://media_source/local/.");
-        form.append("file", x.file, `menumate-receipt-${Date.now()}-${i}.${ext}`);
+        form.append("file", file, `menumate-receipt-${Date.now()}-${i}.${ext}`);
         const res = await this._hass.fetchWithAuth("/api/media_source/local_source/upload", { method: "POST", body: form });
         if (res.status === 401 || res.status === 403) throw new Error(t.receiptNoAdmin);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -4046,22 +4110,34 @@ class MenuMateCard extends HTMLElement {
         break;
       case "line-edit":
       case "line-cancel":
-        this._lineEdit = act === "line-edit" ? Number(el.dataset.i) : null;
-        this._lineCat = null;
-        delete this._in["line-name"];
-        delete this._in["line-amount"];
+        this._lineReset(act !== "line-edit" ? null : el.dataset.i === "new" ? "new" : Number(el.dataset.i));
         this._render();
         break;
-      case "line-save": {
+      case "line-remove": {
         const x = this._lines && this._lines.lines[this._lineEdit];
         if (!x) break;
-        this._bonChange("update_receipt_line", {
-          id: this._linesOpen,
-          line: this._lineEdit,
-          name: this._in["line-name"] ?? x.name,
-          amount: this._in["line-amount"] ?? x.amount,
-          category: this._lineCat || x.category,
-        });
+        if (this._lineArm) this._bonChange("remove_receipt_line", { id: this._linesOpen, line: this._lineEdit, text: x.text });
+        else {
+          this._lineArm = true;
+          this._render();
+        }
+        break;
+      }
+      case "line-save": {
+        const fresh = this._lineEdit === "new";
+        const x = fresh ? { name: "", amount: "", price: "" } : this._lines && this._lines.lines[this._lineEdit];
+        if (!x) break;
+        const raw = String(this._in["line-price"] ?? x.price).trim().replace(/\./g, (m, i, all) => (all.includes(",") ? "" : m)).replace(",", ".");
+        const price = raw === "" ? 0 : Number(raw);
+        if (!(price >= 0)) {
+          this._say(this.t.lineBadPrice, true);
+          break;
+        }
+        const data = { id: this._linesOpen, name: this._in["line-name"] ?? x.name, amount: this._in["line-amount"] ?? x.amount, price };
+        const cat = this._lineCat || x.category;
+        if (cat) data.category = cat;
+        if (fresh) this._bonChange("add_receipt_line", data);
+        else this._bonChange("update_receipt_line", { ...data, line: this._lineEdit, text: x.text });
         break;
       }
       case "bon-drop":

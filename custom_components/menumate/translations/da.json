@@ -1643,6 +1643,58 @@
         "category": {
           "name": "Kategori",
           "description": "Tom = MenuMate vælger."
+        },
+        "price": {
+          "name": "Pris",
+          "description": "Det, varen kostede i alt."
+        },
+        "text": {
+          "name": "Tekst",
+          "description": "Linjens tekst på bonen. Passer den ikke, ændres intet."
+        }
+      }
+    },
+    "add_receipt_line": {
+      "name": "Skriv en vare på en kvittering",
+      "description": "Tilføj en vare, der mangler. Den lægges også på lageret. Beløbet i alt ændres ikke.",
+      "fields": {
+        "id": {
+          "name": "Id",
+          "description": "Kvitteringens id."
+        },
+        "name": {
+          "name": "Vare",
+          "description": "Hvad det er, fx kokosmel."
+        },
+        "price": {
+          "name": "Pris",
+          "description": "Det, varen kostede i alt."
+        },
+        "amount": {
+          "name": "Mængde",
+          "description": "Fx 200 g eller 3 stk. Tom = det, der står på linjen, eller en almindelig pakke."
+        },
+        "category": {
+          "name": "Kategori",
+          "description": "Tom = MenuMate vælger."
+        }
+      }
+    },
+    "remove_receipt_line": {
+      "name": "Slet en linje på en kvittering",
+      "description": "Fjern noget, der ikke er en vare. Den tages også af lageret, hvis den stadig ligger der.",
+      "fields": {
+        "id": {
+          "name": "Id",
+          "description": "Kvitteringens id."
+        },
+        "line": {
+          "name": "Linje",
+          "description": "Linjens nummer; den første er 0."
+        },
+        "text": {
+          "name": "Tekst",
+          "description": "Linjens tekst på bonen. Passer den ikke, ændres intet."
         }
       }
     }

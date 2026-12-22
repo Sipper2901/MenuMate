@@ -48,6 +48,7 @@ from .const import (
     SERVICE_ADD_AVOID,
     SERVICE_ADD_FAVORITE,
     SERVICE_ADD_KITCHEN,
+    SERVICE_ADD_LINE,
     SERVICE_ADD_PANTRY,
     SERVICE_ADD_RECEIPT,
     SERVICE_ADD_RECIPE,
@@ -97,6 +98,7 @@ from .const import (
     SERVICE_REMOVE_AVOID,
     SERVICE_REMOVE_FAVORITE,
     SERVICE_REMOVE_KITCHEN,
+    SERVICE_REMOVE_LINE,
     SERVICE_REMOVE_PANTRY,
     SERVICE_REMOVE_PREFERRED,
     SERVICE_REMOVE_RECEIPT,
@@ -275,6 +277,7 @@ DINNER_TIME_SCHEMA = vol.Schema(
     }
 )
 CLEAR_SCHEMA = vol.Schema({vol.Optional("only_checked", default=False): cv.boolean})
+LINE_PRICE = vol.All(vol.Coerce(float), vol.Range(min=0, max=100000))
 UPDATE_LINE_SCHEMA = vol.Schema(
     {
         vol.Required("id"): cv.string,
@@ -282,6 +285,24 @@ UPDATE_LINE_SCHEMA = vol.Schema(
         vol.Required("name"): cv.string,
         vol.Optional("amount"): cv.string,
         vol.Optional("category"): vol.In(list(CATEGORIES)),
+        vol.Optional("price"): LINE_PRICE,
+        vol.Optional("text"): cv.string,
+    }
+)
+ADD_LINE_SCHEMA = vol.Schema(
+    {
+        vol.Required("id"): cv.string,
+        vol.Required("name"): cv.string,
+        vol.Optional("price", default=0): LINE_PRICE,
+        vol.Optional("amount"): cv.string,
+        vol.Optional("category"): vol.In(list(CATEGORIES)),
+    }
+)
+REMOVE_LINE_SCHEMA = vol.Schema(
+    {
+        vol.Required("id"): cv.string,
+        vol.Required("line"): vol.All(vol.Coerce(int), vol.Range(min=0)),
+        vol.Optional("text"): cv.string,
     }
 )
 UPDATE_RECEIPT_SCHEMA = vol.Schema(
@@ -852,6 +873,22 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             name=call.data["name"],
             amount=call.data.get("amount"),
             category=call.data.get("category"),
+            price=call.data.get("price"),
+            text=call.data.get("text"),
+        )
+
+    async def add_line(call: ServiceCall) -> ServiceResponse:
+        return await _manager(hass).async_add_line(
+            call.data["id"],
+            name=call.data["name"],
+            price=call.data["price"],
+            amount=call.data.get("amount"),
+            category=call.data.get("category"),
+        )
+
+    async def remove_line(call: ServiceCall) -> ServiceResponse:
+        return await _manager(hass).async_remove_line(
+            call.data["id"], call.data["line"], text=call.data.get("text")
         )
 
     async def recheck_receipt(call: ServiceCall) -> ServiceResponse:
@@ -1009,6 +1046,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         (SERVICE_OWN_PRICES, own_prices, vol.Schema({})),
         (SERVICE_PLACE, place, vol.Schema({})),
         (SERVICE_UPDATE_LINE, update_line, UPDATE_LINE_SCHEMA),
+        (SERVICE_ADD_LINE, add_line, ADD_LINE_SCHEMA),
+        (SERVICE_REMOVE_LINE, remove_line, REMOVE_LINE_SCHEMA),
         (SERVICE_RECHECK, recheck_receipt, REMOVE_RECEIPT_SCHEMA),
         (SERVICE_TEST_STORE, test_store, vol.Schema({})),
         (

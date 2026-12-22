@@ -132,9 +132,9 @@ def parse_receipt(text: str) -> Receipt:
         price = _money(raw.get("price"))
         if line and price is not None:
             receipt.lines.append(ReceiptLine(line, price))
-    if receipt.total is None and receipt.lines:
+    if not receipt.total and receipt.lines:
         receipt.total = round(sum(x.price for x in receipt.lines), 2)
-    if receipt.total is None:
+    if not receipt.total:
         raise ValueError("no total")
     return receipt
 

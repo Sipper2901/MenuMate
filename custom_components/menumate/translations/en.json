@@ -1643,6 +1643,58 @@
         "category": {
           "name": "Category",
           "description": "Empty = MenuMate chooses."
+        },
+        "price": {
+          "name": "Price",
+          "description": "What the item cost in total."
+        },
+        "text": {
+          "name": "Text",
+          "description": "The line's text on the receipt. If it does not match, nothing is changed."
+        }
+      }
+    },
+    "add_receipt_line": {
+      "name": "Add an item to a receipt",
+      "description": "Add an item that is missing. It also goes to the pantry. The total does not change.",
+      "fields": {
+        "id": {
+          "name": "Id",
+          "description": "The receipt's id."
+        },
+        "name": {
+          "name": "Item",
+          "description": "What it is, e.g. kokosmel."
+        },
+        "price": {
+          "name": "Price",
+          "description": "What the item cost in total."
+        },
+        "amount": {
+          "name": "Amount",
+          "description": "E.g. 200 g or 3 stk. Empty = what the line says, or an ordinary package."
+        },
+        "category": {
+          "name": "Category",
+          "description": "Empty = MenuMate chooses."
+        }
+      }
+    },
+    "remove_receipt_line": {
+      "name": "Delete a receipt line",
+      "description": "Remove something that is not an item. It also leaves the pantry if it is still there.",
+      "fields": {
+        "id": {
+          "name": "Id",
+          "description": "The receipt's id."
+        },
+        "line": {
+          "name": "Line",
+          "description": "The line number; the first is 0."
+        },
+        "text": {
+          "name": "Text",
+          "description": "The line's text on the receipt. If it does not match, nothing is changed."
         }
       }
     }

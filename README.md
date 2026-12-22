@@ -49,7 +49,7 @@ tilbud i butikkerne i nærheden.
   kvitteringen, eller varen ellers er ukendt; tilbud og skæve priser springes over. En kvittering afløser kun skønnet for det, der er købt i samme butik
   de dage; resten tæller stadig med. Slettes kvitteringen, tages varerne af lageret igen.
 - **Ret en kvittering:** tryk på kvitteringen for at se linjerne, og tryk på en linje for at rette navn,
-  mængde eller kategori. Lageret følger med, og rettelsen huskes til næste gang. Hos REMA 1000 findes
+  mængde, pris eller kategori eller slette den. Mangler der en vare, kan den tilføjes. Lageret følger med, og rettelsen huskes til næste gang. Hos REMA 1000 findes
   varerne i kædens eget sortiment ud fra pris og tekst, så navn og vægt bliver rigtige; er der tvivl,
   bruges AI'ens bud, og ukendte linjer får et spørgsmålstegn i stedet for et gæt.
 - **Købte varer:** under *Økonomi* kan I bladre mellem uger, måneder og år og se, hvad I har brugt og købt, og

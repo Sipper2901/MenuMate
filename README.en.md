@@ -47,8 +47,8 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
   does not count twice. Prices paid are remembered for later estimates when the receipt shows the weight or
   the item is otherwise unknown; offers and odd prices are skipped. A receipt only replaces the estimate for what was bought in the same store on
   those days; the rest still counts. If you delete the receipt, its items leave the pantry again.
-- **Correct a receipt:** tap the receipt to see its lines, and tap a line to correct name, amount or
-  category. The pantry follows, and the correction is remembered. At REMA 1000 items are found in the
+- **Correct a receipt:** tap the receipt to see its lines, and tap a line to correct name, amount,
+  price or category, or to delete it. You can also add an item that is missing. The pantry follows, and the correction is remembered. At REMA 1000 items are found in the
   chain's own range from price and text, so name and weight are right; if in doubt, the AI's suggestion
   is used, and unknown lines get a question mark instead of a guess.
 - **Bought items:** under *Economy*, step through weeks, months and years to see what you spent and bought, and
