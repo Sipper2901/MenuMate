@@ -1490,7 +1490,7 @@
         },
         "phone": {
           "name": "Phone",
-          "description": "E.g. notify.mobile_app_phone. Empty = no message"
+          "description": "E.g. notify.mobile_app_phone. Separate several with commas. Empty = no message"
         }
       }
     },
@@ -1513,6 +1513,26 @@
         "comment": {
           "name": "Comment",
           "description": "E.g. more sauce next time. Sent to the AI"
+        }
+      }
+    },
+    "get_ai_log": {
+      "name": "Get the chef's conversation",
+      "description": "What was sent to the AI, and its answers. Only when the conversation is turned on.",
+      "fields": {
+        "rev": {
+          "name": "Revision",
+          "description": "The revision you have. If nothing is new, the text is not sent again"
+        }
+      }
+    },
+    "set_ai_log": {
+      "name": "Turn the chef's conversation on or off",
+      "description": "Kept only in memory. Turning it off deletes it.",
+      "fields": {
+        "enabled": {
+          "name": "Enabled",
+          "description": "Should the conversation be kept?"
         }
       }
     }

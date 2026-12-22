@@ -24,6 +24,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .adjust_ha import AdjustMixin
+from .ailog_ha import AiLogMixin
 from .const import (
     ACTION_APPROVE,
     ACTION_SWAP_PRICIEST,
@@ -233,6 +234,7 @@ class MenuMateManager(
     StoreNoticeMixin,
     FeedbackMixin,
     OwnPurchaseMixin,
+    AiLogMixin,
 ):
     """Ejer personer, lager, historik, ugens menu og indkøbsliste."""
 
@@ -259,6 +261,7 @@ class MenuMateManager(
         self.setup_own_prices()
         self.setup_notices()
         self.setup_store_notice()
+        self.setup_ai_log()
         self.setup_rema_app()
 
         self.pantry = Pantry()
@@ -685,6 +688,8 @@ class MenuMateManager(
         self.next_wishes = str(data.get("next_wishes") or "")
         self.next_theme = str(data.get("next_theme") or "")
         self.why = keyed(data.get("why") or {})
+        pace = data.get("ai_pace")
+        self.tracker.pace = float(pace) if isinstance(pace, int | float) and pace > 0 else None
         self.adjusted = dict(data.get("adjusted") or {})
         self.missing_ok = keyed(data.get("missing_ok") or {})
         self.own_prices = dict(data.get("own_prices") or {})
@@ -781,6 +786,7 @@ class MenuMateManager(
                 "next_wishes": self.next_wishes,
                 "next_theme": self.next_theme,
                 "why": self.why,
+                "ai_pace": self.tracker.pace,
                 "adjusted": self.adjusted,
                 "missing_ok": self.missing_ok,
                 "own_prices": self.own_prices,
@@ -923,6 +929,19 @@ class MenuMateManager(
                 entity = candidates[0]
         if entity:
             data["entity_id"] = entity
+        call, began = self.log_ask(prompt, len(attachments or ())), time.monotonic()
+        try:
+            answer = await self._generate(data, entity)
+        except asyncio.CancelledError:
+            self.log_answer(call, began, error=self.tr("log_stopped"))
+            raise
+        except PlanError as err:
+            self.log_answer(call, began, error=str(err))
+            raise
+        self.log_answer(call, began, answer)
+        return answer
+
+    async def _generate(self, data: dict[str, Any], entity: str | None) -> str:
         try:
             result = await self.hass.services.async_call(
                 "ai_task", "generate_data", data, blocking=True, return_response=True
@@ -951,6 +970,8 @@ class MenuMateManager(
             self.last_error = None
             self._phase = "market"
             self._detail = None
+            self.tracker.reset()
+            self.log_event(self.tr("log_start"))
             self._show_progress()
             self._ai_calls = 0
             self._cancel_requested = False
@@ -989,17 +1010,25 @@ class MenuMateManager(
                 self.generating = False
                 self.progress = None
                 self.started_at = None
+                self.log_event(self.last_error or self.tr("log_end"))
                 self.notify()
 
     @callback
     def _on_progress(self, step: str, values: dict[str, Any]) -> None:
         """Vis, hvad kokken laver nu, fx "Kokken smager på saucen · har 3 af 7 retter"."""
+        self.track(step, values)
+        if step == "plan":
+            return
         if step == "target":
             self._target = (int(values.get("count") or 0), int(values.get("pool") or 0))
             return
         phase = PHASES.get(step, "ai")
         count, pool = self._target
         saving = pool > count > 0
+        # Menuen laves i flere runder (faste dage, hver uge, resten). Vis tallene for dem alle.
+        whole = self.tracker.planned and self.tracker.total > pool
+        if self.tracker.planned:
+            values = {**values, "have": self.tracker.done, "want": self.tracker.total}
         if step == "ask":
             first = not values.get("have")
             if saving:
@@ -1014,11 +1043,12 @@ class MenuMateManager(
         else:
             key = f"step_{step}"
         detail = self.tr(key, **values)
-        if saving and step in ("ask", "got"):
+        if saving and not whole and step in ("ask", "got"):
             extra = "step_saving_one" if count == 1 else "step_saving_many"
             detail = f"{detail} · {self.tr(extra, count=count)}"
         self._phase = phase
         self._detail = detail
+        self.log_event(detail)
         self._show_progress()
         self._push()
 

@@ -1490,7 +1490,7 @@
         },
         "phone": {
           "name": "Mobil",
-          "description": "Fx notify.mobile_app_telefon. Tom = ingen besked"
+          "description": "Fx notify.mobile_app_telefon. Flere skilles med komma. Tom = ingen besked"
         }
       }
     },
@@ -1513,6 +1513,26 @@
         "comment": {
           "name": "Kommentar",
           "description": "Fx mere sovs næste gang. Sendes til AI'en"
+        }
+      }
+    },
+    "get_ai_log": {
+      "name": "Hent kokkens samtale",
+      "description": "Det, der er sendt til AI'en, og dens svar. Kun når samtalen er slået til.",
+      "fields": {
+        "rev": {
+          "name": "Udgave",
+          "description": "Den udgave, man har. Er intet nyt, sendes teksten ikke igen"
+        }
+      }
+    },
+    "set_ai_log": {
+      "name": "Slå kokkens samtale til eller fra",
+      "description": "Gemmes kun i hukommelsen. Slås den fra, slettes den.",
+      "fields": {
+        "enabled": {
+          "name": "Slået til",
+          "description": "Skal samtalen gemmes?"
         }
       }
     }

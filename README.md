@@ -3,7 +3,6 @@
 *[English version](README.en.md)*
 
 [![Version](https://img.shields.io/github/v/release/Sipper2901/MenuMate?label=version)](https://github.com/Sipper2901/MenuMate/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/Sipper2901/MenuMate/total?label=downloads%20inkl.%20opdateringer)](https://github.com/Sipper2901/MenuMate/releases)
 
 MenuMate laver ugens aftensmad til jeres husstand i Home Assistant, regner portionerne ud
 for hver enkelt i familien og sætter varerne på en indkøbsliste – gerne dem, der er på
@@ -49,14 +48,21 @@ tilbud i butikkerne i nærheden.
 - **Besked om ændringer:** vælg en eller flere mobiler på kortet, og tryk *Send besked*. Valget huskes
   ikke, så der sendes kun, når I beder om det. Ændringer står også under *Notifikationer* i Home
   Assistant, uden push (kan slås fra under *Automatisk menu*).
-- **Besked i butikken (fra som standard):** slå den til på kortet, og vælg en mobil til hver person.
-  Står personen ved en dagligvarebutik i 3 minutter, får kun den mobil det, der mangler, med det til
+- **Besked i butikken (fra som standard):** fold den ud nederst på indkøbslisten, slå den til, og vælg en
+  eller flere mobiler til hver person. Den er til, indtil I slår den fra. Står personen ved en
+  dagligvarebutik i 3 minutter, får kun de mobiler det, der mangler, med det til
   netop den butik først. Hjemme giver ingen besked, og andre steder, fx arbejde, kan vælges fra. Den
   samme butik giver højst én besked på 3 timer. Butikkerne hentes fra eTilbudsavis for området om
   hjemmet; jeres positioner bliver i Home Assistant.
 - **Fortæl kokken hvorfor:** tryk fx *Tog for lang tid*, *Manglede smag* eller *Børnene kunne lide den*
   på en ret, eller skriv en kommentar. Kokken får det nyeste at vide, hver gang der laves en menu, i et
   halvt år. Under *Faste dage, hver uge og maskiner* står, hvad han har hørt, og det kan glemmes igen.
+- **Hvor langt er kokken?** Bjælken viser ca. hvor mange procent der er lavet, og hvor længe der er
+  tilbage. Det regnes ud fra, hvor hurtigt jeres AI plejer at svare, så første gang mangler tiden.
+- **Kokkens samtale (et kort for sig selv, fra som standard):** tilføj kortet *MenuMate: Kokkens
+  samtale* (`type: custom:menumate-log-card`), og slå det til på kortet. Så kan man se det, der sendes
+  til AI'en, dens svar, og hvorfor en ret blev sorteret fra. De seneste 20 svar gemmes i hukommelsen,
+  ikke i databasen, og slettes ved genstart, eller når det slås fra.
 - **Mangler der noget?** Bruger trinene en vare, der ikke står i ingredienserne, spørger kortet, om I
   har den. *Skal købes* sætter den på listen med pris; er mængden ikke nævnt, er den et gæt. Står
   varen på lageret eller blandt basisvarerne, spørges der ikke.

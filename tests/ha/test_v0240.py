@@ -139,7 +139,7 @@ async def test_off_and_no_phone_means_no_listening(hass, shopping) -> None:
     await _do(hass, "set_store_notice", person=BO, phone="")
     assert manager._store_watched == {IDA}
     state = _attrs(hass)["preferences"]["store_notice"]
-    assert state["on"] and {p["name"]: p["phone"] for p in state["people"]}["Bo"] == ""
+    assert state["on"] and {p["name"]: p["phones"] for p in state["people"]}["Bo"] == []
     await _do(hass, "set_store_notice", enabled=False)
     assert manager._store_watched == frozenset() and manager._visits == {}
     with pytest.raises(ServiceValidationError):

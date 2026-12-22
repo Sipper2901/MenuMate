@@ -979,6 +979,8 @@ async def make_plan(
         if not days:
             raise PlanError(msg(settings.language, "skip_dates_all"))
     market = await _open_market(provider, location, settings, today, notes, shelves=shelves)
+    factor = settings.pool_factor if market.chains else 1
+    report("plan", total=max(1, len(days) - (settings.leftovers != "off")) * max(1, factor))
     spares: list[Spare] = []
     chosen = _Chosen()
     common: dict[str, Any] = {
@@ -1138,6 +1140,7 @@ async def replace_dishes(
         )
 
     market = await _open_market(provider, location, settings, today, notes, shelves=shelves)
+    report("plan", total=len(removed) * max(1, settings.pool_factor if market.chains else 1))
     chosen = _Chosen()
     replacements: dict[date, Dish] = {}
     kept = [p.dish for p in current if p.day not in chosen_days and not p.is_leftovers]

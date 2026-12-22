@@ -986,3 +986,18 @@ dish_feedback:
       required: false
       selector:
         text:
+get_ai_log:
+  fields:
+    rev:
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 1000000
+          mode: box
+set_ai_log:
+  fields:
+    enabled:
+      required: true
+      selector:
+        boolean:

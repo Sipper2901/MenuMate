@@ -71,13 +71,13 @@ class StoreNoticeMixin(_Base):
         return bool(self.options.get(CONF_STORE_NOTICE, False))
 
     @property
-    def store_people(self) -> dict[str, str]:
-        """person.xxx -> notify.xxx."""
+    def store_people(self) -> dict[str, list[str]]:
+        """person.xxx -> de mobiler, der får beskeden. Før 0.26 kunne der kun vælges én."""
         found = {}
         for person, target in dict(self.options.get(CONF_STORE_PEOPLE) or {}).items():
             targets = notify_targets(target)
             if str(person).startswith("person.") and targets:
-                found[str(person)] = targets[0]
+                found[str(person)] = targets
         return found
 
     def _store_number(self, key: str, default: int, low: int, high: int) -> int:
@@ -89,17 +89,17 @@ class StoreNoticeMixin(_Base):
     async def async_set_store_notice(
         self, *, enabled: bool | None = None, person: str | None = None, phone: str | None = None
     ) -> None:
-        """Slå til eller fra, eller vælg hvilken mobil en person får beskeden på (tom = ingen)."""
+        """Slå til eller fra, eller vælg en persons mobiler (flere med komma, tom = ingen)."""
         changes: dict[str, Any] = {}
         if enabled is not None:
             changes[CONF_STORE_NOTICE] = enabled
         if person:
             if not person.startswith("person.") or self.hass.states.get(person) is None:
                 raise ServiceValidationError(self.tr("store_person", name=person))
-            people = dict(self.store_people)
+            people: dict[str, list[str]] = dict(self.store_people)
             target = notify_targets(phone)
             if target:
-                people[person] = target[0]
+                people[person] = target
             else:
                 people.pop(person, None)
             changes[CONF_STORE_PEOPLE] = people
@@ -112,7 +112,7 @@ class StoreNoticeMixin(_Base):
         return {
             "on": self.store_notice_on,
             "people": [
-                {"id": s.entity_id, "name": s.name, "phone": people.get(s.entity_id, "")}
+                {"id": s.entity_id, "name": s.name, "phones": people.get(s.entity_id, [])}
                 for s in sorted(self.hass.states.async_all("person"), key=lambda s: s.name)
             ],
             "shops": len(self.shops),
@@ -223,8 +223,8 @@ class StoreNoticeMixin(_Base):
     async def async_store_visit(self, person: str, shop_id: str) -> bool:
         """Personen har stået der længe nok. Send, hvis der mangler noget, og højst én gang."""
         here = self._here(self.hass.states.get(person))
-        target = self.store_people.get(person)
-        if target is None or shop_id not in {p.id for p in here}:
+        targets = self.store_people.get(person)
+        if not targets or shop_id not in {p.id for p in here}:
             return False
         now = dt_util.utcnow()
         oldest = (now - timedelta(hours=SAME_STORE_HOURS)).isoformat()
@@ -234,7 +234,9 @@ class StoreNoticeMixin(_Base):
         text = self.store_message(here)
         if text is None:
             return False
-        if not await self._push_to(target, self._store_title(here), text):
+        title = self._store_title(here)
+        # Én mobil, der ikke svarer, må ikke stoppe beskeden til de andre.
+        if not any([await self._push_to(target, title, text) for target in targets]):
             return False
         for place in here:
             self.store_told[f"{person}|{place.id}"] = now.isoformat()
@@ -251,7 +253,7 @@ class StoreNoticeMixin(_Base):
 
     async def async_test_store_notice(self) -> str:
         """Knappen «Prøv»: send beskeden nu, som om man stod i den nærmeste butik på listen."""
-        targets = list(dict.fromkeys(self.store_people.values()))
+        targets = list(dict.fromkeys(t for row in self.store_people.values() for t in row))
         if not targets:
             raise ServiceValidationError(self.tr("tell_none"))
         if not self.shops:
@@ -271,11 +273,20 @@ class StoreNoticeMixin(_Base):
 
     # --- bed telefonen om en frisk position -----------------------------------------------
 
+    def _own_phone(self, person: str, state: State | None) -> str:
+        apps = [t for t in self.store_people.get(person, []) if t.startswith("notify.mobile_app_")]
+        if len(apps) < 2:
+            return apps[0] if apps else ""
+        source = str(state.attributes.get("source") or "") if state else ""
+        name = source.removeprefix("device_tracker.")
+        return next((t for t in apps if t == f"notify.mobile_app_{name}"), apps[0])
+
     @callback
     def _maybe_ask(self, person: str, state: State | None) -> None:
         at = self._position(state)
-        target = self.store_people.get(person, "")
-        if at is None or not target.startswith("notify.mobile_app_"):
+        # Det er personens egen telefon, der skal melde sin position: spørg kun den.
+        target = self._own_phone(person, state)
+        if at is None or not target:
             return
         close = nearest(self.shops, *at)
         if close is None or close[1] > ASK_WITHIN_M:

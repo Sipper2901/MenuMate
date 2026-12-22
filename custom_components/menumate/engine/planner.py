@@ -272,7 +272,7 @@ async def generate_dishes(
         report("ask", asked=asked, have=len(result.dishes), want=request.dinners, attempt=attempt)
         answer = await ask(prompt)
         parsed = parse_dishes(answer, max_minutes=request.max_minutes, language=request.language)
-        before = len(result.dishes)
+        before, refused = len(result.dishes), len(result.rejected)
         result.last_error = parsed.error
         result.rejected.extend(parsed.rejected)
 
@@ -332,6 +332,7 @@ async def generate_dishes(
             want=request.dinners,
             new=len(result.dishes) - before,
             rejected=len(parsed.dishes) - (len(result.dishes) - before),
+            why=tuple(result.rejected[refused:]),
         )
 
     if not result.dishes and not result.last_error and result.rejected:

@@ -54,6 +54,7 @@ from .const import (
     SERVICE_ADD_SHOPPING,
     SERVICE_ADD_STAPLE,
     SERVICE_ADJUST,
+    SERVICE_AI_LOG,
     SERVICE_ANSWER,
     SERVICE_ANSWER_MISSING,
     SERVICE_APPROVE,
@@ -103,6 +104,7 @@ from .const import (
     SERVICE_SAVE_RECIPE,
     SERVICE_SEASONING,
     SERVICE_SEND_REMA,
+    SERVICE_SET_AI_LOG,
     SERVICE_SET_COOK,
     SERVICE_SET_PAID,
     SERVICE_SET_PREFERRED,
@@ -723,6 +725,12 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             call.data.get("dish"), call.data["feedback"], call.data.get("comment")
         )
 
+    async def ai_log(call: ServiceCall) -> ServiceResponse:
+        return _manager(hass).ai_log(call.data.get("rev"))
+
+    async def set_ai_log(call: ServiceCall) -> None:
+        await _manager(hass).async_set_ai_log(call.data["enabled"])
+
     async def undo_adjust(call: ServiceCall) -> None:
         await _manager(hass).async_undo_adjust(call.data["date"])
 
@@ -857,6 +865,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         (SERVICE_FIXED_DAYS, fixed_days, FIXED_DAYS_SCHEMA),
         (SERVICE_WEEKLY, weekly, WEEKLY_SCHEMA),
         (SERVICE_THEME, set_theme, THEME_SCHEMA),
+        (SERVICE_SET_AI_LOG, set_ai_log, vol.Schema({vol.Required("enabled"): cv.boolean})),
         (
             SERVICE_FEEDBACK,
             feedback,
@@ -945,6 +954,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         hass.services.async_register(
             DOMAIN, name, handler, schema=schema, supports_response=SupportsResponse.OPTIONAL
         )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_AI_LOG,
+        ai_log,
+        schema=vol.Schema({vol.Optional("rev"): vol.Coerce(int)}),
+        supports_response=SupportsResponse.ONLY,
+    )
     hass.services.async_register(
         DOMAIN,
         SERVICE_ADJUST,

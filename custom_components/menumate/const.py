@@ -19,12 +19,13 @@ CONF_FREEZER_FIRST = "freezer_first"  # brug også det i fryseren først
 CONF_STOCK_REPEAT = "stock_repeat"  # retter må gentages, når de bruger lageret op
 CONF_CHANGE_NOTICE = "change_notice"  # vis ændringer under Notifikationer i HA
 CONF_STORE_NOTICE = "store_notice"  # besked, når man står i en butik
-CONF_STORE_PEOPLE = "store_people"  # {"person.x": "notify.y"}
+CONF_STORE_PEOPLE = "store_people"  # {"person.x": ["notify.y"]}
 CONF_STORE_MINUTES = "store_minutes"
 CONF_STORE_KM = "store_km"
 CONF_STORE_SKIP_ZONES = "store_skip_zones"
 DEFAULT_STORE_MINUTES = 3
 DEFAULT_STORE_KM = 20
+CONF_AI_LOG = "ai_log"  # gem samtalen med AI'en, mens Home Assistant kører
 CONF_KITCHEN = "kitchen"  # køkkenmaskiner, type eller model
 CONF_FIXED_DAYS_ON = "fixed_days_on"
 CONF_FIXED_DAYS = "fixed_days"  # {"4": "pizza"}
@@ -117,6 +118,7 @@ LIGHT_OPTIONS = frozenset(
         CONF_COOK_DAYS,
         CONF_COOK_PHONES,
         CONF_KITCHEN,
+        CONF_AI_LOG,
         CONF_STORE_NOTICE,
         CONF_STORE_PEOPLE,
         CONF_CHANGE_NOTICE,
@@ -154,6 +156,8 @@ SERVICE_TELL = "send_to_phones"
 SERVICE_STORE_NOTICE = "set_store_notice"
 SERVICE_TEST_STORE = "test_store_notice"
 SERVICE_FEEDBACK = "dish_feedback"
+SERVICE_AI_LOG = "get_ai_log"
+SERVICE_SET_AI_LOG = "set_ai_log"
 SERVICE_ADJUST = "adjust_dish"
 SERVICE_UNDO_ADJUST = "undo_adjustment"
 SERVICE_ADD_KITCHEN = "add_kitchen_item"

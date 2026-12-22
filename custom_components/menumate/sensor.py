@@ -36,6 +36,7 @@ class MenuSensor(MenuMateEntity, SensorEntity):
 
     _unrecorded_attributes = frozenset(
         {
+            "progress_view",
             "dinners",
             "notes",
             "household",
@@ -63,6 +64,7 @@ class MenuSensor(MenuMateEntity, SensorEntity):
             "notes": manager.all_notes(),
             "generating": manager.generating,
             "progress": manager.progress,
+            "progress_view": manager.progress_view(),
             "started_at": manager.started_at.isoformat() if manager.started_at else None,
             "duration_seconds": manager.last_duration,
             "preferences": manager.preferences(),

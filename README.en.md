@@ -3,7 +3,6 @@
 *[Dansk version](README.md)*
 
 [![Version](https://img.shields.io/github/v/release/Sipper2901/MenuMate?label=version)](https://github.com/Sipper2901/MenuMate/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/Sipper2901/MenuMate/total?label=downloads%20incl.%20updates)](https://github.com/Sipper2901/MenuMate/releases)
 
 MenuMate plans the week's dinners for your household in Home Assistant, works out a portion
 for each person, and puts the groceries on a shopping list – preferably the ones on offer in
@@ -44,11 +43,16 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
   store's own price or an estimate (shown with ~). No AI is used.
 - **Tell about changes:** choose one or more phones on the card and press *Send message*. Changes are
   also shown under *Notifications* in Home Assistant, without push (can be turned off).
-- **Message in the store (off by default):** choose a phone for each person on the card. When the
-  person has been at a grocery store for 3 minutes, only that phone gets what is missing. Positions stay
+- **Message in the store (off by default):** at the bottom of the shopping list, choose one or
+  more phones for each person. When the person has been at a grocery store for 3 minutes, only those
+  phones get what is missing. Positions stay
   in Home Assistant. iPhones report their position rarely; a zone around the stores you use most helps.
 - **Tell the chef why:** tap e.g. *Took too long* or *The kids liked it* on a dish, or write a comment.
   The chef hears the latest each time a menu is made.
+- **How far is the chef?** The bar shows roughly how much is done and how long is left, based on how
+  fast your AI usually answers.
+- **The chef's conversation (a card of its own, off by default):** add `custom:menumate-log-card` and turn
+  it on to see what is sent to the AI, its answers and why a dish was left out. Kept only in memory.
 - **Something missing?** If the method uses an item the ingredients do not list, the card asks whether
   you have it. *Must buy* puts it on the shopping list with a price.
 - **Kitchen machines:** write what you have, just the type (*pizza oven*, *air fryer*) or the model
