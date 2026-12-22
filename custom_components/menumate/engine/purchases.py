@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Any
 from .ai_output import extract_json
 from .aisles import classify
 from .ingredients import format_amount, normalise_name, package_size, to_base
+from .names import same_item
 from .pantry import PantryItem
 
 if TYPE_CHECKING:
@@ -196,6 +197,47 @@ def leading_count(text: str) -> int:
     """Antallet forrest på linjen: "6 LURPAK" er 6."""
     first = _count_match(text)
     return max(1, int(first.group(1) or first.group(2))) if first else 1
+
+
+def pack_size(line: Bought) -> tuple[float, str] | None:
+    """Én pakke, som den er købt: "6 LURPAK" på 1,2 kg er 200 g ad gangen. Kun kilo og liter;
+    æg, dåser og andet i styk tælles enkeltvis."""
+    if not line.amount or line.unit not in ("kg", "l"):
+        return None
+    text, count = line.text, leading_count(line.text)
+    if _SIZE.search(text):
+        if inner := _TIMES.search(text):  # "ØL 24 X 33 CL"
+            count = int(inner.group(1))
+    elif not _count_match(text) and (pack := _PACK.search(text)):
+        count = int(pack.group(1))
+    size = round(line.amount / max(1, count), 4)
+    usual = package_size(line.name)
+    if count <= 1 and not line.sized and usual and usual[1] == line.unit:
+        packs = size / usual[0]
+        if packs > 1 and abs(packs - round(packs)) < 0.001:
+            size = usual[0]  # antallet stod ikke på linjen, men det er hele almindelige pakker
+    return (size, line.unit) if size >= 0.001 else None
+
+
+def pack_sizes(ledger: Ledger, names: Iterable[str]) -> dict[str, tuple[float, str]]:
+    """Pakkestørrelsen for hver ting fra den nyeste kvittering, den står på."""
+    wanted: dict[str, list[str]] = {}
+    for name in names:
+        for key in {normalise_name(name), normalise_name(same_item(name))}:
+            wanted.setdefault(key, []).append(name)
+    found: dict[str, tuple[float, str]] = {}
+    seen: dict[str, tuple[str, ...]] = {}
+    for receipt in reversed(ledger.receipts):
+        for line in reversed(receipt.lines):
+            if not line.name:
+                continue
+            if line.name not in seen:
+                keys = (normalise_name(line.name), normalise_name(same_item(line.name)))
+                seen[line.name] = tuple(n for key in keys for n in wanted.get(key, ()))
+            missing = [n for n in seen[line.name] if n not in found]
+            if missing and (size := pack_size(line)):
+                found.update(dict.fromkeys(missing, size))
+    return found
 
 
 def parse_amount(text: str) -> tuple[float, str] | None:

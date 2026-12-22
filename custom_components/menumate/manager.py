@@ -1792,7 +1792,9 @@ class MenuMateManager(
         if expires is not None or clear_expires:
             item = replace(item, expires=expires)
         result: PantryItem | None = item
-        if item.amount is not None and item.amount <= 1e-9:
+        left = item.base_amount() if delta is not None and delta < 0 else None
+        # Et halvt gram fra en afrunding er ikke en rest.
+        if (item.amount is not None and item.amount <= 1e-9) or (left and left.value < 0.0005):
             result = None
         self.pantry.set_item(current.name, result)
         self._pantry_changed()

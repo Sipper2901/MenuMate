@@ -251,7 +251,8 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
 - **Requests for the next menu:** write e.g. *something with salmon and a soup* on the card (or
   in the text entity). It is used once and cleared when the menu is made. Standing requests
   have their own field.
-- **The pantry keeps itself up to date:** change amounts with **−/+** or tap the amount and type
+- **The pantry keeps itself up to date:** change amounts with **−/+** (one pack as on your latest
+  receipt, e.g. 200 g butter) or tap the amount and type
   a new one or a change (`+0.25 l`, `-100 g`). An amount is optional: `rye bread` means you have
   some, so it stays off the list, and − on an item without an amount means it is used up. Milk,
   cream, oil and the like are kept in litres or ml (`2 milk` = 2 l, − and + move ½ l), flour,

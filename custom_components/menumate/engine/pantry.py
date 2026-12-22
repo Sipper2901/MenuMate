@@ -149,8 +149,16 @@ class PantryItem:
             frozen=bool(data.get("frozen", False)),
         )
 
-    def step(self) -> tuple[float, str]:
-        """Hvor meget "+" og "−" lægger til eller trækker fra: ½ l, ½ kg, 100 g/ml eller 1 stk."""
+    def step(self, pack: tuple[float, str] | None = None) -> tuple[float, str]:
+        """Hvor meget "+" og "−" lægger til eller trækker fra.
+
+        ``pack`` er pakken fra kvitteringen (kg eller l). Uden den: ½ l, ½ kg, 100 g/ml, 1 stk."""
+        if pack is not None:
+            own = to_base(1.0, self.unit) if self.unit else None
+            if own is None and not self.unit:
+                return pack
+            if own is not None and own.unit == pack[1]:
+                return round(pack[0] / own.value, 4), self.unit or pack[1]
         unit = (self.unit or "").casefold()
         if unit in ("l", "liter", "kg"):
             return 0.5, unit

@@ -269,7 +269,8 @@ tilbud i butikkerne i nærheden.
   en ny (10 æg → 9) eller en ændring (`+0,25 l`, `-100 g`). Antal er valgfrit: `rugbrød` betyder,
   at I har noget, så det ikke kommer på listen, og − på en ting uden antal betyder brugt op.
   Mælk, fløde, olie og den slags står i liter eller ml (`2 mælk` = 2 l, − og + flytter ½ l),
-  mel, sukker og ris i kilo. Tryk **Lavet** på en ret, så trækkes det, den brugte, fra lageret (fx 4 æg
+  mel, sukker og ris i kilo. Står varen på en kvittering, flytter − og + den pakke, I købte (200 g
+  smør ad gangen, også når linjen var 6 stk.). Tryk **Lavet** på en ret, så trækkes det, den brugte, fra lageret (fx 4 æg
   og 520 g kartofler, også når opskriften tæller stk og lageret gram). Glemmer du det, gør
   MenuMate det selv lige efter midnat. **Sprunget over** betyder, at retten ikke blev lavet: så
   trækkes intet, og retten tæller ikke som spist. Krydser du en vare fra menuen af på

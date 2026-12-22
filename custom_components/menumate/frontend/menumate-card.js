@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry" eller "economy": vis kun den ene fane, fx et rent lagerkort). */
 
-const CARD_VERSION = "0.31.0";
+const CARD_VERSION = "0.32.0";
 const MAX_BON = 8; // billeder ad gangen
 
 const TEXT = {
@@ -381,7 +381,7 @@ const TEXT = {
     swapSelected: "Skift valgte",
     shopping: "Indkøb",
     pantry: "Lager",
-    pantryHint: "Ting mærket \"bruges først\" går forud, når menuen laves. Det i fryseren bruges, når det passer (kan ændres under Konfigurér → Lager). Antal er valgfrit: \"rugbrød\" betyder, at I har noget. Tryk på en ting for at skrive en anden mængde.",
+    pantryHint: "Ting mærket \"bruges først\" går forud, når menuen laves. Det i fryseren bruges, når det passer (kan ændres under Konfigurér → Lager). Antal er valgfrit: \"rugbrød\" betyder, at I har noget. Tryk på en ting for at skrive en anden mængde. Plus og minus følger pakken fra den nyeste kvittering, fx 200 g smør.",
     pantryPlaceholder: "Fx 2 kg kartofler, 6 æg, mælk",
     pantryAdd: "Læg på lager",
     pantryEmpty: "Intet på lageret endnu.",
@@ -662,7 +662,7 @@ const TEXT = {
     swapSelected: "Swap selected",
     shopping: "Shopping",
     pantry: "Pantry",
-    pantryHint: "Items marked \"use first\" come first when the menu is made. The freezer is used when it fits (change it under Configure → Pantry). An amount is optional: \"rye bread\" means you have some. Tap an item to type another amount.",
+    pantryHint: "Items marked \"use first\" come first when the menu is made. The freezer is used when it fits (change it under Configure → Pantry). An amount is optional: \"rye bread\" means you have some. Tap an item to type another amount. Plus and minus follow the pack on the latest receipt, e.g. 200 g butter.",
     pantryPlaceholder: "E.g. 2 kg potatoes, 6 eggs, milk",
     pantryAdd: "Add to pantry",
     pantryEmpty: "Nothing in the pantry yet.",
@@ -3441,6 +3441,7 @@ class MenuMateCard extends HTMLElement {
             if (i.frozen) info.push(`❄️ ${t.frozen}`);
             if (i.thaw_hours) info.push(t.thawPantry.replace("{time}", this._thawTime(i.thaw_hours)).replace("{day}", this._dayName(this._readyOn(i.thaw_hours))));
             if (i.use_first) info.push(t.useFirst);
+            if (i.pack) info.push(`± ${i.pack}`);
             const cls = i.expires && i.expires <= soon ? "soon" : "";
             const editing = this._edit === i.name;
             const label = editing

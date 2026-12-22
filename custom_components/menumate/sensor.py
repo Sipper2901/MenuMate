@@ -10,6 +10,8 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
 from . import MenuMateConfigEntry
+from .engine.ingredients import format_amount
+from .engine.purchases import pack_sizes
 from .engine.thaw import needs_thaw, thaw_hours
 from .entity import MenuMateEntity
 
@@ -162,14 +164,19 @@ class PantrySensor(MenuMateEntity, SensorEntity):
     def extra_state_attributes(self) -> dict[str, Any]:
         manager = self.manager
         language = manager.language
+        packs = pack_sizes(manager.ledger, [i.name for i in manager.pantry.items])
         first = manager.pantry.use_first(dt_util.now().date(), freezer=manager.freezer_first)
         return {
             "items": [
                 {
                     **item.to_dict(),
                     "text": item.text(language),
-                    "step": item.step()[0],
-                    "step_unit": item.step()[1],
+                    "step": item.step(packs.get(item.name))[0],
+                    "step_unit": item.step(packs.get(item.name))[1],
+                    # Vises på kortet, når + og − følger pakken fra kvitteringen.
+                    "pack": format_amount(*packs[item.name], language)
+                    if item.name in packs and item.step(packs[item.name]) != item.step()
+                    else None,
                     "use_first": any(item is i for i in first),
                     "thaw_hours": thaw_hours(item) if needs_thaw(item) else None,
                 }
