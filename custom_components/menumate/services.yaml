@@ -906,3 +906,19 @@ send_to_rema_app:
       default: false
       selector:
         boolean:
+adjust_dish:
+  fields:
+    date:
+      required: true
+      selector:
+        date:
+    change:
+      required: true
+      selector:
+        text:
+undo_adjustment:
+  fields:
+    date:
+      required: true
+      selector:
+        date:

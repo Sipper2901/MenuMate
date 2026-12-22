@@ -137,6 +137,8 @@ RESET_PARTS = ("dishes", "prices", "economy")  # det, "Nulstil hukommelse" kan g
 DEFAULT_POOL_FACTOR = 2  # sparemodus: lav dobbelt så mange retter og vælg de billigste
 
 STORAGE_VERSION = 1
+SERVICE_ADJUST = "adjust_dish"
+SERVICE_UNDO_ADJUST = "undo_adjustment"
 SERVICE_ADD_KITCHEN = "add_kitchen_item"
 SERVICE_REMOVE_KITCHEN = "remove_kitchen_item"
 SERVICE_FIXED_DAYS = "set_fixed_days"

@@ -1398,6 +1398,30 @@
           "description": "0 = remove it again"
         }
       }
+    },
+    "adjust_dish": {
+      "name": "Change the dish",
+      "description": "Keeps the dish and changes only what you write. The shopping list is recalculated.",
+      "fields": {
+        "date": {
+          "name": "Day",
+          "description": "The day the dish is cooked"
+        },
+        "change": {
+          "name": "Change",
+          "description": "E.g. without red cabbage"
+        }
+      }
+    },
+    "undo_adjustment": {
+      "name": "Undo the change",
+      "description": "Puts the dish back as it was.",
+      "fields": {
+        "date": {
+          "name": "Day",
+          "description": "The day the dish is cooked"
+        }
+      }
     }
   }
 }

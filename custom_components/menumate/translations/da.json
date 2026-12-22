@@ -1398,6 +1398,30 @@
           "description": "0 = fjern det igen"
         }
       }
+    },
+    "adjust_dish": {
+      "name": "Ret retten",
+      "description": "Beholder retten og ændrer kun det, du skriver. Indkøbslisten regnes om.",
+      "fields": {
+        "date": {
+          "name": "Dag",
+          "description": "Dagen, retten laves"
+        },
+        "change": {
+          "name": "Ændring",
+          "description": "Fx uden rødkål"
+        }
+      }
+    },
+    "undo_adjustment": {
+      "name": "Fortryd rettelsen",
+      "description": "Sætter retten tilbage, som den var.",
+      "fields": {
+        "date": {
+          "name": "Dag",
+          "description": "Dagen, retten laves"
+        }
+      }
     }
   }
 }

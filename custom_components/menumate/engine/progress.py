@@ -22,6 +22,7 @@ PHASES = {
     "offers": "market",
     "ask": "ai",
     "got": "ai",
+    "adjust": "ai",
     "prices": "shop",
     "cheapest": "shop",
     "list": "shop",

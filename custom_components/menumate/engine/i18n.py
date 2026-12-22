@@ -190,6 +190,27 @@ MESSAGES: dict[str, dict[str, str]] = {
         ),
         "rema_app_failed": "Listen kom ikke over i REMA-appen: {err}",
         "rema_app_partly": "Kun {n} af {count} varer kom over i REMA-appen: {err}",
+        "step_adjust": "retter {dish}",
+        "adjust_ask": (
+            "Du skal rette en opskrift. BEHOLD retten «{dish}»: samme hovedingrediens, "
+            "tilbehør, mængder og fremgangsmåde. Ændr KUN dette: {change}. Skal noget væk, "
+            "så fjern det både i ingredienserne og i trinene, og ret navnet, hvis det "
+            "nævner det. Erstat det kun med noget andet, hvis ændringen beder om det, eller"
+            " retten ellers ikke virker."
+        ),
+        "adjust_recipe": (
+            "Opskriften er til {servings} portioner, og den nye skal være til det samme "
+            "antal: {recipe}"
+        ),
+        "adjust_again": "Dit forrige svar kunne ikke bruges: {problem}. Prøv igen.",
+        "adjust_still": "der er stadig {item} i retten",
+        "adjust_other": "det blev en helt anden ret",
+        "adjust_failed": "Retten blev ikke rettet, og menuen er som før: {err}",
+        "adjust_empty": "Skriv, hvad der skal ændres, fx «uden rødkål»",
+        "adjust_leftovers": "Den dag er rester. Ret retten den dag, den laves",
+        "adjust_done": ("Retten er lavet eller fra en dag, der er gået, så den kan ikke rettes"),
+        "adjust_none": "Retten er ikke rettet, så der er ikke noget at fortryde",
+        "why_adjusted": "Rettet af jer: {change}",
         "pantry_expires": "udløber {date}",
         "pantry_keep": "bruges ikke først",
         "pantry_unused": "Ikke brugt i menuen, men stadig på lageret: {items}.",
@@ -727,6 +748,29 @@ MESSAGES: dict[str, dict[str, str]] = {
         ),
         "rema_app_failed": "The list did not reach the REMA app: {err}",
         "rema_app_partly": "Only {n} of {count} items reached the REMA app: {err}",
+        "step_adjust": "changing {dish}",
+        "adjust_ask": (
+            "You must change a recipe. KEEP the dish «{dish}»: same main ingredient, sides,"
+            " amounts and method. Change ONLY this: {change}. If something must go, remove "
+            "it from both the ingredients and the steps, and change the name if it mentions"
+            " it. Only replace it with something else if the change asks for it, or the "
+            "dish would not work otherwise."
+        ),
+        "adjust_recipe": (
+            "The recipe is for {servings} servings, and the new one must be for the same "
+            "number: {recipe}"
+        ),
+        "adjust_again": "Your previous answer could not be used: {problem}. Try again.",
+        "adjust_still": "there is still {item} in the dish",
+        "adjust_other": "it became a completely different dish",
+        "adjust_failed": "The dish was not changed, and the menu is as before: {err}",
+        "adjust_empty": "Write what to change, e.g. «without red cabbage»",
+        "adjust_leftovers": "That day is leftovers. Change the dish on the day it is cooked",
+        "adjust_done": (
+            "The dish is cooked or from a day that has passed, so it cannot be changed"
+        ),
+        "adjust_none": "The dish has not been changed, so there is nothing to undo",
+        "why_adjusted": "Changed by you: {change}",
         "pantry_expires": "expires {date}",
         "pantry_keep": "not used first",
         "pantry_unused": "Not used in the menu, but still in the pantry: {items}.",

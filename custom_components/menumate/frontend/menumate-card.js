@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry" eller "economy": vis kun den ene fane, fx et rent lagerkort). */
 
-const CARD_VERSION = "0.20.0";
+const CARD_VERSION = "0.21.0";
 
 const TEXT = {
   da: {
@@ -269,6 +269,14 @@ const TEXT = {
     leftoversSaved: "Der laves nok til i morgen",
     leftoversOff: "Dagen får en ny ret",
     wishPlaceholder: "Ønske til den nye ret (valgfrit)",
+    changePlaceholder: "Fx uden rødkål, eller noget med fisk",
+    changeHint: "Ret retten beholder retten og ændrer kun det, du skriver. Byt ret giver en helt ny.",
+    adjust: "Ret retten",
+    adjustEmpty: "Skriv først, hvad der skal ændres, fx uden rødkål",
+    adjustDone: "Retten er rettet, og indkøbslisten er regnet om",
+    adjustUndone: "Retten er som før",
+    adjusted: "Rettet: {change}",
+    undo: "Fortryd",
     swapMany: "Vælg flere",
     cancel: "Annullér",
     swapSelected: "Skift valgte",
@@ -495,6 +503,14 @@ const TEXT = {
     leftoversSaved: "Enough will be made for tomorrow",
     leftoversOff: "The day gets a new dish",
     wishPlaceholder: "Request for the new dish (optional)",
+    changePlaceholder: "E.g. without red cabbage, or something with fish",
+    changeHint: "Change dish keeps the dish and changes only what you write. Swap dish gives a completely new one.",
+    adjust: "Change dish",
+    adjustEmpty: "First write what to change, e.g. without red cabbage",
+    adjustDone: "The dish is changed, and the shopping list is recalculated",
+    adjustUndone: "The dish is as before",
+    adjusted: "Changed: {change}",
+    undo: "Undo",
     swapMany: "Pick several",
     cancel: "Cancel",
     swapSelected: "Swap selected",
@@ -2166,6 +2182,26 @@ class MenuMateCard extends HTMLElement {
           <small class="sub">${esc(t.kitchenHint)}</small></div>`;
   }
 
+  _changeBox(d) {
+    const t = this.t;
+    const off = this._busy || this._generating() ? "disabled" : "";
+    return `<div class="swap"><input data-wish="${esc(d.date)}" maxlength="200" placeholder="${esc(t.changePlaceholder)}" value="${esc(this._wish[d.date] || "")}"></div>
+        <div class="acts"><button class="btn primary" data-act="adjust" data-date="${esc(d.date)}" ${off}>${this._icon("pencil-outline")}${esc(t.adjust)}</button>
+          <button class="btn orange" data-act="swap" data-date="${esc(d.date)}" ${off}>${this._icon("swap-horizontal")}${esc(t.swapOne)}</button></div>
+        <small class="sub">${esc(t.changeHint)}</small>`;
+  }
+
+  _adjustedBox(d) {
+    const t = this.t;
+    const a = d.adjusted;
+    if (!a) return "";
+    const rows = [...(a.removed || []).map((x) => `− ${x}`), ...(a.added || []).map((x) => `+ ${x}`)].join(" · ");
+    const undo = !d.cooked && d.date >= this._todayIso()
+      ? `<div class="acts"><button class="btn" data-act="adjust-undo" data-date="${esc(d.date)}" ${this._busy ? "disabled" : ""}>${this._icon("undo")}${esc(t.undo)}</button></div>`
+      : "";
+    return `<div class="milkbox">✏️ ${esc(t.adjusted.replace("{change}", a.change))}${rows ? `<br><small>${esc(rows)}</small>` : ""}${undo}</div>`;
+  }
+
   _whyBox(d) {
     const t = this.t;
     const why = (d.why || []).length ? `<p class="why"><b>💡 ${esc(t.whyTitle)}</b> ${esc(d.why.join(" · "))}</p>` : "";
@@ -2392,6 +2428,7 @@ class MenuMateCard extends HTMLElement {
         ${mismatch}${stepsMissing}${own}${start}${this._cookLine(d)}
         ${this._thawBox(d)}
         ${d.description ? `<p>${esc(d.description)}</p>` : ""}
+        ${this._adjustedBox(d)}
         ${this._whyBox(d)}
         ${this._eatPanel(d)}${leftovers}
         ${this._milkNotice(d)}
@@ -2408,8 +2445,7 @@ class MenuMateCard extends HTMLElement {
         ${d.meal_cost != null ? `<p class="mealcost">💰 ${esc(t.mealCost.replace("{cost}", this._fmtPrice(d.meal_cost)).replace("{pp}", this._fmtPrice(d.meal_per_portion)))}</p>` : ""}
         ${this._outButtons(d)}
         ${this._alternatives(d)}
-        <div class="swap"><input data-wish="${esc(d.date)}" placeholder="${esc(t.wishPlaceholder)}" value="${esc(this._wish[d.date] || "")}">
-          <button class="btn orange" data-act="swap" data-date="${esc(d.date)}" ${this._busy ? "disabled" : ""}>${this._icon("swap-horizontal")}${esc(t.swapOne)}</button></div>
+        ${!d.cooked && d.date >= this._todayIso() ? this._changeBox(d) : ""}
       </div>`;
   }
 
@@ -3120,7 +3156,9 @@ class MenuMateCard extends HTMLElement {
       input.addEventListener("keydown", (ev) => {
         if (ev.key === "Enter") {
           const key = input.dataset.wish;
-          this._swap(key === "__many" ? [...this._picked] : [key], this._wish[key]);
+          // Ret kan fortrydes, byt kan ikke, så Enter retter.
+          if (key === "__many") this._swap([...this._picked], this._wish[key]);
+          else this._adjust(key);
         }
       });
     });
@@ -3617,6 +3655,12 @@ class MenuMateCard extends HTMLElement {
       case "recalc":
         this._call("menumate", "recalculate_shopping_list", {}, this.t.recalculated);
         break;
+      case "adjust":
+        this._adjust(date);
+        break;
+      case "adjust-undo":
+        this._call("menumate", "undo_adjustment", { date }, this.t.adjustUndone);
+        break;
       case "swap":
         this._swap([date], this._wish[date]);
         break;
@@ -3924,6 +3968,18 @@ class MenuMateCard extends HTMLElement {
     const data = { dish: this._dishOn(date), verdict };
     if (names && names.length) data.disliked_by = names;
     this._call("menumate", "rate_dish", data, this.t.rated);
+  }
+
+  _adjust(date) {
+    const change = (this._wish[date] || "").trim();
+    if (this.shadowRoot.activeElement) this.shadowRoot.activeElement.blur();
+    if (!change) {
+      this._say(this.t.adjustEmpty, true);
+      this._render();
+      return;
+    }
+    delete this._wish[date];
+    this._call("menumate", "adjust_dish", { date, change }, this.t.adjustDone);
   }
 
   _swap(dates, wish) {

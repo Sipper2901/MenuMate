@@ -53,6 +53,7 @@ from .const import (
     SERVICE_ADD_RECIPE,
     SERVICE_ADD_SHOPPING,
     SERVICE_ADD_STAPLE,
+    SERVICE_ADJUST,
     SERVICE_ANSWER,
     SERVICE_APPROVE,
     SERVICE_BUDGET,
@@ -108,6 +109,7 @@ from .const import (
     SERVICE_SWAP,
     SERVICE_THEME,
     SERVICE_TIME,
+    SERVICE_UNDO_ADJUST,
     SERVICE_UNDO_SWAP,
     SERVICE_UPDATE_PANTRY,
     SERVICE_USE_ALTERNATIVE,
@@ -194,6 +196,12 @@ WEEKLY_SCHEMA = vol.Schema(
     {
         vol.Required("name"): vol.All(cv.string, vol.Length(max=60)),
         vol.Optional("times", default=1): vol.All(vol.Coerce(int), vol.Range(min=0, max=7)),
+    }
+)
+ADJUST_SCHEMA = vol.Schema(
+    {
+        vol.Required("date"): cv.date,
+        vol.Required("change"): vol.All(cv.string, vol.Length(max=200)),
     }
 )
 THEME_SCHEMA = vol.Schema(
@@ -671,6 +679,12 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def weekly(call: ServiceCall) -> None:
         await _manager(hass).async_set_weekly(call.data["name"], call.data["times"])
 
+    async def adjust(call: ServiceCall) -> ServiceResponse:
+        return await _manager(hass).async_adjust_dish(call.data["date"], call.data["change"])
+
+    async def undo_adjust(call: ServiceCall) -> None:
+        await _manager(hass).async_undo_adjust(call.data["date"])
+
     async def set_theme(call: ServiceCall) -> None:
         await _manager(hass).async_set_theme(call.data["theme"])
 
@@ -802,6 +816,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         (SERVICE_FIXED_DAYS, fixed_days, FIXED_DAYS_SCHEMA),
         (SERVICE_WEEKLY, weekly, WEEKLY_SCHEMA),
         (SERVICE_THEME, set_theme, THEME_SCHEMA),
+        (SERVICE_UNDO_ADJUST, undo_adjust, vol.Schema({vol.Required("date"): cv.date})),
         (SERVICE_REMOVE_AVOID, remove_avoid, NAME_SCHEMA),
         (SERVICE_CHEF_NAME, set_chef_name, CHEF_SCHEMA),
         (SERVICE_MILK_CHOICE, milk_choice, MILK_CHOICE_SCHEMA),
@@ -847,6 +862,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         check_salling,
         schema=CHECK_REMA_SCHEMA,
         supports_response=SupportsResponse.ONLY,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_ADJUST,
+        adjust,
+        schema=ADJUST_SCHEMA,
+        supports_response=SupportsResponse.OPTIONAL,
     )
     hass.services.async_register(
         DOMAIN,

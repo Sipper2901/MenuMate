@@ -37,6 +37,8 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
   used but is not urgent. To empty it, turn on *Use what is in the freezer first too* under
   *Pantry*. A dish you had recently may come back when it uses up fresh items (can be turned off);
   dishes someone dislikes are still blocked.
+- **Change the dish:** open a dish, write e.g. *without red cabbage* and press *Change dish*. Only that
+  is changed; the code checks it, the card shows what came and went, and you can undo it.
 - **Kitchen machines:** write what you have, just the type (*pizza oven*, *air fryer*) or the model
   (*Ooni Koda 16*). Dishes that need a machine you do not have are rejected.
 - **Fixed days (off by default):** write freely what a weekday must be, e.g. *friday = pizza*.

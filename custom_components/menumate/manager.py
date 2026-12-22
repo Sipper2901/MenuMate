@@ -23,6 +23,7 @@ from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
+from .adjust_ha import AdjustMixin
 from .const import (
     ACTION_APPROVE,
     ACTION_SWAP_PRICIEST,
@@ -217,7 +218,9 @@ def default_start(today: date) -> date:
     return today
 
 
-class MenuMateManager(ExtrasMixin, SallingMixin, ReviewMixin, KitchenMixin, RemaAppMixin):
+class MenuMateManager(
+    ExtrasMixin, SallingMixin, ReviewMixin, KitchenMixin, RemaAppMixin, AdjustMixin
+):
     """Ejer personer, lager, historik, ugens menu og indkøbsliste."""
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -239,6 +242,7 @@ class MenuMateManager(ExtrasMixin, SallingMixin, ReviewMixin, KitchenMixin, Rema
         self.setup_salling()
         self.setup_review()
         self.setup_kitchen()
+        self.setup_adjust()
         self.setup_rema_app()
 
         self.pantry = Pantry()
@@ -664,6 +668,7 @@ class MenuMateManager(ExtrasMixin, SallingMixin, ReviewMixin, KitchenMixin, Rema
         self.next_wishes = str(data.get("next_wishes") or "")
         self.next_theme = str(data.get("next_theme") or "")
         self.why = keyed(data.get("why") or {})
+        self.adjusted = dict(data.get("adjusted") or {})
         self.rema_sent = dict(data.get("rema_sent") or {})
         self.cooked = {
             str(day): [PantryItem.from_dict(i) for i in items]
@@ -754,6 +759,7 @@ class MenuMateManager(ExtrasMixin, SallingMixin, ReviewMixin, KitchenMixin, Rema
                 "next_wishes": self.next_wishes,
                 "next_theme": self.next_theme,
                 "why": self.why,
+                "adjusted": self.adjusted,
                 "rema_sent": self.rema_sent,
                 "cooked": {day: [i.to_dict() for i in items] for day, items in self.cooked.items()},
                 "bought": {k: i.to_dict() for k, i in self.bought.items()},
@@ -1458,6 +1464,7 @@ class MenuMateManager(ExtrasMixin, SallingMixin, ReviewMixin, KitchenMixin, Rema
         self.shopping = outcome.shopping
         names = {d.dish.name for d in outcome.dinners}
         self.why = {k: v for k, v in {**self.why, **outcome.why}.items() if k in names}
+        self.prune_adjusted()
         if refresh:
             # Samme menu, nye mængder: de gamle noter om valg af retter og butikker gælder stadig.
             self.notes = [*self.notes, *(n for n in outcome.notes if n not in self.notes)]
@@ -2729,6 +2736,7 @@ class MenuMateManager(ExtrasMixin, SallingMixin, ReviewMixin, KitchenMixin, Rema
             "thaw": self.thaw_items(dinner),
             "thaw_info": self.thaw_info(dinner),
             **self.why_state(dinner),
+            "adjusted": None if dinner.is_leftovers else self.adjusted_state(dinner.dish) or None,
         }
 
     # --- vi spiser ude ---------------------------------------------------------------

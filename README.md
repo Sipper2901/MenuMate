@@ -37,6 +37,9 @@ tilbud i butikkerne i nærheden.
   bruges, men haster ikke. Vil I hellere tømme fryseren, så slå *Brug også det i fryseren først*
   til under *Lager*. En ret, I har fået for nylig, må komme igen, når den bruger friske varer op
   (kan slås fra); retter, nogen ikke kan lide, er stadig spærret.
+- **Ret retten:** åbn en ret, skriv fx *uden rødkål*, og tryk *Ret retten*. Retten bliver, og kun det
+  ændres. Koden kontrollerer, at det er væk, og at det stadig er samme ret; ellers bliver menuen, som
+  den var. Kortet viser, hvad der kom til og fra, og det kan fortrydes. *Byt ret* giver en helt ny.
 - **Køkkenmaskiner:** skriv, hvad I har, enten bare typen (*pizzaovn*, *airfryer*) eller modellen
   (*Ooni Koda 16*). Kokken får det at vide og må bygge en ret eller to op om dem. Retter, der kræver
   en maskine, I ikke har, bliver afvist. Ovn og komfur er med fra start og kan slettes.
@@ -455,6 +458,13 @@ opsætning, entitets-id'er og en testguide.
 | `menumate.reset_memory` | Glem `what`: `dishes` (retter, historik og bedømmelser), `prices` (prishukommelse) og/eller `economy` |
 | `menumate.check_expiring` | Send påmindelsen om lager, der snart udløber, nu |
 | `menumate.get_history` | Retterne i en periode (`start_date`, `end_date`; højst et år). Svarer med dagene |
+| `menumate.adjust_dish` | Ret retten: `date` og `change`, fx *uden rødkål* |
+| `menumate.undo_adjustment` | Fortryd rettelsen: `date` |
+| `menumate.set_theme` | Tema for næste menu: `theme` |
+| `menumate.set_fixed_days` | Faste dage: `enabled`, eller `days` og `text` |
+| `menumate.set_weekly_dish` | Hver uge: `name` og `times` (0 = fjern) |
+| `menumate.add_kitchen_item` / `remove_kitchen_item` | Køkkenmaskiner: `name` |
+| `menumate.send_to_rema_app` | Send listen til REMA-appen: `account`, `everything` |
 | `menumate.set_history_days` | Hvor længe madplaner gemmes: `days` 90, 182, 365 eller 730 |
 | `menumate.set_milk` | Jeres mælk: `none`, `soedmaelk`, `letmaelk`, `minimaelk` eller `skummaelk` |
 | `menumate.use_alternative` | Sæt et af de andre forslag på en dag: `date` og `dish`. AI'en bruges ikke |
