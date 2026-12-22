@@ -333,3 +333,23 @@ async def test_lookup_is_fast_enough_for_the_event_loop():
     for query in ("hakket oksekød", "kartofler", "mælk", "ris", "tomater", "løg", "peberfrugt"):
         catalog.find(query, TODAY)
     assert time.perf_counter() - start < 3
+
+
+async def test_loose_weight_is_not_a_pack(family):
+    rows = _products()
+    rows += [
+        {"id": 9001, "name": "LØSE KARTOFLER", "underline": "0.07 KG.", "prices": [_price(0.63)]},
+        {"id": 9002, "name": "GULERØDDER", "underline": "0,1 KG.", "prices": [_price(1.2)]},
+    ]
+    outcome = await _plan(family, RemaPrices(Shop(rows)), {"n1": {"løg": 5}})
+    potatoes = _item(outcome, "kartofler")
+    assert potatoes.offer_name == "Løse kartofler"
+    assert potatoes.packages is None and "×" not in potatoes.display
+    assert potatoes.price == pytest.approx(potatoes.amount * 9, abs=0.02)
+    assert "0,63" not in potatoes.price_text() and "9,00 kr./kg" in potatoes.price_text()
+    catalog = await RemaPrices(Shop(rows)).get(TODAY)
+    carrots = price_offer(catalog.find("gulerødder", TODAY)[0].offer_on(TODAY, "r1", "REMA 1000"))
+    assert (carrots.package_amount, carrots.unit_price) == (None, 12)
+    # Små pakker i gram er stadig pakker
+    pepper = price_offer(catalog.find("sort peber", TODAY)[0].offer_on(TODAY, "r1", "REMA 1000"))
+    assert pepper.package_amount == 0.05

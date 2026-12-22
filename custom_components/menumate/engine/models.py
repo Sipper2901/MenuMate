@@ -106,6 +106,7 @@ class Offer:
     link: str | None = None
     # Kilden har selv fundet varen til søgeordet, så navnet skal ikke kontrolleres igen
     matched: bool = False
+    loose: bool = False  # løsvægt: størrelsen er ét stk, ikke en pakke, man skal købe
 
     def to_dict(self) -> dict[str, Any]:
         return {

@@ -220,6 +220,9 @@ def price_offer(
     else:
         warnings.append("Pakkestørrelse mangler")
 
+    if offer.loose and unit in ("kg", "l"):
+        package = None  # man tager selv den mængde, der skal bruges
+
     suspicious = False
     if unit_price is None or unit is None:
         suspicious = True

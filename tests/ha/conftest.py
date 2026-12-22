@@ -52,6 +52,7 @@ def options() -> dict[str, Any]:
         "pool_factor": 1,
         "auto_generate": False,
         "language": "da",
+        "skip_dates": "",  # ellers fejler testene op til jul, når juleaften springes over
         "rema_prices": False,  # testene må ikke kontakte REMA; se test_v0140
     }
 

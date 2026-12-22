@@ -78,6 +78,15 @@ class ShelfItem:
             return "1 stk"
         return re.sub(r"(\d)\s*pcs\b", r"\1 stk", size, flags=re.IGNORECASE)
 
+    @property
+    def loose(self) -> bool:
+        """Løsvægt. REMA skriver, hvad ét stk ca. vejer, i kg ("0.07 KG."); små pakker, fx
+        krydderier, står i gram."""
+        if re.search(r"\bløs(?:e|t|vægt)?\b", self.name, re.IGNORECASE):
+            return True
+        weight = re.match(r"0[.,]\d+\s*kg\b", self.detail, re.IGNORECASE)
+        return weight is not None and float(weight.group()[:-2].strip().replace(",", ".")) < 0.25
+
     def price_on(self, day: date) -> ShelfPrice | None:
         """Prisen i butikken den dag. Er der både en normalpris og en kampagne, er det den lave."""
         valid = [p for p in self.prices if p.valid_on(day)]
@@ -102,6 +111,7 @@ class ShelfItem:
             valid_until=price.end if ends_soon else None,
             source="publication" if price.campaign and ends_soon else "business_product",
             matched=True,
+            loose=self.loose,
         )
 
 
