@@ -250,3 +250,24 @@ async def test_a_purchase_found_on_the_receipt_is_not_counted_twice(hass, setup,
 async def test_the_card_can_see_which_version_runs(hass, setup) -> None:
     manifest = json.loads((Path(menumate.__file__).parent / "manifest.json").read_text())
     assert setup.runtime_data.preferences()["version"] == manifest["version"]
+
+
+async def test_several_receipts_at_once_are_read_one_by_one(hass, setup, monkeypatch) -> None:
+    manager = setup.runtime_data
+    busy = most = 0
+
+    async def ask(prompt, attachments=None):
+        nonlocal busy, most
+        busy += 1
+        most = max(most, busy)
+        await asyncio.sleep(0)
+        busy -= 1
+        if not attachments:
+            return json.dumps({"items": NAMES})
+        return _bon(_today(), float(attachments[0]["media_content_id"][-5]) * 10)
+
+    monkeypatch.setattr(manager, "ask_ai", ask)
+    images = [f"media-source://camera/{n}.jpg" for n in (1, 2, 3)]
+    await asyncio.gather(*(manager.async_read_receipt([i]) for i in images))
+    assert most == 1 and sorted(r.amount for r in manager.ledger.receipts) == [10, 20, 30]
+    assert manager.pantry.get("hakket oksekød").amount == 1.5

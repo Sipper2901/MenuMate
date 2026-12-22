@@ -39,7 +39,8 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
   dishes someone dislikes are still blocked.
 - **Change the dish:** open a dish, write e.g. *without red cabbage* and press *Change dish*. Only that
   is changed; the code checks it, the card shows what came and went, and you can undo it.
-- **Receipts with items:** choose *Read from pictures* under *Economy*. The AI reads the store, date,
+- **Receipts with items:** take one or more photos under *Economy* (they collect on the card until
+  you press read, as one long receipt or separately), or choose pictures. The AI reads the store, date,
   total and lines, and then works out what each line is. Food goes to the pantry (same setting as for
   ticked items), items on the list are ticked, and the card shows how far it is, even if the app has
   been closed. If the date cannot be read it says *Date missing*, and you can enter it. The same receipt

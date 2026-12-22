@@ -40,7 +40,8 @@ tilbud i butikkerne i nærheden.
 - **Ret retten:** åbn en ret, skriv fx *uden rødkål*, og tryk *Ret retten*. Retten bliver, og kun det
   ændres. Koden kontrollerer, at det er væk, og at det stadig er samme ret; ellers bliver menuen, som
   den var. Kortet viser, hvad der kom til og fra, og det kan fortrydes. *Byt ret* giver en helt ny.
-- **Kvitteringer med varer:** vælg *Læs fra billeder* under *Økonomi*. AI'en læser butik, dato, total og
+- **Kvitteringer med varer:** tag et eller flere fotos under *Økonomi* (de samles på kortet, til I
+  trykker læs, som én lang kvittering eller hver for sig), eller vælg billeder. AI'en læser butik, dato, total og
   linjer og finder bagefter ud af, hvad hver linje er. Maden lægges på lageret (samme indstilling som
   for det afkrydsede), varer på listen krydses af, og kortet viser, hvor langt den er, også hvis appen
   har været lukket. Kan datoen ikke læses, står der *Mangler dato*, og I kan skrive den. Den samme

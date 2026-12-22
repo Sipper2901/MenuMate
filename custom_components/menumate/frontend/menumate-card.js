@@ -3,7 +3,8 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry" eller "economy": vis kun den ene fane, fx et rent lagerkort). */
 
-const CARD_VERSION = "0.28.0";
+const CARD_VERSION = "0.29.0";
+const MAX_BON = 8; // billeder ad gangen
 
 const TEXT = {
   da: {
@@ -64,10 +65,18 @@ const TEXT = {
     learnedTitle: "Lært",
     learnedHint: "Har været i flere retter, {who} ikke kunne lide. Tryk + for at sætte det på Undgå.",
     learnedAll: "I",
-    receiptPhoto: "Læs fra billeder",
-    receiptPhotoHint: "Tag et billede, eller vælg skærmbilleder af kvitteringen i butikkens app, fx Scan & Go. Er den lang, så vælg flere på én gang.",
-    receiptReading: "AI'en læser kvitteringen …",
-    receiptRead: "Kvitteringen er læst: {total} · {n} varer fundet på listen",
+    receiptPhoto: "Vælg billeder",
+    receiptCamera: "Tag foto",
+    receiptMore: "Tag et foto til",
+    receiptGo: "Læs kvitteringen",
+    receiptGoOne: "Læs som én kvittering",
+    receiptGoMany: "Læs som {n} kvitteringer",
+    receiptTray: "{n} af {max} billeder klar. De ligger kun her på kortet, til du trykker læs.",
+    receiptTrayMany: "Er det én lang kvittering, eller er det flere forskellige?",
+    receiptFull: "Der kan højst være {max} billeder ad gangen",
+    receiptDrop: "Fjern billedet",
+    receiptClear: "Fjern alle",
+    receiptPhotoHint: "Tag et eller flere fotos, eller vælg skærmbilleder fra butikkens app, fx Scan & Go. Intet læses, før du trykker læs.",
     receiptNoAdmin: "Kun en administrator kan lægge billeder op i Home Assistant",
     todayNone: "Ingen ret i dag.",
     todayNext: "Næste: {dish} ({day})",
@@ -701,10 +710,18 @@ const TEXT = {
     learnedTitle: "Learned",
     learnedHint: "Was in several dishes {who} did not like. Press + to put it on Avoid.",
     learnedAll: "you",
-    receiptPhoto: "Read from pictures",
-    receiptPhotoHint: "Take a picture, or choose screenshots of the receipt in the store's app, e.g. Scan & Go. If it is long, choose several at once.",
-    receiptReading: "The AI is reading the receipt …",
-    receiptRead: "The receipt is read: {total} · {n} items found on the list",
+    receiptPhoto: "Choose pictures",
+    receiptCamera: "Take photo",
+    receiptMore: "Take another photo",
+    receiptGo: "Read the receipt",
+    receiptGoOne: "Read as one receipt",
+    receiptGoMany: "Read as {n} receipts",
+    receiptTray: "{n} of {max} pictures ready. They stay on the card until you press read.",
+    receiptTrayMany: "Is it one long receipt, or several different ones?",
+    receiptFull: "At most {max} pictures at a time",
+    receiptDrop: "Remove the picture",
+    receiptClear: "Remove all",
+    receiptPhotoHint: "Take one or more photos, or choose screenshots from the store's app, e.g. Scan & Go. Nothing is read until you press read.",
     receiptNoAdmin: "Only an administrator can upload pictures to Home Assistant",
     todayNone: "No dish today.",
     todayNext: "Next: {dish} ({day})",
@@ -1393,6 +1410,14 @@ ol.steps.tick li.done > span:last-child { text-decoration: line-through; color: 
 .althint { color: var(--secondary-text-color); font-size: .8rem; margin: -2px 0 6px; }
 .approve { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .approve span { flex: 1; min-width: 160px; }
+.bontray { margin: 10px 0; padding: 10px; border-radius: 12px; background: var(--mm-soft); }
+.bontray small { color: var(--secondary-text-color); }
+.bons { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; margin: 8px 0; }
+.bon { position: relative; aspect-ratio: 3 / 4; border-radius: 10px; overflow: hidden; background: var(--mm-line); }
+.bon img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.bon b { position: absolute; left: 5px; bottom: 5px; padding: 0 7px; border-radius: 999px; font-size: .72rem; line-height: 1.5; color: #fff; background: rgba(0,0,0,.6); }
+.bon button { position: absolute; right: 4px; top: 4px; width: 28px; height: 28px; border: 0; border-radius: 50%; font-size: 1rem; line-height: 1; color: #fff; background: rgba(0,0,0,.6); cursor: pointer; }
+.bontray .acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
 .filebtn { cursor: pointer; }
 .day.out .row.static { cursor: default; opacity: .8; }
 .day.out .dish { font-style: italic; }
@@ -1485,6 +1510,7 @@ class MenuMateCard extends HTMLElement {
     this._resetParts = new Set();
     this._historyOpen = false;
     this._histWeek = null; // mandagen i den uge, der vises i historikken
+    this._bon = []; // billeder af kvitteringer, der venter på «Læs»
     this._histCache = {}; // mandag -> svar fra menumate.get_history
     this._histLoading = null;
     this._histOpenDay = null;
@@ -2257,7 +2283,9 @@ class MenuMateCard extends HTMLElement {
           <p>${esc(t.receiptHint)}</p>
           <div class="form">${this._input("receipt", t.receiptAmount, 'inputmode="decimal" data-enter="receipt-add"')}${this._storeSelect(a.stores || [])}
             <button class="btn primary" data-act="receipt-add" ${this._busy ? "disabled" : ""}>${this._icon("receipt-text-plus-outline")}${esc(t.receiptAdd)}</button>
-            <label class="btn filebtn ${this._busy ? "disabled" : ""}">${this._icon("camera-outline")}${esc(t.receiptPhoto)}<input type="file" accept="image/*" multiple data-receipt-file ${this._busy ? "disabled" : ""}></label></div>
+            ${this._fileButton("camera-outline", this._bon.length ? t.receiptMore : t.receiptCamera, 'capture="environment"')}
+            ${this._fileButton("image-multiple-outline", t.receiptPhoto, "multiple")}</div>
+          ${this._bonTray()}
           <p>${esc(t.receiptPhotoHint)}</p>
           ${this._receiptJob(a.receipt_job)}
           ${receipts ? `<div class="rlist">${receipts}</div>` : ""}
@@ -3062,31 +3090,68 @@ class MenuMateCard extends HTMLElement {
     return `<div class="empty">${esc(t.todayNone + tail)}</div>`;
   }
 
-  async _readReceipt(files) {
+  _fileButton(icon, text, attrs) {
+    const off = this._busy ? "disabled" : "";
+    return `<label class="btn filebtn ${off}">${this._icon(icon)}${esc(text)}<input type="file" accept="image/*" ${attrs} data-receipt-file ${off}></label>`;
+  }
+
+  // Billeder, der venter på at blive læst. De er kun i kortets hukommelse, ikke på telefonen.
+  _bonAdd(files) {
+    const room = MAX_BON - this._bon.length;
+    for (const file of files.slice(0, room)) this._bon.push({ file, url: URL.createObjectURL(file), id: "" });
+    if (files.length > room) this._say(this.t.receiptFull.replace("{max}", MAX_BON), true);
+    this._render();
+  }
+
+  _bonDrop(index) {
+    const gone = index == null ? this._bon.splice(0) : this._bon.splice(index, 1);
+    for (const x of gone) URL.revokeObjectURL(x.url);
+  }
+
+  _bonTray() {
+    const n = this._bon.length;
+    if (!n) return "";
     const t = this.t;
-    if (!files.length || this._busy) return;
+    const off = this._busy ? "disabled" : "";
+    const pics = this._bon
+      .map((x, i) => `<span class="bon"><img src="${esc(x.url)}" alt="${i + 1}"><b>${i + 1}</b><button data-act="bon-drop" data-i="${i}" aria-label="${esc(t.receiptDrop)}" title="${esc(t.receiptDrop)}" ${off}>×</button></span>`)
+      .join("");
+    const go = n === 1
+      ? `<button class="btn primary" data-act="bon-one" ${off}>${this._icon("text-recognition")}${esc(t.receiptGo)}</button>`
+      : `<button class="btn primary" data-act="bon-one" ${off}>${esc(t.receiptGoOne)}</button><button class="btn" data-act="bon-many" ${off}>${esc(t.receiptGoMany.replace("{n}", n))}</button>`;
+    return `<div class="bontray"><small>${esc(t.receiptTray.replace("{n}", n).replace("{max}", MAX_BON))}</small><div class="bons">${pics}</div>
+        ${n > 1 ? `<small>${esc(t.receiptTrayMany)}</small>` : ""}<div class="acts">${go}<button class="link" data-act="bon-clear" ${off}>${esc(t.receiptClear)}</button></div></div>`;
+  }
+
+  async _readReceipt(separate) {
+    const t = this.t;
+    if (!this._bon.length || this._busy) return;
     this._busy = true;
-    this._say(t.receiptReading);
     this._render();
     try {
-      const images = [];
-      for (const [i, file] of files.entries()) {
-        const ext = /png$/i.test(file.type) ? "png" : "jpg";
+      for (const [i, x] of this._bon.entries()) {
+        if (x.id) continue; // lagt op før en fejl: skal ikke ligge der to gange
+        const ext = /png$/i.test(x.file.type) ? "png" : "jpg";
         const form = new FormData();
         form.append("media_content_id", "media-source://media_source/local/.");
-        form.append("file", file, `menumate-receipt-${Date.now()}-${i}.${ext}`);
+        form.append("file", x.file, `menumate-receipt-${Date.now()}-${i}.${ext}`);
         const res = await this._hass.fetchWithAuth("/api/media_source/local_source/upload", { method: "POST", body: form });
         if (res.status === 401 || res.status === 403) throw new Error(t.receiptNoAdmin);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        images.push((await res.json()).media_content_id);
+        x.id = (await res.json()).media_content_id;
       }
       const picked = this._receiptStore && this._receiptStore !== "__other" ? this._receiptStore : "";
-      const data = picked ? { image: images, store: picked } : { image: images };
+      const ids = this._bon.map((x) => x.id);
       // AI'en kan være minutter om det. Kortet venter ikke: sensoren viser, hvor langt den er.
-      this._hass.callService("menumate", "read_receipt", data, undefined, false, true).catch((err) => {
-        if (err && err.code === 3) return; // forbindelsen røg, men Home Assistant læser videre
-        this._say(`${t.failed}: ${(err && err.message) || err}`, true);
-      });
+      // Flere kvitteringer læses én ad gangen; Home Assistant holder selv rækkefølgen.
+      for (const image of separate ? ids.map((id) => [id]) : [ids]) {
+        const data = picked && !separate ? { image, store: picked } : { image };
+        this._hass.callService("menumate", "read_receipt", data, undefined, false, true).catch((err) => {
+          if (err && err.code === 3) return; // forbindelsen røg, men Home Assistant læser videre
+          this._say(`${t.failed}: ${(err && err.message) || err}`, true);
+        });
+      }
+      this._bonDrop();
       this._say(t.receiptSent);
     } catch (err) {
       this._say(`${t.failed}: ${(err && err.message) || err}`, true);
@@ -3593,9 +3658,9 @@ class MenuMateCard extends HTMLElement {
     const root = this.shadowRoot;
     root.querySelectorAll("[data-receipt-file]").forEach((input) =>
       input.addEventListener("change", () => {
-        const files = [...(input.files || [])].slice(0, 8);
+        const files = [...(input.files || [])];
         input.value = "";
-        this._readReceipt(files);
+        if (files.length) this._bonAdd(files);
       })
     );
     root.querySelectorAll("[data-wish]").forEach((input) => {
@@ -3872,6 +3937,20 @@ class MenuMateCard extends HTMLElement {
       }
       case "reload":
         window.location.reload();
+        break;
+      case "bon-drop":
+        this._bonDrop(Number(el.dataset.i));
+        this._render();
+        break;
+      case "bon-clear":
+        this._bonDrop();
+        this._render();
+        break;
+      case "bon-one":
+        this._readReceipt(false);
+        break;
+      case "bon-many":
+        this._readReceipt(true);
         break;
       case "bought-mode": {
         // Er i dag i den periode, man så på, så vis ugen eller måneden med i dag.
