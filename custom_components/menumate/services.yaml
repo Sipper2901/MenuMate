@@ -809,3 +809,22 @@ check_salling_prices:
       default: hakket oksekød, kartofler, letmælk
       selector:
         text:
+review_shopping_list:
+  fields: {}
+answer_suggestion:
+  fields:
+    id:
+      required: true
+      selector:
+        text:
+    accept:
+      required: false
+      default: true
+      selector:
+        boolean:
+undo_swap:
+  fields:
+    item:
+      required: true
+      selector:
+        text:

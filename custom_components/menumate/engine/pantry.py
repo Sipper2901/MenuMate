@@ -258,8 +258,11 @@ class Pantry:
         ]
 
     def find(self, ingredient: str) -> PantryItem | None:
+        from .names import same_item  # undgå ring-import
+
+        wanted = same_item(ingredient)
         for item in self.items:
-            if name_matches(ingredient, item.name):
+            if name_matches(ingredient, item.name) or name_matches(wanted, same_item(item.name)):
                 return item
         return None
 

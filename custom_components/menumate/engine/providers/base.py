@@ -20,6 +20,9 @@ class Shelf(Protocol):
     def covers(self, name: str) -> bool:
         """Har den priser for kæden med dette navn?"""
 
+    def live_on(self, today: date) -> bool:
+        """Er priserne hentet i dag, og har de også ugens kampagner? Så kan avisen kontrolleres."""
+
     def note(self, today: date, language: str) -> str | None:
         """En note til menuen, hvis priserne ikke kunne hentes."""
 

@@ -33,6 +33,7 @@ from .pricebook import (  # noqa: F401 (piece_weight og AVG_PIECE_KG bruges ogs�
     piece_weight,
     typical_for_aisle,
 )
+from .pricecheck import CHEAPER_ELSEWHERE, cheaper_regular, confidence
 from .rema import ID_PREFIX
 from .stores import FAVORITE_MARGIN
 
@@ -111,6 +112,9 @@ class ShoppingItem:
     guess_source: str = ""
     # Det, der faktisk købes, i ``unit`` (hele pakker/bakker). None = det samme som ``amount``.
     bought_amount: float | None = None
+    # Hvor sikker prisen er: "both", "conflict", "store", "leaflet" eller "estimate"
+    check: str = ""
+    alerts: tuple[str, ...] = ()  # fx "12 kr. billigere i Netto"
 
     @property
     def leftover(self) -> float:
@@ -194,6 +198,8 @@ class ShoppingItem:
             "guess": self.guess,
             "guess_source": self.guess_source,
             "bought_amount": self.bought_amount,
+            "check": self.check,
+            "alerts": list(self.alerts),
         }
 
     @classmethod
@@ -223,6 +229,8 @@ class ShoppingItem:
             guess=data.get("guess"),
             guess_source=str(data.get("guess_source") or ""),
             bought_amount=data.get("bought_amount"),
+            check=str(data.get("check") or ""),
+            alerts=tuple(str(a) for a in data.get("alerts") or ()),
         )
 
 
@@ -675,6 +683,63 @@ def _drop_small_stores(
         )
 
 
+def _check_prices(
+    items: list[ShoppingItem],
+    slots: dict[int, tuple[Need, str, list[PricedOffer]]],
+    language: str,
+) -> None:
+    """Skriv på hver vare, hvor sikker prisen er, og om der er noget billigere."""
+    for index, item in enumerate(items):
+        if item.covered_by_pantry:
+            continue
+        rest, _, candidates = slots.get(index, (None, "", []))
+        chosen = next((c for c in candidates if c.offer.id == item.offer_id), None)
+        alerts: list[str] = []
+        if chosen is None:
+            check = "estimate"
+        else:
+            check = confidence(chosen, (ID_PREFIX, "salling-"))
+            if check == "conflict" and chosen.leaflet_price is not None:
+                alerts.append(
+                    msg(
+                        language,
+                        "check_conflict",
+                        leaflet=_money(chosen.leaflet_price, language),
+                        store=chosen.offer.business_name,
+                        price=_money(chosen.price or 0, language),
+                    )
+                )
+            regular = cheaper_regular(chosen, candidates)
+            if regular is not None and regular.unit:
+                alerts.append(
+                    msg(
+                        language,
+                        "check_fake",
+                        name=regular.offer.name,
+                        store=regular.offer.business_name,
+                        price=_money(regular.unit_price or 0, language),
+                        unit=regular.unit,
+                    )
+                )
+        if rest is not None:
+            now = item.price if item.price is not None else item.guess
+            elsewhere = choose_offer(
+                rest, [c for c in candidates if c.offer.business_id != item.business_id]
+            )
+            if elsewhere is not None and now is not None:
+                saved = now - elsewhere[1]
+                if saved >= CHEAPER_ELSEWHERE:
+                    alerts.append(
+                        msg(
+                            language,
+                            "check_elsewhere",
+                            amount=round(saved),
+                            store=elsewhere[0].offer.business_name,
+                        )
+                    )
+        items[index] = replace(item, check=check, alerts=tuple(alerts))
+
+
 def build_shopping_list(
     dishes: list[Dish],
     household_units: float,
@@ -733,5 +798,6 @@ def build_shopping_list(
     if prefer and min_extra > 0:
         _drop_small_stores(items, slots, prefer, min_extra, language, prices, packs)
 
+    _check_prices(items, slots, language)
     items.sort(key=lambda i: (i.covered_by_pantry, (i.store or "~").casefold(), collapse(i.name)))
     return ShoppingList(items)

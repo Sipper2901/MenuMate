@@ -140,6 +140,8 @@ class PricedOffer:
     suspicious: bool  # tallene passer ikke sammen
     uses_app_price: bool = False
     warnings: tuple[str, ...] = ()
+    check: str = ""  # "both" eller "conflict", se ``pricecheck``
+    leaflet_price: float | None = None  # avisens pris, når butikkens egen er en anden
 
     @property
     def rankable(self) -> bool:

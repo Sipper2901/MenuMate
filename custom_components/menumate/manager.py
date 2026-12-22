@@ -181,6 +181,7 @@ from .engine.taste import Learned, learned_dislikes
 from .engine.title_check import missing_from_steps, missing_from_title
 from .engine.units import price_offer
 from .extras import ExtrasMixin
+from .review_ha import ReviewMixin
 from .salling_ha import SallingMixin
 from .targets import notify_targets
 
@@ -210,7 +211,7 @@ def default_start(today: date) -> date:
     return today
 
 
-class MenuMateManager(ExtrasMixin, SallingMixin):
+class MenuMateManager(ExtrasMixin, SallingMixin, ReviewMixin):
     """Ejer personer, lager, historik, ugens menu og indkøbsliste."""
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -230,6 +231,7 @@ class MenuMateManager(ExtrasMixin, SallingMixin):
         )
 
         self.setup_salling()
+        self.setup_review()
 
         self.pantry = Pantry()
         self.history = History()
@@ -551,6 +553,8 @@ class MenuMateManager(ExtrasMixin, SallingMixin):
             soft_avoid=tuple(x.item for x in self.learned()),
             meat_packs=self.meat_packs,
             max_cold=self.cold_max,
+            blocked=tuple((k, tuple(v)) for k, v in self.blocked.items()),
+            search_as=tuple(self.search_as.items()),
             skip_dates=tuple(
                 sorted(
                     {
@@ -691,6 +695,7 @@ class MenuMateManager(ExtrasMixin, SallingMixin):
                 continue
         self.cooks = {str(k): str(v or "") for k, v in (data.get("cooks") or {}).items()}
         self.fridge = FridgeDish.from_dict(data.get("fridge"))
+        self.load_review(data.get("review") or {})
         thawed = data.get("thaw_notified")
         try:
             self.thaw_notified = date.fromisoformat(thawed) if thawed else None
@@ -755,6 +760,7 @@ class MenuMateManager(ExtrasMixin, SallingMixin):
                 "approved_at": self.approved_at.isoformat() if self.approved_at else None,
                 "busy": self.busy,
                 "cooks": self.cooks,
+                "review": self.save_review(),
                 "fridge": self.fridge.to_dict() if self.fridge else None,
                 "thaw_notified": self.thaw_notified.isoformat() if self.thaw_notified else None,
                 "eating_out": {
@@ -1104,6 +1110,7 @@ class MenuMateManager(ExtrasMixin, SallingMixin):
             k for k in self.skipped if any(d.day.isoformat() == k for d in self.dinners)
         }
         self.milk_ok = {}
+        self.suggestions, self.reviewed_at = [], None  # hørte til den gamle liste
         await self.async_save()
         self.notify()
         self.hass.bus.async_fire(
@@ -2375,6 +2382,7 @@ class MenuMateManager(ExtrasMixin, SallingMixin):
                     self.history.record_served(dinner.dish.name, dinner.day)
         if "prices" in chosen:
             self.prices = PriceBook()
+            self.blocked, self.search_as = {}, {}
         if "economy" in chosen:
             self.ledger = Ledger()
         await self.async_save()
@@ -2535,7 +2543,8 @@ class MenuMateManager(ExtrasMixin, SallingMixin):
             and not d.is_leftovers
             and (
                 found := missing_from_steps(
-                    d.dish.steps, [n for i in d.dish.ingredients for n in (i.name, i.name_da)]
+                    d.dish.steps,
+                    [n for i in d.dish.ingredients for n in (i.name, i.name_da, i.was)],
                 )
             )
         ]
@@ -2603,6 +2612,8 @@ class MenuMateManager(ExtrasMixin, SallingMixin):
                 lines.append(f"{amount} {ingredient.name}")
             else:
                 lines.append(f"{ingredient.name} ({ingredient.unit})")
+            if ingredient.was:
+                lines[-1] += f" ({self.tr('instead_of', item=ingredient.was)})"
         cost = self.dish_costs.get(dinner.dish.name)
         info = []
         for ingredient in [] if dinner.is_leftovers else dinner.dish.ingredients:
@@ -2649,7 +2660,7 @@ class MenuMateManager(ExtrasMixin, SallingMixin):
             if dinner.is_leftovers
             else missing_from_title(
                 dinner.dish.name,
-                [n for i in dinner.dish.ingredients for n in (i.name, i.name_da)],
+                [n for i in dinner.dish.ingredients for n in (i.name, i.name_da, i.was)],
             ),
             "milk_notice": [
                 {"recipe": m, "usual": milk_name(self.milk, self.language)}
@@ -2662,7 +2673,7 @@ class MenuMateManager(ExtrasMixin, SallingMixin):
             if dinner.is_leftovers
             else missing_from_steps(
                 dinner.dish.steps,
-                [n for i in dinner.dish.ingredients for n in (i.name, i.name_da)],
+                [n for i in dinner.dish.ingredients for n in (i.name, i.name_da, i.was)],
             ),
             "busy": self.busy.get(dinner.day.isoformat()),
             "cook": self.cook_name(dinner.day),
@@ -3050,6 +3061,7 @@ class MenuMateManager(ExtrasMixin, SallingMixin):
         names = NAMES.get(self.language) or NAMES["da"]
         today = dt_util.now().date()
         totals = self.shopping.store_totals(self.tr("shopping_generic"), with_guess=True)
+        first = self.first_thoughts()
         result = []
         for store, rows in self.rows_by_store().items():
             label = self.store_label(store)
@@ -3074,6 +3086,10 @@ class MenuMateManager(ExtrasMixin, SallingMixin):
                             "offer_ends_text": offer_end_text(
                                 r.item.offer_ends if r.item else None, today, self.language
                             ),
+                            "check": r.item.check if r.item else "",
+                            "alerts": list(r.item.alerts) if r.item else [],
+                            "was": first.get(normalise_name(r.item.name), "") if r.item else "",
+                            "name": r.item.name if r.item else "",
                             "waste": f"{waste.store}: {waste.text(self.language)}"
                             if r.key not in self.checked and (waste := self.waste_for_row(r))
                             else "",

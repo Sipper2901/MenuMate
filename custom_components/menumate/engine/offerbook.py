@@ -12,6 +12,7 @@ from .geo import Location
 from .ingredients import normalise_name
 from .matcher import guess_department, is_organic, name_matches
 from .models import Offer, PricedOffer, Store
+from .pricecheck import cross_check
 from .providers.base import OfferProvider, Shelf
 from .units import is_usable_on, price_offer
 
@@ -99,7 +100,11 @@ class OfferBook:
         organic: str = "off",
         shelves: Mapping[str, tuple[Shelf, str, Store | None]] | None = None,
         lean: bool = False,
+        blocked: Mapping[str, tuple[str, ...]] | None = None,
+        search_as: Mapping[str, str] | None = None,
     ) -> None:
+        self._blocked = dict(blocked or {})  # ingrediens -> varer, der ikke er den rigtige
+        self._search_as = dict(search_as or {})  # ingrediens -> navnet, den findes under
         self._lean = lean  # maden skal være fedtfattig: vælg magert hakket kød
         # Kædernes egne priser: kædens id -> (priserne, kædens navn, den nærmeste butik)
         self._shelves = dict(shelves or {})
@@ -130,6 +135,8 @@ class OfferBook:
             organic=self._organic,
             shelves=self._shelves,
             lean=self._lean,
+            blocked=self._blocked,
+            search_as=self._search_as,
         )
         if self._featured_all is not None:
             allowed = set(business_ids)
@@ -145,11 +152,15 @@ class OfferBook:
         department: str | None,
         *,
         keep: int | None = None,
+        blocked: tuple[str, ...] = (),
+        own: frozenset[str] = frozenset(),
     ) -> list[PricedOffer]:
         good: list[PricedOffer] = []
         seen: set[str] = set()
         for offer in offers:
-            if offer.id in seen or offer.business_id not in self._business_ids:
+            if offer.id in seen or offer.id in blocked:
+                continue
+            if offer.business_id not in self._business_ids:
                 continue
             seen.add(offer.id)
             if not is_usable_on(offer, self._today, lookahead_days=self._lookahead):
@@ -159,6 +170,9 @@ class OfferBook:
             priced = price_offer(offer, use_app_price=self._use_app_price, department=department)
             if priced.rankable:
                 good.append(priced)
+        if own:
+            live = {i for i, (shelf, _, _) in self.shelves.items() if shelf.live_on(self._today)}
+            good = cross_check(good, own, live, self._today)
         if self._organic != "off":
             # "Helst": økologiske tilbud, hvis der er nogen. "Kun": ingen andre end økologiske.
             organic = [p for p in good if is_organic(p.offer)]
@@ -197,6 +211,12 @@ class OfferBook:
         """
         if not self._business_ids:
             return {}
+        # Nogle varer findes bedre under et andet navn. Svaret hører stadig til ingrediensen.
+        original: dict[str, list[str]] = {}
+        for name in ingredients:
+            query = self._search_as.get(normalise_name(name), name)
+            original.setdefault(query, []).append(name)
+        ingredients = list(original)
         by_department: dict[str | None, list[str]] = {}
         for name in ingredients:
             by_department.setdefault(guess_department(name), []).append(name)
@@ -232,7 +252,16 @@ class OfferBook:
                             for o in offers
                             if o.business_id != business_id or o.source == "publication"
                         ] + own[name]
-                result[normalise_name(name)] = self._evaluate(name, offers, department)
+                own_ids = frozenset(o.id for own in shelf.values() for o in own.get(name) or ())
+                for ingredient in dict.fromkeys(original[name]):
+                    key = normalise_name(ingredient)
+                    result[key] = self._evaluate(
+                        name,
+                        offers,
+                        department,
+                        blocked=tuple(self._blocked.get(key, ())),
+                        own=own_ids,
+                    )
         return result
 
     @property

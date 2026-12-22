@@ -44,6 +44,7 @@ class Ingredient:
     amount: float
     unit: str  # som skrevet, fx "g", "dl", "stk"
     name_da: str = ""  # det danske varenavn, når menuen er på engelsk
+    was: str = ""  # det, kokken først tænkte på, når varen er byttet til en anden
 
     @property
     def match_name(self) -> str:
@@ -54,6 +55,8 @@ class Ingredient:
         data: dict[str, Any] = {"name": self.name, "amount": self.amount, "unit": self.unit}
         if self.name_da:
             data["name_da"] = self.name_da
+        if self.was:
+            data["was"] = self.was
         return data
 
     @classmethod
@@ -65,6 +68,7 @@ class Ingredient:
             float(data["amount"]),
             str(data["unit"]),
             clean_name(danish) if danish else "",
+            str(data.get("was") or ""),
         )
 
 

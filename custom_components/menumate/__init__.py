@@ -27,6 +27,7 @@ from homeassistant.util import dt as dt_util
 from .const import (
     ACTION_APPROVE,
     ACTION_SWAP_PRICIEST,
+    CONF_AI_REVIEW,
     CONF_AUTO,
     CONF_AUTO_HOUR,
     CONF_AUTO_WEEKDAY,
@@ -51,6 +52,7 @@ from .const import (
     SERVICE_ADD_RECIPE,
     SERVICE_ADD_SHOPPING,
     SERVICE_ADD_STAPLE,
+    SERVICE_ANSWER,
     SERVICE_APPROVE,
     SERVICE_BUDGET,
     SERVICE_CANCEL,
@@ -90,6 +92,7 @@ from .const import (
     SERVICE_REMOVE_STAPLE,
     SERVICE_REPLACE,
     SERVICE_RESET_MEMORY,
+    SERVICE_REVIEW,
     SERVICE_SAVE_RECIPE,
     SERVICE_SEASONING,
     SERVICE_SET_COOK,
@@ -100,6 +103,7 @@ from .const import (
     SERVICE_STAPLE_MISSING,
     SERVICE_SWAP,
     SERVICE_TIME,
+    SERVICE_UNDO_SWAP,
     SERVICE_UPDATE_PANTRY,
     SERVICE_USE_ALTERNATIVE,
     SERVICE_WISHES,
@@ -268,6 +272,9 @@ UPDATE_PANTRY_SCHEMA = vol.Schema(
         vol.Optional("expires"): vol.Any(None, cv.date),
         vol.Optional("frozen"): cv.boolean,
     }
+)
+ANSWER_SCHEMA = vol.Schema(
+    {vol.Required("id"): cv.string, vol.Optional("accept", default=True): cv.boolean}
 )
 SET_COOK_SCHEMA = vol.Schema(
     {
@@ -652,6 +659,15 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def check_rema(call: ServiceCall) -> ServiceResponse:
         return await _manager(hass).async_check_rema(call.data["items"])
 
+    async def review(call: ServiceCall) -> None:
+        await _manager(hass).async_review_list()
+
+    async def answer(call: ServiceCall) -> None:
+        await _manager(hass).async_answer_suggestion(call.data["id"], call.data["accept"])
+
+    async def undo_item(call: ServiceCall) -> None:
+        await _manager(hass).async_undo_swap(call.data["item"])
+
     async def check_salling(call: ServiceCall) -> ServiceResponse:
         return await _manager(hass).async_check_salling(call.data["items"])
 
@@ -743,6 +759,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         (SERVICE_FRIDGE_SAVE, fridge_save, vol.Schema({})),
         (SERVICE_FRIDGE_DONE, fridge_done, FRIDGE_DONE_SCHEMA),
         (SERVICE_CHECK_THAW, check_thaw, vol.Schema({})),
+        (SERVICE_REVIEW, review, vol.Schema({})),
+        (SERVICE_ANSWER, answer, ANSWER_SCHEMA),
+        (SERVICE_UNDO_SWAP, undo_item, vol.Schema({vol.Required("item"): cv.string})),
         (SERVICE_SET_PAID, set_paid, PAID_SCHEMA),
         (SERVICE_ADD_RECIPE, add_recipe, RECIPE_SCHEMA),
         (SERVICE_REMOVE_RECIPE, remove_recipe, NAME_SCHEMA),
@@ -897,6 +916,20 @@ async def _auto_generate(manager: MenuMateManager) -> None:
         _LOGGER.warning("Den automatiske menu kunne ikke laves: %s", err)
     except Exception:
         _LOGGER.exception("Uventet fejl, da den automatiske menu skulle laves")
+    else:
+        await _auto_review(manager)
+
+
+async def _auto_review(manager: MenuMateManager) -> None:
+    """Menuen er færdig. Gennemgangen er et tillæg og må ikke give en fejl for menuen."""
+    if not manager.options.get(CONF_AI_REVIEW, False):
+        return
+    try:
+        await manager.async_review_list()
+    except (ServiceValidationError, PlanError) as err:
+        _LOGGER.warning("Listen kunne ikke gennemgås med AI: %s", err)
+    except Exception:
+        _LOGGER.exception("Uventet fejl, da listen skulle gennemgås med AI")
 
 
 async def _check_start(manager: MenuMateManager) -> None:

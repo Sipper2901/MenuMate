@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry" eller "economy": vis kun den ene fane, fx et rent lagerkort). */
 
-const CARD_VERSION = "0.16.0";
+const CARD_VERSION = "0.17.0";
 
 const TEXT = {
   da: {
@@ -87,6 +87,24 @@ const TEXT = {
     cleared: "Indkøbslisten er ryddet. «Regn indkøbslisten om» laver den igen.",
     easy: "Nem aften",
     easyToday: "Nem aften",
+    recalcHint: "Hurtig: regner mængder og priser ud uden AI",
+    review: "Gennemgå med AI",
+    reviewHint: "AI'en leder efter forkerte varer, dubletter og billigere valg. Du bestemmer selv, hvad der ændres.",
+    reviewTitle: "Forslag fra AI'en",
+    reviewNone: "AI'en fandt ikke noget at rette på listen.",
+    reviewUse: "Brug",
+    reviewFind: "Find en anden",
+    reviewNo: "Nej tak",
+    reviewKinds: { same: "Samme vare", cheaper: "Billigere", wrong: "Forkert vare?", search: "Fundet under andet navn" },
+    reviewFirst: "Først tænkt",
+    reviewInstead: "I stedet",
+    reviewWrong: "{product} er måske ikke det, opskriften mener.",
+    reviewFor: "Til {dishes}",
+    reviewSaves: "sparer ca. {amount}",
+    reviewDone: "Listen er rettet",
+    firstThought: "Kokken tænkte først på {item}",
+    undoSwap: "Fortryd",
+    checks: { both: "✓ bekræftet to steder", conflict: "butikkens egen pris", store: "butikkens egen pris", leaflet: "kun fra eTilbudsavis", estimate: "skøn" },
     waste: "Madspild i nærheden",
     wasteHint: "Sat ned på grund af kort dato. Tallene ændrer sig hurtigt, så varen kan være væk.",
     wasteBefore: "før {price}",
@@ -534,6 +552,24 @@ const TEXT = {
     cleared: "The shopping list is cleared. “Recalculate” makes it again.",
     easy: "Easy evening",
     easyToday: "Easy evening",
+    recalcHint: "Fast: works out amounts and prices without AI",
+    review: "Review with AI",
+    reviewHint: "The AI looks for wrong products, duplicates and cheaper choices. You decide what is changed.",
+    reviewTitle: "Suggestions from the AI",
+    reviewNone: "The AI found nothing to change on the list.",
+    reviewUse: "Use",
+    reviewFind: "Find another",
+    reviewNo: "No thanks",
+    reviewKinds: { same: "Same item", cheaper: "Cheaper", wrong: "Wrong product?", search: "Found under another name" },
+    reviewFirst: "First thought",
+    reviewInstead: "Instead",
+    reviewWrong: "{product} may not be what the recipe means.",
+    reviewFor: "For {dishes}",
+    reviewSaves: "saves about {amount}",
+    reviewDone: "The list is updated",
+    firstThought: "The chef first thought of {item}",
+    undoSwap: "Undo",
+    checks: { both: "✓ confirmed in two places", conflict: "the store's own price", store: "the store's own price", leaflet: "only from eTilbudsavis", estimate: "estimate" },
     waste: "Food waste offers nearby",
     wasteHint: "Reduced because of a short date. The numbers change quickly, so an item may be gone.",
     wasteBefore: "was {price}",
@@ -1069,6 +1105,17 @@ ol.steps.tick li.done > span:last-child { text-decoration: line-through; color: 
 .day.out .dish { font-style: italic; }
 .outacts { margin-top: 8px; }
 .filebtn input { display: none; }
+.li .chk { display: inline-block; font-size: .68rem; padding: 0 7px; margin-top: 3px; border-radius: 999px; background: var(--mm-soft); border: 1px solid var(--mm-line); color: var(--secondary-text-color); }
+.li .chk.both { color: var(--mm-green-text); border-color: color-mix(in srgb, var(--mm-a) 35%, transparent); }
+.li .alertline { display: block; font-size: .74rem; color: var(--mm-orange-text); font-weight: 600; margin-top: 2px; }
+.li .wasline { display: block; font-size: .74rem; color: var(--secondary-text-color); margin-top: 2px; }
+.li .wasline .link { font-size: .74rem; padding: 0 4px; }
+.review { margin-top: 12px; border: 1px solid var(--mm-line); border-radius: 14px; padding: 10px 12px; }
+.review > b { color: var(--mm-green-text); font-size: .92rem; }
+.sug { border-top: 1px dashed var(--mm-line); padding: 10px 0; margin-top: 8px; font-size: .86rem; }
+.sug .two { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 10px; margin: 6px 0; }
+.sug .two span:nth-child(3n+1), .sug small { color: var(--secondary-text-color); }
+.sug .acts { margin-top: 8px; }
 .li .waste { display: block; font-size: .74rem; color: var(--mm-green-text); font-weight: 600; margin-top: 2px; }
 .waste-box { margin-top: 12px; border-top: 1px dashed var(--mm-line); padding-top: 10px; }
 .waste-box > button { font-weight: 650; font-size: .9rem; color: var(--mm-green-text); padding: 6px 0; text-align: left; }
@@ -2510,14 +2557,43 @@ class MenuMateCard extends HTMLElement {
         ${entries.length ? `<div class="split">${bar}</div><div class="legend">${legend}</div>` : ""}
         ${missing ? `<div class="legend"><span style="--c:#9e9e9e">${missing} ${esc(t.noPrice)}</span></div>` : ""}
         ${stale ? `<div class="stale"><span>${esc(t.listStale)}</span></div>` : ""}
+        ${this._reviewBox((price && price.attributes.review) || {})}
         ${lists}
         ${this._wasteBox((price && price.attributes.food_waste) || [])}
         <div class="shopbar">
-          <button class="btn ${stale ? "orange" : ""}" data-act="recalc" ${this._busy ? "disabled" : ""}>${this._icon("cart-arrow-down")}${esc(t.recalc)}</button>
+          <button class="btn ${stale ? "orange" : ""}" data-act="recalc" title="${esc(t.recalcHint)}" ${this._busy ? "disabled" : ""}>${this._icon("cart-arrow-down")}${esc(t.recalc)}</button>
+          <button class="btn" data-act="review" title="${esc(t.reviewHint)}" ${this._busy || this._generating() ? "disabled" : ""}>${this._generating() ? `<span class="spin"></span>` : this._icon("auto-fix")}${esc(t.review)}</button>
           ${todo ? `<button class="btn" data-act="list">${this._icon("cart-outline")}${esc(t.openList)}</button>` : ""}
           <button class="btn ${this._armClear ? "red" : ""}" data-act="clear-list" ${this._busy ? "disabled" : ""}>${this._icon("broom")}${esc(this._armClear ? t.clearConfirm : t.clearList)}</button>
         </div>
       </div>`;
+  }
+
+  _generating() {
+    const menu = this._hass.states[this._ids().menu];
+    return !!(menu && menu.attributes.generating);
+  }
+
+  _reviewBox(review) {
+    const t = this.t;
+    if (!review.reviewed_at) return "";
+    const list = review.suggestions || [];
+    if (!list.length) return `<div class="review"><b>${esc(t.reviewTitle)}</b><p class="sub">${esc(t.reviewNone)}</p></div>`;
+    const cost = (v) => (v != null ? esc(this._fmtPrice(v)) : "");
+    const rows = list
+      .map((s) => {
+        const saved = s.kind === "cheaper" && s.price != null && s.new_price != null ? s.price - s.new_price : 0;
+        const body = s.kind === "wrong"
+          ? `<div>${esc(t.reviewWrong.replace("{product}", s.product))}</div>`
+          : `<div class="two"><span>${esc(t.reviewFirst)}</span><b>${esc(s.item)}</b><span>${s.kind === "same" ? "" : cost(s.price)}</span>
+              <span>${esc(t.reviewInstead)}</span><b>${esc(s.to)}${s.product ? ` <small>${esc(s.product)}${s.store ? ` · ${esc(s.store)}` : ""}</small>` : ""}</b><span>${cost(s.new_price)}</span></div>`;
+        return `<div class="sug"><span class="pill ${s.kind === "wrong" ? "warn" : ""}">${esc(t.reviewKinds[s.kind] || "")}</span>${s.kind === "wrong" ? ` <b>${esc(s.item)}</b>` : ""}${saved > 0 ? ` <span class="pill price">${esc(t.reviewSaves.replace("{amount}", this._fmtPrice(saved)))}</span>` : ""}
+            ${body}${s.reason ? `<small>${esc(s.reason)}</small><br>` : ""}${(s.dishes || []).length ? `<small>${esc(t.reviewFor.replace("{dishes}", s.dishes.join(", ")))}</small>` : ""}
+            <div class="acts"><button class="btn primary" data-act="sug-yes" data-key="${esc(s.id)}" ${this._busy ? "disabled" : ""}>${esc(s.kind === "wrong" ? t.reviewFind : t.reviewUse)}</button>
+            <button class="btn" data-act="sug-no" data-key="${esc(s.id)}" ${this._busy ? "disabled" : ""}>${esc(t.reviewNo)}</button></div></div>`;
+      })
+      .join("");
+    return `<div class="review"><b>✨ ${esc(t.reviewTitle)} · ${list.length}</b>${rows}</div>`;
   }
 
   _wasteBox(stores) {
@@ -2575,7 +2651,7 @@ class MenuMateCard extends HTMLElement {
         const aisle = item.aisle ? `<small>${esc(item.aisle)}</small>` : "";
         return `<div class="li ${item.done ? "done" : ""}" data-act="tick" data-key="${esc(item.key)}" data-done="${item.done ? "1" : ""}">
             <span class="n">${n + 1}</span><span class="box">${item.done ? "✓" : ""}</span>
-            <span class="txt">${esc(item.text)}${aisle}${item.uses ? `<span class="ptxt">${esc(item.uses)}</span>` : ""}${item.price_text ? `<span class="ptxt">${esc(item.price_text)}</span>` : ""}${item.waste ? `<span class="waste">♻️ ${esc(item.waste)}</span>` : ""}${ends}</span>${cost}</div>`;
+            <span class="txt">${esc(item.text)}${aisle}${item.uses ? `<span class="ptxt">${esc(item.uses)}</span>` : ""}${item.price_text ? `<span class="ptxt">${esc(item.price_text)}</span>` : ""}${item.check && !item.done ? `<span class="chk ${esc(item.check)}">${esc(t.checks[item.check] || "")}</span>` : ""}${!item.done ? (item.alerts || []).map((x) => `<span class="alertline">⚠️ ${esc(x)}</span>`).join("") : ""}${item.was ? `<span class="wasline">💭 ${esc(t.firstThought.replace("{item}", item.was))}<button class="link" data-act="undo-swap" data-name="${esc(item.name)}" ${this._busy ? "disabled" : ""}>${esc(t.undoSwap)}</button></span>` : ""}${item.waste ? `<span class="waste">♻️ ${esc(item.waste)}</span>` : ""}${ends}</span>${cost}</div>`;
       })
       .join("");
     const total = list.total ? `${esc(this._fmtPrice(list.total))} · ` : "";
@@ -3353,6 +3429,22 @@ class MenuMateCard extends HTMLElement {
         this._call("menumate", "update_pantry_item", data, null);
         break;
       }
+      case "review":
+        // AI'en kan være længe om det. Kortet følger med via sensoren og venter ikke her.
+        this._say(this.t.started);
+        this._hass.callService("menumate", "review_shopping_list", {}).catch((err) => {
+          this._say(`${this.t.failed}: ${(err && err.message) || err}`, true);
+          this._render();
+        });
+        this._render();
+        break;
+      case "sug-yes":
+      case "sug-no":
+        this._call("menumate", "answer_suggestion", { id: el.dataset.key, accept: act === "sug-yes" }, act === "sug-yes" ? this.t.reviewDone : null);
+        break;
+      case "undo-swap":
+        this._call("menumate", "undo_swap", { item: name }, this.t.reviewDone);
+        break;
       case "waste-toggle":
         this._wasteOpen = !this._wasteOpen;
         this._render();

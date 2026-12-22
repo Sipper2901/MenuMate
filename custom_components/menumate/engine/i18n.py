@@ -428,6 +428,39 @@ MESSAGES: dict[str, dict[str, str]] = {
             "Brug så få andre varer som muligt, helst kun ting, de fleste altid har, som olie, "
             "salt og krydderier. Du behøver ikke bruge det hele."
         ),
+        # --- priskontrol og gennemgang ---
+        "check_conflict": (
+            "Avisen siger {leaflet} kr., men {store} selv siger {price} kr. Butikkens pris er brugt"
+        ),
+        "check_fake": (
+            "Tilbuddet er ikke billigst: {name} koster {price} kr./{unit} uden tilbud ({store})"
+        ),
+        "check_elsewhere": "Ca. {amount} kr. billigere i {store}",
+        "step_review": "læser {items} varer på listen igennem",
+        "review_empty": "Der er ingen varer på listen at gennemgå",
+        "review_unreadable": "AI'ens svar kunne ikke læses. Prøv igen",
+        "instead_of": "i stedet for {item}",
+        "review_gone": "Forslaget findes ikke længere",
+        "review_no_swap": "{item} er ikke byttet",
+        "review_intro": (
+            "Her er indkøbslisten til ugens aftensmad. For hver vare står ingrediensen, mængden, "
+            "den vare, der er valgt i butikken, og retterne, den bruges i:"
+        ),
+        "review_line": "- {item} | {amount} | valgt: {product} | til: {d}",
+        "review_no_product": "ingen fundet",
+        "review_diets": "Maden skal overholde: {diets}.",
+        "review_rules": (
+            "Gennemgå listen, og foreslå kun ændringer, du er sikker på:\n"
+            '- "wrong": den valgte vare er ikke det, opskriften mener (fx en marineret vare).\n'
+            '- "same": samme vare som en anden på listen; skriv den andens navn i "to".\n'
+            '- "search": ingen vare fundet; skriv et almindeligt dansk butiksnavn i "to".\n'
+            '- "cheaper": en anden vare, der plejer at være billigere og fungerer lige så godt i '
+            'alle retterne; skriv den i "to".\n'
+            "Piskefløde og madlavningsfløde er to forskellige varer og må aldrig byttes. "
+            "Skriv aldrig priser. Er der intet at rette, så svar med en tom liste.\n"
+            'Svar kun med JSON: {{"suggestions": [{{"type": "cheaper", "item": '
+            '"forårsløg", "to": "porre", "reason": "kort begrundelse"}}]}}'
+        ),
         "easy_wish": (
             "Nem aften: en hurtig og nem ret på højst {minutes} minutter med få trin og få "
             "gryder. Brug helst det, der er på lageret, så der skal købes så lidt ind som muligt"
@@ -857,6 +890,39 @@ MESSAGES: dict[str, dict[str, str]] = {
             "The dishes are suggestions for a single dinner today, made from what is in the house. "
             "Use as few other items as possible, preferably only things most people always have, "
             "such as oil, salt and spices. You do not have to use everything."
+        ),
+        # --- price checks and review ---
+        "check_conflict": (
+            "The leaflet says {leaflet} kr., but {store} says {price} kr. The store's price is used"
+        ),
+        "check_fake": (
+            "The offer is not the cheapest: {name} costs {price} kr./{unit} without one ({store})"
+        ),
+        "check_elsewhere": "About {amount} kr. cheaper at {store}",
+        "step_review": "reading through {items} items on the list",
+        "review_empty": "There are no items on the list to review",
+        "review_unreadable": "The AI's answer could not be read. Try again",
+        "instead_of": "instead of {item}",
+        "review_gone": "The suggestion no longer exists",
+        "review_no_swap": "{item} has not been swapped",
+        "review_intro": (
+            "Here is the shopping list for this week's dinners. Each line has the ingredient (in "
+            "Danish), the amount, the product chosen in the store and the dishes it is used in:"
+        ),
+        "review_line": "- {item} | {amount} | chosen: {product} | for: {d}",
+        "review_no_product": "none found",
+        "review_diets": "The food must follow: {diets}.",
+        "review_rules": (
+            "Review the list, and only suggest changes you are sure of. Write items in Danish:\n"
+            '- "wrong": the chosen product is not what the recipe means (e.g. a marinated one).\n'
+            '- "same": the item is the same as another on the list; put that name in "to".\n'
+            '- "search": no product found; put a common Danish store name in "to".\n'
+            '- "cheaper": another item that is usually cheaper and works just as well in all the '
+            'dishes; put it in "to".\n'
+            "Piskefløde and madlavningsfløde are two different items and must never be swapped. "
+            "Never write prices. If nothing needs changing, answer with an empty list.\n"
+            'Answer only with JSON: {{"suggestions": [{{"type": "cheaper", "item": '
+            '"forårsløg", "to": "porre", "reason": "short reason in English"}}]}}'
         ),
         "easy_wish": (
             "Easy evening: a quick, simple dish of at most {minutes} minutes with few steps and "

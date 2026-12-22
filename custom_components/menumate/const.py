@@ -14,6 +14,7 @@ CONF_SALLING_KEY = "salling_key"  # brugerens egen nøgle til Netto, føtex og B
 CONF_SALLING_STORES = "salling_stores"  # valgte butikker; tom = den nærmeste i hver kæde
 CONF_FOOD_WASTE = "food_waste"  # "off" | "show" | "notify"
 FOOD_WASTE_CHOICES = ("off", "show", "notify")
+CONF_AI_REVIEW = "ai_review"  # gennemgå listen med AI efter den automatiske menu
 CONF_THAW = "thaw_reminder"  # besked aftenen før om at tage kød op af fryseren
 CONF_THAW_HOUR = "thaw_hour"
 CONF_COOKS = "cooks"  # "Hvem laver mad" slået til
@@ -96,6 +97,7 @@ LIGHT_OPTIONS = frozenset(
         CONF_OWN_COUNT,
         CONF_DINNER_TIME,
         CONF_START_LEAD,
+        CONF_AI_REVIEW,
         CONF_COOKS,
         CONF_COOK_DAYS,
         CONF_COOK_PHONES,
@@ -176,6 +178,9 @@ SERVICE_EAT_OUT = "eat_out"
 SERVICE_APPROVE = "approve_menu"
 SERVICE_READ_RECEIPT = "read_receipt"
 SERVICE_CHECK_SALLING = "check_salling_prices"
+SERVICE_REVIEW = "review_shopping_list"
+SERVICE_ANSWER = "answer_suggestion"
+SERVICE_UNDO_SWAP = "undo_swap"
 SERVICE_CHECK_REMA = "check_rema_prices"
 SERVICE_SET_COOK = "set_cook"
 SERVICE_COOK_OPTIONS = "set_cook_options"

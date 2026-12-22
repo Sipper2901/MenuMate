@@ -114,7 +114,7 @@ class PriceSensor(MenuMateEntity, SensorEntity):
     Uden ``state_class``: prisen er ugens skøn, ikke et tal der lægges sammen over tid.
     """
 
-    _unrecorded_attributes = frozenset({"by_store", "lists", "food_waste"})
+    _unrecorded_attributes = frozenset({"by_store", "lists", "food_waste", "review"})
     _attr_device_class = SensorDeviceClass.MONETARY
     _attr_native_unit_of_measurement = "DKK"
 
@@ -137,6 +137,7 @@ class PriceSensor(MenuMateEntity, SensorEntity):
             "guessed_total": shopping.guessed_total,
             "lists": manager.store_lists(),
             "food_waste": manager.waste_state(),
+            "review": manager.review_state(),
         }
 
 

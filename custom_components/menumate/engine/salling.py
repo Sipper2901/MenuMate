@@ -516,6 +516,10 @@ class Salling:
             await self.save(today())
         return done
 
+    def live_on(self, today: date) -> bool:
+        """Nej: priserne er gemt fra forskellige dage og siger ikke noget om ugens tilbud."""
+        return False
+
     def note(self, today: date, language: str) -> str | None:
         """Priserne kommer efter menuen, så fejl vises løbende (se ``problem``) og ikke her."""
         return None

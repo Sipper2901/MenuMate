@@ -660,6 +660,9 @@ class RemaPrices:
     def covers(self, name: str) -> bool:
         return is_rema(name)
 
+    def live_on(self, today: date) -> bool:
+        return self.catalog is not None and self.catalog.fetched == today
+
     def note(self, today: date, language: str) -> str | None:
         """Til menuen, når dagens priser ikke kunne hentes."""
         status = self.status(today)

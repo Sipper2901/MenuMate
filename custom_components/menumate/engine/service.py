@@ -16,6 +16,7 @@ from .ingredients import DEFAULT_STAPLES, SMALL_UNITS, is_staple, normalise_name
 from .matcher import name_matches
 from .milk import apply_milk
 from .models import Person, PricedOffer
+from .names import apply_same
 from .offerbook import FeaturedOffer, OfferBook
 from .packs import MEAT_PACKS_KG
 from .pantry import Pantry
@@ -100,6 +101,9 @@ class PlanSettings:
     meat_packs: tuple[float, ...] = MEAT_PACKS_KG  # bakker med kød i kg
     max_cold: int | None = None  # højst så mange kolde retter; None = ingen grænse
     skip_dates: tuple[date, ...] = ()  # dage uden aftensmad, fx juleaften
+    # Lært af «Gennemgå med AI»: varer, der ikke er den rigtige, og bedre navne at søge på
+    blocked: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    search_as: tuple[tuple[str, str], ...] = ()
     food_waste: tuple[str, ...] = ()  # nedsatte varer med kort dato, AI'en gerne må bruge
 
     def limit_for(self, day: date) -> int:
@@ -109,8 +113,9 @@ class PlanSettings:
         return min(usual, busy) if busy is not None else usual
 
     def adapt(self, dish: Dish) -> Dish:
-        """Retten med jeres mælk og jeres foretrukne varer."""
-        return apply_preferences(apply_milk(dish, self.milk, self.language), self.preferred)
+        """Retten med jeres mælk, jeres foretrukne varer og ét navn pr. vare."""
+        own = apply_preferences(apply_milk(dish, self.milk, self.language), self.preferred)
+        return apply_same(own, keep=(p.preferred for p in self.preferred))
 
     @property
     def count(self) -> int:
@@ -219,6 +224,8 @@ async def _open_market(
             if shelf.covers(c.business.name)
         },
         lean="low_fat" in settings.diets,
+        blocked=dict(settings.blocked),
+        search_as=dict(settings.search_as),
     )
     plan = StorePlan()
     featured: list[FeaturedOffer] = []

@@ -171,7 +171,11 @@
             "description": "Lad AI-opgaven stå tom for at bruge den, der er valgt som standard i Home Assistant. Basisvarer er ting, du altid har hjemme, og som aldrig kommer på indkøbslisten.",
             "data": {
               "ai_task_entity": "AI-opgave",
-              "staples": "Basisvarer (adskilt med komma)"
+              "staples": "Basisvarer (adskilt med komma)",
+              "ai_review": "Gennemgå indkøbslisten med AI efter den automatiske menu"
+            },
+            "data_description": {
+              "ai_review": "AI'en leder efter forkerte varer, dubletter og billigere valg, og forslagene ligger klar i kortet. Intet ændres, før I siger ja. Det tager længere tid på en lokal model."
             }
           },
           "schedule": {
@@ -1247,6 +1251,34 @@
         "items": {
           "name": "Varer",
           "description": "Adskilt med komma, højst tre."
+        }
+      }
+    },
+    "review_shopping_list": {
+      "name": "Gennemgå indkøbslisten med AI",
+      "description": "AI'en foreslår rettelser til listen: forkerte varer, dubletter og billigere valg. Koden slår priserne op. Intet ændres, før et forslag godkendes."
+    },
+    "answer_suggestion": {
+      "name": "Svar på et forslag",
+      "description": "Brug eller afvis et forslag fra gennemgangen.",
+      "fields": {
+        "id": {
+          "name": "Forslag",
+          "description": "Forslagets id fra sensoren Skønnet pris (attributten review)."
+        },
+        "accept": {
+          "name": "Brug det",
+          "description": "Fra afviser forslaget."
+        }
+      }
+    },
+    "undo_swap": {
+      "name": "Fortryd et bytte",
+      "description": "Gå tilbage til den vare, kokken først tænkte på.",
+      "fields": {
+        "item": {
+          "name": "Vare",
+          "description": "Varen, der står på listen nu."
         }
       }
     }

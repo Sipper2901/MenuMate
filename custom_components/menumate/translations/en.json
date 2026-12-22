@@ -171,7 +171,11 @@
             "description": "Leave the AI task empty to use the one chosen as default in Home Assistant. Staples are things you always have at home that never go on the shopping list.",
             "data": {
               "ai_task_entity": "AI task",
-              "staples": "Pantry staples (comma separated)"
+              "staples": "Pantry staples (comma separated)",
+              "ai_review": "Review the shopping list with AI after the automatic menu"
+            },
+            "data_description": {
+              "ai_review": "The AI looks for wrong products, duplicates and cheaper choices, and the suggestions are ready in the card. Nothing is changed until you say yes. It takes longer on a local model."
             }
           },
           "schedule": {
@@ -1247,6 +1251,34 @@
         "items": {
           "name": "Items",
           "description": "Danish names separated by commas, at most three."
+        }
+      }
+    },
+    "review_shopping_list": {
+      "name": "Review the shopping list with AI",
+      "description": "The AI suggests fixes to the list: wrong products, duplicates and cheaper choices. The code looks up the prices. Nothing is changed until a suggestion is accepted."
+    },
+    "answer_suggestion": {
+      "name": "Answer a suggestion",
+      "description": "Use or dismiss a suggestion from the review.",
+      "fields": {
+        "id": {
+          "name": "Suggestion",
+          "description": "The suggestion's id from the Estimated price sensor (the review attribute)."
+        },
+        "accept": {
+          "name": "Use it",
+          "description": "Off dismisses the suggestion."
+        }
+      }
+    },
+    "undo_swap": {
+      "name": "Undo a swap",
+      "description": "Go back to the item the chef first thought of.",
+      "fields": {
+        "item": {
+          "name": "Item",
+          "description": "The item on the list now."
         }
       }
     }
