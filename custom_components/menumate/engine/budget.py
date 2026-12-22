@@ -141,6 +141,12 @@ class Receipt:
             "lines": [x.to_dict() for x in self.lines],
         }
 
+    def summary(self) -> dict[str, Any]:
+        """Til kortet: uden linjerne, som hentes for sig."""
+        data = {k: v for k, v in self.to_dict().items() if k != "lines"}
+        unknown = sum(1 for x in self.lines if not x.name)
+        return {**data, "items": len(self.lines), "unknown": unknown}
+
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Receipt | None:
         day = _date(data.get("day"))
@@ -377,7 +383,7 @@ class Ledger:
             "meal_count": len(meals),
             "meal_per_portion": round(meal_total / portions, 2) if portions > 0 else None,
             "receipts": [
-                {**{k: v for k, v in r.to_dict().items() if k != "lines"}, "items": len(r.lines)}
+                r.summary()
                 for r in sorted(self.receipts, key=lambda r: (r.no_date, r.day), reverse=True)
             ][:20],
             "budget": round(budget, 2) if budget > 0 else None,

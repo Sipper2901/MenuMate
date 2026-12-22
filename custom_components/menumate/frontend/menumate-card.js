@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry" eller "economy": vis kun den ene fane, fx et rent lagerkort). */
 
-const CARD_VERSION = "0.29.0";
+const CARD_VERSION = "0.30.0";
 const MAX_BON = 8; // billeder ad gangen
 
 const TEXT = {
@@ -86,6 +86,18 @@ const TEXT = {
     dateSave: "Gem dato",
     dateEdit: "Ret datoen",
     dateSaved: "Datoen er gemt",
+    lineHint: "Tryk på en linje for at rette den. Lageret følger med, og rettelsen huskes til næste gang.",
+    lineWhat: "Hvad er det?",
+    lineFix: "Ret linjen",
+    lineName: "Vare, fx kokosmel",
+    lineAmount: "Mængde, fx 200 g",
+    lineCat: "Kategori",
+    lineCancel: "Fortryd",
+    lineRecheck: "Slå varerne op hos REMA igen",
+    lineChanged: "{n} linjer er rettet",
+    lineSame: "Der var intet at rette",
+    lineSaved: "Rettet, også på lageret",
+    lineSavedOnly: "Rettet. Lageret er ikke ændret, for varen ligger der ikke som på kvitteringen",
     receiptItem: "1 vare",
     receiptItems: "{n} varer",
     sourceBoth: "delvist kvittering",
@@ -731,6 +743,18 @@ const TEXT = {
     dateSave: "Save date",
     dateEdit: "Correct the date",
     dateSaved: "The date is saved",
+    lineHint: "Tap a line to correct it. The pantry follows, and the correction is remembered.",
+    lineWhat: "What is it?",
+    lineFix: "Correct the line",
+    lineName: "Item, e.g. kokosmel",
+    lineAmount: "Amount, e.g. 200 g",
+    lineCat: "Category",
+    lineCancel: "Cancel",
+    lineRecheck: "Look the items up at REMA again",
+    lineChanged: "{n} lines corrected",
+    lineSame: "There was nothing to correct",
+    lineSaved: "Corrected, also in the pantry",
+    lineSavedOnly: "Corrected. The pantry is unchanged, because the item is not there as on the receipt",
     receiptItem: "1 item",
     receiptItems: "{n} items",
     sourceBoth: "partly receipt",
@@ -1410,6 +1434,14 @@ ol.steps.tick li.done > span:last-child { text-decoration: line-through; color: 
 .althint { color: var(--secondary-text-color); font-size: .8rem; margin: -2px 0 6px; }
 .approve { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .approve span { flex: 1; min-width: 160px; }
+.rrow button.lines { font-size: .82rem; text-align: left; }
+.bonlines { display: flex; flex-direction: column; gap: 4px; padding: 8px 0 8px 10px; border-left: 3px solid var(--mm-a); }
+.bonlines > small { color: var(--secondary-text-color); }
+.rrow.line { width: 100%; border: 0; color: inherit; font-family: inherit; text-align: left; cursor: pointer; }
+.rrow.line i { font-style: normal; font-size: .8rem; }
+.lineform { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 10px; background: var(--mm-soft); }
+.lineform input, .lineform select { width: 100%; box-sizing: border-box; padding: 9px 12px; border: 1px solid var(--mm-line); border-radius: 10px; font: inherit; font-size: 16px; color: inherit; background: var(--card-background-color, #fff); }
+.lineform .acts { display: flex; gap: 8px; }
 .bontray { margin: 10px 0; padding: 10px; border-radius: 12px; background: var(--mm-soft); }
 .bontray small { color: var(--secondary-text-color); }
 .bons { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; margin: 8px 0; }
@@ -2249,8 +2281,8 @@ class MenuMateCard extends HTMLElement {
         const when = edit
           ? `${r.no_date ? `<b class="nodate">⚠️ ${esc(t.noDate)}</b> ` : ""}<span class="datein"><input type="date" max="${this._todayIso()}" data-input="date:${esc(r.id)}" data-enter="receipt-date" data-id="${esc(r.id)}" aria-label="${esc(t.noDate)}" value="${esc(this._in[`date:${r.id}`] || (r.no_date ? "" : r.day))}"><button class="btn" data-act="receipt-date" data-id="${esc(r.id)}" ${this._busy ? "disabled" : ""}>${esc(t.dateSave)}</button></span>`
           : `<button class="link" data-act="receipt-date-open" data-id="${esc(r.id)}" title="${esc(t.dateEdit)}">${esc(d.weekday)} ${d.day}. ${esc(d.month)}</button>`;
-        return `<div class="rrow"><span>${when}${info ? ` <small>· ${esc(info)}</small>` : ""}</span><b>${esc(this._fmtPrice(r.amount))}</b>
-          <button data-act="receipt-remove" data-id="${esc(r.id)}" title="${esc(t.receiptRemove)}" aria-label="${esc(t.receiptRemove)}">×</button></div>`;
+        return `<div class="rrow"><span>${when}${r.items ? ` <button class="link lines" data-act="bon-lines" data-id="${esc(r.id)}" aria-expanded="${this._linesOpen === r.id}">${esc(info)}${r.unknown ? ` · ⚠️ ${r.unknown}` : ""} ${this._linesOpen === r.id ? "▴" : "▾"}</button>` : info ? ` <small>· ${esc(info)}</small>` : ""}</span><b>${esc(this._fmtPrice(r.amount))}</b>
+          <button data-act="receipt-remove" data-id="${esc(r.id)}" title="${esc(t.receiptRemove)}" aria-label="${esc(t.receiptRemove)}">×</button></div>${this._linesOpen === r.id ? this._bonLines(r.id) : ""}`;
       })
       .join("");
     const meals = (a.meals || [])
@@ -3090,6 +3122,70 @@ class MenuMateCard extends HTMLElement {
     return `<div class="empty">${esc(t.todayNone + tail)}</div>`;
   }
 
+  async _loadLines(id) {
+    this._linesOpen = id;
+    this._lines = null;
+    this._lineEdit = null;
+    this._render();
+    let got;
+    try {
+      const res = await this._hass.callWS({ type: "call_service", domain: "menumate", service: "get_receipt", service_data: { id }, return_response: true });
+      got = (res && res.response) || {};
+    } catch (err) {
+      got = { error: (err && err.message) || String(err) };
+    }
+    if (this._linesOpen !== id) return;
+    this._lines = got;
+    this._render();
+  }
+
+  _bonLines(id) {
+    const t = this.t;
+    const d = this._lines;
+    if (!d) return `<p>${esc(t.loading)}…</p>`;
+    if (d.error) return `<div class="error">${esc(d.error)}</div>`;
+    const off = this._busy ? "disabled" : "";
+    const rows = d.lines
+      .map((x, i) => {
+        if (this._lineEdit === i) {
+          const val = (k, v) => esc(this._in[k] ?? v);
+          const opts = Object.entries(d.categories).map(([k, v]) => `<option value="${esc(k)}" ${k === (this._lineCat || x.category) ? "selected" : ""}>${esc(v)}</option>`).join("");
+          return `<div class="lineform"><small>${esc(x.text)} · ${esc(this._fmtPrice(x.price))}</small>
+              <input data-input="line-name" data-enter="line-save" placeholder="${esc(t.lineName)}" aria-label="${esc(t.lineName)}" value="${val("line-name", x.name)}">
+              <input data-input="line-amount" data-enter="line-save" placeholder="${esc(t.lineAmount)}" aria-label="${esc(t.lineAmount)}" value="${val("line-amount", x.amount)}">
+              <select data-select="line-cat" aria-label="${esc(t.lineCat)}">${opts}</select>
+              <div class="acts"><button class="btn primary" data-act="line-save" ${off}>${esc(t.save)}</button><button class="btn" data-act="line-cancel">${esc(t.lineCancel)}</button></div></div>`;
+        }
+        const what = x.name ? `${esc(x.name)} <small>${esc(x.amount)}</small>` : `<b class="nodate">⚠️ ${esc(t.lineWhat)}</b>`;
+        return `<button class="rrow line" data-act="line-edit" data-i="${i}" title="${esc(t.lineFix)}"><span>${what}<br><small>${esc(x.text)}</small></span><b>${esc(this._fmtPrice(x.price))}</b><i>✏️</i></button>`;
+      })
+      .join("");
+    const again = d.can_recheck ? `<button class="btn" data-act="bon-recheck" data-id="${esc(id)}" ${off}>${esc(t.lineRecheck)}</button>` : "";
+    return `<div class="bonlines"><small>${esc(t.lineHint)}</small>${rows}${again}</div>`;
+  }
+
+  async _bonChange(service, data) {
+    const t = this.t;
+    if (this._busy) return;
+    this._busy = true;
+    this._render();
+    try {
+      const res = await this._hass.callWS({ type: "call_service", domain: "menumate", service, service_data: data, return_response: true });
+      const out = (res && res.response) || {};
+      if (service === "recheck_receipt") this._say(out.changed.length ? t.lineChanged.replace("{n}", out.changed.length) : t.lineSame);
+      else this._say(out.pantry ? t.lineSaved : t.lineSavedOnly);
+      delete this._in["line-name"];
+      delete this._in["line-amount"];
+      this._busy = false;
+      await this._loadLines(data.id);
+    } catch (err) {
+      this._say(`${t.failed}: ${(err && err.message) || err}`, true);
+    } finally {
+      this._busy = false;
+      this._render();
+    }
+  }
+
   _fileButton(icon, text, attrs) {
     const off = this._busy ? "disabled" : "";
     return `<label class="btn filebtn ${off}">${this._icon(icon)}${esc(text)}<input type="file" accept="image/*" ${attrs} data-receipt-file ${off}></label>`;
@@ -3729,6 +3825,7 @@ class MenuMateCard extends HTMLElement {
           this._render();
           return;
         }
+        if (sel.dataset.select === "line-cat") this._lineCat = sel.value;
         if (sel.dataset.select === "rema-account") this._remaAccount = sel.value;
         if (sel.dataset.select === "rema-all") this._remaAll = !!sel.value;
         if (sel.dataset.select === "weekly") this._call("menumate", "set_weekly_dish", { name: sel.dataset.name, times: Number(sel.value) }, this.t.weeklySaved);
@@ -3938,6 +4035,35 @@ class MenuMateCard extends HTMLElement {
       case "reload":
         window.location.reload();
         break;
+      case "bon-lines":
+        if (this._linesOpen === el.dataset.id) {
+          this._linesOpen = null;
+          this._render();
+        } else this._loadLines(el.dataset.id);
+        break;
+      case "bon-recheck":
+        this._bonChange("recheck_receipt", { id: el.dataset.id });
+        break;
+      case "line-edit":
+      case "line-cancel":
+        this._lineEdit = act === "line-edit" ? Number(el.dataset.i) : null;
+        this._lineCat = null;
+        delete this._in["line-name"];
+        delete this._in["line-amount"];
+        this._render();
+        break;
+      case "line-save": {
+        const x = this._lines && this._lines.lines[this._lineEdit];
+        if (!x) break;
+        this._bonChange("update_receipt_line", {
+          id: this._linesOpen,
+          line: this._lineEdit,
+          name: this._in["line-name"] ?? x.name,
+          amount: this._in["line-amount"] ?? x.amount,
+          category: this._lineCat || x.category,
+        });
+        break;
+      }
       case "bon-drop":
         this._bonDrop(Number(el.dataset.i));
         this._render();

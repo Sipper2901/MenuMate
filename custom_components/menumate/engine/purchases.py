@@ -112,6 +112,7 @@ class Bought:
     unit: str | None = None  # kg, l eller stk
     category: str = OTHER
     stored: bool = False  # er den lagt på lageret?
+    fixed: bool = False  # rettet af jer selv: må ikke ændres igen
     sized: bool = False  # stod vægten eller literne på bonen, eller er mængden et gæt?
 
     def to_dict(self) -> dict[str, Any]:
@@ -124,6 +125,7 @@ class Bought:
             "category": self.category,
             "stored": self.stored,
             "sized": self.sized,
+            "fixed": self.fixed,
         }
 
     @classmethod
@@ -143,6 +145,7 @@ class Bought:
             category=category if category in CATEGORIES else OTHER,
             stored=bool(data.get("stored", False)),
             sized=bool(data.get("sized", False)),
+            fixed=bool(data.get("fixed", False)),
         )
 
     def pantry_item(self) -> PantryItem | None:
@@ -178,16 +181,35 @@ def _base(amount: float, unit: str) -> tuple[float, str] | None:
     return round(found.value, 4), found.unit
 
 
+def _count_match(text: str) -> re.Match[str] | None:
+    # "500 G ..." og "7 UP" begynder med et tal, der ikke er et antal.
+    size = _SIZE.search(text)
+    if (size and size.start() == 0) or re.match(r"7 ?up\b", text, re.IGNORECASE):
+        return None
+    return _COUNT.match(text)
+
+
+def leading_count(text: str) -> int:
+    """Antallet forrest på linjen: "6 LURPAK" er 6."""
+    first = _count_match(text)
+    return max(1, int(first.group(1) or first.group(2))) if first else 1
+
+
+def parse_amount(text: str) -> tuple[float, str] | None:
+    """Det, man selv skriver: "200 g", "1,5 l" eller "3"."""
+    match = re.fullmatch(r"(\d+(?:[.,]\d+)?)\s*([a-zæøå]*)\.?", text.strip().casefold())
+    if not match:
+        return None
+    amount = float(match.group(1).replace(",", "."))
+    unit = match.group(2) or "stk"
+    return _base(amount, "kg" if unit == "kilo" else unit)
+
+
 def line_amount(text: str, name: str, amount: Any = None, unit: Any = None) -> tuple[float, str]:
     """Mængden på en linje: det, der står på bonen, så AI'ens bud, og ellers én almindelig pakke."""
     size = _SIZE.search(text)
-    first = (
-        None
-        if size and size.start() == 0
-        else _COUNT.match(re.sub(r"(?i)^7 ?up\b", "sevenup", text))
-    )
-    count = int(first.group(1) or first.group(2)) if first else 1
-    count = max(1, count)
+    first = _count_match(text)
+    count = leading_count(text)
     if size and (inner := _TIMES.search(text)):  # "ØL 24 X 33 CL"
         count = max(1, int(inner.group(1)))
     if size:
@@ -219,7 +241,8 @@ def sort_prompt(lines: Sequence[str], language: str = "da") -> str:
             '{"items": [{"n": 1, "name": "hakket oksekød", "amount": 500, "unit": "g", '
             '"category": "meat"}]}\n'
             "- n: linjens nummer. Alle linjer skal med én gang.\n"
-            "- name: varens almindelige danske navn med små bogstaver, uden mærke og mængde.\n"
+            "- name: varens almindelige danske navn med små bogstaver, uden mærke og mængde. Kan "
+            "du ikke se, hvad varen er, så skriv null. Find ikke på noget.\n"
             "- amount og unit (g, kg, ml, l eller stk): kun det, der står på linjen, ellers null. "
             "Gæt ikke.\n"
             f"- category: én af {', '.join(CATEGORIES)}.\n"
@@ -231,7 +254,8 @@ def sort_prompt(lines: Sequence[str], language: str = "da") -> str:
         '{"items": [{"n": 1, "name": "hakket oksekød", "amount": 500, "unit": "g", '
         '"category": "meat"}]}\n'
         "- n: the line number. Include every line once.\n"
-        "- name: the ordinary Danish name in lower case, without brand and amount.\n"
+        "- name: the ordinary Danish name in lower case, without brand and amount. If you cannot "
+        "tell what it is, use null. Do not make anything up.\n"
         "- amount and unit (g, kg, ml, l or stk): only what the line says, otherwise null. "
         "Do not guess.\n"
         f"- category: one of {', '.join(CATEGORIES)}.\n"

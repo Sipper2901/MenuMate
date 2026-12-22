@@ -441,6 +441,24 @@
         "kids_liked": "Børnene kunne lide den",
         "easy": "Nem at lave"
       }
+    },
+    "purchase_category": {
+      "options": {
+        "meat": "Kød",
+        "cold_cuts": "Pålæg",
+        "fish": "Fisk",
+        "produce": "Frugt og grønt",
+        "dairy": "Mejeri og æg",
+        "bread": "Brød og kager",
+        "sauces": "Dressing og sovs",
+        "spices": "Krydderier",
+        "pantry": "Kolonial",
+        "snacks": "Slik og snacks",
+        "drinks": "Drikkevarer",
+        "frozen": "Frost",
+        "household": "Husholdning",
+        "other": "Andet"
+      }
     }
   },
   "entity": {
@@ -1579,6 +1597,52 @@
         "amount": {
           "name": "Beløb",
           "description": "Det, turen kostede."
+        }
+      }
+    },
+    "get_receipt": {
+      "name": "Hent en kvittering",
+      "description": "Linjerne på en kvittering: det, der stod, og hvad MenuMate tror, det er.",
+      "fields": {
+        "id": {
+          "name": "Id",
+          "description": "Kvitteringens id."
+        }
+      }
+    },
+    "recheck_receipt": {
+      "name": "Slå en kvittering op igen",
+      "description": "Find varerne igen i butikkens eget sortiment (kun REMA 1000). Jeres egne rettelser bliver.",
+      "fields": {
+        "id": {
+          "name": "Id",
+          "description": "Kvitteringens id."
+        }
+      }
+    },
+    "update_receipt_line": {
+      "name": "Ret en linje på en kvittering",
+      "description": "Ret navn, mængde eller kategori. Lageret følger med, og rettelsen huskes til næste gang.",
+      "fields": {
+        "id": {
+          "name": "Id",
+          "description": "Kvitteringens id."
+        },
+        "line": {
+          "name": "Linje",
+          "description": "Linjens nummer; den første er 0."
+        },
+        "name": {
+          "name": "Vare",
+          "description": "Hvad det er, fx kokosmel."
+        },
+        "amount": {
+          "name": "Mængde",
+          "description": "Fx 200 g eller 3 stk. Tom = det, der står på linjen, eller en almindelig pakke."
+        },
+        "category": {
+          "name": "Kategori",
+          "description": "Tom = MenuMate vælger."
         }
       }
     }

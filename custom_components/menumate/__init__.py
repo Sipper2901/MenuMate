@@ -80,6 +80,7 @@ from .const import (
     SERVICE_GENERATE,
     SERVICE_GET_HISTORY,
     SERVICE_GET_PURCHASES,
+    SERVICE_GET_RECEIPT,
     SERVICE_GUESTS,
     SERVICE_HISTORY_DAYS,
     SERVICE_LEFTOVERS,
@@ -91,6 +92,7 @@ from .const import (
     SERVICE_PLACE,
     SERVICE_RATE,
     SERVICE_READ_RECEIPT,
+    SERVICE_RECHECK,
     SERVICE_REFRESH,
     SERVICE_REMOVE_AVOID,
     SERVICE_REMOVE_FAVORITE,
@@ -121,6 +123,7 @@ from .const import (
     SERVICE_TIME,
     SERVICE_UNDO_ADJUST,
     SERVICE_UNDO_SWAP,
+    SERVICE_UPDATE_LINE,
     SERVICE_UPDATE_PANTRY,
     SERVICE_UPDATE_RECEIPT,
     SERVICE_USE_ALTERNATIVE,
@@ -135,6 +138,7 @@ from .engine.i18n import msg
 from .engine.milk import MILK_CHOICES
 from .engine.models import Verdict
 from .engine.pantry import PantryItem
+from .engine.purchases import CATEGORIES
 from .engine.service import PlanError
 from .engine.stores import MAX_FAVORITES
 from .manager import MenuMateManager
@@ -271,6 +275,15 @@ DINNER_TIME_SCHEMA = vol.Schema(
     }
 )
 CLEAR_SCHEMA = vol.Schema({vol.Optional("only_checked", default=False): cv.boolean})
+UPDATE_LINE_SCHEMA = vol.Schema(
+    {
+        vol.Required("id"): cv.string,
+        vol.Required("line"): vol.All(vol.Coerce(int), vol.Range(min=0)),
+        vol.Required("name"): cv.string,
+        vol.Optional("amount"): cv.string,
+        vol.Optional("category"): vol.In(list(CATEGORIES)),
+    }
+)
 UPDATE_RECEIPT_SCHEMA = vol.Schema(
     {
         vol.Required("id"): cv.string,
@@ -829,6 +842,21 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             amount=call.data.get("amount"),
         )
 
+    async def get_receipt(call: ServiceCall) -> ServiceResponse:
+        return _manager(hass).receipt_lines(call.data["id"])
+
+    async def update_line(call: ServiceCall) -> ServiceResponse:
+        return await _manager(hass).async_update_line(
+            call.data["id"],
+            call.data["line"],
+            name=call.data["name"],
+            amount=call.data.get("amount"),
+            category=call.data.get("category"),
+        )
+
+    async def recheck_receipt(call: ServiceCall) -> ServiceResponse:
+        return await _manager(hass).async_recheck_receipt(call.data["id"])
+
     async def get_purchases(call: ServiceCall) -> ServiceResponse:
         manager = _manager(hass)
         end = call.data.get("end_date") or dt_util.now().date()
@@ -980,6 +1008,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     for name, handler, schema in (
         (SERVICE_OWN_PRICES, own_prices, vol.Schema({})),
         (SERVICE_PLACE, place, vol.Schema({})),
+        (SERVICE_UPDATE_LINE, update_line, UPDATE_LINE_SCHEMA),
+        (SERVICE_RECHECK, recheck_receipt, REMOVE_RECEIPT_SCHEMA),
         (SERVICE_TEST_STORE, test_store, vol.Schema({})),
         (
             SERVICE_TELL,
@@ -1023,6 +1053,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         SERVICE_GET_HISTORY,
         get_history,
         schema=HISTORY_SCHEMA,
+        supports_response=SupportsResponse.ONLY,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_GET_RECEIPT,
+        get_receipt,
+        schema=REMOVE_RECEIPT_SCHEMA,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(

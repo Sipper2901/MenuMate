@@ -719,6 +719,7 @@ class MenuMateManager(
         self.own_prices = dict(data.get("own_prices") or {})
         self.external_done = set(data.get("external_done") or ())
         self.placed = dict(data.get("placed") or {})
+        self.receipt_names = dict(data.get("receipt_names") or {})
         self.renamed = dict(data.get("renamed") or {})
         self.told = data.get("told")
         self.pushed = data.get("pushed")
@@ -820,6 +821,7 @@ class MenuMateManager(
                 "own_prices": self.own_prices,
                 "external_done": sorted(self.external_done),
                 "placed": self.placed,
+                "receipt_names": self.receipt_names,
                 "renamed": self.renamed,
                 "told": self.told,
                 "pushed": self.pushed,

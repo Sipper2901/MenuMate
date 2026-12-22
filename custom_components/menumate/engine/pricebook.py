@@ -463,6 +463,16 @@ class PriceBook:
         self.prune(today)
         return True
 
+    def forget_paid(self, name: str, amount: float | None, total: float) -> None:
+        """Linjen var en anden vare: glem den pris, den lærte os."""
+        entry = self.seen.get(normalise_name(name)) if name else None
+        if entry is None or entry.paid is None or not amount:
+            return
+        if abs(entry.paid - round(total / amount, 2)) < 0.02:
+            entry.paid = entry.paid_seen = None
+            if entry.regular is None and entry.offer is None:
+                del self.seen[normalise_name(name)]
+
     def learn_receipt(
         self, name: str, amount: float, unit: str, total: float, day: date, *, sized: bool
     ) -> bool:

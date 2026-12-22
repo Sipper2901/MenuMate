@@ -441,6 +441,24 @@
         "kids_liked": "The kids liked it",
         "easy": "Easy to make"
       }
+    },
+    "purchase_category": {
+      "options": {
+        "meat": "Meat",
+        "cold_cuts": "Cold cuts",
+        "fish": "Fish",
+        "produce": "Fruit and vegetables",
+        "dairy": "Dairy and eggs",
+        "bread": "Bread and cakes",
+        "sauces": "Dressings and sauces",
+        "spices": "Spices",
+        "pantry": "Dry goods",
+        "snacks": "Sweets and snacks",
+        "drinks": "Drinks",
+        "frozen": "Frozen",
+        "household": "Household",
+        "other": "Other"
+      }
     }
   },
   "entity": {
@@ -1579,6 +1597,52 @@
         "amount": {
           "name": "Amount",
           "description": "What the trip cost."
+        }
+      }
+    },
+    "get_receipt": {
+      "name": "Get a receipt",
+      "description": "The lines on a receipt: what it said, and what MenuMate thinks it is.",
+      "fields": {
+        "id": {
+          "name": "Id",
+          "description": "The receipt's id."
+        }
+      }
+    },
+    "recheck_receipt": {
+      "name": "Look a receipt up again",
+      "description": "Find the items again in the store's own range (REMA 1000 only). Your own corrections stay.",
+      "fields": {
+        "id": {
+          "name": "Id",
+          "description": "The receipt's id."
+        }
+      }
+    },
+    "update_receipt_line": {
+      "name": "Correct a receipt line",
+      "description": "Correct name, amount or category. The pantry follows, and the correction is remembered.",
+      "fields": {
+        "id": {
+          "name": "Id",
+          "description": "The receipt's id."
+        },
+        "line": {
+          "name": "Line",
+          "description": "The line number; the first is 0."
+        },
+        "name": {
+          "name": "Item",
+          "description": "What it is, e.g. kokosmel."
+        },
+        "amount": {
+          "name": "Amount",
+          "description": "E.g. 200 g or 3 stk. Empty = what the line says, or an ordinary package."
+        },
+        "category": {
+          "name": "Category",
+          "description": "Empty = MenuMate chooses."
         }
       }
     }

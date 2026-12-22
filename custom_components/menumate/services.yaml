@@ -567,6 +567,59 @@ clear_shopping_list:
       default: false
       selector:
         boolean:
+get_receipt:
+  fields:
+    id:
+      required: true
+      selector:
+        text:
+recheck_receipt:
+  fields:
+    id:
+      required: true
+      selector:
+        text:
+update_receipt_line:
+  fields:
+    id:
+      required: true
+      selector:
+        text:
+    line:
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 200
+          mode: box
+    name:
+      required: true
+      selector:
+        text:
+    amount:
+      required: false
+      selector:
+        text:
+    category:
+      required: false
+      selector:
+        select:
+          translation_key: purchase_category
+          options:
+            - meat
+            - cold_cuts
+            - fish
+            - produce
+            - dairy
+            - bread
+            - sauces
+            - spices
+            - pantry
+            - snacks
+            - drinks
+            - frozen
+            - household
+            - other
 get_purchases:
   fields:
     start_date:
