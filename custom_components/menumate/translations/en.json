@@ -860,7 +860,7 @@
         },
         "store": {
           "name": "Store",
-          "description": "E.g. REMA 1000. Empty = the main store."
+          "description": "E.g. REMA 1000. Empty = the item waits until you share out the items."
         }
       }
     },
@@ -1461,6 +1461,10 @@
           "description": "No = it goes on the shopping list"
         }
       }
+    },
+    "place_own_items": {
+      "name": "Share out own items",
+      "description": "That is all: put your own items in the store where they are cheapest. An extra store nearby is only used when more than 3 items are cheaper there."
     },
     "update_own_prices": {
       "name": "Update prices of own items",

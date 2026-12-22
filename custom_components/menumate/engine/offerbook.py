@@ -8,9 +8,10 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
 
+from .aisles import classify
 from .geo import Location
 from .ingredients import normalise_name
-from .matcher import guess_department, is_organic, name_matches
+from .matcher import asks_organic, guess_department, is_organic, name_matches, sold_as_drink
 from .models import Offer, PricedOffer, Store
 from .pricecheck import cross_check
 from .providers.base import OfferProvider, Shelf
@@ -185,6 +186,7 @@ class OfferBook:
     ) -> list[PricedOffer]:
         good: list[PricedOffer] = []
         seen: set[str] = set()
+        aisle = classify(query)
         for offer in offers:
             if offer.id in seen or offer.id in blocked:
                 continue
@@ -196,12 +198,12 @@ class OfferBook:
             if not offer.matched and not name_matches(query, offer.name):
                 continue
             priced = price_offer(offer, use_app_price=self._use_app_price, department=department)
-            if priced.rankable:
+            if priced.rankable and not sold_as_drink(query, aisle, priced.unit):
                 good.append(priced)
         if own:
             live = {i for i, (shelf, _, _) in self.shelves.items() if shelf.live_on(self._today)}
             good = cross_check(good, own, live, self._today)
-        if self._organic != "off":
+        if self._organic != "off" or asks_organic(query):
             # "Helst": økologiske tilbud, hvis der er nogen. "Kun": ingen andre end økologiske.
             organic = [p for p in good if is_organic(p.offer)]
             if self._organic == "only" or organic:
@@ -230,7 +232,11 @@ class OfferBook:
         return self._organic
 
     async def lookup(
-        self, ingredients: list[str], *, cheapest_first: bool = False
+        self,
+        ingredients: list[str],
+        *,
+        cheapest_first: bool = False,
+        keep: int | None = None,
     ) -> dict[str, list[PricedOffer]]:
         """Tilbud for hver ingrediens, billigste enhedspris først. Nøgle: normaliseret navn.
 
@@ -287,6 +293,7 @@ class OfferBook:
                         name,
                         offers,
                         department,
+                        keep=keep,
                         blocked=tuple(self._blocked.get(key, ())),
                         own=own_ids,
                     )

@@ -40,9 +40,20 @@ tilbud i butikkerne i nærheden.
 - **Ret retten:** åbn en ret, skriv fx *uden rødkål*, og tryk *Ret retten*. Retten bliver, og kun det
   ændres. Koden kontrollerer, at det er væk, og at det stadig er samme ret; ellers bliver menuen, som
   den var. Kortet viser, hvad der kom til og fra, og det kan fortrydes. *Byt ret* giver en helt ny.
+- **Skriv det, I mangler, og MenuMate finder butikkerne:** skriv varerne i feltet øverst på
+  indkøbslisten. De venter, til I trykker *Det er alt – find butikker*. Så lægges hver vare, hvor den er
+  billigst af de butikker, I handler i alligevel (ugens og de faste). En anden butik inden for jeres
+  radius kommer kun med, når mere end 3 varer er billigere dér (og *Højst antal butikker* gælder stadig).
+  Varer uden pris lægges i hovedbutikken. Varer fra jeres almindelige indkøbsliste er med; skriv fx
+  *smør (REMA)* for selv at vælge.
+- **Mængder på egne varer:** skriv fx *5 appelsiner*, *500 g løg*, *mælk 2 l*, *2 x 1,5 l cola* eller
+  *2 smør*, så regnes det om til hele pakker, fx *2 × 200 g smør (REMA 1000)*. Skriver I *øko*, bliver det
+  kun økologiske varer, og frugt og grønt bliver aldrig til juice. Findes en vare slet ikke, retter
+  AI'en stavefejl, og kortet viser, hvad I selv skrev. Kæder uden faste priser (fx Coop) kan kun
+  sammenlignes på det, de har på tilbud.
 - **Priser på egne varer:** det, I selv skriver på listen (også på jeres almindelige indkøbsliste), får
   selv en pris lidt efter: ugens tilbud, butikkens egen pris eller et skøn (vist med ~). Det sker
-  uden AI, og kendes varen ikke, står der ingen pris. *Opdatér priser* slår dem op igen.
+  uden AI, medmindre varen ikke findes (se *Skriv en vare*). Kendes den ikke, står der ingen pris. *Opdatér priser* slår dem op igen.
 - **Egne varer i økonomien:** krydser I en vare af, I selv har skrevet på, tæller den med, også når det
   sker på jeres almindelige indkøbsliste. Har varen ingen pris, kan I skrive, hvad den kostede.
 - **Besked om ændringer:** vælg en eller flere mobiler på kortet, og tryk *Send besked*. Valget huskes
@@ -221,7 +232,7 @@ tilbud i butikkerne i nærheden.
   parentes, fx *500 g hakket oksekød (REMA 1000)*. Flueben og sletninger går begge veje: krydser
   du af i appen, er det krydset af i MenuMate, og sletter du en vare dér, fjernes den også fra
   MenuMates lister. Når der laves en ny menu, fjerner MenuMate sine gamle varer og skriver de
-  nye. Dine egne varer rører MenuMate ikke. Slår du det fra eller vælger en anden liste, tager
+  nye. Dine egne varer slettes aldrig, men får navn, mængde og butik, når de er fundet. Slår du det fra eller vælger en anden liste, tager
   MenuMate sine varer af den gamle liste igen.
 - **Tilbud, der kan ses:** under hver ret står det pr. vare, om den er *på tilbud* (grøn,
   med butikkens navn), *normalpris* eller *på lager*.

@@ -17,7 +17,7 @@ def _price(hass) -> dict:
 
 
 def _row(hass, text: str) -> dict:
-    return next(i for x in _price(hass)["lists"] for i in x["items"] if i["text"] == text)
+    return next(i for x in _price(hass)["lists"] for i in x["items"] if i["text"].endswith(text))
 
 
 async def test_own_items_get_a_price_by_themselves(hass, setup, ai_calls, monkeypatch) -> None:
@@ -31,7 +31,9 @@ async def test_own_items_get_a_price_by_themselves(hass, setup, ai_calls, monkey
     unknown = _row(hass, "batterier")
     assert unknown["price"] is None and unknown["guess"] is None
     assert _price(hass)["own_total"] == (row["price"] or row["guess"])
-    assert ai_calls == []  # ingen AI
+    # AI'en spørges kun om stavningen af det, der ikke findes
+    await manager._spell_task
+    assert len(ai_calls) == 1 and '["batterier"]' in ai_calls[0].data["instructions"]
     # Slås ikke op igen samme dag, og overlever en genstart
     before = len(manager._provider.offer_calls)
     manager.notify()

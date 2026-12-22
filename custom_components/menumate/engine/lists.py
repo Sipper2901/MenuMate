@@ -30,6 +30,12 @@ class Row:
     aisle: str
     item: ShoppingItem | None = None  # varen fra menuen, hvis det er en
     uid: str | None = None  # id i den anden liste, hvis det er en vare derfra
+    auto: bool = False  # egen vare uden valgt butik: MenuMate vælger
+
+    @property
+    def pending(self) -> bool:
+        """Venter på at få en butik."""
+        return self.auto and not self.store
 
     @property
     def is_manual(self) -> bool:
@@ -106,6 +112,7 @@ def build_rows(
     main_store: str | None = None,
     order: tuple[str, ...] = DEFAULT_ORDER,
     stores: Iterable[str] = (),
+    placed: Mapping[str, str] | None = None,
 ) -> list[Row]:
     """Alle rækker, sorteret: først hovedbutikken, så de andre butikker, og i hver butik fra
     starten af butikken til kassen."""
@@ -132,15 +139,20 @@ def build_rows(
         if key in gone:
             continue
         rows.append(Row(key, item.display, item.store or default, item.aisle or "", item))
+    # Egne varer uden butik venter, til I siger, at listen er færdig: så er butikken i ``placed``.
+    done = placed or {}
     for text in manual:
         key = manual_key(text)
-        rows.append(Row(unique(key, None), text, by_manual.get(key) or default, classify(text)))
+        own = by_manual.get(key)
+        store = own or done.get(normalise_name(text), "")
+        rows.append(Row(unique(key, None), text, store, classify(text), auto=not own))
     # Butikker, som en vare fra den anden liste må sorteres ind under: dem på menuen og de faste.
     known = sorted({r.store for r in rows if r.store} | ({default} if default else set()))
     known += [s for s in stores if s and not any(same_store(s, k) for k in known)]
     for uid, text in external:
-        store, plain = split_store(text, known)
-        rows.append(Row(external_key(uid), text, store or default, classify(plain), uid=uid))
+        own, plain = split_store(text, known)
+        store = own or done.get(normalise_name(text), "")
+        rows.append(Row(external_key(uid), text, store, classify(plain), uid=uid, auto=not own))
 
     names = sorted({r.store for r in rows}, key=lambda s: (s != default, s.casefold()))
     rank = {name: i for i, name in enumerate(names)}

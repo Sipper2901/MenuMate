@@ -9,6 +9,7 @@ import asyncio
 import logging
 import time
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import date, timedelta
 from typing import TYPE_CHECKING, Any
 
@@ -247,7 +248,9 @@ class StoreNoticeMixin(_Base):
         return f"🛒 {' / '.join(dict.fromkeys(p.chain for p in here))}"
 
     def store_message(self, here: list[Place]) -> str | None:
-        rows = [r for r in self.rows() if r.key not in self.checked]
+        rows = [
+            replace(r, text=self.shown_text(r)) for r in self.rows() if r.key not in self.checked
+        ]
         left = self.economy().get("remaining") if self.budget > 0 else None
         return message(here, rows, budget_left=left, language=self.language)
 

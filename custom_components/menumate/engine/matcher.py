@@ -27,6 +27,7 @@ _STOPWORDS = frozenset(
         "ferske",
         "dansk",
         "danske",
+        "øko",
         "økologisk",
         "økologiske",
         "stor",
@@ -270,6 +271,23 @@ _ORGANIC = re.compile(r"(?<!\w)(økolog\w*|øko(?!\w)|organic|bio(?!\w)|ø-mærk
 def is_organic(offer: Offer) -> bool:
     """Er varen økologisk? Kilden har intet felt for det, så vi læser navn og beskrivelse."""
     return bool(_ORGANIC.search(f"{offer.name} {offer.description or ''}"))
+
+
+def asks_organic(text: str) -> bool:
+    return bool(_ORGANIC.search(text))
+
+
+# Frugt og grønt sælges ikke i liter: "Appelsin 1,5 l" er juice, medmindre man skrev det.
+_LIQUID = re.compile(
+    r"juice|saft|nektar|smoothie|drik|sodavand|cider|shot|most|suppe|sauce|sovs|olie|eddike"
+    r"|sirup|drink|soup|syrup|\bis\b",
+    re.IGNORECASE,
+)
+
+
+def sold_as_drink(ingredient: str, aisle: str, unit: str | None) -> bool:
+    """Er varen i liter en drik og ikke den frugt eller grøntsag, der er skrevet?"""
+    return unit == "l" and aisle == "produce" and not _LIQUID.search(ingredient)
 
 
 def offer_matches(ingredient: str, offer: Offer) -> bool:

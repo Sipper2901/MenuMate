@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry" eller "economy": vis kun den ene fane, fx et rent lagerkort). */
 
-const CARD_VERSION = "0.26.2";
+const CARD_VERSION = "0.27.0";
 
 const TEXT = {
   da: {
@@ -417,6 +417,12 @@ const TEXT = {
     preferredEmpty: "Ingen endnu.",
     addItem: "Tilføj vare",
     addItemPlaceholder: "Tilføj vare til {store}",
+    addAutoPlaceholder: "Skriv en vare, fx 5 appelsiner",
+    placeAll: "Det er alt – find butikker",
+    placeBusy: "Finder butikker …",
+    placed: "Varerne er lagt i butikkerne",
+    placeHint: "Skriv alt, I mangler. Tryk så på knappen, så finder MenuMate den billigste butik.",
+    youWrote: "Du skrev: {name}",
     itemAdded: "Sat på listen",
     milk: "Mælk, vi bruger",
     milkHint: "Bruges, hvor opskriften bare skriver «mælk». Kokosmælk, kærnemælk osv. røres ikke.",
@@ -887,6 +893,12 @@ const TEXT = {
     preferredEmpty: "None yet.",
     addItem: "Add item",
     addItemPlaceholder: "Add item to {store}",
+    addAutoPlaceholder: "Write an item, e.g. 5 oranges",
+    placeAll: "That is all – find stores",
+    placeBusy: "Finding stores …",
+    placed: "The items are in their stores",
+    placeHint: "Write everything you need. Then press the button, and MenuMate finds the cheapest store.",
+    youWrote: "You wrote: {name}",
     itemAdded: "Added to the list",
     milk: "Milk we use",
     milkHint: "Used where the recipe just says «milk». Coconut milk, buttermilk etc. are not touched.",
@@ -1795,7 +1807,7 @@ class MenuMateCard extends HTMLElement {
           pantryOn ? tabBtn("pantry", "fridge-outline", t.tabPantry, pantryCount) : ""}${
           moneyOn ? tabBtn("economy", "cash-register", t.tabMoney, null) : ""}</div>`;
     const shopping = (price && price.attributes.lists) || [];
-    const shop = tab === "shopping" && (dinners.length || total || shopping.length) ? this._shop(price, todo, pantryState) : tab === "shopping" ? this._storePrefs() : "";
+    const shop = tab === "shopping" && (dinners.length || total || shopping.length) ? this._shop(price, todo, pantryState) : tab === "shopping" ? `<div class="shop">${this._quickAdd()}${this._storePrefs()}</div>` : "";
     const pantry = tab === "pantry" ? this._pantry(pantryState) : "";
     const money = tab === "economy" && moneyOn ? this._money(economyState) : "";
     const levels = ["none", "mild", "medium", "hot"].concat(prefs.spice === "very_hot" ? ["very_hot"] : []);
@@ -3072,6 +3084,12 @@ class MenuMateCard extends HTMLElement {
     return d ? d.date : null;
   }
 
+  // Ét felt til egne varer: MenuMate vælger butikken.
+  _quickAdd() {
+    const t = this.t;
+    return `<div class="mini">${this._input("add:", t.addAutoPlaceholder, 'data-enter="shop-add" data-store=""')}<button class="btn primary" data-act="shop-add" data-store="" ${this._busy ? "disabled" : ""}>${esc(t.addItem)}</button></div>`;
+  }
+
   _shop(price, todo, pantryState) {
     const t = this.t;
     const stale = !!(pantryState && pantryState.attributes.list_stale);
@@ -3083,7 +3101,10 @@ class MenuMateCard extends HTMLElement {
       .map(([name, v], i) => `<span style="--c:${STORE_COLORS[i % STORE_COLORS.length]}">${esc(name)} ${esc(this._fmtPrice(v))}</span>`)
       .join("");
     const missing = price && price.attributes.items_without_price;
-    const lists = ((price && price.attributes.lists) || [])
+    const all = (price && price.attributes.lists) || [];
+    const waiting = all.filter((l) => l.pending).map((l) => this._storeList(l, "#9e9e9e")).join("");
+    const lists = all
+      .filter((l) => !l.pending)
       .map((list, i) => this._storeList(list, STORE_COLORS[i % STORE_COLORS.length]))
       .join("");
     const open = todo ? Number(todo.state) : null;
@@ -3094,6 +3115,8 @@ class MenuMateCard extends HTMLElement {
         ${missing ? `<div class="legend"><span style="--c:#9e9e9e">${missing} ${esc(t.noPrice)}</span></div>` : ""}
         ${stale ? `<div class="stale"><span>${esc(t.listStale)}</span></div>` : ""}
         ${this._reviewBox((price && price.attributes.review) || {})}
+        ${this._quickAdd()}
+        ${waiting}
         ${lists}
         ${this._remaBox()}
         ${this._tellBox()}
@@ -3191,14 +3214,14 @@ class MenuMateCard extends HTMLElement {
         const aisle = item.aisle ? `<small>${esc(item.aisle)}</small>` : "";
         return `<div class="li ${item.done ? "done" : ""}" data-act="tick" data-key="${esc(item.key)}" data-done="${item.done ? "1" : ""}">
             <span class="n">${n + 1}</span><span class="box">${item.done ? "✓" : ""}</span>
-            <span class="txt">${esc(item.text)}${aisle}${item.uses ? `<span class="ptxt">${esc(item.uses)}</span>` : ""}${item.price_text ? `<span class="ptxt">${esc(item.price_text)}</span>` : ""}${item.check && !item.done ? `<span class="chk ${esc(item.check)}">${esc(t.checks[item.check] || "")}</span>` : ""}${!item.done ? (item.alerts || []).map((x) => `<span class="alertline">⚠️ ${esc(x)}</span>`).join("") : ""}${item.was ? `<span class="wasline">💭 ${esc(t.firstThought.replace("{item}", item.was))}<button class="link" data-act="undo-swap" data-name="${esc(item.name)}" ${this._busy ? "disabled" : ""}>${esc(t.undoSwap)}</button></span>` : ""}${item.waste ? `<span class="waste">♻️ ${esc(item.waste)}</span>` : ""}${ends}</span>${cost}</div>`;
+            <span class="txt">${esc(item.text)}${aisle}${item.uses ? `<span class="ptxt">${esc(item.uses)}</span>` : ""}${item.price_text ? `<span class="ptxt">${esc(item.price_text)}</span>` : ""}${item.wrote ? `<span class="ptxt">${esc(t.youWrote.replace("{name}", item.wrote))}</span>` : ""}${item.check && !item.done ? `<span class="chk ${esc(item.check)}">${esc(t.checks[item.check] || "")}</span>` : ""}${!item.done ? (item.alerts || []).map((x) => `<span class="alertline">⚠️ ${esc(x)}</span>`).join("") : ""}${item.was ? `<span class="wasline">💭 ${esc(t.firstThought.replace("{item}", item.was))}<button class="link" data-act="undo-swap" data-name="${esc(item.name)}" ${this._busy ? "disabled" : ""}>${esc(t.undoSwap)}</button></span>` : ""}${item.waste ? `<span class="waste">♻️ ${esc(item.waste)}</span>` : ""}${ends}</span>${cost}</div>`;
       })
       .join("");
     const total = list.total ? `${esc(this._fmtPrice(list.total))} · ` : "";
     return `<div class="store" style="--c:${color}">
         <h4><span>${esc(list.store)}</span><small>${total}${left} ${esc(t.itemsLeft)}</small></h4>
-        <div class="hint">${esc(t.walk)}</div>${rows}
-        <div class="mini">${this._input(`add:${list.store}`, t.addItemPlaceholder.replace("{store}", list.store), `data-enter="shop-add" data-store="${esc(list.store)}"`)}<button class="btn" data-act="shop-add" data-store="${esc(list.store)}" ${this._busy ? "disabled" : ""}>${esc(t.addItem)}</button></div></div>`;
+        <div class="hint">${esc(list.pending ? t.placeHint : t.walk)}</div>${rows}
+        ${list.pending ? `<button class="btn primary" data-act="place" ${this._busy ? "disabled" : ""}>${this._icon("store-search-outline")}${esc(this._placing ? t.placeBusy : t.placeAll)}</button></div>` : `<div class="mini">${this._input(`add:${list.store}`, t.addItemPlaceholder.replace("{store}", list.store), `data-enter="shop-add" data-store="${esc(list.store)}"`)}<button class="btn" data-act="shop-add" data-store="${esc(list.store)}" ${this._busy ? "disabled" : ""}>${esc(t.addItem)}</button></div></div>`}`;
   }
 
   _timeLine(prefs) {
@@ -3909,6 +3932,13 @@ class MenuMateCard extends HTMLElement {
         break;
       case "recalc":
         this._call("menumate", "recalculate_shopping_list", {}, this.t.recalculated);
+        break;
+      case "place":
+        this._placing = true;
+        this._call("menumate", "place_own_items", {}, this.t.placed).finally(() => {
+          this._placing = false;
+          this._render();
+        });
         break;
       case "own-prices":
         this._call("menumate", "update_own_prices", {}, this.t.ownUpdated);

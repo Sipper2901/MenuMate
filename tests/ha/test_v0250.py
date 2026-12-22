@@ -59,7 +59,7 @@ async def test_own_items_count_when_ticked(hass, menu) -> None:  # noqa: F811
     bulbs = await _own(hass, manager, "pærer til lampen")
     spent = manager.economy()["spent"]
     await manager.async_set_done([coffee, milk, bulbs], True)
-    assert _bought(manager) == {"kaffe": (45.0, False), "havregryn": (12.0, True)}
+    assert _bought(manager) == {"kaffe": (45.0, True), "havregryn": (12.0, True)}
     assert manager.economy()["spent"] == pytest.approx(spent + 57)
     await manager.async_set_done([milk], False)
     assert set(_bought(manager)) == {"kaffe"}
@@ -88,7 +88,7 @@ async def test_ticking_on_the_ordinary_list_counts_too(hass, menu) -> None:  # n
         manager.own_prices[manager._own_key(row)[0]] = {"price": 20.0, "day": ""}
     # Kaffen krydses af dér; smørret slettes bare og er ikke købt
     manager._set_external_items([ListItem("u1", "kaffe", True)])
-    assert _bought(manager) == {"kaffe": (20.0, False)}
+    assert _bought(manager) == {"kaffe": (20.0, True)}  # ikke fordelt: prisen er et skøn
     # Fortrudt samme dag
     manager._set_external_items([ListItem("u3", "te", False), ListItem("u1", "kaffe", True)])
     manager._set_external_items([ListItem("u3", "te", False), ListItem("u1", "kaffe", False)])

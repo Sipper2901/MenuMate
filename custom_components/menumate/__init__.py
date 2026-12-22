@@ -87,6 +87,7 @@ from .const import (
     SERVICE_MILK_CHOICE,
     SERVICE_OWN_COUNT,
     SERVICE_OWN_PRICES,
+    SERVICE_PLACE,
     SERVICE_RATE,
     SERVICE_READ_RECEIPT,
     SERVICE_REFRESH,
@@ -706,6 +707,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def own_prices(call: ServiceCall) -> ServiceResponse:
         return {"priced": await _manager(hass).async_update_own_prices()}
 
+    async def place(call: ServiceCall) -> ServiceResponse:
+        return {"stores": await _manager(hass).async_place_items()}
+
     async def tell(call: ServiceCall) -> ServiceResponse:
         lines = await _manager(hass).async_tell_phones(call.data["phones"])
         return {"message": "\n".join(lines)}
@@ -944,6 +948,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     )
     for name, handler, schema in (
         (SERVICE_OWN_PRICES, own_prices, vol.Schema({})),
+        (SERVICE_PLACE, place, vol.Schema({})),
         (SERVICE_TEST_STORE, test_store, vol.Schema({})),
         (
             SERVICE_TELL,

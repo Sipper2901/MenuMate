@@ -39,6 +39,17 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
   dishes someone dislikes are still blocked.
 - **Change the dish:** open a dish, write e.g. *without red cabbage* and press *Change dish*. Only that
   is changed; the code checks it, the card shows what came and went, and you can undo it.
+- **Write what you need, and MenuMate finds the stores:** write the items in the box at the top of the
+  shopping list. They wait until you press *That is all – find stores*. Each item then goes where it is
+  cheapest among the stores you shop in anyway (this week's and your favourites). Another store within
+  your radius is only used when more than 3 items are cheaper there (and *Max stores* still applies).
+  Items without a price go to the main store. Items from your ordinary shopping list are included;
+  write e.g. *smør (REMA)* to choose yourself.
+- **Amounts on own items:** write e.g. *5 appelsiner*, *500 g løg*, *mælk 2 l*, *2 x 1,5 l cola* or
+  *2 smør*, and it becomes whole packages, e.g. *2 × 200 g smør (REMA 1000)*. If you write *øko*, only
+  organic products count, and fruit and vegetables never turn into juice. If an item is not found at
+  all, the AI fixes spelling mistakes, and the card shows what you wrote. Chains without regular
+  prices (e.g. Coop) can only be compared on their offers.
 - **Prices of own items:** what you write on the list yourselves gets a price by itself: an offer, the
   store's own price or an estimate (shown with ~). No AI is used.
 - **Tell about changes:** choose one or more phones on the card and press *Send message*. Changes are

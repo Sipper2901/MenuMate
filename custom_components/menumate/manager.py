@@ -122,7 +122,14 @@ from .engine.ingredients import (
     ingredient_text,
     normalise_name,
 )
-from .engine.lists import Row, build_rows, group_by_store, looks_like_ours, manual_key
+from .engine.lists import (
+    Row,
+    build_rows,
+    group_by_store,
+    looks_like_ours,
+    manual_key,
+    split_store,
+)
 from .engine.milk import milk_name, other_milks, swap_milk, valid_milk
 from .engine.mirror import (
     ListItem,
@@ -706,6 +713,8 @@ class MenuMateManager(
         self.adjusted = dict(data.get("adjusted") or {})
         self.missing_ok = keyed(data.get("missing_ok") or {})
         self.own_prices = dict(data.get("own_prices") or {})
+        self.placed = dict(data.get("placed") or {})
+        self.renamed = dict(data.get("renamed") or {})
         self.told = data.get("told")
         self.pushed = data.get("pushed")
         self.load_store_notice(data.get("store_notice") or {})
@@ -804,6 +813,8 @@ class MenuMateManager(
                 "adjusted": self.adjusted,
                 "missing_ok": self.missing_ok,
                 "own_prices": self.own_prices,
+                "placed": self.placed,
+                "renamed": self.renamed,
                 "told": self.told,
                 "pushed": self.pushed,
                 "store_notice": self.save_store_notice(),
@@ -2709,7 +2720,10 @@ class MenuMateManager(
         clean = " ".join(text.split())
         if not clean:
             raise ServiceValidationError(self.tr("item_needs_name"))
-        self.add_manual(clean, self.known_store(store) if store and store.strip() else None)
+        chosen = self.known_store(store) if store and store.strip() else None
+        if chosen is None:  # "smør (rema)" vælger selv butikken
+            chosen, clean = split_store(clean, self.auto_candidates())
+        self.add_manual(clean, chosen)
         await self.async_save()
         self.notify()
 
@@ -3273,6 +3287,7 @@ class MenuMateManager(
             main_store=self.main_store,
             order=self.store_order,
             stores=self.favorite_stores,
+            placed=self.placed,
         )
 
     def rows_by_store(self) -> dict[str, list[Row]]:
@@ -3289,15 +3304,17 @@ class MenuMateManager(
         first = self.first_thoughts()
         result = []
         for store, rows in self.rows_by_store().items():
+            wait = any(r.pending for r in rows)
             label = self.store_label(store)
             result.append(
                 {
-                    "store": label,
+                    "store": self.tr("pending_store") if wait else label,
+                    "pending": wait,
                     "total": round((totals.get(label) or 0) + self.own_total(store), 2) or None,
                     "items": [
                         {
                             "key": r.key,
-                            "text": r.text,
+                            "text": self.shown_text(r),
                             "done": r.key in self.checked,
                             "aisle": names.get(r.aisle or classify(r.text), ""),
                             "price": r.item.price if r.item else own.get("price"),
@@ -3331,6 +3348,7 @@ class MenuMateManager(
                             else own.get("guess"),
                             "paid": self.paid.get(r.key),
                             "own": r.item is None,
+                            "wrote": own.get("wrote", ""),
                             "can_pay": r.item is None or not r.item.covered_by_pantry,
                         }
                         for r in rows
@@ -3368,6 +3386,7 @@ class MenuMateManager(
             self.checked.discard(key)
         else:
             self.manual_items.append(text)
+            self.placed.pop(normalise_name(text), None)
         if store:
             self.manual_stores[key] = store
 
@@ -3521,7 +3540,7 @@ class MenuMateManager(
 
     def _set_external_items(self, items: list[ListItem]) -> None:
         """De åbne varer fra den anden liste, som MenuMate ikke selv har skrevet."""
-        found = [(i.uid, i.summary) for i in foreign_items(items, self.mirror) if not i.done]
+        found = [(i.uid, self.raw_text(i)) for i in foreign_items(items, self.mirror) if not i.done]
         if found != self.external_items:
             before = {uid for uid, _ in self.external_items}
             now = {uid for uid, _ in found}
@@ -3531,6 +3550,7 @@ class MenuMateManager(
             ):
                 self.hass.async_create_task(self.async_save(), name="menumate save purchases")
             self.external_items = found
+            self.prune_placed()
             known = {f"ext:{uid}" for uid, _ in found}
             self.checked = {k for k in self.checked if not k.startswith("ext:") or k in known}
             self._push()
@@ -3545,11 +3565,11 @@ class MenuMateManager(
             Wanted(
                 r.key,
                 mirror_text(
-                    r.text,
+                    self.shown_text(r),
                     r.store,
-                    offer_end_text(
-                        r.item.offer_ends if r.item else None, None, self.language, short=True
-                    ),
+                    offer_end_text(r.item.offer_ends, None, self.language, short=True)
+                    if r.item
+                    else self.own_price(r).get("until", ""),
                 ),
                 r.key in self.checked,
             )
@@ -3564,7 +3584,7 @@ class MenuMateManager(
         return [
             i
             for i in foreign_items(items, self.mirror)
-            if not i.done and looks_like_ours(i.summary, chains)
+            if not i.done and i.uid not in self.renamed and looks_like_ours(i.summary, chains)
         ]
 
     async def _mirror_to(self, entity: str, items: list[ListItem]) -> None:
@@ -3633,6 +3653,7 @@ class MenuMateManager(
                     found.done = True
             items = fresh
         self._set_external_items(items)
+        await self.async_rename_external(entity, items)
         if changed or plan.outbound:
             await self.async_save()
         if changed:

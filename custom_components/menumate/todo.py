@@ -92,7 +92,9 @@ def _description(manager: MenuMateManager, row: Row) -> str | None:
 
 def _todo_item(manager: MenuMateManager, row: Row, *, with_store: bool) -> TodoItem:
     status = TodoItemStatus.COMPLETED if row.key in manager.checked else TodoItemStatus.NEEDS_ACTION
-    summary = f"{row.text} ({row.store})" if with_store and row.store and row.item else row.text
+    summary = manager.shown_text(row)
+    if with_store and row.store and (row.item or manager.own_price(row).get("text")):
+        summary = f"{summary} ({row.store})"
     return TodoItem(
         uid=row.key, summary=summary, status=status, description=_description(manager, row)
     )

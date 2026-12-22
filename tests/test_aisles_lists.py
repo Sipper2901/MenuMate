@@ -1,6 +1,7 @@
 import pytest
 
 from engine.aisles import DEFAULT_ORDER, classify, format_order, parse_order, position
+from engine.ingredients import normalise_name
 from engine.lists import build_rows, group_by_store, manual_key, slug
 from engine.shopping import ShoppingItem
 
@@ -99,6 +100,7 @@ def test_items_without_store_go_to_the_main_store_and_extras_are_merged():
         manual_stores={manual_key("Havregryn"): "Lidl"},
         external=[("u1", "toiletpapir"), ("u2", "gulerødder")],
         main_store="REMA 1000",
+        placed={"toiletpapir": "REMA 1000", normalise_name("gulerødder"): "REMA 1000"},
     )
     by_text = {r.text: r for r in rows}
     assert by_text["1 stk pasta"].store == "REMA 1000"

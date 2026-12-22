@@ -703,7 +703,9 @@ async def _price_only(
     return dishes, generation, offers, {d.name: costs[d.name] for d in dishes}
 
 
-async def _fill_gaps(market: _Market, wanted: list[str], offers: dict) -> None:
+async def _fill_gaps(
+    market: _Market, wanted: list[str], offers: dict, *, keep: int | None = None
+) -> None:
     """Slå varerne uden fund op igen, billigste enhedspris først.
 
     Første opslag sorteres efter, hvor godt varen passer, og ugens aviser fylder meget. Butikkens
@@ -713,7 +715,7 @@ async def _fill_gaps(market: _Market, wanted: list[str], offers: dict) -> None:
     if not missing:
         return
     try:
-        found = await market.book.lookup(missing, cheapest_first=True)
+        found = await market.book.lookup(missing, cheapest_first=True, keep=keep)
     except ProviderError as err:
         _LOGGER.debug("Ekstra opslag efter normalpriser fejlede: %s", err)
         return

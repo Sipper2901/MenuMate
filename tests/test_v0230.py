@@ -38,7 +38,7 @@ async def _price(provider, *items, **settings):
         today=TODAY,
         prices=PriceBook(),
     )
-    return [found[k] for k, _, _ in rows], ok
+    return [found[k] for k, *_ in rows], ok
 
 
 async def test_offer_estimate_or_nothing():
@@ -50,7 +50,7 @@ async def test_offer_estimate_or_nothing():
     assert offer["price"] > 0 and "guess" not in offer
     assert amount["price"] >= offer["price"]
     assert guess["guess"] > 0 and "price" not in guess
-    assert unknown == {}  # ingen pris grebet ud af luften
+    assert unknown == {"unknown": "batterier", "at": ""}  # ingen pris grebet ud af luften
 
 
 async def test_the_price_is_from_the_store_it_is_bought_in():

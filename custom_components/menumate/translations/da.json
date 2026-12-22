@@ -860,7 +860,7 @@
         },
         "store": {
           "name": "Butik",
-          "description": "Fx REMA 1000. Tom = hovedbutikken."
+          "description": "Fx REMA 1000. Tom = varen venter, til I fordeler varerne."
         }
       }
     },
@@ -1461,6 +1461,10 @@
           "description": "Nej = den kommer på indkøbslisten"
         }
       }
+    },
+    "place_own_items": {
+      "name": "Fordel egne varer",
+      "description": "Det er alt: læg jeres egne varer i den butik, hvor de er billigst. En ekstra butik i nærheden kommer kun med, når mere end 3 varer er billigere dér."
     },
     "update_own_prices": {
       "name": "Opdatér priser på egne varer",

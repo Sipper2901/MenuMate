@@ -221,6 +221,8 @@ MESSAGES: dict[str, dict[str, str]] = {
         "adjust_empty": "Skriv, hvad der skal ændres, fx «uden rødkål»",
         "adjust_leftovers": "Den dag er rester. Ret retten den dag, den laves",
         "adjust_done": ("Retten er lavet eller fra en dag, der er gået, så den kan ikke rettes"),
+        "pending_store": "Venter på butik",
+        "place_none": "Der er ingen egne varer at fordele",
         "own_elsewhere": "På tilbud i {store}: {price} kr.",
         "own_failed": (
             "Tilbuddene kunne ikke hentes lige nu, så der står kun skøn. Prøv igen lidt senere"
@@ -841,6 +843,8 @@ MESSAGES: dict[str, dict[str, str]] = {
         "adjust_done": (
             "The dish is cooked or from a day that has passed, so it cannot be changed"
         ),
+        "pending_store": "Waiting for a store",
+        "place_none": "There are no own items to share out",
         "own_elsewhere": "On offer at {store}: DKK {price}",
         "own_failed": (
             "The offers could not be fetched right now, so there are only estimates"

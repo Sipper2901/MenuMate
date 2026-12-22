@@ -258,6 +258,16 @@ AVG_PIECE_KG: dict[str, float] = {
     "pastinak": 0.15,
     "rødbede": 0.12,
     "rødbeder": 0.12,
+    "appelsin": 0.2,
+    "pære": 0.17,
+    "clementin": 0.08,
+    "mandarin": 0.08,
+    "nektarin": 0.13,
+    "fersken": 0.15,
+    "grapefrugt": 0.35,
+    "kiwi": 0.08,
+    "ananas": 1.2,
+    "granatæble": 0.3,
 }
 
 

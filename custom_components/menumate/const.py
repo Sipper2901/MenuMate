@@ -152,6 +152,7 @@ DEFAULT_POOL_FACTOR = 2  # sparemodus: lav dobbelt så mange retter og vælg de 
 STORAGE_VERSION = 1
 SERVICE_ANSWER_MISSING = "answer_missing_item"
 SERVICE_OWN_PRICES = "update_own_prices"
+SERVICE_PLACE = "place_own_items"
 SERVICE_TELL = "send_to_phones"
 SERVICE_STORE_NOTICE = "set_store_notice"
 SERVICE_TEST_STORE = "test_store_notice"

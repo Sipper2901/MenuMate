@@ -938,6 +938,8 @@ answer_missing_item:
         boolean:
 update_own_prices:
   fields: {}
+place_own_items:
+  fields: {}
 send_to_phones:
   fields:
     phones:
