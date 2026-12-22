@@ -98,12 +98,14 @@
               "radius_km": "How far away the stores may be",
               "include_online": "Include online stores (nemlig, Motatos)",
               "use_app_price": "Use prices that need the store's app",
+              "rema_prices": "Use REMA 1000's own prices",
               "monthly_budget": "Food budget per month",
               "meat_packs": "Meat trays (grams)"
             },
             "data_description": {
               "max_stores": "How many stores the shopping may be split over. MenuMate picks the ones that together have the cheapest items in this week's leaflets.",
               "favorite_stores": "Stores that must always be included. Pick from the list or type the name. Their offers are used first, and the menu is chosen so there are items from them.",
+              "rema_prices": "MenuMate fetches REMA 1000's range once a day, so items without offers get the real price. Used when REMA is nearby, and not if your only favourite stores are others. Unofficial: if it stops working, prices are estimated as before.",
               "monthly_budget": "What you want to spend on food per month. The card's Economy tab shows what is spent and left. 0 = no budget.",
               "meat_packs": "The sizes meat is usually sold in, e.g. «450, 700, 800». The list shows whole trays, and the rest goes to the pantry."
             }
@@ -1094,6 +1096,16 @@
         "remove_image": {
           "name": "Delete the picture afterwards",
           "description": "Delete the picture from the media folder once it is read."
+        }
+      }
+    },
+    "check_rema_prices": {
+      "name": "Check REMA 1000's prices",
+      "description": "Fetch REMA 1000's prices now and see which products and prices some ingredients give. The menu is not changed.",
+      "fields": {
+        "items": {
+          "name": "Items",
+          "description": "Danish names separated by commas, e.g. hakket oksekød, kartofler, letmælk."
         }
       }
     },

@@ -98,12 +98,14 @@
               "radius_km": "Hvor langt væk må butikkerne ligge",
               "include_online": "Tag netbutikker med (nemlig, Motatos)",
               "use_app_price": "Brug priser, der kræver butikkens app",
+              "rema_prices": "Brug REMA 1000's egne priser",
               "monthly_budget": "Madbudget pr. måned",
               "meat_packs": "Bakker med kød (gram)"
             },
             "data_description": {
               "max_stores": "Hvor mange butikker indkøbet må fordeles på. MenuMate vælger dem, der samlet har de billigste varer i ugens aviser.",
               "favorite_stores": "Butikker, der altid skal med. Vælg fra listen, eller skriv navnet. Deres tilbud bruges først, og menuen vælges, så der er varer derfra.",
+              "rema_prices": "MenuMate henter sortimentet hos REMA 1000 én gang om dagen, så varer uden tilbud får den rigtige pris. Bruges, når REMA er i nærheden, og ikke hvis I kun har andre faste butikker. Uofficielt: holder det op med at virke, skønnes priserne som før.",
               "monthly_budget": "Hvad I vil bruge på mad om måneden. Kortets Økonomi-fane viser, hvad der er brugt og tilbage. 0 = intet budget.",
               "meat_packs": "De størrelser, kød typisk sælges i, fx «450, 700, 800». Listen viser hele bakker, og resten kommer på lageret."
             }
@@ -1094,6 +1096,16 @@
         "remove_image": {
           "name": "Slet billedet bagefter",
           "description": "Slet billedet fra mediemappen, når det er læst."
+        }
+      }
+    },
+    "check_rema_prices": {
+      "name": "Tjek REMA 1000's priser",
+      "description": "Hent REMA 1000's priser nu, og se hvilke varer og priser nogle ingredienser giver. Menuen ændres ikke.",
+      "fields": {
+        "items": {
+          "name": "Varer",
+          "description": "Adskilt med komma, fx hakket oksekød, kartofler, letmælk."
         }
       }
     },

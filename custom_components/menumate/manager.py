@@ -12,7 +12,7 @@ from datetime import date, datetime, timedelta
 from datetime import time as clock
 from typing import Any
 
-from aiohttp import ClientTimeout
+from aiohttp import ClientError, ClientTimeout
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
@@ -65,6 +65,7 @@ from .const import (
     CONF_POOL_FACTOR,
     CONF_PREFERRED,
     CONF_RADIUS,
+    CONF_REMA_PRICES,
     CONF_REPEAT_WEEKS,
     CONF_SEASONING,
     CONF_SKIP_DATES,
@@ -150,10 +151,11 @@ from .engine.preferences import (
 )
 from .engine.pricebook import PriceBook
 from .engine.progress import PHASES, listening
-from .engine.providers.base import OfferProvider
+from .engine.providers.base import OfferProvider, ProviderError
 from .engine.providers.tjek_mcp import HttpResponse, McpClient, TjekMcpProvider
 from .engine.receipt import match_lines, parse_receipt, receipt_prompt
 from .engine.recipes import MAX_RECIPES, make_recipe, recipe_from_dict, recipe_to_dict
+from .engine.rema import REMA_URL, RemaPrices
 from .engine.savings import DishCost
 from .engine.service import (
     PlanError,
@@ -176,6 +178,7 @@ from .engine.stores import (
 )
 from .engine.taste import Learned, learned_dislikes
 from .engine.title_check import missing_from_steps, missing_from_title
+from .engine.units import price_offer
 from .targets import notify_targets
 
 MAX_FAVORITE_ITEMS = 30
@@ -215,6 +218,13 @@ class MenuMateManager:
         )
         self._lock = asyncio.Lock()
         self._provider: OfferProvider | None = None
+        # REMA's sortiment ligger for sig selv: det er stort og kan altid hentes igen.
+        self._rema_store: Store[dict[str, Any]] = Store(
+            hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}.rema"
+        )
+        self.rema = RemaPrices(
+            self._fetch_rema, load=self._rema_store.async_load, save=self._rema_store.async_save
+        )
 
         self.pantry = Pantry()
         self.history = History()
@@ -763,6 +773,61 @@ class MenuMateManager:
             self._provider = TjekMcpProvider(McpClient(transport))
         return self._provider
 
+    async def _fetch_rema(self, page: int) -> Any:
+        session = async_get_clientsession(self.hass)
+        try:
+            async with session.get(
+                REMA_URL.format(page=page),
+                headers={"Accept": "application/json"},
+                timeout=HTTP_TIMEOUT,
+            ) as response:
+                if response.status != 200:
+                    raise ProviderError(f"REMA 1000 svarede HTTP {response.status}")
+                return await response.json(content_type=None)
+        except (ClientError, TimeoutError, ValueError) as err:
+            raise ProviderError(f"REMA 1000: {err or type(err).__name__}") from err
+
+    @property
+    def shelf(self) -> RemaPrices | None:
+        """REMA's egne priser, hvis de ikke er slået fra."""
+        return self.rema if self.options.get(CONF_REMA_PRICES, True) else None
+
+    async def async_check_rema(self, items: list[str]) -> dict[str, Any]:
+        """Hent REMA's priser nu, og vis hvilke varer nogle ingredienser rammer."""
+        today = dt_util.now().date()
+        await self.rema.get(today, force=True)
+        catalog = self.rema.catalog
+        found = await self.rema.offers(items, today, "rema") if items else {}
+        rows = []
+        for name in items:
+            priced = [price_offer(o) for o in found.get(name, [])]
+            good = sorted(
+                (p for p in priced if p.rankable), key=lambda p: (p.unit_price or 0, p.offer.name)
+            )
+            rows.append(
+                {
+                    "item": name,
+                    "matches": [
+                        {
+                            "name": p.offer.name,
+                            "size": p.offer.description,
+                            "price": p.price,
+                            "unit_price": round(p.unit_price or 0, 2),
+                            "unit": p.unit,
+                            "campaign": p.offer.source == "publication",
+                        }
+                        for p in good[:5]
+                    ],
+                }
+            )
+        return {
+            "status": self.rema.status(today),
+            "error": self.rema.error,
+            "fetched": catalog.fetched.isoformat() if catalog else None,
+            "products": len(catalog.items) if catalog else 0,
+            "items": rows,
+        }
+
     async def ask_ai(self, prompt: str, attachments: list[dict[str, str]] | None = None) -> str:
         """Send en opgave til Home Assistants AI-opgave og returnér svaret som tekst.
 
@@ -969,6 +1034,7 @@ class MenuMateManager:
                 start=start or default_start(today),
                 previous=self.dinners,
                 prices=self._price_book(today),
+                shelf=self.shelf,
             )
 
         used_wishes = self.next_wishes.strip() if wishes is None else ""
@@ -1146,6 +1212,7 @@ class MenuMateManager:
                 days=days,
                 wishes=wishes or "",
                 prices=self._price_book(dt_util.now().date()),
+                shelf=self.shelf,
                 max_minutes=max_minutes,
             )
 
@@ -1441,6 +1508,7 @@ class MenuMateManager:
                 today=today,
                 current=dinners,
                 prices=self._price_book(today),
+                shelf=self.shelf,
             )
 
         outcome = await self._locked(work)

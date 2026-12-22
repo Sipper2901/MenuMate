@@ -53,6 +53,7 @@ from .const import (
     SERVICE_BUDGET,
     SERVICE_CANCEL,
     SERVICE_CHECK_EXPIRY,
+    SERVICE_CHECK_REMA,
     SERVICE_CHEF_NAME,
     SERVICE_CLEAR_SHOPPING,
     SERVICE_COOKED,
@@ -153,6 +154,13 @@ HISTORY_DAYS_SCHEMA = vol.Schema(
     {vol.Required("days"): vol.All(vol.Coerce(int), vol.In(KEEP_CHOICES))}
 )
 EASY_SCHEMA = vol.Schema({vol.Optional("date"): cv.date})
+CHECK_REMA_SCHEMA = vol.Schema(
+    {
+        vol.Optional("items", default="hakket oksekød, kartofler, letmælk"): vol.All(
+            cv.string, lambda text: [x.strip() for x in text.split(",") if x.strip()][:30]
+        )
+    }
+)
 READ_RECEIPT_SCHEMA = vol.Schema(
     {
         # Et media-source-id, eller det, mediefeltet giver: {"media_content_id": ...}
@@ -570,6 +578,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             remove_image=call.data["remove_image"],
         )
 
+    async def check_rema(call: ServiceCall) -> ServiceResponse:
+        return await _manager(hass).async_check_rema(call.data["items"])
+
     async def eat_out(call: ServiceCall) -> None:
         await _manager(hass).async_eat_out(
             call.data["date"], call.data["eating_out"], every_week=call.data["every_week"]
@@ -663,6 +674,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         (SERVICE_HISTORY_DAYS, set_history_days, HISTORY_DAYS_SCHEMA),
     ):
         hass.services.async_register(DOMAIN, name, handler, schema=schema)
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_CHECK_REMA,
+        check_rema,
+        schema=CHECK_REMA_SCHEMA,
+        supports_response=SupportsResponse.ONLY,
+    )
     hass.services.async_register(
         DOMAIN,
         SERVICE_READ_RECEIPT,

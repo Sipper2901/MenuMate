@@ -13,6 +13,12 @@ tilbud i butikkerne i nærheden.
 
 ## Hvad den kan
 
+- **REMA 1000's rigtige priser:** MenuMate henter REMA's sortiment én gang om dagen, så varer uden
+  tilbud får butikkens egen pris i stedet for et skøn. Under varen står *REMA-pris* og navnet på
+  den vare, prisen gælder. Bruges, når REMA er i nærheden, men ikke hvis I kun har valgt andre
+  faste butikker. Kan slås fra under *Tilbud og butikker*. Kan priserne ikke hentes, bruges de
+  seneste (højst 30 dage gamle), ellers et skøn, og det står på menuen. Prøv det med handlingen
+  `menumate.check_rema_prices`.
 - **Vi spiser ude:** åbn en dag og tryk *Vi spiser ude*, så tages retten af menuen, og
   indkøbslisten regnes om uden AI'en. *Ude hver fredag* slår også ugedagen fra fremover. Dagen
   står som *Vi spiser ude* med *Fortryd*, og en ny menu springer den over
@@ -252,7 +258,8 @@ tilbud i butikkerne i nærheden.
    billigste retter, lager og indkøbsliste.
 4. Tilbudsdata kommer fra eTilbudsavis' officielle, åbne MCP-tjeneste
    (`https://etilbudsavis.dk/mcp`, ingen login). MenuMate regner selv kilopris eller literpris
-   ud for hvert tilbud og kontrollerer den mod kildens egen.
+   ud for hvert tilbud og kontrollerer den mod kildens egen. REMA 1000's almindelige priser
+   kommer fra det produkt-API, som REMA's egen hjemmeside bruger (ingen login).
 
 ## Installation
 
@@ -396,6 +403,7 @@ opsætning, entitets-id'er og en testguide.
 | `menumate.use_alternative` | Sæt et af de andre forslag på en dag: `date` og `dish`. AI'en bruges ikke |
 | `menumate.eat_out` | I spiser ude på `date`: retten tages af menuen. `every_week: true` slår også ugedagen fra; `eating_out: false` fortryder |
 | `menumate.approve_menu` | Godkend ugens menu (`approved: false` fortryder) |
+| `menumate.check_rema_prices` | Hent REMA 1000's priser nu, og se hvilke varer `items` (adskilt med komma) giver. Ændrer ikke menuen |
 | `menumate.read_receipt` | Læs en kvittering fra et billede: `image` (media-source-id eller mediefeltet), valgfrit `store` og `remove_image`. Svarer med det, der blev læst |
 | `menumate.milk_choice` | Svar på en mælk-besked: `date`, `item` (fx `sødmælk`) og `use_usual` (`false` = behold opskriftens) |
 
@@ -446,6 +454,7 @@ data:
   eller køn.
 - **Til eTilbudsavis:** din by/postnummer (eller Home Assistants koordinater), radius og
   navne på de varer, der søges tilbud på.
+- **Til REMA 1000:** ingenting om jer. Hele sortimentet hentes, og varerne findes lokalt.
 - Menu, lager, bedømmelser og afkrydsninger gemmes lokalt i Home Assistant.
 
 ## Begrænsninger
@@ -476,7 +485,10 @@ data:
 - **Sparemodus tager længere tid**, fordi AI'en laver flere retter. På en lokal model uden
   grafikkort kan en menu tage nogle minutter. Sæt *Spar penge på tilbud* til *Fra* under
   *Konfigurér*, hvis det er for langsomt.
-- **Normalpriser er skøn.** Tabellen over normalpriser er gennemsnitlige danske priser, og en
+- **REMA's API er uofficielt.** REMA 1000 har ikke dokumenteret det og kan ændre det uden varsel;
+  så går MenuMate tilbage til skøn. Prisen er REMA's egen, men varen er valgt ud fra navnet, så
+  se efter på listen. MenuMate er ikke tilknyttet REMA 1000.
+- **Normalpriser uden for REMA 1000 er skøn.** Tabellen over normalpriser er gennemsnitlige danske priser, og en
   vare, MenuMate ikke kender, skønnes efter afdelingen (fx kød ca. 100 kr./kg). Økonomien er
   derfor et skøn, indtil du skriver kvitteringer ind.
 - Kostkontrollen i koden bygger på ord i retnavn og ingredienser. Den fanger de almindelige

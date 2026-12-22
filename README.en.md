@@ -13,6 +13,12 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
 
 ## Features
 
+- **REMA 1000's real prices:** MenuMate fetches REMA's range once a day, so items without an offer
+  get the store's own price instead of an estimate. *REMA price* and the name of the product are
+  shown under the item. Used when REMA is nearby, but not if you have only chosen other favourite
+  stores. Can be turned off under *Offers and stores*. If the prices cannot be fetched, the latest
+  ones are used (at most 30 days old), otherwise an estimate, and the menu says so. Try it with
+  the action `menumate.check_rema_prices`.
 - **Eating out:** open a day and press *We're eating out* to take the dish off the menu and
   recalculate the shopping list without the AI. *Out every Friday* also turns the weekday off
   from now on. The day shows *Eating out* with *Undo*, and a new menu skips it
@@ -255,7 +261,8 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
    dishes, pantry and shopping list.
 4. Offers come from eTilbudsavis' official open MCP service (`https://etilbudsavis.dk/mcp`,
    no login). MenuMate computes the price per kilo or litre itself and checks it against the
-   source's own figure.
+   source's own figure. REMA 1000's regular prices come from the product API that REMA's own
+   website uses (no login).
 
 ## Installation
 
@@ -399,6 +406,7 @@ walkthrough are in [`docs/dashboard.md`](docs/dashboard.md) (Danish).
 | `menumate.use_alternative` | Put one of the other suggestions on a day: `date` and `dish`. The AI is not used |
 | `menumate.eat_out` | You eat out on `date`: the dish comes off the menu. `every_week: true` also turns the weekday off; `eating_out: false` undoes it |
 | `menumate.approve_menu` | Approve this week's menu (`approved: false` undoes it) |
+| `menumate.check_rema_prices` | Fetch REMA 1000's prices now and see which products `items` (comma separated, in Danish) give. Does not change the menu |
 | `menumate.read_receipt` | Read a receipt from a picture: `image` (media-source id or the media field), optional `store` and `remove_image`. Responds with what was read |
 | `menumate.milk_choice` | Answer a milk notice: `date`, `item` (e.g. `sødmælk`) and `use_usual` (`false` = keep the recipe's) |
 
@@ -439,6 +447,7 @@ data:
   suggested. **Never** names or sex.
 - **To eTilbudsavis:** your town or postcode (or Home Assistant's coordinates), the radius and
   the names of the ingredients being searched.
+- **To REMA 1000:** nothing about you. The whole range is fetched and searched locally.
 - The menu, pantry, ratings and check-offs are stored locally in Home Assistant.
 
 ## Limitations
@@ -469,7 +478,10 @@ data:
 - **Saving mode takes longer**, because the AI makes more dishes. On a local model without a
   graphics card a menu can take a few minutes. Set *Save money on offers* to *Off* under
   *Configure* if that is too slow.
-- **Regular prices are estimates.** The table of regular prices holds average Danish prices,
+- **REMA's API is unofficial.** REMA 1000 has not documented it and may change it without notice;
+  MenuMate then goes back to estimates. The price is REMA's own, but the product is chosen by
+  name, so check the list. MenuMate is not affiliated with REMA 1000.
+- **Regular prices outside REMA 1000 are estimates.** The table of regular prices holds average Danish prices,
   and an item MenuMate does not know is estimated by department (e.g. meat about 100 kr./kg).
   The economy is therefore an estimate until you enter receipts.
 - The diet check in the code is based on words in dish names and ingredients. It catches the

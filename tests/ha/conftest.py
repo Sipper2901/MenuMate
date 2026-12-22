@@ -52,6 +52,7 @@ def options() -> dict[str, Any]:
         "pool_factor": 1,
         "auto_generate": False,
         "language": "da",
+        "rema_prices": False,  # testene må ikke kontakte REMA; se test_v0140
     }
 
 

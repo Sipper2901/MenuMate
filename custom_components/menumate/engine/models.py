@@ -104,6 +104,8 @@ class Offer:
     valid_until: date | None
     source: str  # "publication" (avis) eller "business_product" (fast sortiment)
     link: str | None = None
+    # Kilden har selv fundet varen til søgeordet, så navnet skal ikke kontrolleres igen
+    matched: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {

@@ -719,3 +719,10 @@ eat_out:
       default: false
       selector:
         boolean:
+check_rema_prices:
+  fields:
+    items:
+      required: false
+      default: hakket oksekød, kartofler, letmælk
+      selector:
+        text:

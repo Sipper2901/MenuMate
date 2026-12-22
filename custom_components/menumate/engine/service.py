@@ -37,6 +37,7 @@ from .pricebook import PriceBook
 from .progress import report
 from .providers.base import OfferProvider, ProviderError
 from .recipes import pick_own
+from .rema import RemaPrices, is_rema
 from .savings import DishCost, any_prices, apply_final_list, choose_cheapest, price_dishes
 from .shopping import ShoppingList, build_shopping_list
 from .stores import (
@@ -181,6 +182,7 @@ async def _open_market(
     notes: list[str],
     *,
     light: bool = False,
+    shelf: RemaPrices | None = None,
 ) -> _Market:
     """Find butikkerne inden for radius og ugens billige varer.
 
@@ -209,6 +211,8 @@ async def _open_market(
         today,
         use_app_price=settings.use_app_price,
         organic=settings.organic,
+        shelf=shelf,
+        shelf_id=next((c.business.id for c in chains if is_rema(c.business.name)), None),
     )
     plan = StorePlan()
     featured: list[FeaturedOffer] = []
@@ -635,6 +639,13 @@ def _final_list(
     lang = settings.language
     if prices is not None and today is not None:
         prices.observe(offers, today)
+    own = market.book.shelf
+    if own is not None and today is not None and offers:
+        status = own.status(today)
+        if status == "none":
+            notes.append(msg(lang, "rema_none"))
+        elif status == "old" and own.catalog is not None:
+            notes.append(msg(lang, "rema_old", date=f"{own.catalog.fetched:%d.%m}"))
     shopping = build_shopping_list(
         dishes,
         portions.total_units,
@@ -726,6 +737,7 @@ async def make_plan(
     start: date | None = None,
     previous: list[PlannedDinner] | None = None,
     prices: PriceBook | None = None,
+    shelf: RemaPrices | None = None,
 ) -> PlanOutcome:
     """Lav en ny menu. Ændrer ``history``: retterne noteres som sat på menuen."""
     if not persons:
@@ -758,7 +770,7 @@ async def make_plan(
     cook_days = [d for d in days if not big_day or d != big_day + timedelta(days=1)]
     varied = _varied(settings, cook_days)
 
-    market = await _open_market(provider, location, settings, today, notes)
+    market = await _open_market(provider, location, settings, today, notes, shelf=shelf)
     spares: list[Spare] = []
     dishes, generation, offers, costs = await _select_dishes(
         spares=spares,
@@ -825,6 +837,7 @@ async def replace_dishes(
     wishes: str = "",
     prices: PriceBook | None = None,
     max_minutes: int | None = None,
+    shelf: RemaPrices | None = None,
 ) -> PlanOutcome:
     """Skift retterne på nogle dage ud med nye. De øvrige dage og deres retter røres ikke.
 
@@ -850,7 +863,7 @@ async def replace_dishes(
             settings, max_minutes=min(max_minutes, settings.max_minutes), day_minutes=()
         )
 
-    market = await _open_market(provider, location, settings, today, notes)
+    market = await _open_market(provider, location, settings, today, notes, shelf=shelf)
     new_dishes, generation, offers, _ = await _select_dishes(
         ask=ask,
         settings=settings,
@@ -944,6 +957,7 @@ async def refresh_menu(
     current: list[PlannedDinner],
     generation: GenerationResult | None = None,
     prices: PriceBook | None = None,
+    shelf: RemaPrices | None = None,
 ) -> PlanOutcome:
     """Regn indkøbsliste og priser om for en menu, der allerede findes. AI'en bruges ikke.
 
@@ -966,7 +980,7 @@ async def refresh_menu(
     )
     dishes, units = _cooking(planned, portions)
 
-    market = await _open_market(provider, location, settings, today, notes, light=True)
+    market = await _open_market(provider, location, settings, today, notes, light=True, shelf=shelf)
     offers: dict[str, list[PricedOffer]] = {}
     if market.chains:
         wanted = _wanted(dishes, settings.staples)

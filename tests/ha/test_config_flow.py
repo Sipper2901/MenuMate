@@ -2,6 +2,7 @@ from datetime import date, timedelta
 
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
     async_fire_time_changed,
@@ -30,7 +31,7 @@ async def test_user_flow_creates_entry(hass: HomeAssistant) -> None:
     # Typen følger alderen, når den ikke er valgt
     assert "kind" not in person
     assert person["age"] == 35
-    assert person["age_as_of"] == date.today().isoformat()
+    assert person["age_as_of"] == dt_util.now().date().isoformat()
 
 
 async def test_user_flow_requires_name(hass: HomeAssistant) -> None:
@@ -145,7 +146,7 @@ async def test_change_adult_or_child_and_age_for_existing_people(
     persons = {p["name"]: p for p in setup.options["persons"]}
     assert persons["Emil"]["kind"] == "adult"
     assert persons["Emil"]["age"] == 14
-    assert persons["Emil"]["age_as_of"] == date.today().isoformat()
+    assert persons["Emil"]["age_as_of"] == dt_util.now().date().isoformat()
     # Uændrede valg fylder ikke noget ekstra i de gemte data
     assert "kind" not in persons["Simon"]
     assert persons["Simon"]["age"] == 35
@@ -380,8 +381,6 @@ def test_default_start_is_monday_on_weekends() -> None:
 async def test_weekly_schedule_generates_on_chosen_weekday(
     hass: HomeAssistant, options: dict, ai_calls: list, freezer
 ) -> None:
-    from homeassistant.util import dt as dt_util
-
     from custom_components.menumate.engine.models import Person  # noqa: F401
 
     from ..fakes import FakeProvider

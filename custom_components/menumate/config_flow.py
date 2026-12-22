@@ -58,6 +58,7 @@ from .const import (
     CONF_POOL_FACTOR,
     CONF_PREFERRED,
     CONF_RADIUS,
+    CONF_REMA_PRICES,
     CONF_REPEAT_WEEKS,
     CONF_SKIP_DATES,
     CONF_SPICE,
@@ -404,6 +405,7 @@ class MenuMateOptionsFlow(OptionsFlow):
                 CONF_RADIUS: float(shop.get(CONF_RADIUS, DEFAULT_RADIUS_KM)),
                 CONF_INCLUDE_ONLINE: bool(shop.get(CONF_INCLUDE_ONLINE, False)),
                 CONF_USE_APP_PRICE: bool(shop.get(CONF_USE_APP_PRICE, True)),
+                CONF_REMA_PRICES: bool(shop.get(CONF_REMA_PRICES, True)),
                 CONF_REPEAT_WEEKS: int(rules.get(CONF_REPEAT_WEEKS, DEFAULT_REPEAT_WEEKS)),
                 CONF_DISLIKE_WEEKS: int(rules.get(CONF_DISLIKE_WEEKS, DEFAULT_DISLIKE_WEEKS)),
                 CONF_DISLIKE_FOREVER: bool(rules.get(CONF_DISLIKE_FOREVER, False)),
@@ -589,6 +591,9 @@ class MenuMateOptionsFlow(OptionsFlow):
             ): selector.BooleanSelector(),
             vol.Required(
                 CONF_USE_APP_PRICE, default=val("shop", CONF_USE_APP_PRICE, True)
+            ): selector.BooleanSelector(),
+            vol.Required(
+                CONF_REMA_PRICES, default=val("shop", CONF_REMA_PRICES, True)
             ): selector.BooleanSelector(),
             vol.Required(CONF_BUDGET, default=val("shop", CONF_BUDGET, 0) or 0): _number(
                 0, MAX_BUDGET, "kr.", step=50
