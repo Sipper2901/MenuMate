@@ -39,8 +39,8 @@ def _event(manager: MenuMateManager, dinner: PlannedDinner) -> CalendarEvent:
         attrs = manager.dinner_attributes(dinner)
         if attrs["ingredients"]:
             parts.append("\n".join(f"• {line}" for line in attrs["ingredients"]))
-        if dish.steps:
-            parts.append("\n".join(f"{i}. {s}" for i, s in enumerate(dish.steps, 1)))
+        if attrs["steps"]:
+            parts.append("\n".join(f"{i}. {s}" for i, s in enumerate(attrs["steps"], 1)))
         description = "\n\n".join(parts)
     return CalendarEvent(
         start=dinner.day,

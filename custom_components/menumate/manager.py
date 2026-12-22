@@ -174,6 +174,7 @@ from .engine.service import (
     replace_dishes,
 )
 from .engine.shopping import ShoppingItem, ShoppingList, offer_end_text
+from .engine.steps import scaled_steps
 from .engine.stores import (
     COMMON_CHAINS,
     MAX_FAVORITES,
@@ -2849,7 +2850,9 @@ class MenuMateManager(
             "extra_adults": dinner.extra_adults,
             "extra_children": dinner.extra_children,
             "absent": away,
-            "steps": list(dinner.dish.steps),
+            "steps": scaled_steps(
+                dinner.dish, cook / dinner.dish.base_servings if cook else 1.0, self.language
+            ),
             "nutrition": dish_nutrition(dinner.dish),
             "core_temps": [t.text(self.language) for t in core_temps(dinner.dish)],
             "estimated_cost": cost.estimated if cost else None,

@@ -89,6 +89,25 @@ SMALL_UNITS = frozenset(
 EXTRA_SMALL_UNITS = frozenset({"knsp", "knivspids", "pinch"})
 
 
+# Små modeller staver tit enheden forkert. Uden det her forsvandt varen helt fra opskriften.
+_UNIT_SLIPS = {
+    **dict.fromkeys(("spbs", "spks", "spk", "sbsk", "spsp", "spiseske", "spiseskeer"), "spsk"),
+    **dict.fromkeys(("spiseskefuld", "spiseskefulde"), "spsk"),
+    **dict.fromkeys(("tsks", "teske", "teskeer", "teskefuld", "teskefulde"), "tsk"),
+}
+_SLIP = re.compile(rf"(?<=\d)(\s*)({'|'.join(sorted(_UNIT_SLIPS, key=len, reverse=True))})\b", re.I)
+
+
+def fix_unit(unit: str) -> str:
+    """ "spbs" og "spiseske" er "spsk". Andre enheder er uændrede."""
+    return _UNIT_SLIPS.get(unit, unit)
+
+
+def fix_units_in(text: str) -> str:
+    """Det samme i et trin: "1 spbs olie" bliver "1 spsk olie"."""
+    return _SLIP.sub(lambda m: f"{m[1] or ' '}{_UNIT_SLIPS[m[2].lower()]}", text)
+
+
 @dataclass(frozen=True, slots=True)
 class Amount:
     """En mængde i grundenhed."""

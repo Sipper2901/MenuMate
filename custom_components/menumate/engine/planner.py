@@ -14,6 +14,7 @@ from .avoid import avoided_in
 from .cold import is_cold
 from .diet import Diet, prompt_lines
 from .diet import violation as diet_violation
+from .doneness import safe_temps
 from .history import History, RepeatRules, same_dish
 from .i18n import msg
 from .kitchen import missing_machine
@@ -38,6 +39,8 @@ class PlanRequest:
     stock: tuple[str, ...] = ()
     liked: tuple[str, ...] = ()  # retter, der var hits
     featured_offers: tuple[str, ...] = ()  # fx "Kartofler 3,00 kr/kg (Netto)"
+    regular_prices: tuple[str, ...] = ()  # det samme, men til normalpris: ikke på tilbud
+    staples: tuple[str, ...] = ()  # det, der altid er i skabet
     wishes: str = ""  # fri tekst fra brugeren, fx "ingen fisk"
     diets: tuple[str, ...] = ()  # kostvalg, se ``diet.Diet``
     spice: str = "none"  # se ``diet.Spice``
@@ -189,6 +192,11 @@ def build_prompt(
             msg(lang, "prompt_offers_saving" if request.prefer_offers else "prompt_offers")
         )
         lines.extend(f"- {line}" for line in request.featured_offers)
+    if request.regular_prices:
+        lines.append(msg(lang, "prompt_regular"))
+        lines.extend(f"- {line}" for line in request.regular_prices)
+    if request.staples:
+        lines.append(msg(lang, "prompt_staples", items=", ".join(request.staples)))
     if request.food_waste:
         lines.append(msg(lang, "prompt_waste", items=", ".join(request.food_waste)))
     joiner = " og " if lang == "da" else " and "
@@ -211,12 +219,22 @@ def build_prompt(
         lines.append(msg(lang, "prompt_wishes", text=request.wishes.strip()))
 
     lines.append(msg(lang, "prompt_json"))
+    lines.append(msg(lang, "prompt_example", minutes=request.max_minutes))
     return "\n".join(lines)
 
 
 def uses_stock(dish: Dish, stock: tuple[str, ...]) -> bool:
     """Bruger retten noget på lageret, der ellers bliver for gammelt?"""
     return any(name_matches(i.match_name, item) for i in dish.ingredients for item in stock)
+
+
+def _once(names: list[str]) -> list[str]:
+    """Hver ret én gang: en ret på menuen står både i historikken og på den gamle menu."""
+    kept: list[str] = []
+    for name in names:
+        if not any(same_dish(name, k) for k in kept):
+            kept.append(name)
+    return kept
 
 
 def protein_cap(dinners: int) -> int:
@@ -235,11 +253,14 @@ async def generate_dishes(
     extra_avoid: list[str] | None = None,
     batch_size: int | None = None,
     recent: list[str] | None = None,
+    enough: int | None = None,
 ) -> GenerationResult:
     """Få nok gode retter ud af AI'en. Prøver igen, indtil der er nok, eller forsøgene er brugt.
 
     ``batch_size`` begrænser, hvor mange retter der bedes om ad gangen. Små portioner går
     hurtigere og er mere pålidelige på en lokal model, når der skal bruges mange retter.
+    ``enough``: så mange er nok til at stoppe. I sparemodus er puljen i forvejen større end menuen,
+    så der bedes ikke om ekstra, og én afvist ret udløser ikke et nyt, langsomt kald.
     """
     result = GenerationResult()
     cap = request.dinners if request.must else protein_cap(request.dinners)
@@ -252,14 +273,16 @@ async def generate_dishes(
         avoid = [name for name, info in blocked if info.disliked] + list(extra_avoid or [])
     else:
         avoid += recent or []
+    lately = _once(lately)
+    enough = min(enough or request.dinners, request.dinners)
 
     for attempt in range(1, max_attempts + 1):
         missing = request.dinners - len(result.dishes)
-        if missing <= 0:
+        if len(result.dishes) >= enough:
             break
         result.attempts = attempt
         # Bed om lidt flere end nødvendigt, så et par afvisninger ikke koster et nyt forsøg.
-        asked = min(missing + 1, request.dinners + 1) if attempt == 1 else missing + 1
+        asked = missing if enough < request.dinners else missing + 1
         if batch_size:
             asked = max(1, min(asked, batch_size))
         prompt = build_prompt(
@@ -326,7 +349,7 @@ async def generate_dishes(
             ):
                 result.rejected.append((dish.name, msg(request.language, "rej_blocked")))
                 continue
-            result.dishes.append(dish)
+            result.dishes.append(safe_temps(dish))
         report(
             "got",
             have=len(result.dishes),
@@ -339,7 +362,7 @@ async def generate_dishes(
     if not result.dishes and not result.last_error and result.rejected:
         name, why = result.rejected[-1]
         result.last_error = f"{name}: {why}"
-    result.complete = len(result.dishes) >= request.dinners
+    result.complete = len(result.dishes) >= enough
     return result
 
 

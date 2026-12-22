@@ -16,6 +16,7 @@ from .ai_output import Dish, parse_dishes
 from .avoid import avoided_in
 from .diet import prompt_lines as diet_lines
 from .diet import violation as diet_violation
+from .doneness import safe_temps
 from .i18n import msg
 from .ingredients import normalise_name
 from .kitchen import missing_machine
@@ -148,7 +149,11 @@ async def adjust_dish(
         if not parsed.dishes:
             problem = parsed.error or (parsed.rejected[-1][1] if parsed.rejected else "")
             continue
-        new = replace(settings.adapt(parsed.dishes[0]), base_servings=dish.base_servings, own=False)
+        new = replace(
+            settings.adapt(safe_temps(parsed.dishes[0])),
+            base_servings=dish.base_servings,
+            own=False,
+        )
         problem = check(dish, new, change, settings) or ""
         if not problem:
             return new

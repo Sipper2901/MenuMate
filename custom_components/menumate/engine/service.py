@@ -20,7 +20,7 @@ from .matcher import name_matches
 from .milk import apply_milk
 from .models import Person, PricedOffer
 from .names import apply_same
-from .offerbook import FeaturedOffer, OfferBook
+from .offerbook import FeaturedOffer, OfferBook, worth_mentioning
 from .packs import MEAT_PACKS_KG
 from .pantry import Pantry
 from .planner import (
@@ -455,6 +455,11 @@ def _request(
     children = tuple(sorted(p.age for p in portions.people if not p.is_adult))
     limit = (FEATURED_SAVING if saving else FEATURED_NORMAL) + market.extra_lines
     wishes = " ".join(w for w in (settings.wishes.strip(), extra_wishes.strip()) if w)
+    hints = worth_mentioning(
+        market.featured[:limit],
+        tuple(i.name for i in pantry.use_first(today, freezer=settings.freezer_first)),
+    )
+    offers = tuple(f.line() for f in hints if f.on_offer)
     return PlanRequest(
         dinners=count,
         max_minutes=max(limits) if limits else settings.max_minutes,
@@ -469,11 +474,13 @@ def _request(
         else tuple(pantry.in_freezer(today, settings.language)),
         stock=ageing(pantry, today, settings) if settings.stock_repeat else (),
         liked=tuple(history.liked_dishes())[:6],
-        featured_offers=tuple(f.line() for f in market.featured[:limit]),
+        featured_offers=offers,
+        regular_prices=tuple(f.line() for f in hints if not f.on_offer),
+        staples=settings.staples,
         wishes=wishes,
         diets=settings.diets,
         spice=settings.spice,
-        prefer_offers=saving and bool(market.featured),
+        prefer_offers=saving and bool(offers),
         favorite_stores=market.stores.favorite_names,
         only_stores=market.stores.allowed_names if market.stores.restricted else (),
         language=settings.language,
@@ -576,6 +583,7 @@ async def _select_dishes(
         extra_avoid=avoid_extra,
         batch_size=batch,
         recent=recent,
+        enough=max(count, pool - 1) if saving else None,
     )
     dishes = [settings.adapt(d) for d in generation.dishes]
     if not dishes and not own:

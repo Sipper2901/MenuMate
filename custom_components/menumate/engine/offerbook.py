@@ -76,10 +76,38 @@ class FeaturedOffer:
     query: str
     priced: PricedOffer
 
+    @property
+    def on_offer(self) -> bool:
+        """Fra ugens avis. Resten er butikkens faste sortiment til normalpris."""
+        return self.priced.offer.source == "publication"
+
     def line(self) -> str:
         unit = _UNIT_LABEL.get(self.priced.unit or "", "")
         price = f"{self.priced.unit_price:.2f}".replace(".", ",")
         return f"{self.priced.offer.name} {price} kr/{unit} ({self.priced.offer.business_name})"
+
+
+# En vare, der er så meget dyrere end den billigste af samme slags, er ikke et råd om at spare.
+TOO_DEAR = 1.25
+
+
+def worth_mentioning(
+    featured: list[FeaturedOffer], at_home: tuple[str, ...] = ()
+) -> list[FeaturedOffer]:
+    """De varer, AI'en skal høre om: uden det, der er hjemme, og uden dyre dubletter.
+
+    Kartofler til 17 kr/kg er ikke et råd, når der også er kartofler til 3,50 kr/kg. Har to
+    butikker næsten samme pris, er begge med, så de faste butikker stadig kan bruges."""
+    cheapest: dict[tuple[str, str | None], float] = {}
+    for f in featured:
+        key, price = (f.query, f.priced.unit), f.priced.unit_price or 0.0
+        cheapest[key] = min(price, cheapest.get(key, price))
+    return [
+        f
+        for f in featured
+        if (f.priced.unit_price or 0.0) <= cheapest[f.query, f.priced.unit] * TOO_DEAR
+        and not any(name_matches(f.query, item) for item in at_home)
+    ]
 
 
 class OfferBook:

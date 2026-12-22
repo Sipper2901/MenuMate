@@ -8,7 +8,7 @@ bakterier på overfladen og må gerne være rosa indeni, når overfladen er godt
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from .ai_output import Dish
 from .ingredients import normalise_name
@@ -121,3 +121,26 @@ def core_temps(dish: Dish) -> list[CoreTemp]:
                     found.append(temp)
                 break
     return found
+
+
+_CORE_STEP = re.compile(
+    r"((?:kernetemperatur\w*|(?:core|internal) temperature)\D{0,30}?)(\d{2})"
+    r"(?=\s*(?:°|grader|degrees))",
+    re.IGNORECASE,
+)
+_FULLY_COOKED = 75
+
+
+def safe_temps(dish: Dish) -> Dish:
+    """Ret en for lav kernetemperatur i trinene for fjerkræ, hakket kød og pølser til 75 °C.
+
+    Kun når alt kødet i retten skal have 75 °C, så et trin om laks eller bøf ikke bliver ændret."""
+    temps = core_temps(dish)
+    if not temps or any(t.temp != f"{_FULLY_COOKED} °C" for t in temps):
+        return dish
+
+    def fix(match: re.Match[str]) -> str:
+        return match[1] + str(max(int(match[2]), _FULLY_COOKED))
+
+    steps = tuple(_CORE_STEP.sub(fix, s) for s in dish.steps)
+    return dish if steps == dish.steps else replace(dish, steps=steps)

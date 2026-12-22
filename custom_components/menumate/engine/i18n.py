@@ -120,9 +120,21 @@ MESSAGES: dict[str, dict[str, str]] = {
             "og undgå dyre ingredienser, der ikke gør en forskel:"
         ),
         "prompt_offers": "Disse varer er billige denne uge. Brug gerne nogle af dem:",
+        "prompt_regular": (
+            "Disse varer er IKKE på tilbud, men har deres normale pris. Brug dem, når de er "
+            "billige eller passer til retten:"
+        ),
         "prompt_favorites": (
-            "Husstanden handler altid i {stores}. "
-            "Lav retterne, så mindst to af hovedvarerne kan købes på tilbud dér."
+            "Husstanden handler altid i {stores}. Lav retterne, så hovedvarerne kan købes dér, "
+            "og brug gerne mindst to af varerne fra listen ovenfor."
+        ),
+        "prompt_staples": (
+            "Det her har vi altid i skabet, så det må frit bruges, men skriv det stadig i "
+            "ingredienslisten: {items}."
+        ),
+        "prompt_example": (
+            "Teksten og tallene i formatet er kun et eksempel. Skriv rettens egen tid i "
+            "minutes: hele tiden fra start til servering, og højst {minutes}."
         ),
         "prompt_only_stores": (
             "Hele ugens indkøb skal kunne klares i disse butikker: {stores}. "
@@ -138,8 +150,8 @@ MESSAGES: dict[str, dict[str, str]] = {
             "eller to retter, hvis det passer, men lad det andet, vi har hjemme, gå forud."
         ),
         "prompt_recent": (
-            "Disse retter har vi fået for nylig: {items}. Lav dem kun igen, eller noget der ligner "
-            "dem, hvis de bruger noget af det, der skal bruges først."
+            "Disse retter har vi fået for nylig eller lige haft på menuen: {items}. Lav dem kun "
+            "igen, eller noget der ligner dem, hvis de bruger noget af det, der skal bruges først."
         ),
         "prompt_kitchen": (
             "Vores køkken har: {items}. Retterne skal kunne laves med det og almindelige "
@@ -280,7 +292,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         ),
         "prompt_core_temp": (
             "Er der kød, fjerkræ eller fisk i retten, så skriv i trinnet, hvilken kernetemperatur "
-            "det skal have, før det er færdigt (fx kylling 75 °C)."
+            "det skal have, før det er færdigt (kylling og hakket kød 75 °C, laks 52 °C)."
         ),
         "rej_too_similar": "for lig {other}",
         "rej_same_protein": "der er allerede nok retter med {protein}",
@@ -305,7 +317,8 @@ MESSAGES: dict[str, dict[str, str]] = {
         "prompt_json": (
             "Svar KUN med gyldig JSON, uden forklaring og uden kodeblokke, i dette format:\n"
             '{{"dishes":[{{"name":"Retnavn","minutes":30,"description":"Én sætning",'
-            '"ingredients":[{{"name":"hakket oksekød","amount":500,"unit":"g"}}],'
+            '"ingredients":[{{"name":"hakket oksekød","amount":500,"unit":"g"}},'
+            '{{"name":"olie","amount":1,"unit":"spsk"}}],'
             '"steps":["Første trin","Andet trin"]}}]}}'
         ),
         # --- AI-svar der ikke kunne bruges ---
@@ -723,10 +736,22 @@ MESSAGES: dict[str, dict[str, str]] = {
             "on the list, and avoid expensive ingredients that do not make a difference:"
         ),
         "prompt_offers": "These items are cheap this week. Feel free to use some of them:",
+        "prompt_regular": (
+            "These items are NOT on offer, but have their normal price. Use them when they are "
+            "cheap or suit the dish:"
+        ),
         "prompt_favorites": (
-            "The household always shops at {stores}. "
-            "Make the dishes so that at least two of the main ingredients can be bought on offer "
-            "there."
+            "The household always shops at {stores}. Make the dishes so that the main "
+            "ingredients can be bought there, and preferably use at least two items from the "
+            "list above."
+        ),
+        "prompt_staples": (
+            "We always have these in the cupboard, so use them freely, but still write them in "
+            "the ingredient list: {items}."
+        ),
+        "prompt_example": (
+            "The text and numbers in the format are only an example. In minutes, write the "
+            "dish's own time: all of it from start to serving, and at most {minutes}."
         ),
         "prompt_only_stores": (
             "All of the week's shopping must be possible in these stores: {stores}. "
@@ -742,8 +767,8 @@ MESSAGES: dict[str, dict[str, str]] = {
             "use it in one or two dishes if it fits, but let the other things we have come first."
         ),
         "prompt_recent": (
-            "We had these dishes recently: {items}. Only make them again, or something similar, if "
-            "they use something that must be used first."
+            "We had these dishes recently or just had them on the menu: {items}. Only make them "
+            "again, or something similar, if they use something that must be used first."
         ),
         "prompt_kitchen": (
             "Our kitchen has: {items}. The dishes must work with that and ordinary pots, "
@@ -890,7 +915,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         ),
         "prompt_core_temp": (
             "If the dish has meat, poultry or fish, write in the step which core temperature it "
-            "must reach before it is done (for example chicken 75 °C)."
+            "must reach before it is done (chicken and minced meat 75 °C, salmon 52 °C)."
         ),
         "rej_too_similar": "too similar to {other}",
         "rej_same_protein": "there are already enough dishes with {protein}",
@@ -918,7 +943,8 @@ MESSAGES: dict[str, dict[str, str]] = {
             "format:\n"
             '{{"dishes":[{{"name":"Dish name","minutes":30,"description":"One sentence",'
             '"ingredients":[{{"name":"minced beef","name_da":"hakket oksekød","amount":500,'
-            '"unit":"g"}}],"steps":["First step","Second step"]}}]}}\n'
+            '"unit":"g"}},{{"name":"oil","name_da":"olie","amount":1,"unit":"tbsp"}}],'
+            '"steps":["First step","Second step"]}}]}}\n'
             '"name_da" is required for every ingredient: the Danish name of the item as it is '
             "written in Danish supermarket leaflets (for example kartofler, løg, hakket "
             "oksekød). It is used to find offers."

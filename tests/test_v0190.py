@@ -76,7 +76,10 @@ async def _names(stock, history=None, recent=None, extra=None) -> tuple[list[str
 async def test_a_recent_dish_may_come_back_when_it_uses_the_pantry():
     names, prompt = await _names(("porrer",), _history())
     assert names == ["Porretærte"]
-    assert "har vi fået for nylig: " in prompt and "Foreslå IKKE" not in prompt
+    assert (
+        "har vi fået for nylig eller lige haft på menuen: " in prompt
+        and "Foreslå IKKE" not in prompt
+    )
     names, prompt = await _names((), _history())
     assert names == [] and "Foreslå IKKE disse retter" in prompt
 

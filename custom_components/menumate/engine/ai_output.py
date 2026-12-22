@@ -18,6 +18,8 @@ from .ingredients import (
     PACKAGE_SIZE,
     UNIT_TABLE,
     clean_name,
+    fix_unit,
+    fix_units_in,
     plain_fractions,
     to_base,
 )
@@ -109,7 +111,7 @@ class Dish:
             minutes=int(data["minutes"]),
             description=str(data.get("description", "")),
             ingredients=tuple(Ingredient.from_dict(i) for i in data["ingredients"]),
-            steps=tuple(str(s) for s in data.get("steps", [])),
+            steps=tuple(fix_units_in(str(s)) for s in data.get("steps", [])),
             base_servings=float(data.get("base_servings", BASE_SERVINGS)),
             own=bool(data.get("own", False)),
         )
@@ -191,7 +193,7 @@ def _parse_ingredient(raw: Any, lang: str = "da") -> Ingredient | str:
         amount = _to_number(match.group("amount"))
         unit = (match.group("unit") or "stk").strip(".")
         name = match.group("name")
-        if not _known_unit(unit.casefold()):
+        if not _known_unit(fix_unit(unit.casefold())):
             # "2 røde løg": 'røde' er ikke en enhed, men en del af navnet
             name = f"{unit} {name}"
             unit = "stk"
@@ -214,7 +216,7 @@ def _parse_ingredient(raw: Any, lang: str = "da") -> Ingredient | str:
         return msg(lang, "rej_no_ingredient_name")
     if amount is None or amount <= 0:
         return msg(lang, "rej_no_amount", name=name)
-    unit_key = unit.casefold()
+    unit_key = fix_unit(unit.casefold())
     if not _known_unit(unit_key):
         return msg(lang, "rej_unknown_unit", unit=unit, name=name)
     name = tidy_name(clean_name(str(name)))
@@ -267,7 +269,7 @@ def _parse_steps(raw: Any) -> tuple[str, ...]:
     else:
         return ()
     cleaned = [re.sub(r"^\d+[.)]\s*", "", p) for p in parts if p]
-    return tuple(p for p in cleaned if p)[:MAX_STEPS]
+    return tuple(fix_units_in(p) for p in cleaned if p)[:MAX_STEPS]
 
 
 def parse_dishes(text: str, *, max_minutes: int, language: str = "da") -> ParseResult:

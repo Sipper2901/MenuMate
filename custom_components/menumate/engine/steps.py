@@ -1,0 +1,89 @@
+"""Mængderne i fremgangsmåden, så de passer til det antal, der laves mad til.
+
+Opskrifterne er skrevet til 4 portioner, og ingredienslisten regnes om til husstanden. Trinene skal
+følge med: ellers står der "2 stk æg" i listen og "Pisk 4 æg" i trinene.
+"""
+
+from __future__ import annotations
+
+import re
+
+from .ai_output import Dish
+from .ingredients import format_amount, normalise_name, to_base
+
+_UNITS = "kg|gram|g|dl|cl|ml|liter|l|spsk|tsk|stk|fed|tbsp|tsp|pcs|cloves|clove"
+_NUMBER = re.compile(
+    rf"(?<![\d.,/–-])(?P<n>\d+(?:[.,]\d+)?)\s*(?:(?P<u>{_UNITS})\b\.?)?\s+"
+    r"(?P<after>(?:[^\W\d]+\s+){0,2}[^\W\d]+)",
+    re.IGNORECASE,
+)
+_SPOONS = frozenset({"spsk", "tsk", "tbsp", "tsp"})
+_QUARTERS = {0: "", 1: "¼", 2: "½", 3: "¾"}
+_LIQUID = ("vand", "water")
+# "en 3 l gryde med kartofler" er grydens størrelse, og "3 min" er en tid
+_NOT_FOOD = (
+    "gryde",
+    "pande",
+    "skål",
+    "fad",
+    "bradepande",
+    "min",
+    "minut",
+    "minutter",
+    "pot",
+    "pan",
+)
+
+
+def _spoons(value: float) -> str:
+    whole, part = divmod(max(1, round(value * 4)), 4)
+    return f"{whole or ''}{_QUARTERS[part]}"
+
+
+def _same(word: str, name: str) -> bool:
+    """Er ordet i trinet varen? "tomat" er "tomater", og "laksefilet" er "laks"."""
+    return any(
+        w == word or (min(len(w), len(word)) >= 3 and (w.startswith(word) or word.startswith(w)))
+        for w in normalise_name(name).split()
+    )
+
+
+def _scaled(amount: float, unit: str, lang: str) -> str:
+    key = unit.casefold()
+    if key in _SPOONS:
+        return f"{_spoons(amount)} {unit}"
+    if key in ("fed", "clove", "cloves"):
+        return f"{max(1, int(amount + 0.5))} {unit}"
+    base = to_base(amount, unit)
+    return format_amount(base.value, base.unit, lang) if base else f"{amount:g} {unit}"
+
+
+def scaled_steps(dish: Dish, factor: float, lang: str = "da") -> list[str]:
+    """Trinene med mængder ganget med ``factor``.
+
+    Kun tal lige foran en af rettens varer (eller vand) ændres, så tid, temperatur, blus,
+    grydens størrelse og "form 12 boller" bliver stående."""
+    if abs(factor - 1) < 1e-9 or factor <= 0:
+        return list(dish.steps)
+
+    def fix(match: re.Match[str]) -> str:
+        unit = match["u"]
+        words = normalise_name(match["after"]).split()
+        # Uden enhed skal varen stå lige efter tallet: "4 æg", men ikke "3 min på panden".
+        near = words if unit else words[:1]
+        if not words or words[0] in _NOT_FOOD:
+            return match[0]
+        hit = [i for i in dish.ingredients if any(_same(w, i.name) for w in near)]
+        if unit:
+            if not hit and not any(w in _LIQUID for w in near[:2]):
+                return match[0]
+        elif not any(i.unit in ("stk", "pcs") for i in hit):
+            return match[0]
+        amount = float(match["n"].replace(",", ".")) * factor
+        if unit:
+            text = _scaled(amount, unit, lang)
+        else:
+            text = format_amount(amount, "stk", lang).rsplit(" ", 1)[0]
+        return f"{text} {match['after']}"
+
+    return [_NUMBER.sub(fix, step) for step in dish.steps]
