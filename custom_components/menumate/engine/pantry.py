@@ -33,6 +33,12 @@ _LEADING = re.compile(
 _TRAILING = re.compile(
     rf"^(?P<name>.+?)\s+(?P<n>{_NUMBER})\s*(?:(?P<u>{_UNITS})(?![{_LETTER}])\.?)?$", re.IGNORECASE
 )
+# "500 g hakket oksekød (frost)", "kylling på frost", "laks i fryseren". Ikke "frosne ærter".
+_FROZEN = re.compile(
+    r"\s*(?:\((?:på |i |fra )?(?:frost|fryser(?:en)?|frozen|freezer)\)"
+    r"|\b(?:på frost|i fryseren|fra fryseren|in the freezer|from the freezer))\s*$",
+    re.IGNORECASE,
+)
 _SPLIT = re.compile(r"(?<!\d),(?!\d)|[;\n]")
 
 
@@ -58,6 +64,9 @@ def parse_pantry_text(text: str) -> PantryItem:
     Eksempler: "2 kg kartofler", "6 æg" (stk), "1,5 l mælk", "kartofler 2 kg", "hakket oksekød".
     """
     raw = " ".join(text.split())
+    thawless = _FROZEN.sub("", raw).strip(" ,.-")
+    if thawless != raw and re.search(rf"[{_LETTER}]", thawless):
+        return replace(parse_pantry_text(thawless), frozen=True)
     for pattern in (_LEADING, _TRAILING):
         match = pattern.match(raw)
         if match is None:
@@ -83,6 +92,7 @@ class PantryItem:
     unit: str | None = None
     use_first: bool = True  # skal bruges først
     expires: date | None = None
+    frozen: bool = False  # ligger i fryseren og skal tages op dagen før
 
     def amount_text(self, language: str = "da") -> str:
         """Mængden som tekst, fx "2 kg". Tom, hvis mængden ikke er kendt."""
@@ -115,6 +125,7 @@ class PantryItem:
             "unit": self.unit,
             "use_first": self.use_first,
             "expires": self.expires.isoformat() if self.expires else None,
+            "frozen": self.frozen,
         }
 
     @classmethod
@@ -133,6 +144,7 @@ class PantryItem:
             unit=unit,
             use_first=bool(data.get("use_first", True)),
             expires=date.fromisoformat(expires) if expires else None,
+            frozen=bool(data.get("frozen", False)),
         )
 
     def step(self) -> tuple[float, str]:
@@ -161,6 +173,11 @@ class Pantry:
             if normalise_name(existing.name) != key:
                 continue
             a, b = existing.base_amount(), item.base_amount()
+            # Kommer der mere til af noget, der ligger i fryseren, regnes det hele for frosset,
+            # og det friske kød får ikke fryserens indhold til at udløbe.
+            frozen = existing.frozen or item.frozen
+            dates = [existing.expires] if frozen else [existing.expires, item.expires]
+            expires = min((d for d in dates if d), default=None)
             if a is not None and b is not None and a.unit == b.unit:
                 total = a.value + b.value
                 merged = replace(
@@ -168,12 +185,14 @@ class Pantry:
                     amount=total,
                     unit=a.unit,
                     use_first=existing.use_first or item.use_first,
-                    expires=min((d for d in (existing.expires, item.expires) if d), default=None),
+                    expires=expires,
+                    frozen=frozen,
                 )
             else:
                 merged = replace(
                     item,
-                    expires=min((d for d in (existing.expires, item.expires) if d), default=None),
+                    expires=expires,
+                    frozen=frozen,
                 )
             self.items[i] = merged
             return

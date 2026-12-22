@@ -32,10 +32,12 @@ from .const import (
     CONF_AUTO_WEEKDAY,
     CONF_EXPIRY_HOUR,
     CONF_SPICE,
+    CONF_THAW_HOUR,
     DAY_KEYS,
     DEFAULT_AUTO_HOUR,
     DEFAULT_AUTO_WEEKDAY,
     DEFAULT_EXPIRY_HOUR,
+    DEFAULT_THAW_HOUR,
     DOMAIN,
     LEFTOVERS_CHOICES,
     LIGHT_OPTIONS,
@@ -54,12 +56,18 @@ from .const import (
     SERVICE_CANCEL,
     SERVICE_CHECK_EXPIRY,
     SERVICE_CHECK_REMA,
+    SERVICE_CHECK_THAW,
     SERVICE_CHEF_NAME,
     SERVICE_CLEAR_SHOPPING,
+    SERVICE_COOK_OPTIONS,
     SERVICE_COOKED,
     SERVICE_DINNER_TIME,
     SERVICE_EASY_EVENING,
     SERVICE_EAT_OUT,
+    SERVICE_FRIDGE,
+    SERVICE_FRIDGE_DONE,
+    SERVICE_FRIDGE_SAVE,
+    SERVICE_FRIDGE_SHOP,
     SERVICE_GENERATE,
     SERVICE_GET_HISTORY,
     SERVICE_GUESTS,
@@ -83,6 +91,7 @@ from .const import (
     SERVICE_RESET_MEMORY,
     SERVICE_SAVE_RECIPE,
     SERVICE_SEASONING,
+    SERVICE_SET_COOK,
     SERVICE_SET_PAID,
     SERVICE_SET_PREFERRED,
     SERVICE_SKIP,
@@ -243,6 +252,7 @@ ADD_PANTRY_SCHEMA = vol.Schema(
         vol.Optional("unit"): cv.string,
         vol.Optional("use_first", default=True): cv.boolean,
         vol.Optional("expires"): cv.date,
+        vol.Optional("frozen", default=False): cv.boolean,
     }
 )
 REMOVE_PANTRY_SCHEMA = vol.Schema({vol.Required("name"): cv.string})
@@ -255,8 +265,33 @@ UPDATE_PANTRY_SCHEMA = vol.Schema(
         vol.Optional("change"): vol.Coerce(float),
         vol.Optional("use_first"): cv.boolean,
         vol.Optional("expires"): vol.Any(None, cv.date),
+        vol.Optional("frozen"): cv.boolean,
     }
 )
+SET_COOK_SCHEMA = vol.Schema(
+    {
+        vol.Required("date"): cv.date,
+        vol.Optional("person", default=""): cv.string,
+        vol.Optional("every_week", default=False): cv.boolean,
+    }
+)
+COOK_OPTIONS_SCHEMA = vol.Schema(
+    {
+        vol.Optional("enabled"): cv.boolean,
+        vol.Optional("person"): cv.string,
+        vol.Optional("phone", default=""): cv.string,
+    }
+)
+FRIDGE_SCHEMA = vol.Schema(
+    {
+        vol.Optional("items", default=""): cv.string,
+        vol.Optional("use_pantry", default=True): cv.boolean,
+        vol.Optional("max_minutes"): vol.All(vol.Coerce(int), vol.Range(min=5, max=240)),
+        vol.Optional("wishes", default=""): cv.string,
+    }
+)
+FRIDGE_SHOP_SCHEMA = vol.Schema({vol.Optional("store"): cv.string})
+FRIDGE_DONE_SCHEMA = vol.Schema({vol.Optional("cooked", default=True): cv.boolean})
 COOKED_SCHEMA = vol.Schema(
     {
         vol.Optional("date"): cv.date,
@@ -397,6 +432,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                 call.data["name"].strip(),
                 use_first=call.data["use_first"],
                 expires=call.data.get("expires"),
+                frozen=call.data["frozen"],
             )
             return
         if amount is not None and not unit:
@@ -408,6 +444,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                 unit=unit,
                 use_first=call.data["use_first"],
                 expires=call.data.get("expires"),
+                frozen=call.data["frozen"],
             )
         )
 
@@ -433,6 +470,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             delta=data.get("change"),
             use_first=data.get("use_first"),
             expires=data.get("expires"),
+            frozen=data.get("frozen"),
             clear_expires="expires" in data and data["expires"] is None,
         )
 
@@ -578,6 +616,38 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             remove_image=call.data["remove_image"],
         )
 
+    async def set_cook(call: ServiceCall) -> None:
+        await _manager(hass).async_set_cook(
+            call.data["date"], call.data["person"], call.data["every_week"]
+        )
+
+    async def cook_options(call: ServiceCall) -> None:
+        await _manager(hass).async_set_cook_options(
+            enabled=call.data.get("enabled"),
+            person=call.data.get("person"),
+            phone=call.data["phone"],
+        )
+
+    async def fridge(call: ServiceCall) -> None:
+        await _manager(hass).async_fridge_dish(
+            call.data["items"],
+            use_pantry=call.data["use_pantry"],
+            minutes=call.data.get("max_minutes"),
+            wishes=call.data["wishes"],
+        )
+
+    async def fridge_shop(call: ServiceCall) -> None:
+        await _manager(hass).async_fridge_shop(call.data.get("store"))
+
+    async def fridge_save(call: ServiceCall) -> None:
+        await _manager(hass).async_fridge_save()
+
+    async def fridge_done(call: ServiceCall) -> None:
+        await _manager(hass).async_fridge_done(call.data["cooked"])
+
+    async def check_thaw(call: ServiceCall) -> None:
+        await _manager(hass).async_check_thaw(force=True)
+
     async def check_rema(call: ServiceCall) -> ServiceResponse:
         return await _manager(hass).async_check_rema(call.data["items"])
 
@@ -662,6 +732,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         (SERVICE_USE_ALTERNATIVE, use_alternative, ALTERNATIVE_SCHEMA),
         (SERVICE_APPROVE, approve, APPROVE_SCHEMA),
         (SERVICE_EAT_OUT, eat_out, EAT_OUT_SCHEMA),
+        (SERVICE_SET_COOK, set_cook, SET_COOK_SCHEMA),
+        (SERVICE_COOK_OPTIONS, cook_options, COOK_OPTIONS_SCHEMA),
+        (SERVICE_FRIDGE, fridge, FRIDGE_SCHEMA),
+        (SERVICE_FRIDGE_SHOP, fridge_shop, FRIDGE_SHOP_SCHEMA),
+        (SERVICE_FRIDGE_SAVE, fridge_save, vol.Schema({})),
+        (SERVICE_FRIDGE_DONE, fridge_done, FRIDGE_DONE_SCHEMA),
+        (SERVICE_CHECK_THAW, check_thaw, vol.Schema({})),
         (SERVICE_SET_PAID, set_paid, PAID_SCHEMA),
         (SERVICE_ADD_RECIPE, add_recipe, RECIPE_SCHEMA),
         (SERVICE_REMOVE_RECIPE, remove_recipe, NAME_SCHEMA),
@@ -748,6 +825,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: MenuMateConfigEntry) -> 
     )
 
     @callback
+    def _thaw_check(now: datetime) -> None:
+        hass.async_create_task(_check_thaw(manager), name="menumate thaw reminder")
+
+    thaw_hour = int(entry.options.get(CONF_THAW_HOUR, DEFAULT_THAW_HOUR))
+    entry.async_on_unload(
+        async_track_time_change(
+            hass, _thaw_check, hour=max(0, min(thaw_hour, 23)), minute=0, second=10
+        )
+    )
+
+    @callback
     def _phone_action(event: Event) -> None:
         # Knapperne på telefonbeskeden (Godkend / Byt dyreste ret).
         action = str(event.data.get("action") or "")
@@ -800,6 +888,13 @@ async def _check_expiring(manager: MenuMateManager) -> None:
         await manager.async_check_expiring()
     except Exception:
         _LOGGER.exception("Påmindelsen om lager, der udløber, kunne ikke sendes")
+
+
+async def _check_thaw(manager: MenuMateManager) -> None:
+    try:
+        await manager.async_check_thaw()
+    except Exception:
+        _LOGGER.exception("Beskeden om at tage kød op af fryseren kunne ikke sendes")
 
 
 async def _auto_consume(manager: MenuMateManager) -> None:

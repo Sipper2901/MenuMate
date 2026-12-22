@@ -31,6 +31,7 @@ from .const import (
     CONF_BUSY_CALENDARS,
     CONF_CHEF_NAME,
     CONF_COLD_MAX,
+    CONF_COOKS,
     CONF_DETAIL,
     CONF_DIETS,
     CONF_DINNERS,
@@ -64,6 +65,8 @@ from .const import (
     CONF_SPICE,
     CONF_STAPLES,
     CONF_STORE_ORDER,
+    CONF_THAW,
+    CONF_THAW_HOUR,
     CONF_TOWN,
     CONF_USE_APP_PRICE,
     CONF_WISHES,
@@ -78,6 +81,7 @@ from .const import (
     DEFAULT_POOL_FACTOR,
     DEFAULT_RADIUS_KM,
     DEFAULT_REPEAT_WEEKS,
+    DEFAULT_THAW_HOUR,
     DOMAIN,
     MAX_BUDGET,
 )
@@ -381,6 +385,9 @@ class MenuMateOptionsFlow(OptionsFlow):
                 CONF_BOUGHT_TO_PANTRY: bool(pantry.get(CONF_BOUGHT_TO_PANTRY, True)),
                 CONF_EXPIRY_DAYS: _expiry(pantry.get(CONF_EXPIRY_DAYS)),
                 CONF_EXPIRY_HOUR: int(pantry.get(CONF_EXPIRY_HOUR, DEFAULT_EXPIRY_HOUR)),
+                CONF_THAW: bool(pantry.get(CONF_THAW, True)),
+                CONF_THAW_HOUR: int(pantry.get(CONF_THAW_HOUR, DEFAULT_THAW_HOUR)),
+                CONF_COOKS: bool(menu.get(CONF_COOKS, False)),
                 CONF_BUDGET: int(float(shop.get(CONF_BUDGET) or 0)),
                 CONF_EASY_MINUTES: int(menu.get(CONF_EASY_MINUTES, DEFAULT_EASY_MINUTES)),
                 CONF_COLD_MAX: int(menu.get(CONF_COLD_MAX, DEFAULT_MAX_COLD)),
@@ -540,6 +547,9 @@ class MenuMateOptionsFlow(OptionsFlow):
             ): selector.EntitySelector(
                 selector.EntitySelectorConfig(domain="calendar", multiple=True)
             ),
+            vol.Required(
+                CONF_COOKS, default=val("menu", CONF_COOKS, False)
+            ): selector.BooleanSelector(),
         }
         pantry_fields: dict[Any, Any] = {
             vol.Required(
@@ -560,6 +570,12 @@ class MenuMateOptionsFlow(OptionsFlow):
             ),
             vol.Required(
                 CONF_EXPIRY_HOUR, default=val("pantry", CONF_EXPIRY_HOUR, DEFAULT_EXPIRY_HOUR)
+            ): _number(0, 23, words["hour"]),
+            vol.Required(
+                CONF_THAW, default=val("pantry", CONF_THAW, True)
+            ): selector.BooleanSelector(),
+            vol.Required(
+                CONF_THAW_HOUR, default=val("pantry", CONF_THAW_HOUR, DEFAULT_THAW_HOUR)
             ): _number(0, 23, words["hour"]),
         }
         shop_fields: dict[Any, Any] = {

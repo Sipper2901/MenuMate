@@ -13,6 +13,16 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
 
 ## Features
 
+- **Dish from the fridge:** press *Dish from the fridge* on the *Menu* tab, write what you have
+  (also things not in the pantry), and get one dish for today. The chef makes two suggestions and
+  picks the one with the least to buy. *Add to the list* puts what is missing on the shopping list,
+  and *Cooked* takes what was used from the pantry. The weekly menu is not changed.
+- **Thaw reminder:** press ❄️ next to pantry items that are in the freezer (or write
+  *1 kg hakket oksekød (frost)*). If tomorrow's dish uses it, you are told at 18:00 the evening
+  before. Change the time or turn it off under *Pantry*.
+- **Who cooks (off by default):** turn it on in the card or under *The menu*, and choose a person
+  per day or every week. If a phone is chosen for that person, the messages about starting and
+  thawing go there.
 - **REMA 1000's real prices:** MenuMate fetches REMA's range once a day, so items without an offer
   get the store's own price instead of an estimate. *REMA price* and the name of the product are
   shown under the item. Used when REMA is nearby, but not if you have only chosen other favourite
@@ -409,6 +419,11 @@ walkthrough are in [`docs/dashboard.md`](docs/dashboard.md) (Danish).
 | `menumate.use_alternative` | Put one of the other suggestions on a day: `date` and `dish`. The AI is not used |
 | `menumate.eat_out` | You eat out on `date`: the dish comes off the menu. `every_week: true` also turns the weekday off; `eating_out: false` undoes it |
 | `menumate.approve_menu` | Approve this week's menu (`approved: false` undoes it) |
+| `menumate.fridge_dish` | One dish for today: `items` (what you have), `use_pantry`, `max_minutes` and `wishes` |
+| `menumate.fridge_dish_to_list` / `menumate.fridge_dish_save` / `menumate.fridge_dish_done` | Add what is missing to the list, save the recipe, or mark the dish as cooked |
+| `menumate.set_cook` | Who cooks: `date`, `person` and optionally `every_week` |
+| `menumate.set_cook_options` | Turn "Who cooks" on/off (`enabled`), or choose a person's phone (`person`, `phone`) |
+| `menumate.check_thaw` | Send the thaw reminder at once |
 | `menumate.check_rema_prices` | Fetch REMA 1000's prices now and see which products `items` (comma separated, in Danish) give. Does not change the menu |
 | `menumate.read_receipt` | Read a receipt from a picture: `image` (media-source id or the media field), optional `store` and `remove_image`. Responds with what was read |
 | `menumate.milk_choice` | Answer a milk notice: `date`, `item` (e.g. `sødmælk`) and `use_usual` (`false` = keep the recipe's) |

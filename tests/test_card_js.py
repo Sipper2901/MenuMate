@@ -70,6 +70,12 @@ def test_every_service_the_card_calls_exists():
         "approve_menu",
         "read_receipt",
         "eat_out",
+        "set_cook",
+        "set_cook_options",
+        "fridge_dish",
+        "fridge_dish_to_list",
+        "fridge_dish_save",
+        "fridge_dish_done",
     ):
         assert f'"{name}"' in text
         assert f"\n{name}:" in "\n" + services

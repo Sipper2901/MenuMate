@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry" eller "economy": vis kun den ene fane, fx et rent lagerkort). */
 
-const CARD_VERSION = "0.14.2";
+const CARD_VERSION = "0.15.0";
 
 const TEXT = {
   da: {
@@ -87,6 +87,37 @@ const TEXT = {
     cleared: "Indkøbslisten er ryddet. «Regn indkøbslisten om» laver den igen.",
     easy: "Nem aften",
     easyToday: "Nem aften",
+    fridge: "Ret fra køleskabet",
+    fridgeHint: "Skriv det, I har og gerne vil bruge i dag, også det, der ikke står på lageret. Ugens menu ændres ikke.",
+    fridgePlaceholder: "Fx kyllingebryst, porre, fløde",
+    fridgeUsePantry: "Brug også lageret",
+    fridgeWish: "Ønske, fx noget med pasta",
+    fridgeGo: "Find på en ret",
+    fridgeAgain: "Et andet forslag",
+    fridgeClose: "Luk",
+    fridgeMissing: "Det mangler I",
+    fridgeAll: "I har det hele hjemme",
+    fridgeShop: "Skriv på listen",
+    fridgeShopped: "Skrevet på indkøbslisten",
+    fridgeSave: "Gem opskriften",
+    fridgeCooked: "Lavet",
+    fridgeCookedDone: "Trukket fra lageret",
+    fridgeAway: "Fjern forslaget",
+    toBuy: "mangler",
+    frozen: "i fryseren",
+    frozenOn: "Marker som frossen, så I får besked om at tage det op",
+    frozenOff: "Ikke i fryseren mere",
+    thaw: "Tø op",
+    thawText: "Tag op af fryseren dagen før: {items}",
+    cookTitle: "Hvem laver mad",
+    cookNone: "Ingen valgt",
+    cookWeekly: "Hver {day}",
+    cookSaved: "Gemt",
+    cookOn: "Slå til",
+    cookOff: "Slå fra",
+    cookOffHint: "Vælg en person for hver dag, som får beskederne.",
+    cookPhone: "Beskeder til {name}",
+    cookPhoneUsual: "De almindelige modtagere",
     listStale: "Menuen eller lageret er ændret, siden listen blev lavet. Regn den om, så den passer.",
     easyStarted: "Kokken finder noget nemt …",
     guess: "skøn",
@@ -497,6 +528,37 @@ const TEXT = {
     cleared: "The shopping list is cleared. “Recalculate” makes it again.",
     easy: "Easy evening",
     easyToday: "Easy evening",
+    fridge: "Dish from the fridge",
+    fridgeHint: "Write what you have and want to use today, also things not in the pantry. The weekly menu is not changed.",
+    fridgePlaceholder: "E.g. kyllingebryst, porre, fløde",
+    fridgeUsePantry: "Use the pantry too",
+    fridgeWish: "Wish, e.g. something with pasta",
+    fridgeGo: "Suggest a dish",
+    fridgeAgain: "Another suggestion",
+    fridgeClose: "Close",
+    fridgeMissing: "You are missing",
+    fridgeAll: "You have everything",
+    fridgeShop: "Add to the list",
+    fridgeShopped: "Added to the shopping list",
+    fridgeSave: "Save the recipe",
+    fridgeCooked: "Cooked",
+    fridgeCookedDone: "Taken from the pantry",
+    fridgeAway: "Remove the suggestion",
+    toBuy: "missing",
+    frozen: "in the freezer",
+    frozenOn: "Mark as frozen, so you are reminded to take it out",
+    frozenOff: "No longer in the freezer",
+    thaw: "Thaw",
+    thawText: "Take out of the freezer the day before: {items}",
+    cookTitle: "Who cooks",
+    cookNone: "Nobody chosen",
+    cookWeekly: "Every {day}",
+    cookSaved: "Saved",
+    cookOn: "Turn on",
+    cookOff: "Turn off",
+    cookOffHint: "Choose a person for each day, who gets the messages.",
+    cookPhone: "Messages to {name}",
+    cookPhoneUsual: "The usual recipients",
     listStale: "The menu or pantry changed after the list was made. Recalculate it so it fits.",
     easyStarted: "The chef is finding something easy …",
     guess: "estimate",
@@ -995,6 +1057,18 @@ ol.steps.tick li.done > span:last-child { text-decoration: line-through; color: 
 .day.out .dish { font-style: italic; }
 .outacts { margin-top: 8px; }
 .filebtn input { display: none; }
+.fridge { margin: 0 2px 12px; padding: 12px; border: 1px solid var(--mm-line); border-radius: 16px; }
+.fridge h3 { margin: 0 0 4px; font-size: .95rem; display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--mm-green-text); }
+.fridge p { margin: 0 0 8px; font-size: .8rem; color: var(--secondary-text-color); }
+.fridge h4 { margin: 12px 0 6px; font-size: .88rem; }
+.fridge .checks { margin: 8px 0; }
+.fridge .frow { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+.fridge .got { margin-top: 12px; border-top: 1px dashed var(--mm-line); padding-top: 12px; }
+.fridge .got > b { font-size: 1.05rem; }
+.cookline { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 6px 0; font-size: .86rem; }
+.cookline select { padding: 6px 10px; border-radius: 999px; border: 1px solid var(--mm-line); background: var(--card-background-color, #fff); color: var(--primary-text-color); font: inherit; font-size: .84rem; max-width: 100%; }
+.prow button.cold { opacity: .45; filter: grayscale(1); }
+.prow button.cold.on { opacity: 1; filter: none; background: color-mix(in srgb, #3b82f6 16%, transparent); }
 `;
 
 class MenuMateCard extends HTMLElement {
@@ -1365,12 +1439,16 @@ class MenuMateCard extends HTMLElement {
       : this._moveFrom
       ? `<div class="movebar">${this._icon("swap-vertical")}<span>${esc(t.moveHint)}</span><button class="link" data-act="move-cancel">${esc(t.cancel)}</button></div>`
       : "";
+    const fridgeOpen = this._fridgeOpen;
+    const fridgeBtn = `<button class="link" data-act="fridge-open">${this._icon("fridge-outline")}${esc(t.fridge)}${a.fridge && !fridgeOpen ? " •" : ""}</button>`;
+    const fridge = fridgeOpen ? this._fridgePanel(a.fridge, generating) : "";
     const tools = dinners.length
       ? `${moveBar}<div class="tools"><span title="${esc(t.dragHint)}">${esc(t.dinners)}</span>
            <span>${this._easyTarget(dinners, today) ? `<button class="link" data-act="easy" data-date="${esc(this._easyTarget(dinners, today))}" ${this._busy ? "disabled" : ""}>${this._icon("lightning-bolt-outline")}${esc(t.easyToday)}</button>` : ""}
+           ${fridgeBtn}
            <button class="link" data-act="history-open">${this._icon("history")}${esc(t.history)}</button>
            <button class="link" data-act="select">${esc(this._selecting ? t.cancel : t.swapMany)}</button></span></div>`
-      : `<div class="tools"><span></span><button class="link" data-act="history-open">${this._icon("history")}${esc(t.history)}</button></div>`;
+      : `<div class="tools"><span></span><span>${fridgeBtn} <button class="link" data-act="history-open">${this._icon("history")}${esc(t.history)}</button></span></div>`;
     const bar = this._selecting
       ? `<div class="bar"><input data-wish="__many" placeholder="${esc(t.wishPlaceholder)}" value="${esc(this._wish.__many || "")}">
            <button class="btn orange" data-act="swap-selected" ${this._picked.size && !this._busy ? "" : "disabled"}>${esc(t.swapSelected)} (${this._picked.size})</button></div>`
@@ -1417,7 +1495,7 @@ class MenuMateCard extends HTMLElement {
       .join("")}</div>`;
     const menuPart = tab === "today"
       ? `${error}${this._approveBar(a)}${this._todayView(dinners, today)}`
-      : tab === "menu" && this._historyOpen ? this._historyView() : tab === "menu" ? `${chips.length ? `<div class="chips">${chips.join("")}</div>` : ""}${chili}${seasoning}${this._prefsPanel(prefs)}${error}${this._approveBar(a)}${notes}${empty}${tools}${days}${bar}` : "";
+      : tab === "menu" && this._historyOpen ? this._historyView() : tab === "menu" ? `${chips.length ? `<div class="chips">${chips.join("")}</div>` : ""}${chili}${seasoning}${this._prefsPanel(prefs)}${error}${this._approveBar(a)}${notes}${empty}${tools}${fridge}${days}${bar}` : "";
     const toast = this._toast ? `<div class="toast ${this._toast.bad ? "bad" : ""}">${esc(this._toast.text)}</div>` : "";
 
     const theme = this._colors();
@@ -1855,6 +1933,7 @@ class MenuMateCard extends HTMLElement {
           <button class="btn" data-act="avoid-add" ${this._busy ? "disabled" : ""}>${esc(t.avoidAdd)}</button></div>
         ${this._learnedLine(prefs)}
         ${this._dinnerLine(prefs)}
+        ${this._cooksPrefs()}
         ${this._recipesLine(prefs)}
         <div class="line"><span>👨‍🍳 ${esc(t.chefName)}</span>
           <input data-input="chef" data-enter="chef-save" placeholder="${esc(t.chefDefault)}" value="${esc(chef)}">
@@ -1907,6 +1986,8 @@ class MenuMateCard extends HTMLElement {
     const meta = [
       isToday ? `<span class="pill today">${esc(t.today)}</span>` : "",
       d.busy && !d.cooked ? `<span class="pill warn">📅 ${esc(d.busy)}</span>` : "",
+      d.cook && !d.cooked ? `<span class="pill">👩‍🍳 ${esc(d.cook)}</span>` : "",
+      (d.thaw || []).length && !d.cooked && d.date > today ? `<span class="pill warn">🧊 ${esc(t.thaw)}</span>` : "",
       d.cold ? `<span class="pill">❄️ ${esc(t.cold)}</span>` : "",
       d.leftovers_from
         ? `<span class="pill deal">${this._icon("food-variant")}${esc(t.leftovers)}</span>`
@@ -2007,7 +2088,7 @@ class MenuMateCard extends HTMLElement {
       leftovers = `<div class="acts"><button class="btn ${d.leftovers_for ? "on" : ""}" data-act="${d.leftovers_for ? "leftovers-off" : "leftovers-on"}" data-date="${esc(d.date)}" ${this._busy ? "disabled" : ""}>${this._icon("food-variant")}${esc(t.cookDouble)}</button></div>`;
     }
     if (d.leftovers_from) {
-      return `<div class="detail">${leftovers}${this._eatPanel(d)}
+      return `<div class="detail">${this._cookLine(d)}${leftovers}${this._eatPanel(d)}
         <h4>${esc(t.rate)}</h4>
         <div class="acts">${verdictBtn("hit", "thumb-up-outline")}${verdictBtn("fine", "emoticon-neutral-outline")}${verdictBtn("dislike", "thumb-down-outline", "warn")}</div>${who}
         <div class="acts" style="margin-top:8px">
@@ -2028,7 +2109,8 @@ class MenuMateCard extends HTMLElement {
       ? `<div class="milkbox warnbox">⚠️ ${esc(t.stepsMissing.replace("{items}", d.steps_missing.join(", ")))}</div>`
       : "";
     return `<div class="detail">
-        ${mismatch}${stepsMissing}${own}${start}
+        ${mismatch}${stepsMissing}${own}${start}${this._cookLine(d)}
+        ${(d.thaw || []).length && !d.cooked && d.date > this._todayIso() ? `<div class="milkbox">🧊 ${esc(t.thawText.replace("{items}", d.thaw.join(", ")))}</div>` : ""}
         ${d.description ? `<p>${esc(d.description)}</p>` : ""}
         ${this._eatPanel(d)}${leftovers}
         ${this._milkNotice(d)}
@@ -2048,6 +2130,71 @@ class MenuMateCard extends HTMLElement {
         <div class="swap"><input data-wish="${esc(d.date)}" placeholder="${esc(t.wishPlaceholder)}" value="${esc(this._wish[d.date] || "")}">
           <button class="btn orange" data-act="swap" data-date="${esc(d.date)}" ${this._busy ? "disabled" : ""}>${this._icon("swap-horizontal")}${esc(t.swapOne)}</button></div>
       </div>`;
+  }
+
+  _cooks() {
+    return this._prefs().cooks || { on: false };
+  }
+
+  _cookLine(d) {
+    const t = this.t;
+    const cooks = this._cooks();
+    if (!cooks.on || d.cooked || d.date < this._todayIso()) return "";
+    const opts = [`<option value="" ${d.cook ? "" : "selected"}>${esc(t.cookNone)}</option>`]
+      .concat((cooks.people || []).map((p) => `<option value="${esc(p.name)}" ${p.name === d.cook ? "selected" : ""}>${esc(p.name)}</option>`))
+      .join("");
+    const day = this._fmtDate(d.date).weekday;
+    return `<div class="cookline"><span>👩‍🍳 ${esc(t.cookTitle)}</span>
+        <select data-select="cook" data-date="${esc(d.date)}" aria-label="${esc(t.cookTitle)}" ${this._busy ? "disabled" : ""}>${opts}</select>
+        ${d.cook ? `<button class="btn" data-act="cook-weekly" data-date="${esc(d.date)}" data-name="${esc(d.cook)}" ${this._busy ? "disabled" : ""}>🔁 ${esc(t.cookWeekly.replace("{day}", day))}</button>` : ""}</div>`;
+  }
+
+  _cooksPrefs() {
+    const t = this.t;
+    const cooks = this._cooks();
+    const toggle = `<button class="btn" data-act="cooks-toggle" ${this._busy ? "disabled" : ""}>${esc(cooks.on ? t.cookOff : t.cookOn)}</button>`;
+    if (!cooks.on) return `<div class="line"><span>👩‍🍳 ${esc(t.cookTitle)}</span>${toggle}<small class="sub">${esc(t.cookOffHint)}</small></div>`;
+    const phones = (cooks.people || [])
+      .map((p) => {
+        const opts = [`<option value="" ${p.phone ? "" : "selected"}>${esc(t.cookPhoneUsual)}</option>`]
+          .concat((cooks.phones || []).map((o) => `<option value="${esc(o.value)}" ${o.value === p.phone ? "selected" : ""}>${esc(o.label)}</option>`))
+          .join("");
+        return `<div class="cookline"><span>${esc(t.cookPhone.replace("{name}", p.name))}</span><select data-select="cook-phone" data-name="${esc(p.name)}" ${this._busy ? "disabled" : ""}>${opts}</select></div>`;
+      })
+      .join("");
+    return `<div class="line"><span>👩‍🍳 ${esc(t.cookTitle)}</span>${toggle}</div>${phones}`;
+  }
+
+  _fridgePanel(f, generating) {
+    const t = this.t;
+    const off = this._busy || generating ? "disabled" : "";
+    const usePantry = this._fridgePantry !== undefined ? this._fridgePantry : f ? f.use_pantry : true;
+    if (this._in.fridge === undefined && f && f.have) this._in.fridge = f.have;
+    let got = "";
+    if (f) {
+      const rows = (f.ingredients || [])
+        .map((i) => `<li class="${i.missing ? "" : "pan"}">${esc(i.text)}${i.missing ? `<small>${esc(t.toBuy)}</small>` : ""}</li>`)
+        .join("");
+      const missing = (f.missing || []).length
+        ? `<h4>${esc(t.fridgeMissing)}</h4><div class="rlist">${f.missing.map((m) => `<div class="rrow"><span>${esc(m.text)}</span>${m.price != null ? `<b>~${esc(this._fmtPrice(m.price))}</b>` : ""}</div>`).join("")}</div>`
+        : `<p>✅ ${esc(t.fridgeAll)}</p>`;
+      got = `<div class="got"><b>${esc(f.dish)}</b> <span class="pill">${this._icon("clock-outline")}${f.minutes} ${esc(t.minutes)}</span>
+          ${f.description ? `<p style="margin-top:6px">${esc(f.description)}</p>` : ""}${missing}
+          <h4>${esc(t.ingredients)}</h4><ul class="ing">${rows}</ul>
+          ${(f.steps || []).length ? `<h4>${esc(t.steps)}</h4><ol class="steps">${f.steps.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}
+          <div class="acts" style="margin-top:10px">
+            ${(f.missing || []).length ? `<button class="btn primary" data-act="fridge-shop" ${off}>${this._icon("cart-plus")}${esc(t.fridgeShop)}</button>` : ""}
+            <button class="btn" data-act="fridge-done" ${off}>${this._icon("pot-steam-outline")}${esc(t.fridgeCooked)}</button>
+            <button class="btn" data-act="fridge-save" ${off}>${this._icon("book-plus-outline")}${esc(t.fridgeSave)}</button>
+            <button class="btn" data-act="fridge-clear" ${off}>${this._icon("close")}${esc(t.fridgeAway)}</button></div></div>`;
+    }
+    return `<div class="fridge">
+        <h3><span>🧊 ${esc(t.fridge)}</span><button class="link" data-act="fridge-close">${esc(t.fridgeClose)}</button></h3>
+        <p>${esc(t.fridgeHint)}</p>
+        <div class="form">${this._input("fridge", t.fridgePlaceholder, 'data-enter="fridge-go"')}${this._input("fridgeWish", t.fridgeWish, 'data-enter="fridge-go"')}</div>
+        <div class="checks"><label><input type="checkbox" data-fridge-pantry ${usePantry ? "checked" : ""}> ${esc(t.fridgeUsePantry)}</label></div>
+        <button class="btn ${f ? "" : "primary"}" data-act="fridge-go" ${off}>${generating ? `<span class="spin"></span>` : this._icon("auto-fix")}${esc(f ? t.fridgeAgain : t.fridgeGo)}</button>
+        ${got}</div>`;
   }
 
   _outDay(o) {
@@ -2268,6 +2415,7 @@ class MenuMateCard extends HTMLElement {
               const d = this._fmtDate(i.expires);
               info.push(`${i.expires <= soon ? t.expiresSoon + " · " : ""}${t.expires} ${d.day}. ${d.month}`);
             }
+            if (i.frozen) info.push(`❄️ ${t.frozen}`);
             if (i.use_first) info.push(t.useFirst);
             const cls = i.expires && i.expires <= soon ? "soon" : "";
             const editing = this._edit === i.name;
@@ -2284,7 +2432,8 @@ class MenuMateCard extends HTMLElement {
             const star = staples.has(String(i.name).toLowerCase())
               ? ""
               : `<button data-act="make-staple" data-name="${esc(i.name)}" title="${esc(t.makeStaple)}" aria-label="${esc(t.makeStaple)}">☆</button>`;
-            return `<div class="prow">${label}${steps}${editing ? "" : star}
+            const cold = `<button class="cold ${i.frozen ? "on" : ""}" data-act="freeze" data-name="${esc(i.name)}" data-on="${i.frozen ? "" : "1"}" aria-pressed="${!!i.frozen}" title="${esc(i.frozen ? t.frozenOff : t.frozenOn)}" aria-label="${esc(i.frozen ? t.frozenOff : t.frozenOn)}">❄️</button>`;
+            return `<div class="prow">${label}${steps}${editing ? "" : cold + star}
               <button data-act="pantry-remove" data-name="${esc(i.name)}" title="${esc(t.pantryRemove)}" aria-label="${esc(t.pantryRemove)}">×</button></div>`;
           })
           .join("")}</div>`
@@ -2619,6 +2768,8 @@ class MenuMateCard extends HTMLElement {
           }
           return;
         }
+        if (sel.dataset.select === "cook") this._call("menumate", "set_cook", { date: sel.dataset.date, person: sel.value }, this.t.cookSaved);
+        if (sel.dataset.select === "cook-phone") this._call("menumate", "set_cook_options", { person: sel.dataset.name, phone: sel.value }, this.t.cookSaved);
         if (sel.dataset.select === "milk") this._call("menumate", "set_milk", { milk: sel.value }, this.t.milkSaved);
         if (sel.dataset.select === "time-std") this._call("menumate", "set_cooking_time", { minutes: Number(sel.value) }, this.t.timeSaved);
         if (sel.dataset.select === "time-day") {
@@ -2659,6 +2810,12 @@ class MenuMateCard extends HTMLElement {
         this._setColor(box.dataset.color, box.value);
       });
     });
+    root.querySelectorAll("[data-fridge-pantry]").forEach((box) =>
+      box.addEventListener("change", () => {
+        this._fridgePantry = box.checked;
+        box.blur();
+      })
+    );
     root.querySelectorAll("[data-reset]").forEach((box) =>
       box.addEventListener("change", () => {
         if (box.checked) this._resetParts.add(box.dataset.reset);
@@ -3149,6 +3306,52 @@ class MenuMateCard extends HTMLElement {
         this._call("menumate", "update_pantry_item", data, null);
         break;
       }
+      case "freeze":
+        this._call("menumate", "update_pantry_item", { name, frozen: !!el.dataset.on }, null);
+        break;
+      case "cook-weekly":
+        this._call("menumate", "set_cook", { date, person: name, every_week: true }, this.t.cookSaved);
+        break;
+      case "cooks-toggle":
+        this._call("menumate", "set_cook_options", { enabled: !this._cooks().on }, null);
+        break;
+      case "fridge-open":
+        this._fridgeOpen = !this._fridgeOpen;
+        this._render();
+        break;
+      case "fridge-close":
+        this._fridgeOpen = false;
+        this._render();
+        break;
+      case "fridge-go": {
+        if (this.shadowRoot.activeElement) this.shadowRoot.activeElement.blur();
+        const f = this._hass.states[ids.menu].attributes.fridge;
+        const data = {
+          items: (this._in.fridge || "").trim(),
+          use_pantry: this._fridgePantry !== undefined ? this._fridgePantry : f ? f.use_pantry : true,
+          wishes: (this._in.fridgeWish || "").trim(),
+        };
+        // AI'en kan være længe om det. Kortet følger med via statusteksten og venter ikke her.
+        this._say(this.t.started);
+        this._hass.callService("menumate", "fridge_dish", data).catch((err) => {
+          this._say(`${this.t.failed}: ${(err && err.message) || err}`, true);
+          this._render();
+        });
+        this._render();
+        break;
+      }
+      case "fridge-shop":
+        this._call("menumate", "fridge_dish_to_list", {}, this.t.fridgeShopped);
+        break;
+      case "fridge-save":
+        this._call("menumate", "fridge_dish_save", {}, this.t.recipeSaved);
+        break;
+      case "fridge-done":
+      case "fridge-clear":
+        delete this._in.fridge;
+        delete this._in.fridgeWish;
+        this._call("menumate", "fridge_dish_done", { cooked: act === "fridge-done" }, act === "fridge-done" ? this.t.fridgeCookedDone : null);
+        break;
       case "make-staple":
         this._call("menumate", "add_staple", { name }, this.t.stapleAdded);
         break;

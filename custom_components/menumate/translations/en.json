@@ -73,7 +73,8 @@
               "easy_minutes": "“Easy evening”: at most this long",
               "busy_calendars": "Busy days from the calendar",
               "cold_max": "At most this many cold dishes",
-              "skip_dates": "Days without dinner"
+              "skip_dates": "Days without dinner",
+              "cooks": "Choose who cooks"
             },
             "data_description": {
               "detail": "Detailed means oven temperature, programme, times in minutes, hob heat and how to tell it is done. It makes longer answers from the AI.",
@@ -84,7 +85,8 @@
               "easy_minutes": "When you tap “Easy evening” on a dish, it is swapped for something quick, preferably using what is in the pantry.",
               "busy_calendars": "Pick one or more calendars. If you have an event around dinner time (from 2 hours before to 2 hours after, or 4–8 pm if no dinner time is set), that day gets a dish that takes at most the «Easy evening» time. All-day events do not count.",
               "cold_max": "E.g. open sandwiches or a cold salad. 0 = only hot dinners.",
-              "skip_dates": "Dates when MenuMate makes no dinner, separated by commas. «24.12» applies every year, «24.12.2026» only that day. By default Christmas Eve and New Year's Eve."
+              "skip_dates": "Dates when MenuMate makes no dinner, separated by commas. «24.12» applies every year, «24.12.2026» only that day. By default Christmas Eve and New Year's Eve.",
+              "cooks": "Turn on to choose a person for each day in the card, also as a weekly habit. Messages about starting and thawing go to that person's phone, if you have chosen one."
             }
           },
           "shop": {
@@ -133,13 +135,17 @@
               "auto_consume": "Subtract the dishes from the pantry when the day has passed",
               "bought_to_pantry": "Put ticked items in the pantry",
               "expiry_days": "Remind about items that expire soon",
-              "expiry_hour": "Send the reminder at"
+              "expiry_hour": "Send the reminder at",
+              "thaw_reminder": "Remind me to take meat out of the freezer",
+              "thaw_hour": "The thaw reminder is sent at"
             },
             "data_description": {
               "auto_consume": "Just after midnight, what yesterday's dish used is subtracted from the pantry, unless you pressed «Cooked» yourself. Only things with an amount are subtracted.",
               "bought_to_pantry": "When you tick an item from the menu on the shopping list, it is put in the pantry. Untick it, and it is taken out again.",
               "expiry_days": "Pantry items with an expiry date. You get one message a day (same place as the menu message), and they are shown at the top of the card's Pantry tab.",
-              "expiry_hour": "What time of day the message is sent."
+              "expiry_hour": "What time of day the message is sent.",
+              "thaw_reminder": "If tomorrow's dish uses something in the freezer, you are told the evening before. Press ❄️ next to the item on the card's Pantry tab to mark it as frozen.",
+              "thaw_hour": "What time of day the message is sent."
             }
           },
           "rules": {
@@ -511,6 +517,10 @@
         "expires": {
           "name": "Best before",
           "description": "Items that expire soonest are used first."
+        },
+        "frozen": {
+          "name": "In the freezer",
+          "description": "The item is in the freezer and must be taken out the day before."
         }
       }
     },
@@ -682,6 +692,10 @@
         "expires": {
           "name": "Best before",
           "description": "The date it keeps until."
+        },
+        "frozen": {
+          "name": "In the freezer",
+          "description": "The item is in the freezer and must be taken out the day before."
         }
       }
     },
@@ -1126,6 +1140,92 @@
           "description": "Also turn the weekday off (or back on) in Days with dinner."
         }
       }
+    },
+    "set_cook": {
+      "name": "Who cooks",
+      "description": "Choose who cooks on a day. Requires \"Choose who cooks\" to be on.",
+      "fields": {
+        "date": {
+          "name": "Day",
+          "description": "The day it applies to."
+        },
+        "person": {
+          "name": "Person",
+          "description": "The name of someone in the household. Empty = nobody."
+        },
+        "every_week": {
+          "name": "Every week",
+          "description": "Applies every week on that weekday."
+        }
+      }
+    },
+    "set_cook_options": {
+      "name": "Set up who cooks",
+      "description": "Turn the choice on or off, and choose which phone a person gets messages on.",
+      "fields": {
+        "enabled": {
+          "name": "On",
+          "description": "Show and use who cooks."
+        },
+        "person": {
+          "name": "Person",
+          "description": "The name of someone in the household."
+        },
+        "phone": {
+          "name": "Phone",
+          "description": "E.g. notify.mobile_app_my_phone. Empty = the usual recipients."
+        }
+      }
+    },
+    "fridge_dish": {
+      "name": "Dish from the fridge",
+      "description": "Get one dish for today from what you have. The weekly menu is not changed.",
+      "fields": {
+        "items": {
+          "name": "We have",
+          "description": "Separated by commas, e.g. kyllingebryst, porre, fløde."
+        },
+        "use_pantry": {
+          "name": "Use the pantry too",
+          "description": "Include what is in the pantry."
+        },
+        "max_minutes": {
+          "name": "Time at most",
+          "description": "Otherwise the usual time for the day is used."
+        },
+        "wishes": {
+          "name": "Wishes",
+          "description": "E.g. something with pasta."
+        }
+      }
+    },
+    "fridge_dish_to_list": {
+      "name": "Fridge dish: add to list",
+      "description": "Add what the dish from the fridge is missing to the shopping list.",
+      "fields": {
+        "store": {
+          "name": "Store",
+          "description": "Otherwise your favourite store."
+        }
+      }
+    },
+    "fridge_dish_save": {
+      "name": "Fridge dish: save the recipe",
+      "description": "Save the dish from the fridge among your own recipes."
+    },
+    "fridge_dish_done": {
+      "name": "Fridge dish: cooked",
+      "description": "The dish is cooked, and what it used is taken from the pantry.",
+      "fields": {
+        "cooked": {
+          "name": "Cooked",
+          "description": "Off just removes the suggestion without taking anything."
+        }
+      }
+    },
+    "check_thaw": {
+      "name": "Send the thaw reminder now",
+      "description": "See if anything for tomorrow must come out of the freezer, and send the message at once."
     }
   }
 }

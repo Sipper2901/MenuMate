@@ -13,6 +13,16 @@ tilbud i butikkerne i nærheden.
 
 ## Hvad den kan
 
+- **Ret fra køleskabet:** tryk *Ret fra køleskabet* på *Menu*-fanen, skriv det, I har (også det,
+  der ikke står på lageret), og få én ret til i dag. Kokken laver to forslag og vælger det, hvor
+  der mangler mindst. *Skriv på listen* sætter det manglende på indkøbslisten, og *Lavet* trækker
+  det brugte fra lageret. Ugens menu ændres ikke.
+- **Besked om at tø op:** tryk ❄️ ud for det på lageret, der ligger i fryseren (eller skriv
+  *1 kg hakket oksekød (frost)*). Bruger morgendagens ret det, får I besked kl. 18 aftenen før.
+  Tiden kan ændres eller slås fra under *Lager*.
+- **Hvem laver mad (fra som standard):** slå det til i kortet eller under *Menuen*, og vælg en
+  person pr. dag eller fast hver uge. Har personen fået valgt en telefon, går beskederne om at gå
+  i gang og tø op dertil.
 - **REMA 1000's rigtige priser:** MenuMate henter REMA's sortiment én gang om dagen, så varer uden
   tilbud får butikkens egen pris i stedet for et skøn. Under varen står *REMA-pris* og navnet på
   den vare, prisen gælder. Bruges, når REMA er i nærheden, men ikke hvis I kun har valgt andre
@@ -406,6 +416,11 @@ opsætning, entitets-id'er og en testguide.
 | `menumate.use_alternative` | Sæt et af de andre forslag på en dag: `date` og `dish`. AI'en bruges ikke |
 | `menumate.eat_out` | I spiser ude på `date`: retten tages af menuen. `every_week: true` slår også ugedagen fra; `eating_out: false` fortryder |
 | `menumate.approve_menu` | Godkend ugens menu (`approved: false` fortryder) |
+| `menumate.fridge_dish` | Én ret til i dag: `items` (det, I har), `use_pantry`, `max_minutes` og `wishes` |
+| `menumate.fridge_dish_to_list` / `menumate.fridge_dish_save` / `menumate.fridge_dish_done` | Skriv det manglende på listen, gem opskriften, eller marker retten som lavet |
+| `menumate.set_cook` | Hvem laver mad: `date`, `person` og evt. `every_week` |
+| `menumate.set_cook_options` | Slå «Hvem laver mad» til/fra (`enabled`), eller vælg en persons telefon (`person`, `phone`) |
+| `menumate.check_thaw` | Send tø op-beskeden med det samme |
 | `menumate.check_rema_prices` | Hent REMA 1000's priser nu, og se hvilke varer `items` (adskilt med komma) giver. Ændrer ikke menuen |
 | `menumate.read_receipt` | Læs en kvittering fra et billede: `image` (media-source-id eller mediefeltet), valgfrit `store` og `remove_image`. Svarer med det, der blev læst |
 | `menumate.milk_choice` | Svar på en mælk-besked: `date`, `item` (fx `sødmælk`) og `use_usual` (`false` = behold opskriftens) |

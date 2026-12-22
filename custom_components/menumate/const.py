@@ -10,6 +10,11 @@ CONF_RADIUS = "radius_km"
 CONF_INCLUDE_ONLINE = "include_online"
 CONF_USE_APP_PRICE = "use_app_price"
 CONF_REMA_PRICES = "rema_prices"
+CONF_THAW = "thaw_reminder"  # besked aftenen før om at tage kød op af fryseren
+CONF_THAW_HOUR = "thaw_hour"
+CONF_COOKS = "cooks"  # "Hvem laver mad" slået til
+CONF_COOK_DAYS = "cook_days"  # faste kokke: ugedag -> person-id
+CONF_COOK_PHONES = "cook_phones"  # person-id -> notify-modtager
 CONF_DINNERS = "dinners"
 CONF_MAX_MINUTES = "max_minutes"
 CONF_REPEAT_WEEKS = "repeat_weeks"
@@ -87,6 +92,9 @@ LIGHT_OPTIONS = frozenset(
         CONF_OWN_COUNT,
         CONF_DINNER_TIME,
         CONF_START_LEAD,
+        CONF_COOKS,
+        CONF_COOK_DAYS,
+        CONF_COOK_PHONES,
     }
 )
 LEFTOVERS_CHOICES = ("off", "random", *DAY_KEYS)
@@ -103,6 +111,7 @@ DEFAULT_AUTO_WEEKDAY = 6  # søndag
 DEFAULT_AUTO_HOUR = 7
 DEFAULT_EXPIRY_DAYS = 2
 DEFAULT_EXPIRY_HOUR = 15
+DEFAULT_THAW_HOUR = 18
 DEFAULT_EASY_MINUTES = 20
 DEFAULT_OWN_COUNT = 2
 DEFAULT_START_LEAD = 10
@@ -163,6 +172,13 @@ SERVICE_EAT_OUT = "eat_out"
 SERVICE_APPROVE = "approve_menu"
 SERVICE_READ_RECEIPT = "read_receipt"
 SERVICE_CHECK_REMA = "check_rema_prices"
+SERVICE_SET_COOK = "set_cook"
+SERVICE_COOK_OPTIONS = "set_cook_options"
+SERVICE_FRIDGE = "fridge_dish"
+SERVICE_FRIDGE_SHOP = "fridge_dish_to_list"
+SERVICE_FRIDGE_SAVE = "fridge_dish_save"
+SERVICE_FRIDGE_DONE = "fridge_dish_done"
+SERVICE_CHECK_THAW = "check_thaw"
 # Knapper på telefonbeskeden, når menuen er klar (mobile_app_notification_action).
 ACTION_APPROVE = "MENUMATE_APPROVE"
 ACTION_SWAP_PRICIEST = "MENUMATE_SWAP_PRICIEST"

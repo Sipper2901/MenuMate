@@ -42,6 +42,7 @@ class MenuSensor(MenuMateEntity, SensorEntity):
             "preferences",
             "progress",
             "started_at",
+            "fridge",
         }
     )
     _attr_icon = "mdi:silverware-fork-knife"
@@ -73,6 +74,7 @@ class MenuSensor(MenuMateEntity, SensorEntity):
             "waiting_for_approval": manager.waiting_for_approval,
             "busy_days": manager.busy_days_state(),
             "eating_out": manager.eating_out_state(),
+            "fridge": manager.fridge_state(),
         }
 
 

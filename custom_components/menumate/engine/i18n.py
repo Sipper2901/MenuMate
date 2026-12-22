@@ -400,6 +400,19 @@ MESSAGES: dict[str, dict[str, str]] = {
         "easy_no_day": "Der er ingen ret i dag eller senere på menuen",
         "easy_cooked": "Retten er allerede lavet. Fortryd 'Lavet' først, hvis den skal skiftes",
         "easy_leftovers": "Det er en restedag. Vælg dagen med den store ret i stedet",
+        # --- tø op, køleskab og kok ---
+        "thaw_title": "Tag op af fryseren",
+        "thaw_body": "{items} til i morgen: {dish}. Lad det tø op i køleskabet natten over.",
+        "cooks_off": "Slå «Hvem laver mad» til først",
+        "cook_line": "{name} laver mad.",
+        "fridge_empty": "Skriv, hvad I har, eller læg noget på lageret først",
+        "fridge_none": "Der er ingen ret fra køleskabet lige nu",
+        "fridge_failed": "Kunne ikke finde på en ret: {detail}",
+        "fridge_wish": (
+            "Retterne er forslag til én enkelt aftensmad i dag, lavet af det, der er i huset. "
+            "Brug så få andre varer som muligt, helst kun ting, de fleste altid har, som olie, "
+            "salt og krydderier. Du behøver ikke bruge det hele."
+        ),
         "easy_wish": (
             "Nem aften: en hurtig og nem ret på højst {minutes} minutter med få trin og få "
             "gryder. Brug helst det, der er på lageret, så der skal købes så lidt ind som muligt"
@@ -800,6 +813,19 @@ MESSAGES: dict[str, dict[str, str]] = {
         "easy_no_day": "There is no dish today or later on the menu",
         "easy_cooked": "The dish is already cooked. Undo 'Cooked' first if it should change",
         "easy_leftovers": "That is a leftovers day. Choose the day with the big dish instead",
+        # --- thawing, fridge and cook ---
+        "thaw_title": "Take out of the freezer",
+        "thaw_body": "{items} for tomorrow: {dish}. Let it thaw in the fridge overnight.",
+        "cooks_off": 'Turn on "Who cooks" first',
+        "cook_line": "{name} is cooking.",
+        "fridge_empty": "Write what you have, or add something to the pantry first",
+        "fridge_none": "There is no dish from the fridge right now",
+        "fridge_failed": "Could not come up with a dish: {detail}",
+        "fridge_wish": (
+            "The dishes are suggestions for a single dinner today, made from what is in the house. "
+            "Use as few other items as possible, preferably only things most people always have, "
+            "such as oil, salt and spices. You do not have to use everything."
+        ),
         "easy_wish": (
             "Easy evening: a quick, simple dish of at most {minutes} minutes with few steps and "
             "few pans. Preferably use what is in the pantry, so little needs to be bought"

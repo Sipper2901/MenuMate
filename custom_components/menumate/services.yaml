@@ -269,6 +269,10 @@ add_pantry_item:
       selector:
         date:
 
+    frozen:
+      required: false
+      selector:
+        boolean:
 remove_pantry_item:
   fields:
     name:
@@ -340,6 +344,10 @@ update_pantry_item:
       required: false
       selector:
         date:
+    frozen:
+      required: false
+      selector:
+        boolean:
 mark_cooked:
   fields:
     date:
@@ -726,3 +734,71 @@ check_rema_prices:
       default: hakket oksekød, kartofler, letmælk
       selector:
         text:
+set_cook:
+  fields:
+    date:
+      required: true
+      selector:
+        date:
+    person:
+      required: false
+      selector:
+        text:
+    every_week:
+      required: false
+      default: false
+      selector:
+        boolean:
+set_cook_options:
+  fields:
+    enabled:
+      required: false
+      selector:
+        boolean:
+    person:
+      required: false
+      selector:
+        text:
+    phone:
+      required: false
+      selector:
+        text:
+fridge_dish:
+  fields:
+    items:
+      required: false
+      selector:
+        text:
+    use_pantry:
+      required: false
+      default: true
+      selector:
+        boolean:
+    max_minutes:
+      required: false
+      selector:
+        number:
+          min: 5
+          max: 240
+          unit_of_measurement: min
+    wishes:
+      required: false
+      selector:
+        text:
+fridge_dish_to_list:
+  fields:
+    store:
+      required: false
+      selector:
+        text:
+fridge_dish_save:
+  fields: {}
+fridge_dish_done:
+  fields:
+    cooked:
+      required: false
+      default: true
+      selector:
+        boolean:
+check_thaw:
+  fields: {}

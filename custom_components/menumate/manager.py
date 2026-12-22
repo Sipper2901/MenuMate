@@ -107,6 +107,7 @@ from .engine.chef import MAX_NAME, ROTATE_SECONDS, PhraseBag, chef_name
 from .engine.cold import DEFAULT_MAX_COLD, is_cold
 from .engine.diet import valid_diets, valid_spice
 from .engine.doneness import core_temps
+from .engine.fridge import FridgeDish
 from .engine.geo import Location
 from .engine.history import History, RepeatRules, same_dish
 from .engine.i18n import msg, valid_language
@@ -179,6 +180,7 @@ from .engine.stores import (
 from .engine.taste import Learned, learned_dislikes
 from .engine.title_check import missing_from_steps, missing_from_title
 from .engine.units import price_offer
+from .extras import ExtrasMixin
 from .targets import notify_targets
 
 MAX_FAVORITE_ITEMS = 30
@@ -207,7 +209,7 @@ def default_start(today: date) -> date:
     return today
 
 
-class MenuMateManager:
+class MenuMateManager(ExtrasMixin):
     """Ejer personer, lager, historik, ugens menu og indkøbsliste."""
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -287,6 +289,9 @@ class MenuMateManager:
         self.busy: dict[str, str] = {}  # travle dage fra kalenderen: dato -> aftalen
         # Dage, hvor I spiser ude: dato -> dagene, som de var (så det kan fortrydes)
         self.eating_out: dict[str, list[PlannedDinner]] = {}
+        self.cooks: dict[str, str] = {}  # dato -> person-id; tom tekst = ingen den dag
+        self.thaw_notified: date | None = None  # dagen, tø op-beskeden sidst blev sendt
+        self.fridge: FridgeDish | None = None  # én ret fra køleskabet, uden for menuen
 
     # --- indstillinger -------------------------------------------------------
 
@@ -681,6 +686,13 @@ class MenuMateManager:
                 self.eating_out[str(key)] = [PlannedDinner.from_dict(r) for r in rows]
             except (KeyError, TypeError, ValueError):
                 continue
+        self.cooks = {str(k): str(v or "") for k, v in (data.get("cooks") or {}).items()}
+        self.fridge = FridgeDish.from_dict(data.get("fridge"))
+        thawed = data.get("thaw_notified")
+        try:
+            self.thaw_notified = date.fromisoformat(thawed) if thawed else None
+        except (TypeError, ValueError):
+            self.thaw_notified = None
         approved = data.get("approved_at")
         self.approved_at = dt_util.parse_datetime(approved) if approved else None
         start = data.get("consume_from")
@@ -739,6 +751,9 @@ class MenuMateManager:
                 "spares": [x.to_dict() for x in self.spares],
                 "approved_at": self.approved_at.isoformat() if self.approved_at else None,
                 "busy": self.busy,
+                "cooks": self.cooks,
+                "fridge": self.fridge.to_dict() if self.fridge else None,
+                "thaw_notified": self.thaw_notified.isoformat() if self.thaw_notified else None,
                 "eating_out": {
                     k: [d.to_dict() for d in rows] for k, rows in self.eating_out.items()
                 },
@@ -1121,6 +1136,7 @@ class MenuMateManager:
         *,
         notification_id: str = DOMAIN,
         actions: list[dict[str, str]] | None = None,
+        targets: list[str] | None = None,
     ) -> None:
         """Send en besked. Uden valgt modtager vises den som notifikation i Home Assistant.
 
@@ -1128,7 +1144,7 @@ class MenuMateManager:
         """
         if not self.options.get(CONF_NOTIFY, True):
             return
-        targets = notify_targets(self.options.get(CONF_NOTIFY_TARGET))
+        targets = targets or notify_targets(self.options.get(CONF_NOTIFY_TARGET))
         if not targets:
             try:
                 await self.hass.services.async_call(
@@ -1458,7 +1474,12 @@ class MenuMateManager:
         self.notify()
 
     async def async_add_pantry_text(
-        self, text: str, *, use_first: bool = True, expires: date | None = None
+        self,
+        text: str,
+        *,
+        use_first: bool = True,
+        expires: date | None = None,
+        frozen: bool = False,
     ) -> list[PantryItem]:
         """Læg ting på lageret ud fra fri tekst: "2 kg kartofler, 6 æg, mælk"."""
         parts = split_pantry_text(text)
@@ -1468,7 +1489,10 @@ class MenuMateManager:
             raise ServiceValidationError(self.tr("pantry_parse", text=text)) from err
         if not items:
             raise ServiceValidationError(self.tr("pantry_parse", text=text))
-        items = [replace(i, use_first=use_first, expires=expires) for i in items]
+        items = [
+            replace(i, use_first=use_first, expires=expires, frozen=frozen or i.frozen)
+            for i in items
+        ]
         for item in items:
             self.pantry.add(item)
         self._pantry_changed()
@@ -1529,6 +1553,7 @@ class MenuMateManager:
         use_first: bool | None = None,
         expires: date | None = None,
         clear_expires: bool = False,
+        frozen: bool | None = None,
     ) -> PantryItem | None:
         """Ret en ting på lageret: sæt mængden, læg til eller træk fra, eller ret resten.
 
@@ -1537,7 +1562,10 @@ class MenuMateManager:
         current = self.pantry.get(name) or self.pantry.find(name)
         if current is None:
             raise ServiceValidationError(self.tr("not_in_pantry", name=name))
-        if all(v is None for v in (amount, delta, use_first, expires, unit)) and not clear_expires:
+        if (
+            all(v is None for v in (amount, delta, use_first, expires, unit, frozen))
+            and not clear_expires
+        ):
             raise ServiceValidationError(self.tr("pantry_amount"))
         item = current
         if amount is not None:
@@ -1554,6 +1582,9 @@ class MenuMateManager:
                 ) from err
         if use_first is not None:
             item = replace(item, use_first=use_first)
+        if frozen is not None:
+            # I fryseren gælder den korte holdbarhed ikke længere.
+            item = replace(item, frozen=frozen, expires=None if frozen else item.expires)
         if expires is not None or clear_expires:
             item = replace(item, expires=expires)
         result: PantryItem | None = item
@@ -2280,10 +2311,14 @@ class MenuMateManager:
                 minutes=dinner.dish.minutes,
             )
         )
+        cook = self.cook_name(today)
+        if cook:
+            body = f"{self.tr('cook_line', name=cook)} {body}"
         await self.async_send_notification(
             self.tr("start_title", dish=dinner.dish.name),
             body,
             notification_id=f"{DOMAIN}_start",
+            targets=self.cook_targets(today),
         )
         return True
 
@@ -2617,6 +2652,9 @@ class MenuMateManager:
                 [n for i in dinner.dish.ingredients for n in (i.name, i.name_da)],
             ),
             "busy": self.busy.get(dinner.day.isoformat()),
+            "cook": self.cook_name(dinner.day),
+            # Hvad der skal op af fryseren dagen før
+            "thaw": self.thaw_items(dinner),
         }
 
     # --- vi spiser ude ---------------------------------------------------------------
@@ -3394,6 +3432,8 @@ class MenuMateManager:
             "meat_packs": format_packs(self.meat_packs),
             "busy_calendars": self.busy_calendars,
             "approve_first": self.approve_first,
+            "cooks": self.cooks_state(),
+            "thaw": self.thaw_on,
         }
 
     def household_summary(self) -> list[dict[str, Any]]:

@@ -73,7 +73,8 @@
               "easy_minutes": "«Nem aften»: højst så lang tid",
               "busy_calendars": "Travle dage fra kalenderen",
               "cold_max": "Højst så mange kolde retter",
-              "skip_dates": "Dage uden aftensmad"
+              "skip_dates": "Dage uden aftensmad",
+              "cooks": "Vælg, hvem der laver mad"
             },
             "data_description": {
               "detail": "Detaljeret betyder ovntemperatur, program, tider i minutter, blusstyrke og hvordan du ser, at maden er færdig. Det giver længere svar fra AI'en.",
@@ -84,7 +85,8 @@
               "easy_minutes": "Når du trykker «Nem aften» på en ret, skiftes den til noget hurtigt, helst af det, der er på lageret.",
               "busy_calendars": "Vælg en eller flere kalendere. Har I en aftale omkring spisetid (fra 2 timer før til 2 timer efter, eller fra kl. 16-20, hvis der ikke er valgt en spisetid), får den dag en ret, der højst tager «Nem aften»-tiden. Heldagsaftaler tæller ikke.",
               "cold_max": "Fx smørrebrød, rugbrød med pålæg eller en kold salat. 0 = kun varm aftensmad.",
-              "skip_dates": "Datoer, hvor MenuMate ikke laver aftensmad, adskilt af komma. «24.12» gælder hvert år, «24.12.2026» kun den dag. Som standard juleaften og nytårsaften."
+              "skip_dates": "Datoer, hvor MenuMate ikke laver aftensmad, adskilt af komma. «24.12» gælder hvert år, «24.12.2026» kun den dag. Som standard juleaften og nytårsaften.",
+              "cooks": "Slå til, så kan I vælge en person for hver dag i kortet, også fast hver uge. Beskeder om at gå i gang og tø op går til den persons telefon, hvis I har valgt en."
             }
           },
           "shop": {
@@ -133,13 +135,17 @@
               "auto_consume": "Træk retterne fra lageret, når dagen er gået",
               "bought_to_pantry": "Læg afkrydsede varer på lageret",
               "expiry_days": "Påmind om ting, der snart udløber",
-              "expiry_hour": "Påmindelsen sendes kl."
+              "expiry_hour": "Påmindelsen sendes kl.",
+              "thaw_reminder": "Husk mig på at tage kød op af fryseren",
+              "thaw_hour": "Tø op-beskeden sendes kl."
             },
             "data_description": {
               "auto_consume": "Lige efter midnat trækkes det, gårsdagens ret brugte, fra lageret, hvis du ikke selv har trykket «Lavet». Kun ting med en mængde trækkes.",
               "bought_to_pantry": "Når du krydser en vare fra menuen af på indkøbslisten, lægges den på lageret. Fjernes krydset, tages den af igen.",
               "expiry_days": "Ting på lageret med en udløbsdato. Du får én besked om dagen (samme sted som beskeden om menuen), og de står øverst på kortets Lager-fane.",
-              "expiry_hour": "Hvornår på dagen beskeden kommer."
+              "expiry_hour": "Hvornår på dagen beskeden kommer.",
+              "thaw_reminder": "Bruger morgendagens ret noget, der ligger i fryseren, får du besked aftenen før. Tryk ❄️ ud for tingen på kortets Lager-fane for at vise, at den er frossen.",
+              "thaw_hour": "Hvornår på dagen beskeden kommer."
             }
           },
           "rules": {
@@ -511,6 +517,10 @@
         "expires": {
           "name": "Holdbar til",
           "description": "Det, der udløber først, bruges først."
+        },
+        "frozen": {
+          "name": "I fryseren",
+          "description": "Tingen ligger i fryseren og skal tages op dagen før."
         }
       }
     },
@@ -682,6 +692,10 @@
         "expires": {
           "name": "Holdbar til",
           "description": "Datoen, den holder til."
+        },
+        "frozen": {
+          "name": "I fryseren",
+          "description": "Tingen ligger i fryseren og skal tages op dagen før."
         }
       }
     },
@@ -1126,6 +1140,92 @@
           "description": "Slå også ugedagen fra (eller til igen) i Dage med aftensmad."
         }
       }
+    },
+    "set_cook": {
+      "name": "Hvem laver mad",
+      "description": "Vælg, hvem der laver mad en dag. Kræver, at «Vælg, hvem der laver mad» er slået til.",
+      "fields": {
+        "date": {
+          "name": "Dag",
+          "description": "Dagen, det gælder."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Navnet på en i husstanden. Tom = ingen."
+        },
+        "every_week": {
+          "name": "Hver uge",
+          "description": "Gælder fast på den ugedag."
+        }
+      }
+    },
+    "set_cook_options": {
+      "name": "Indstil hvem der laver mad",
+      "description": "Slå valget til eller fra, og vælg hvilken telefon en person skal have beskeder på.",
+      "fields": {
+        "enabled": {
+          "name": "Slået til",
+          "description": "Vis og brug, hvem der laver mad."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Navnet på en i husstanden."
+        },
+        "phone": {
+          "name": "Telefon",
+          "description": "Fx notify.mobile_app_min_telefon. Tom = de almindelige modtagere."
+        }
+      }
+    },
+    "fridge_dish": {
+      "name": "Ret fra køleskabet",
+      "description": "Få én ret til i dag ud fra det, I har. Ugens menu ændres ikke.",
+      "fields": {
+        "items": {
+          "name": "Det har vi",
+          "description": "Adskilt med komma, fx kyllingebryst, porre, fløde."
+        },
+        "use_pantry": {
+          "name": "Brug også lageret",
+          "description": "Tag det på lageret med."
+        },
+        "max_minutes": {
+          "name": "Højst så lang tid",
+          "description": "Ellers bruges dagens almindelige tid."
+        },
+        "wishes": {
+          "name": "Ønsker",
+          "description": "Fx noget med pasta."
+        }
+      }
+    },
+    "fridge_dish_to_list": {
+      "name": "Køleskabsret: skriv på listen",
+      "description": "Skriv det, der mangler til retten fra køleskabet, på indkøbslisten.",
+      "fields": {
+        "store": {
+          "name": "Butik",
+          "description": "Ellers jeres faste butik."
+        }
+      }
+    },
+    "fridge_dish_save": {
+      "name": "Køleskabsret: gem opskriften",
+      "description": "Gem retten fra køleskabet blandt jeres egne opskrifter."
+    },
+    "fridge_dish_done": {
+      "name": "Køleskabsret: lavet",
+      "description": "Retten er lavet, og det, den brugte, trækkes fra lageret.",
+      "fields": {
+        "cooked": {
+          "name": "Lavet",
+          "description": "Fra fjerner bare forslaget uden at trække noget."
+        }
+      }
+    },
+    "check_thaw": {
+      "name": "Send tø op-beskeden nu",
+      "description": "Se, om noget til i morgen skal op af fryseren, og send beskeden med det samme."
     }
   }
 }
