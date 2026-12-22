@@ -39,6 +39,17 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
   dishes someone dislikes are still blocked.
 - **Change the dish:** open a dish, write e.g. *without red cabbage* and press *Change dish*. Only that
   is changed; the code checks it, the card shows what came and went, and you can undo it.
+- **Receipts with items:** choose *Read from pictures* under *Economy*. The AI reads the store, date,
+  total and lines, and then works out what each line is. Food goes to the pantry (same setting as for
+  ticked items), items on the list are ticked, and the card shows how far it is, even if the app has
+  been closed. If the date cannot be read it says *Date missing*, and you can enter it. The same receipt
+  does not count twice. Prices paid are remembered for later estimates when the receipt shows the weight or
+  the item is otherwise unknown; offers and odd prices are skipped. A receipt only replaces the estimate for what was bought in the same store on
+  those days; the rest still counts. If you delete the receipt, its items leave the pantry again.
+- **Bought items:** under *Economy*, step through weeks, months and years to see what you spent and bought, and
+  which stores you shopped in and when.
+- **Ticked items stay:** they are struck out until you press *Delete the ticked* or *Delete the whole
+  list*. If MenuMate may write on your ordinary list, the items are deleted there too.
 - **Write what you need, and MenuMate finds the stores:** write the items in the box at the top of the
   shopping list. They wait until you press *That is all – find stores*. Each item then goes where it is
   cheapest among the stores you shop in anyway (this week's and your favourites). Another store within
@@ -308,9 +319,8 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
 - **When the offer ends:** on the shopping list every leaflet item shows how long the offer
   lasts (e.g. *offer until Wed 23.12* or *offer ends tomorrow*), also on your own list if the
   menu's items are written there.
-- **Clear the shopping list:** the button in *Shopping* empties MenuMate's lists (the menu's
-  items, your own items and ticks), e.g. before a new meal plan. The menu and pantry stay, and
-  the list can be made again with *Recalculate the shopping list*. You are asked first.
+- **Delete the whole list:** the button in *Shopping* empties the list. The menu, pantry and economy stay,
+  and *Recalculate* makes the menu's items again.
 - **Reset memory:** in *Economy* you can make MenuMate forget which dishes you have had (and
   your ratings), the prices it has seen, or the economy. This week's menu stays.
 - **Two-tone colours:** the top of the card is split in two colours, and the name *MenuMate*

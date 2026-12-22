@@ -40,6 +40,17 @@ tilbud i butikkerne i nærheden.
 - **Ret retten:** åbn en ret, skriv fx *uden rødkål*, og tryk *Ret retten*. Retten bliver, og kun det
   ændres. Koden kontrollerer, at det er væk, og at det stadig er samme ret; ellers bliver menuen, som
   den var. Kortet viser, hvad der kom til og fra, og det kan fortrydes. *Byt ret* giver en helt ny.
+- **Kvitteringer med varer:** vælg *Læs fra billeder* under *Økonomi*. AI'en læser butik, dato, total og
+  linjer og finder bagefter ud af, hvad hver linje er. Maden lægges på lageret (samme indstilling som
+  for det afkrydsede), varer på listen krydses af, og kortet viser, hvor langt den er, også hvis appen
+  har været lukket. Kan datoen ikke læses, står der *Mangler dato*, og I kan skrive den. Den samme
+  kvittering tæller ikke to gange. Betalte priser huskes til kommende skøn, når vægten står på
+  kvitteringen, eller varen ellers er ukendt; tilbud og skæve priser springes over. En kvittering afløser kun skønnet for det, der er købt i samme butik
+  de dage; resten tæller stadig med. Slettes kvitteringen, tages varerne af lageret igen.
+- **Købte varer:** under *Økonomi* kan I bladre mellem uger, måneder og år og se, hvad I har brugt og købt, og
+  hvilke butikker I har handlet i og hvornår.
+- **Afkrydsede varer bliver stående:** de streges over, til I trykker *Slet de afkrydsede* eller *Slet
+  hele listen*. Må MenuMate skrive på jeres almindelige liste, slettes varerne også dér.
 - **Skriv det, I mangler, og MenuMate finder butikkerne:** skriv varerne i feltet øverst på
   indkøbslisten. De venter, til I trykker *Det er alt – find butikker*. Så lægges hver vare, hvor den er
   billigst af de butikker, I handler i alligevel (ugens og de faste). En anden butik inden for jeres
@@ -321,9 +332,8 @@ tilbud i butikkerne i nærheden.
 - **Hvornår tilbuddet slutter:** på indkøbslisten står der ved hver avisvare, hvor længe
   tilbuddet gælder (fx *tilbud til og med ons. 23.12* eller *tilbuddet slutter i morgen*), også
   på din egen liste, hvis menuens varer skrives over på den.
-- **Ryd indkøbslisten:** knappen i *Indkøb* tømmer MenuMates lister (menuens varer, egne varer
-  og flueben), fx før en ny madplan. Menuen og lageret bliver, og listen kan laves igen med
-  *Regn indkøbslisten om*. Du bliver spurgt, før den ryddes.
+- **Slet hele listen:** knappen i *Indkøb* tømmer listen. Menuen, lageret og økonomien bliver, og *Regn
+  indkøbslisten om* laver menuens varer igen.
 - **Nulstil hukommelse:** i *Økonomi* kan du få MenuMate til at glemme hvilke retter I har haft
   (og jeres bedømmelser), de priser den har set, eller økonomien. Ugens menu bliver.
 - **Todelte farver:** toppen af kortet er delt i to farver, og navnet *MenuMate* står også i to

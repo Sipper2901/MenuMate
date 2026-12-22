@@ -10,8 +10,8 @@ Tre slags tal:
 - **Måltider:** hvad en ret kostede, når den er lavet, ud fra alt det, den brugte (også det, der
   kom fra lageret).
 
-En uge, der har kvitteringer, tæller med kvitteringernes beløb. En uge uden tæller med de
-afkrydsede varers priser, så tallet er et skøn, indtil kvitteringen er skrevet ind.
+En kvittering afløser skønnet for de varer, den dækker (se ``Ledger.covered``). Afkrydsede varer
+uden en kvittering tæller med deres pris, så tallet er et skøn, indtil kvitteringen er skrevet ind.
 """
 
 from __future__ import annotations
@@ -25,9 +25,12 @@ from typing import Any
 from .ai_output import Dish
 from .ingredients import DEFAULT_STAPLES, SMALL_UNITS, is_staple, normalise_name, to_base
 from .pricebook import PriceBook, convert_amount
+from .purchases import Bought
 from .shopping import ShoppingItem, ShoppingList
+from .stores import same_store
 
 KEEP_DAYS = 400  # så længe gemmes køb, kvitteringer og måltider
+SAME_TRIP_DAYS = 3  # så tæt på hinanden hører et kryds og en bon fra samme butik sammen
 MAX_AMOUNT = 100_000.0  # et beløb over dette er en tastefejl
 
 
@@ -74,6 +77,11 @@ class Purchase:
     amount: float
     store: str = ""
     estimated: bool = False  # True: skønnet normalpris; False: pris fra avis eller butik
+    product: str = ""  # varens navn uden mængde, til oversigten over købte varer
+    qty: float | None = None
+    unit: str | None = None
+    receipt: str = ""  # kvitteringen, varen er fundet på
+    stored: bool = False  # kom på lageret, da den blev krydset af
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -83,6 +91,11 @@ class Purchase:
             "amount": self.amount,
             "store": self.store,
             "estimated": self.estimated,
+            "product": self.product,
+            "qty": self.qty,
+            "unit": self.unit,
+            "receipt": self.receipt,
+            "stored": self.stored,
         }
 
     @classmethod
@@ -97,6 +110,11 @@ class Purchase:
             amount=_money(data.get("amount")),
             store=str(data.get("store") or ""),
             estimated=bool(data.get("estimated", False)),
+            product=str(data.get("product") or ""),
+            qty=_money(data.get("qty")) or None,
+            unit=str(data["unit"]) if data.get("unit") else None,
+            receipt=str(data.get("receipt") or ""),
+            stored=bool(data.get("stored", False)),
         )
 
 
@@ -109,6 +127,8 @@ class Receipt:
     amount: float
     store: str = ""
     note: str = ""
+    no_date: bool = False  # datoen kunne ikke læses; ``day`` er dagen, den blev gemt
+    lines: list[Bought] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -117,6 +137,8 @@ class Receipt:
             "amount": self.amount,
             "store": self.store,
             "note": self.note,
+            "no_date": self.no_date,
+            "lines": [x.to_dict() for x in self.lines],
         }
 
     @classmethod
@@ -130,6 +152,12 @@ class Receipt:
             amount=_money(data.get("amount")),
             store=str(data.get("store") or ""),
             note=str(data.get("note") or ""),
+            no_date=bool(data.get("no_date", False)),
+            lines=[
+                x
+                for raw in data.get("lines") or []
+                if isinstance(raw, dict) and (x := Bought.from_dict(raw)) is not None
+            ],
         )
 
 
@@ -195,11 +223,13 @@ class Ledger:
 
     # --- kvitteringer ------------------------------------------------------------
 
-    def add_receipt(self, day: date, amount: float, store: str = "", note: str = "") -> Receipt:
+    def add_receipt(
+        self, day: date, amount: float, store: str = "", note: str = "", *, no_date: bool = False
+    ) -> Receipt:
         value = _money(amount)
         if value <= 0:
             raise ValueError("amount")
-        receipt = Receipt(uuid.uuid4().hex[:12], day, value, store.strip(), note.strip())
+        receipt = Receipt(uuid.uuid4().hex[:12], day, value, store.strip(), note.strip(), no_date)
         self.receipts.append(receipt)
         self.receipts.sort(key=lambda r: r.day)
         return receipt
@@ -207,6 +237,9 @@ class Ledger:
     def remove_receipt(self, receipt_id: str) -> bool:
         before = len(self.receipts)
         self.receipts = [r for r in self.receipts if r.id != receipt_id]
+        for p in self.purchases.values():
+            if p.receipt == receipt_id:
+                p.receipt = ""
         return len(self.receipts) != before
 
     # --- måltider ----------------------------------------------------------------
@@ -225,18 +258,48 @@ class Ledger:
     def _in(self, items: Iterable[Any], first: date, last: date) -> list[Any]:
         return [i for i in items if first <= i.day <= last]
 
+    def covered(self, purchases: Iterable[Purchase] | None = None) -> dict[str, str]:
+        """Afkrydsede varer, en kvittering allerede dækker: køb -> kvittering.
+
+        Enten er varen fundet på bonen, eller også er der en bon fra samme butik fra de samme
+        dage. En bon uden butik (eller et køb uden) dækker sin uge. Alt andet tæller stadig med,
+        så en kvittering fra én butik ikke sletter det, der er købt i en anden."""
+        ids = {r.id for r in self.receipts}
+        by_day: dict[date, list[Receipt]] = {}
+        for r in self.receipts:
+            by_day.setdefault(r.day, []).append(r)
+        near = sorted(range(-6, 7), key=abs)  # en uge til hver side er nok, nærmeste dag først
+        result: dict[str, str] = {}
+        for p in self.purchases.values() if purchases is None else purchases:
+            if p.receipt in ids:
+                result[p.id] = p.receipt
+                continue
+            for apart in near:
+                fits = next(
+                    (
+                        r.id
+                        for r in by_day.get(p.day + timedelta(days=apart), ())
+                        if (
+                            abs(apart) <= SAME_TRIP_DAYS and same_store(r.store, p.store)
+                            if r.store and p.store
+                            else week_key(r.day) == week_key(p.day)
+                        )
+                    ),
+                    None,
+                )
+                if fits is not None:
+                    result[p.id] = fits
+                    break
+        return result
+
     def spent_between(self, first: date, last: date) -> tuple[float, float, float]:
         """(brugt i alt, heraf faktisk fra kvitteringer, heraf skøn fra afkrydsede varer).
 
-        Uge for uge: har ugen kvitteringer, tæller de; ellers tæller de afkrydsede varer."""
-        receipts: dict[str, float] = {}
-        for r in self._in(self.receipts, first, last):
-            receipts[week_key(r.day)] = receipts.get(week_key(r.day), 0.0) + r.amount
-        bought: dict[str, float] = {}
-        for p in self._in(self.purchases.values(), first, last):
-            bought[week_key(p.day)] = bought.get(week_key(p.day), 0.0) + p.amount
-        actual = sum(receipts.values())
-        estimated = sum(v for k, v in bought.items() if k not in receipts)
+        Afkrydsede varer, en kvittering dækker, tæller ikke med igen (se ``covered``)."""
+        bought = self._in(self.purchases.values(), first, last)
+        covered = self.covered(bought)
+        actual = sum(r.amount for r in self._in(self.receipts, first, last))
+        estimated = sum(p.amount for p in bought if p.id not in covered)
         return round(actual + estimated, 2), round(actual, 2), round(estimated, 2)
 
     def weeks(self, first: date, last: date) -> list[dict[str, Any]]:
@@ -256,7 +319,13 @@ class Ledger:
                     "spent": total,
                     "actual": actual,
                     "estimated": estimated,
-                    "source": "actual" if actual > 0 else ("estimated" if estimated else "none"),
+                    "source": "both"
+                    if actual > 0 and estimated > 0
+                    else "actual"
+                    if actual > 0
+                    else "estimated"
+                    if estimated
+                    else "none",
                     "meals": len(meals),
                     "meal_cost": round(sum(m.cost for m in meals), 2),
                 }
@@ -308,7 +377,8 @@ class Ledger:
             "meal_count": len(meals),
             "meal_per_portion": round(meal_total / portions, 2) if portions > 0 else None,
             "receipts": [
-                r.to_dict() for r in sorted(self.receipts, key=lambda r: r.day, reverse=True)
+                {**{k: v for k, v in r.to_dict().items() if k != "lines"}, "items": len(r.lines)}
+                for r in sorted(self.receipts, key=lambda r: (r.no_date, r.day), reverse=True)
             ][:20],
             "budget": round(budget, 2) if budget > 0 else None,
             # Kvitteringer pr. butik i måneden ("" = uden butik), største først

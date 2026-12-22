@@ -79,6 +79,7 @@ from .const import (
     SERVICE_FRIDGE_SHOP,
     SERVICE_GENERATE,
     SERVICE_GET_HISTORY,
+    SERVICE_GET_PURCHASES,
     SERVICE_GUESTS,
     SERVICE_HISTORY_DAYS,
     SERVICE_LEFTOVERS,
@@ -121,6 +122,7 @@ from .const import (
     SERVICE_UNDO_ADJUST,
     SERVICE_UNDO_SWAP,
     SERVICE_UPDATE_PANTRY,
+    SERVICE_UPDATE_RECEIPT,
     SERVICE_USE_ALTERNATIVE,
     SERVICE_WEEKLY,
     SERVICE_WISHES,
@@ -266,6 +268,15 @@ DINNER_TIME_SCHEMA = vol.Schema(
     {
         vol.Optional("time", default=""): cv.string,
         vol.Optional("lead"): vol.All(vol.Coerce(int), vol.Range(0, 120)),
+    }
+)
+CLEAR_SCHEMA = vol.Schema({vol.Optional("only_checked", default=False): cv.boolean})
+UPDATE_RECEIPT_SCHEMA = vol.Schema(
+    {
+        vol.Required("id"): cv.string,
+        vol.Optional("date"): cv.date,
+        vol.Optional("store"): cv.string,
+        vol.Optional("amount"): vol.All(vol.Coerce(float), vol.Range(min=0.01, max=100000)),
     }
 )
 RESET_SCHEMA = vol.Schema(
@@ -805,7 +816,26 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         await _manager(hass).async_easy_evening(call.data.get("date"))
 
     async def clear_shopping(call: ServiceCall) -> None:
-        await _manager(hass).async_clear_shopping()
+        if call.data["only_checked"]:
+            await _manager(hass).async_clear_checked()
+        else:
+            await _manager(hass).async_clear_shopping()
+
+    async def update_receipt(call: ServiceCall) -> None:
+        await _manager(hass).async_update_receipt(
+            call.data["id"],
+            day=call.data.get("date"),
+            store=call.data.get("store"),
+            amount=call.data.get("amount"),
+        )
+
+    async def get_purchases(call: ServiceCall) -> ServiceResponse:
+        manager = _manager(hass)
+        end = call.data.get("end_date") or dt_util.now().date()
+        start = call.data.get("start_date") or end.replace(day=1)
+        if start > end:
+            raise ServiceValidationError(manager.tr("history_order"))
+        return manager.purchases_state(start, end)
 
     async def reset_memory(call: ServiceCall) -> None:
         await _manager(hass).async_reset_memory(call.data["what"])
@@ -919,7 +949,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         (SERVICE_SAVE_RECIPE, save_recipe, SAVE_RECIPE_SCHEMA),
         (SERVICE_OWN_COUNT, own_count, OWN_COUNT_SCHEMA),
         (SERVICE_DINNER_TIME, dinner_time, DINNER_TIME_SCHEMA),
-        (SERVICE_CLEAR_SHOPPING, clear_shopping, vol.Schema({})),
+        (SERVICE_CLEAR_SHOPPING, clear_shopping, CLEAR_SCHEMA),
+        (SERVICE_UPDATE_RECEIPT, update_receipt, UPDATE_RECEIPT_SCHEMA),
         (SERVICE_RESET_MEMORY, reset_memory, RESET_SCHEMA),
         (SERVICE_CHECK_EXPIRY, check_expiring, vol.Schema({})),
         (SERVICE_HISTORY_DAYS, set_history_days, HISTORY_DAYS_SCHEMA),
@@ -991,6 +1022,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         DOMAIN,
         SERVICE_GET_HISTORY,
         get_history,
+        schema=HISTORY_SCHEMA,
+        supports_response=SupportsResponse.ONLY,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_GET_PURCHASES,
+        get_purchases,
         schema=HISTORY_SCHEMA,
         supports_response=SupportsResponse.ONLY,
     )

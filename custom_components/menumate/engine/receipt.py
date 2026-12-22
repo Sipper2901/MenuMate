@@ -9,7 +9,7 @@ der kunne være flere varer, bruges ikke; hellere for få end forkerte priser.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
@@ -66,15 +66,16 @@ def _receipt_prompt(language: str) -> str:
             '{"store": "shop name", "date": "YYYY-MM-DD", "total": 123.45, '
             '"items": [{"text": "line as printed", "price": 12.95}]}\n'
             "Use the price actually paid for each line (after any discount on that line). "
-            "Leave out deposit (pant), bags and payment lines. If a value cannot be read, "
-            "use null. Do not guess."
+            "Leave out deposit (pant), bags and payment lines. The date is usually day-month-year. "
+            "If a value cannot be read, use null. Do not guess, not even the date."
         )
     return (
         "Dette er et billede af en kvittering fra en butik. Læs den, og svar KUN med JSON:\n"
         '{"store": "butikkens navn", "date": "ÅÅÅÅ-MM-DD", "total": 123.45, '
         '"items": [{"text": "linjen som den står", "price": 12.95}]}\n'
         "Brug den pris, der faktisk er betalt for hver linje (efter rabat på linjen). Udelad "
-        "pant, poser og betalingslinjer. Kan en værdi ikke læses, så skriv null. Gæt ikke."
+        "pant, poser og betalingslinjer. Datoen står som regel som dag-måned-år. "
+        "Kan en værdi ikke læses, så skriv null. Gæt ikke, heller ikke datoen."
     )
 
 
@@ -159,10 +160,16 @@ def _score(item: set[str], line: set[str]) -> int:
 
 
 def match_lines(
-    items: Iterable[tuple[str, str]], lines: Iterable[ReceiptLine]
+    items: Iterable[tuple[str, str]],
+    lines: Iterable[ReceiptLine],
+    *,
+    whole: Collection[str] = (),
 ) -> dict[str, ReceiptLine]:
     """Par varer på listen (nøgle, navn) med linjer på bonen. Kun sikre par: hver linje bruges
-    højst én gang, og en vare, der passer lige godt med to linjer (eller omvendt), får ingen."""
+    højst én gang, og en vare, der passer lige godt med to linjer (eller omvendt), får ingen.
+
+    For nøglerne i ``whole`` skal alle varens ord findes på linjen: "stødt kanel" er ikke
+    "stødt nellike"."""
     items = [(key, _words(name)) for key, name in items]
     lines = list(lines)
     words = [_words(x.text) for x in lines]
@@ -170,7 +177,11 @@ def match_lines(
     for key, item_words in items:
         if not item_words:
             continue
-        scores = [(_score(item_words, w), i) for i, w in enumerate(words)]
+        scores = [
+            (_score(item_words, w), i)
+            for i, w in enumerate(words)
+            if key not in whole or all(_score({word}, w) for word in item_words)
+        ]
         scores = [(s, i) for s, i in scores if s > 0]
         if not scores:
             continue

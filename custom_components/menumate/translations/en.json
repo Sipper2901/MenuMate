@@ -1022,7 +1022,13 @@
     },
     "clear_shopping_list": {
       "name": "Clear the shopping list",
-      "description": "Remove the menu's items, your own items and ticks from MenuMate's shopping lists. The menu and pantry stay. The list can be made again with “Recalculate the shopping list”."
+      "description": "Remove the menu's items, own items and ticks from the shopping list, or only what is ticked. If MenuMate may write on your own list, the items are deleted there too. The menu, pantry and economy stay.",
+      "fields": {
+        "only_checked": {
+          "name": "Only the ticked",
+          "description": "Leave the rest of the list."
+        }
+      }
     },
     "reset_memory": {
       "name": "Reset memory",
@@ -1537,6 +1543,42 @@
         "enabled": {
           "name": "Enabled",
           "description": "Should the conversation be kept?"
+        }
+      }
+    },
+    "get_purchases": {
+      "name": "Get purchased items",
+      "description": "What was bought in a period: items by category, and which stores you shopped in and when.",
+      "fields": {
+        "start_date": {
+          "name": "From",
+          "description": "Empty = the first of the month."
+        },
+        "end_date": {
+          "name": "To",
+          "description": "Empty = today."
+        }
+      }
+    },
+    "update_receipt": {
+      "name": "Correct a receipt",
+      "description": "Correct the date, store or amount, e.g. when the date could not be read.",
+      "fields": {
+        "id": {
+          "name": "Id",
+          "description": "The receipt's id (in the sensor for this month's spending)."
+        },
+        "date": {
+          "name": "Date",
+          "description": "The day of the trip."
+        },
+        "store": {
+          "name": "Store",
+          "description": "E.g. REMA 1000."
+        },
+        "amount": {
+          "name": "Amount",
+          "description": "What the trip cost."
         }
       }
     }

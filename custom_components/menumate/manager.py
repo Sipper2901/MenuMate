@@ -21,6 +21,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.storage import Store
+from homeassistant.loader import IntegrationNotLoaded, async_get_loaded_integration
 from homeassistant.util import dt as dt_util
 
 from .adjust_ha import AdjustMixin
@@ -165,7 +166,6 @@ from .engine.pricebook import PriceBook
 from .engine.progress import PHASES, listening
 from .engine.providers.base import OfferProvider, ProviderError, Shelf
 from .engine.providers.tjek_mcp import HttpResponse, McpClient, TjekMcpProvider
-from .engine.receipt import match_lines, parse_receipt, receipt_prompt
 from .engine.recipes import MAX_RECIPES, make_recipe, recipe_from_dict, recipe_to_dict
 from .engine.rema import REMA_URL, RemaPrices
 from .engine.savings import DishCost
@@ -199,6 +199,7 @@ from .feedback_ha import FeedbackMixin, OwnPurchaseMixin
 from .instore_ha import StoreNoticeMixin
 from .kitchen_ha import KitchenMixin
 from .list_ha import NoticeMixin, OwnPriceMixin
+from .receipt_ha import ReceiptMixin
 from .rema_app import RemaAppMixin
 from .review_ha import ReviewMixin
 from .salling_ha import SallingMixin
@@ -242,6 +243,7 @@ class MenuMateManager(
     StoreNoticeMixin,
     FeedbackMixin,
     OwnPurchaseMixin,
+    ReceiptMixin,
     AiLogMixin,
 ):
     """Ejer personer, lager, historik, ugens menu og indkøbsliste."""
@@ -267,6 +269,7 @@ class MenuMateManager(
         self.setup_kitchen()
         self.setup_adjust()
         self.setup_own_prices()
+        self.setup_receipts()
         self.setup_notices()
         self.setup_store_notice()
         self.setup_ai_log()
@@ -281,6 +284,7 @@ class MenuMateManager(
         self.manual_items: list[str] = []
         self.manual_stores: dict[str, str] = {}  # nøgle til egen vare -> butik
         self.external_items: list[tuple[str, str]] = []  # (id, tekst) fra den anden liste
+        self.external_done: set[str] = set()  # dem af dem, der er krydset af
         # Varer, MenuMate selv har skrevet på den anden liste: nøgle -> id, tekst og status
         self.mirror: dict[str, Mirrored] = {}
         self.mirror_entity: str | None = None  # den liste, varerne i self.mirror står på
@@ -713,6 +717,7 @@ class MenuMateManager(
         self.adjusted = dict(data.get("adjusted") or {})
         self.missing_ok = keyed(data.get("missing_ok") or {})
         self.own_prices = dict(data.get("own_prices") or {})
+        self.external_done = set(data.get("external_done") or ())
         self.placed = dict(data.get("placed") or {})
         self.renamed = dict(data.get("renamed") or {})
         self.told = data.get("told")
@@ -813,6 +818,7 @@ class MenuMateManager(
                 "adjusted": self.adjusted,
                 "missing_ok": self.missing_ok,
                 "own_prices": self.own_prices,
+                "external_done": sorted(self.external_done),
                 "placed": self.placed,
                 "renamed": self.renamed,
                 "told": self.told,
@@ -1231,10 +1237,8 @@ class MenuMateManager(
         self.approved_at = None  # en ny menu skal godkendes igen
         # Dagene, hvor I spiser ude, bliver husket, men de gamle retter hører til den gamle menu.
         self.eating_out = {k: [] for k in self.eating_out if k >= today.isoformat()}
-        # Egne varer, der er købt (krydset af), hører til den gamle tur og ryger med den.
-        self.manual_items = [t for t in self.manual_items if manual_key(t) not in self.checked]
-        self.manual_stores = {k: v for k, v in self.manual_stores.items() if k not in self.checked}
-        self.checked = set()
+        # Egne varer bliver stående, også de afkrydsede, til I selv rydder listen.
+        self.checked = {k for k in self.checked if k.startswith(("manual:", "ext:"))}
         self.removed = set()
         self.bought = {}  # det købte bliver på lageret; det hører bare ikke til en række mere
         self.paid = {}
@@ -2038,6 +2042,8 @@ class MenuMateManager(
             item = PantryItem(name=shop.name, amount=amount, unit=shop.unit, expires=expires)
             self.pantry.add(item)
             self.bought[key] = item
+            if purchase := self.ledger.purchases.get(f"{self.menu_id}|{key}"):
+                purchase.stored = True
             changed = True
         return changed
 
@@ -2083,6 +2089,9 @@ class MenuMateManager(
                     amount=float(amount),
                     store=item.store or row.store or "",
                     estimated=paid is None and item.price is None,
+                    product=item.name,
+                    qty=item.bought_amount or item.amount,
+                    unit=item.unit,
                 )
             )
 
@@ -2122,7 +2131,7 @@ class MenuMateManager(
             self._record_purchases(rows, {key}, set())
             new = self.ledger.purchases.get(f"{self.menu_id}|{key}")
             if old is not None and new is not None:
-                new.day = old.day
+                new.day, new.stored, new.receipt = old.day, old.stored, old.receipt
             await self.async_save()
             self.notify()
         else:
@@ -2188,6 +2197,7 @@ class MenuMateManager(
         today = dt_util.now().date()
         data = self.ledger.summary(today, self.budget, self.planned_left())
         data["stores"] = self.receipt_stores()
+        data["receipt_job"] = self.receipt_status()
         return data
 
     async def async_add_receipt(
@@ -2210,71 +2220,6 @@ class MenuMateManager(
         self.notify()
         return receipt.id
 
-    async def async_read_receipt(
-        self, images: str | list[str], *, store: str | None = None, remove_image: bool = True
-    ) -> dict[str, Any]:
-        """Læs en kvittering fra et billede med AI-opgaven (kræver en model, der kan se billeder).
-
-        Flere billeder er dele af den samme kvittering, fx skærmbilleder fra butikkens app.
-
-        Totalen bliver en kvittering, og linjer, der sikkert passer til en vare på listen, bliver
-        varens betalte pris (og varen krydses af). Svarer med det, der blev læst."""
-        images = [images] if isinstance(images, str) else list(images)
-        try:
-            text = await self.ask_ai(
-                receipt_prompt(self.language, len(images)),
-                [
-                    {
-                        "media_content_id": image,
-                        "media_content_type": "image/png"
-                        if image.lower().endswith(".png")
-                        else "image/jpeg",
-                    }
-                    for image in images
-                ],
-            )
-        except PlanError as err:
-            raise ServiceValidationError(self.tr("receipt_read_failed", err=err)) from err
-        finally:
-            for image in images if remove_image else ():
-                await self._remove_media(image)
-        try:
-            receipt = parse_receipt(text)
-        except ValueError as err:
-            raise ServiceValidationError(self.tr("receipt_unreadable")) from err
-        name = self.known_store(store or receipt.store) if (store or receipt.store) else ""
-        receipt_id = await self.async_add_receipt(
-            receipt.total or 0.0,
-            day=receipt.day if receipt.day and receipt.day <= dt_util.now().date() else None,
-            store=name,
-            note=self.tr("receipt_from_photo"),
-        )
-        candidates = [
-            (r.key, r.item.label or r.item.name)
-            for r in self.rows()
-            if r.item is not None and not r.item.covered_by_pantry and r.key not in self.paid
-        ]
-        matched = match_lines(candidates, receipt.lines)
-        found = []
-        for key, line in matched.items():
-            try:
-                await self.async_set_paid(key, line.price)
-            except ServiceValidationError:
-                continue
-            row = next((r for r in self.rows() if r.key == key), None)
-            found.append({"item": row.text if row else key, "line": line.text, "price": line.price})
-        used = {x["line"] for x in found}
-        return {
-            "receipt_id": receipt_id,
-            "total": receipt.total,
-            "store": name,
-            "date": receipt.day.isoformat() if receipt.day else None,
-            "matched": found,
-            "other_lines": [
-                {"line": x.text, "price": x.price} for x in receipt.lines if x.text not in used
-            ],
-        }
-
     async def _remove_media(self, media_id: str) -> None:
         """Slet et uploadet billede igen (kun fra Home Assistants egen mediemappe)."""
         if not media_id.startswith("media-source://media_source/"):
@@ -2289,12 +2234,6 @@ class MenuMateManager(
         path = getattr(media, "path", None)
         if path is not None:
             await self.hass.async_add_executor_job(lambda: path.unlink(missing_ok=True))
-
-    async def async_remove_receipt(self, receipt_id: str) -> None:
-        if not self.ledger.remove_receipt(receipt_id):
-            raise ServiceValidationError(self.tr("receipt_unknown"))
-        await self.async_save()
-        self.notify()
 
     # --- nem aften ---------------------------------------------------------------
 
@@ -2564,8 +2503,9 @@ class MenuMateManager(
         """Ryd MenuMates indkøbslister: menuens varer, egne varer og flueben.
 
         Menuen og lageret røres ikke, og det, der er købt, er stadig talt med i økonomien.
-        Listen kan laves igen med *Regn indkøbslisten om*. Varer, du selv har skrevet på din
-        almindelige liste, røres ikke; MenuMates egne varer fjernes fra den."""
+        Listen kan laves igen med *Regn indkøbslisten om*. Må MenuMate skrive på jeres almindelige
+        liste, slettes varerne også dér; ellers røres jeres egne varer på den ikke."""
+        await self._clear_external(lambda uid: True)
         self.shopping = ShoppingList()
         self.manual_items = []
         self.manual_stores = {}
@@ -3419,6 +3359,8 @@ class MenuMateManager(
                 self.remove_manual(key)
             elif key in external:
                 # En vare fra den anden liste fjernes ikke dér, men krydses af, så den er væk.
+                self.external_items = [x for x in self.external_items if x[0] != external[key]]
+                self.external_done.discard(external[key])
                 await self._update_external(external[key], True)
             else:
                 self.removed.add(key)
@@ -3498,7 +3440,7 @@ class MenuMateManager(
                 await self.async_save()
             if entity is None:
                 if self.external_items:
-                    self.external_items = []
+                    self.external_items, self.external_done = [], set()
                     self._push()
                 return
             items = await self._read_external(entity)
@@ -3539,21 +3481,33 @@ class MenuMateManager(
         ]
 
     def _set_external_items(self, items: list[ListItem]) -> None:
-        """De åbne varer fra den anden liste, som MenuMate ikke selv har skrevet."""
-        found = [(i.uid, self.raw_text(i)) for i in foreign_items(items, self.mirror) if not i.done]
-        if found != self.external_items:
-            before = {uid for uid, _ in self.external_items}
-            now = {uid for uid, _ in found}
-            done = {i.uid for i in items if i.done}
-            if before and self.external_ticked(
-                [r for r in self.rows() if r.uid], (before - now) & done, now - before
-            ):
-                self.hass.async_create_task(self.async_save(), name="menumate save purchases")
-            self.external_items = found
-            self.prune_placed()
-            known = {f"ext:{uid}" for uid, _ in found}
-            self.checked = {k for k in self.checked if not k.startswith("ext:") or k in known}
-            self._push()
+        """Varerne fra den anden liste, som MenuMate ikke selv har skrevet.
+
+        En vare, der krydses af, bliver stående, til I rydder listen. Det, der allerede var
+        krydset af, da MenuMate så det første gang, er fra en tidligere tur og er ikke med."""
+        foreign = foreign_items(items, self.mirror)
+        shown = {uid for uid, _ in self.external_items}
+        was_open = shown - self.external_done
+        done = {i.uid for i in foreign if i.done}
+        ticked = was_open & done
+        kept = (self.external_done | ticked) & done
+        found = [(i.uid, self.raw_text(i)) for i in foreign if not i.done or i.uid in kept]
+        if found == self.external_items and kept == self.external_done:
+            return
+        now_open = {i.uid for i in foreign if not i.done}
+        if shown:
+            self.external_ticked([r for r in self.rows() if r.uid], ticked, now_open - was_open)
+        reopened = {f"ext:{uid}" for uid in self.external_done & now_open}
+        self.external_items, self.external_done = found, kept
+        self.prune_placed()
+        known = {f"ext:{uid}" for uid, _ in found}
+        self.checked = {
+            k
+            for k in self.checked
+            if not k.startswith("ext:") or (k in known and k not in reopened)
+        } | {f"ext:{uid}" for uid in kept}
+        self.hass.async_create_task(self.async_save(), name="menumate save ordinary list")
+        self._push()
 
     def _wanted(self) -> list[Wanted]:
         """Menuens og de selvskrevne varer, som de skal stå på den anden liste.
@@ -3690,10 +3644,19 @@ class MenuMateManager(
         except HomeAssistantError as err:
             _LOGGER.warning("Kunne ikke opdatere %s: %s", entity, err)
 
+    @property
+    def version(self) -> str:
+        """Den version, Home Assistant kører. Kortet viser den, og ser, om det selv er gammelt."""
+        try:
+            return str(async_get_loaded_integration(self.hass, DOMAIN).version or "")
+        except IntegrationNotLoaded:
+            return ""
+
     def preferences(self) -> dict[str, Any]:
         """Kort overblik over valg, der påvirker menuen. Bruges af kortet."""
         settings = self.settings
         return {
+            "version": self.version,
             "dinners": settings.count,
             "weekdays": list(settings.weekdays) or list(range(7)),
             "leftovers_day": settings.leftovers,

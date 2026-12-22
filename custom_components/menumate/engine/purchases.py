@@ -1,0 +1,356 @@
+"""Hvad der er købt: linjerne fra kvitteringerne som rigtige varer, delt op i kategorier.
+
+Bonen forkorter ("STØDT NELL. 20G"), så AI'en får linjerne som tekst og svarer med varens navn,
+mængde og kategori. Resten er almindelig kode: står mængden på linjen, bruges den, og kendes varen,
+bestemmer ordene kategorien. Svarer AI'en ikke, er kvitteringen stadig gemt med sine linjer.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+from datetime import date
+from typing import TYPE_CHECKING, Any
+
+from .ai_output import extract_json
+from .aisles import classify
+from .ingredients import format_amount, normalise_name, package_size, to_base
+from .pantry import PantryItem
+
+if TYPE_CHECKING:
+    from .budget import Ledger
+
+CHUNK = 25  # linjer pr. spørgsmål, så en lille lokal model kan følge med
+HOUSEHOLD = "household"
+OTHER = "other"
+
+CATEGORIES: dict[str, tuple[str, str]] = {
+    "meat": ("Kød", "Meat"),
+    "cold_cuts": ("Pålæg", "Cold cuts"),
+    "fish": ("Fisk", "Fish"),
+    "produce": ("Frugt og grønt", "Fruit and vegetables"),
+    "dairy": ("Mejeri og æg", "Dairy and eggs"),
+    "bread": ("Brød og kager", "Bread and cakes"),
+    "sauces": ("Dressing og sovs", "Dressings and sauces"),
+    "spices": ("Krydderier", "Spices"),
+    "pantry": ("Kolonial", "Dry goods"),
+    "snacks": ("Slik og snacks", "Sweets and snacks"),
+    "drinks": ("Drikkevarer", "Drinks"),
+    "frozen": ("Frost", "Frozen"),
+    HOUSEHOLD: ("Husholdning", "Household"),
+    OTHER: ("Andet", "Other"),
+}
+_AISLE = {
+    "produce": "produce",
+    "bakery": "bread",
+    "pantry": "pantry",
+    "drinks": "drinks",
+    "household": HOUSEHOLD,
+    "meat_fish": "meat",
+    "dairy": "dairy",
+    "frozen": "frozen",
+}
+# Ord, der er mere præcise end afdelingen i butikken. Første fund vinder.
+_WORDS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
+    (category, re.compile(pattern, re.IGNORECASE))
+    for category, pattern in (
+        (
+            HOUSEHOLD,
+            r"katte(?:mad|foder|grus)|hunde(?:mad|foder)|(?:bære|plast|affalds|fryse)pose|^pose"
+            r"|serviet|rengøring|deodorant|\bbind\b|tamponer|lyspære|\bpant\b",
+        ),
+        ("frozen", r"flødeis|vaniljeis|isvaffel|isterning|\bis\b|\bfros(?:t|ne|sen)\b|\bfrozen\b"),
+        ("drinks", r"juice|sodavand|\bcola\b|kakaomælk"),
+        (
+            "sauces",
+            r"dressing|mayo|ketchup|sennep|remoulade|pesto|sauce|sovs|salsa|aioli|hummus|marinade",
+        ),
+        (
+            "cold_cuts",
+            r"pålæg(?!schoko)|postej|spegepølse|skinke|salami|pepperoni|chorizo|rullepølse|hamburgerryg",
+        ),
+        ("fish", r"\blaks|torsk|rejer|\btun\b|tunfisk|makrel|\bsild|fisk|\bsalmon|\bshrimp"),
+        (
+            "spices",
+            r"krydderi|^stødt |\b(?:hav)?salt\b|\bpeber\b|nellike|kanel|\bkarry|oregano|spidskommen"
+            r"|kardemomme|muskat",
+        ),
+        (
+            "snacks",
+            r"chips|saltkiks|\bslik\b|chokolade|lakrids|vingummi|bolsje|popcorn|\bkiks|\bsnack",
+        ),
+        ("pantry", r"marmelade|syltetøj|kokosm|kondenseret|\bdåse|konserves"),
+    )
+)
+
+
+def category_label(key: str, language: str = "da") -> str:
+    names = CATEGORIES.get(key, CATEGORIES[OTHER])
+    return names[0] if language == "da" else names[1]
+
+
+def categorise(name: str, guess: str = "") -> str:
+    """Kategorien for en vare. ``guess`` er AI'ens bud, som bruges, når ordene ikke er nok."""
+    for category, pattern in _WORDS:
+        if pattern.search(name):
+            return category
+    if guess in CATEGORIES and guess != OTHER:
+        return guess
+    return _AISLE.get(classify(name), OTHER)
+
+
+@dataclass(slots=True)
+class Bought:
+    """Én linje på en kvittering."""
+
+    text: str  # som den står på bonen
+    price: float
+    name: str = ""
+    amount: float | None = None
+    unit: str | None = None  # kg, l eller stk
+    category: str = OTHER
+    stored: bool = False  # er den lagt på lageret?
+    sized: bool = False  # stod vægten eller literne på bonen, eller er mængden et gæt?
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "text": self.text,
+            "price": self.price,
+            "name": self.name,
+            "amount": self.amount,
+            "unit": self.unit,
+            "category": self.category,
+            "stored": self.stored,
+            "sized": self.sized,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Bought | None:
+        try:
+            price = float(data["price"])
+            amount = float(data["amount"]) if data.get("amount") is not None else None
+        except (KeyError, TypeError, ValueError):
+            return None
+        category = str(data.get("category") or OTHER)
+        return cls(
+            text=str(data.get("text") or ""),
+            price=price,
+            name=str(data.get("name") or ""),
+            amount=amount,
+            unit=str(data["unit"]) if data.get("unit") else None,
+            category=category if category in CATEGORIES else OTHER,
+            stored=bool(data.get("stored", False)),
+            sized=bool(data.get("sized", False)),
+        )
+
+    def pantry_item(self) -> PantryItem | None:
+        """Varen, som den skal ligge på lageret. Husholdning og ukendte linjer skal ikke."""
+        if not self.name or self.category == HOUSEHOLD or not self.amount or not self.unit:
+            return None
+        return PantryItem(
+            name=self.name,
+            amount=self.amount,
+            unit=self.unit,
+            frozen=self.category == "frozen",
+        )
+
+
+_SIZE = re.compile(
+    r"(?<![\d,.])(\d+(?:[.,]\d+)?)\s*(kg|gram|gr|g|ml|cl|dl|ltr|liter|l)\b\.?", re.IGNORECASE
+)
+_COUNT = re.compile(
+    r"^(\d{1,2})\s*(?:x|×|\*|stk\.?)?\s+(?=[^\d\s])|^(\d{1,2})\s*[x×*]\s*(?=\d)", re.I
+)
+_TIMES = re.compile(r"\b(\d{1,2})\s*[x×*]\s*(?=\d)", re.IGNORECASE)
+_PACK = re.compile(r"\b(\d{1,2})\s*-?\s*(?:pak|pk|stk)\b", re.IGNORECASE)
+_UNIT = {"gr": "g", "gram": "g", "ltr": "l", "liter": "l"}
+
+
+def _base(amount: float, unit: str) -> tuple[float, str] | None:
+    unit = _UNIT.get(unit.casefold(), unit.casefold())
+    if unit == "cl":
+        amount, unit = amount * 10, "ml"
+    found = to_base(amount, unit)
+    if found is None or not 0 < found.value <= 100:
+        return None
+    return round(found.value, 4), found.unit
+
+
+def line_amount(text: str, name: str, amount: Any = None, unit: Any = None) -> tuple[float, str]:
+    """Mængden på en linje: det, der står på bonen, så AI'ens bud, og ellers én almindelig pakke."""
+    size = _SIZE.search(text)
+    first = (
+        None
+        if size and size.start() == 0
+        else _COUNT.match(re.sub(r"(?i)^7 ?up\b", "sevenup", text))
+    )
+    count = int(first.group(1) or first.group(2)) if first else 1
+    count = max(1, count)
+    if size and (inner := _TIMES.search(text)):  # "ØL 24 X 33 CL"
+        count = max(1, int(inner.group(1)))
+    if size:
+        found = _base(float(size.group(1).replace(",", ".")), size.group(2))
+        if found:
+            return round(found[0] * count, 4), found[1]
+    pack = _PACK.search(text)
+    if not first and pack:
+        count = max(1, int(pack.group(1)))
+    if count == 1 and not isinstance(amount, bool) and isinstance(amount, int | float) and unit:
+        found = _base(float(amount), str(unit))
+        if found:
+            if found[1] != "stk":
+                return found
+            count = max(1, round(found[0]))
+    package = package_size(name)
+    if package:
+        return round(package[0] * count, 4), package[1]
+    return float(count), "stk"
+
+
+def sort_prompt(lines: Sequence[str], language: str = "da") -> str:
+    """Bed AI'en om at sige, hvad linjerne er. Ét nummer pr. linje, så intet byttes om."""
+    listed = "\n".join(f"{i}. {text}" for i, text in enumerate(lines, 1))
+    if language == "da":
+        return (
+            "Her er linjer fra en dansk kassebon, ofte forkortet eller læst lidt forkert. Skriv "
+            "for hver linje, hvad varen er. Svar KUN med JSON:\n"
+            '{"items": [{"n": 1, "name": "hakket oksekød", "amount": 500, "unit": "g", '
+            '"category": "meat"}]}\n'
+            "- n: linjens nummer. Alle linjer skal med én gang.\n"
+            "- name: varens almindelige danske navn med små bogstaver, uden mærke og mængde.\n"
+            "- amount og unit (g, kg, ml, l eller stk): kun det, der står på linjen, ellers null. "
+            "Gæt ikke.\n"
+            f"- category: én af {', '.join(CATEGORIES)}.\n"
+            f"Linjer:\n{listed}"
+        )
+    return (
+        "These are lines from a Danish shop receipt, often abbreviated or read slightly wrong. Say "
+        "what each item is. Answer ONLY with JSON:\n"
+        '{"items": [{"n": 1, "name": "hakket oksekød", "amount": 500, "unit": "g", '
+        '"category": "meat"}]}\n'
+        "- n: the line number. Include every line once.\n"
+        "- name: the ordinary Danish name in lower case, without brand and amount.\n"
+        "- amount and unit (g, kg, ml, l or stk): only what the line says, otherwise null. "
+        "Do not guess.\n"
+        f"- category: one of {', '.join(CATEGORIES)}.\n"
+        f"Lines:\n{listed}"
+    )
+
+
+def sort_lines(lines: Sequence[tuple[str, float]], answer: str) -> list[Bought]:
+    """AI'ens svar lagt oven på linjerne. En linje, AI'en sprang over, får intet navn."""
+    try:
+        data = extract_json(answer)
+    except (ValueError, json.JSONDecodeError):
+        data = None
+    rows = data.get("items") if isinstance(data, dict) else data
+    named: dict[int, dict[str, Any]] = {}
+    for raw in rows if isinstance(rows, list) else ():
+        if not isinstance(raw, dict):
+            continue
+        try:
+            number = int(raw.get("n") or 0)
+        except (TypeError, ValueError):
+            continue
+        named.setdefault(number, raw)
+    result = []
+    for i, (text, price) in enumerate(lines, 1):
+        raw = named.get(i, {})
+        name = " ".join(str(raw.get("name") or "").split()).strip(" .,-")[:60].lower()
+        if not re.search(r"[a-zæøå]{2}", name):
+            result.append(Bought(text, price, category=categorise(text)))
+            continue
+        amount, unit = line_amount(text, name, raw.get("amount"), raw.get("unit"))
+        category = categorise(name, str(raw.get("category") or "").strip().casefold())
+        sized = unit != "stk" and bool(_SIZE.search(text))
+        result.append(Bought(text, price, name, amount, unit, category, sized=sized))
+    return result
+
+
+# --- oversigten -----------------------------------------------------------------------------
+
+
+def _group(rows: Iterable[tuple[str, str, float, float | None, str | None, bool]]) -> dict:
+    groups: dict[str, dict[str, dict[str, Any]]] = {}
+    for category, name, price, amount, unit, estimated in rows:
+        items = groups.setdefault(category, {})
+        item = items.setdefault(
+            normalise_name(name),
+            {"name": name, "count": 0, "total": 0.0, "amounts": {}, "estimated": False},
+        )
+        item["count"] += 1
+        item["total"] = round(item["total"] + price, 2)
+        item["estimated"] = item["estimated"] or estimated
+        base = to_base(amount, unit) if amount and unit else None
+        if base is not None:
+            item["amounts"][base.unit] = item["amounts"].get(base.unit, 0.0) + base.value
+    return groups
+
+
+def overview(ledger: Ledger, first: date, last: date, language: str = "da") -> dict[str, Any]:
+    """Alt, der er købt i perioden, pr. kategori, og butikkerne, der er handlet i.
+
+    Summen er den samme som i økonomien: det, linjerne ikke forklarer (rabat, pant og
+    kvitteringer, der kun er et beløb), står for sig selv i ``rest``."""
+    covered = ledger.covered()
+    rows: list[tuple[str, str, float, float | None, str | None, bool]] = []
+    total = rest = 0.0
+    receipts = [r for r in ledger.receipts if first <= r.day <= last]
+    lined = {r.id for r in ledger.receipts if r.lines}
+    shown = {r.id for r in receipts}
+    explained: dict[str, float] = {r.id: sum(x.price for x in r.lines) for r in receipts}
+    for r in receipts:
+        rows += [(x.category, x.name or x.text, x.price, x.amount, x.unit, False) for x in r.lines]
+    for p in ledger.purchases.values():
+        receipt = covered.get(p.id)
+        if receipt in lined or (receipt not in shown if receipt else not first <= p.day <= last):
+            continue
+        if receipt:
+            explained[receipt] += p.amount
+        else:
+            total += p.amount
+        name = p.product or p.name
+        rows.append((categorise(name), name, p.amount, p.qty, p.unit, p.estimated))
+    stores: dict[str, dict[str, Any]] = {}
+    for r in receipts:
+        total += r.amount
+        rest += r.amount - explained[r.id]
+        store = stores.setdefault(r.store, {"name": r.store, "dates": set(), "total": 0.0})
+        store["total"] = round(store["total"] + r.amount, 2)
+        if not r.no_date:
+            store["dates"].add(r.day.isoformat())
+    categories = []
+    for key, items in _group(rows).items():
+        listed = sorted(items.values(), key=lambda i: (-i["total"], i["name"]))
+        for item in listed:
+            amounts = item.pop("amounts")
+            item["amount"] = " + ".join(format_amount(v, u, language) for u, v in amounts.items())
+        categories.append(
+            {
+                "key": key,
+                "name": category_label(key, language),
+                "total": round(sum(i["total"] for i in listed), 2),
+                "count": sum(i["count"] for i in listed),
+                "items": listed,
+            }
+        )
+    oldest = min((x.day for x in (*ledger.receipts, *ledger.purchases.values())), default=None)
+    categories.sort(key=lambda c: (-c["total"], c["name"]))
+    return {
+        "from": first.isoformat(),
+        "to": last.isoformat(),
+        "total": round(total, 2),
+        "actual": round(sum(r.amount for r in receipts), 2),
+        "oldest": oldest.isoformat() if oldest else None,
+        "rest": round(rest, 2),
+        "categories": categories,
+        "store_count": sum(1 for name in stores if name),
+        "trips": sum(max(1, len(s["dates"])) for s in stores.values()),
+        "stores": [
+            {**s, "dates": sorted(s["dates"])}
+            for s in sorted(stores.values(), key=lambda s: (-s["total"], s["name"]))
+        ],
+        "missing_dates": sum(1 for r in receipts if r.no_date),
+    }

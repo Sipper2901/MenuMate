@@ -52,12 +52,16 @@ def _key(name: str) -> str:
     return re.sub(r"[^0-9a-zæøå]+", "", name.casefold())
 
 
+def _parts(name: str) -> list[str]:
+    return sorted(re.findall(r"[0-9]+|[a-zæøå]+", name.casefold()))
+
+
 def same_store(wanted: str, actual: str) -> bool:
     """Passer det skrevne butiksnavn til kædens navn? "Rema" passer til "REMA 1000"."""
     a, b = _key(wanted), _key(actual)
     if not a or not b:
         return False
-    if a == b:
+    if a == b or _parts(wanted) == _parts(actual):  # "discount 365" er 365discount
         return True
     return (len(a) >= 3 and a in b) or (len(b) >= 3 and b in a)
 

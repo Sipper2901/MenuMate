@@ -489,6 +489,19 @@ MESSAGES: dict[str, dict[str, str]] = {
             " beløbet selv."
         ),
         "receipt_from_photo": "Læst fra billede",
+        "receipt_step_read": "AI'en læser billedet …",
+        "receipt_step_sort": "Beløbet er gemt. AI'en finder ud af, hvad de {n} linjer er …",
+        "receipt_done": (
+            "Kvitteringen er læst: {items} varer, {stored} lagt på lageret, {learned} priser"
+            " husket til skøn."
+        ),
+        "receipt_unsorted": "Beløbet er gemt, men AI'en kunne ikke sige, hvad varerne er.",
+        "receipt_needs_date": "Datoen kunne ikke læses, så skriv den selv.",
+        "receipt_duplicate": "Den kvittering er allerede gemt, så den tæller ikke to gange.",
+        "receipt_stopped": "Kvitteringen blev afbrudt. Prøv igen.",
+        "receipt_future": "Datoen kan ikke ligge i fremtiden",
+        "clear_none": "Der er ikke krydset noget af",
+        "clear_failed": "Varerne kunne ikke slettes på jeres egen liste. Prøv igen lidt senere",
         "budget_over": "Obs: listen er ca. {amount} kr. over det, der er tilbage af budgettet",
         "busy_note": "{day}: {event} i kalenderen, så retten tager højst {minutes} min.",
         "action_swap_priciest": "Byt dyreste ret",
@@ -1112,6 +1125,19 @@ MESSAGES: dict[str, dict[str, str]] = {
             " yourself."
         ),
         "receipt_from_photo": "Read from a picture",
+        "receipt_step_read": "The AI is reading the picture …",
+        "receipt_step_sort": "The amount is saved. The AI is working out what the {n} lines are …",
+        "receipt_done": (
+            "The receipt is read: {items} items, {stored} put in the pantry, {learned} prices"
+            " remembered for estimates."
+        ),
+        "receipt_unsorted": "The amount is saved, but the AI could not tell what the items are.",
+        "receipt_needs_date": "The date could not be read, so please enter it.",
+        "receipt_duplicate": "That receipt is already saved, so it does not count twice.",
+        "receipt_stopped": "Reading the receipt was interrupted. Try again.",
+        "receipt_future": "The date cannot be in the future",
+        "clear_none": "Nothing is ticked",
+        "clear_failed": "The items could not be deleted on your own list. Try again a little later",
         "budget_over": "Note: the list is about {amount} kr. over what is left of the budget",
         "busy_note": "{day}: {event} in the calendar, so the dish takes at most {minutes} min.",
         "action_swap_priciest": "Swap priciest dish",

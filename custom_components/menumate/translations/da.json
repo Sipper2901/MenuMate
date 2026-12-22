@@ -1022,7 +1022,13 @@
     },
     "clear_shopping_list": {
       "name": "Ryd indkøbslisten",
-      "description": "Fjern menuens varer, egne varer og flueben fra MenuMates indkøbslister. Menuen og lageret bliver. Listen kan laves igen med «Regn indkøbslisten om»."
+      "description": "Fjern menuens varer, egne varer og flueben fra indkøbslisten, eller kun det, der er krydset af. Må MenuMate skrive på jeres egen liste, slettes varerne også dér. Menuen, lageret og økonomien bliver.",
+      "fields": {
+        "only_checked": {
+          "name": "Kun de afkrydsede",
+          "description": "Lad resten af listen stå."
+        }
+      }
     },
     "reset_memory": {
       "name": "Nulstil hukommelse",
@@ -1537,6 +1543,42 @@
         "enabled": {
           "name": "Slået til",
           "description": "Skal samtalen gemmes?"
+        }
+      }
+    },
+    "get_purchases": {
+      "name": "Hent købte varer",
+      "description": "Det, der er købt i en periode: varer pr. kategori, og hvilke butikker der er handlet i og hvornår.",
+      "fields": {
+        "start_date": {
+          "name": "Fra",
+          "description": "Tom = den første i måneden."
+        },
+        "end_date": {
+          "name": "Til",
+          "description": "Tom = i dag."
+        }
+      }
+    },
+    "update_receipt": {
+      "name": "Ret en kvittering",
+      "description": "Ret dato, butik eller beløb, fx når datoen ikke kunne læses.",
+      "fields": {
+        "id": {
+          "name": "Id",
+          "description": "Kvitteringens id (står i sensoren for månedens forbrug)."
+        },
+        "date": {
+          "name": "Dato",
+          "description": "Dagen, der blev handlet."
+        },
+        "store": {
+          "name": "Butik",
+          "description": "Fx REMA 1000."
+        },
+        "amount": {
+          "name": "Beløb",
+          "description": "Det, turen kostede."
         }
       }
     }

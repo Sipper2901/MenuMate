@@ -120,6 +120,9 @@ async def test_own_items_stay_until_bought(hass: HomeAssistant, setup: MockConfi
     await manager.async_set_done([kaffe.key], True)
     await make_menu(hass)
     texts = [r.text for r in manager.rows()]
+    assert "Tandpasta" in texts and "Kaffe" in texts and kaffe.key in manager.checked
+    await call(hass, "clear_shopping_list", {"only_checked": True})
+    texts = [r.text for r in manager.rows()]
     assert "Tandpasta" in texts and "Kaffe" not in texts
 
 

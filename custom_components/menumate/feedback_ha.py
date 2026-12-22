@@ -14,6 +14,7 @@ from .engine.budget import Purchase
 from .engine.feedback import MAX_COMMENT, clean_tags, prompt_lines, state
 from .engine.history import same_dish
 from .engine.lists import Row
+from .engine.ownprice import read
 
 if TYPE_CHECKING:
     from .manager import MenuMateManager as _Base
@@ -80,6 +81,7 @@ class OwnPurchaseMixin(_Base):
         if not amount:
             return
         day = day or dt_util.now().date()
+        want = read(self.shown_text(row))
         self.ledger.record_purchase(
             Purchase(
                 id=self._own_purchase_id(row.key, day),
@@ -88,6 +90,9 @@ class OwnPurchaseMixin(_Base):
                 amount=float(amount),
                 store=row.store,
                 estimated=paid is None and not found.get("price"),
+                product=want.name if want else "",
+                qty=want.amount or (want.packs if want.packs > 1 else None) if want else None,
+                unit=want.unit or "stk" if want else None,
             )
         )
 

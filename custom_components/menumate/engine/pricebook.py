@@ -27,6 +27,7 @@ from .models import PricedOffer
 # Avispriser er typisk en del under normalprisen.
 OFFER_MARKUP = 1.3
 # Så gamle priser i hukommelsen bruges ikke længere.
+NORMAL_LOW, NORMAL_HIGH = 0.7, 2.0  # uden for det er en betalt pris ikke en normalpris
 MEMORY_DAYS = 180
 # Så mange varer huskes højst (de ældste glemmes først).
 MEMORY_LIMIT = 600
@@ -461,6 +462,35 @@ class PriceBook:
         entry.paid_seen = today
         self.prune(today)
         return True
+
+    def learn_receipt(
+        self, name: str, amount: float, unit: str, total: float, day: date, *, sized: bool
+    ) -> bool:
+        """Lær prisen af en linje på en kvittering, som ikke passede til en vare på listen.
+
+        Kun det sikre: står vægten på bonen, huskes kiloprisen. Ellers huskes prisen pr. pakke,
+        men kun for varer, vi ellers intet ved om. En pris langt fra normalprisen er et tilbud
+        eller læst forkert og ændrer ikke skønnet."""
+        key = normalise_name(name)
+        entry = self.seen.get(key)
+        if entry is not None and entry.paid_seen and entry.paid_seen > day:
+            return False  # en nyere kvittering ved bedre
+        known = (
+            (entry.regular, entry.unit)
+            if entry is not None and entry.regular is not None
+            else reference_price(name)
+        )
+        if not sized:
+            only_packs = entry is None or (entry.unit == "stk" and entry.regular is None)
+            if unit != "stk" or known is not None or not only_packs or piece_weight(name):
+                return False
+        elif entry is not None and _convert(name, amount, unit, entry.unit) is None:
+            return False  # ellers ville butikkens egen pris blive glemt
+        if known is not None:
+            qty = _convert(name, amount, unit, known[1])
+            if not qty or not NORMAL_LOW <= total / qty / known[0] <= NORMAL_HIGH:
+                return False
+        return self.learn_paid(name, amount, unit, total, day)
 
     def prune(self, today: date) -> None:
         oldest = today - timedelta(days=MEMORY_DAYS)

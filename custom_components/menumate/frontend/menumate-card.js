@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry" eller "economy": vis kun den ene fane, fx et rent lagerkort). */
 
-const CARD_VERSION = "0.27.0";
+const CARD_VERSION = "0.28.0";
 
 const TEXT = {
   da: {
@@ -29,7 +29,7 @@ const TEXT = {
     sourceActual: "kvittering",
     sourceEst: "skøn",
     receipts: "Kvitteringer",
-    receiptHint: "Skriv, hvad turen faktisk kostede. En uge med kvitteringer tæller med dem i stedet for skønnet.",
+    receiptHint: "Skriv, hvad turen faktisk kostede. Kvitteringen afløser kun skønnet for det, der er købt i samme butik de dage.",
     receiptAmount: "Beløb, fx 412,50",
     receiptStore: "Butik (valgfri)",
     receiptNoStore: "Vælg butik (valgfri)",
@@ -72,6 +72,28 @@ const TEXT = {
     todayNone: "Ingen ret i dag.",
     todayNext: "Næste: {dish} ({day})",
     receiptBad: "Skriv et beløb over 0",
+    receiptSent: "Billedet er sendt. Du kan godt lukke appen imens.",
+    noDate: "Mangler dato",
+    dateSave: "Gem dato",
+    dateEdit: "Ret datoen",
+    dateSaved: "Datoen er gemt",
+    receiptItem: "1 vare",
+    receiptItems: "{n} varer",
+    sourceBoth: "delvist kvittering",
+    boughtTitle: "Brugt og købt",
+    boughtModes: { week: "Uge", month: "Måned", year: "År" },
+    boughtPrev: "Forrige periode",
+    boughtNext: "Næste periode",
+    boughtActual: "ifølge kvitteringer",
+    boughtGuess: "skøn ud fra det, I har krydset af",
+    boughtMixed: "{actual} fra kvitteringer · ca. {guess} skønnet",
+    verReload: "genindlæs",
+    verOld: "Kortet er version {card}, men Home Assistant kører {ha}. Tryk for at genindlæse.",
+    boughtNone: "Der er ikke købt noget i perioden endnu.",
+    boughtRest: "Rabat, pant og beløb uden varer",
+    boughtTimes: "{n} gange",
+    boughtStores: "Handlet i {n} butikker · {trips} ture",
+    boughtStore: "Handlet i 1 butik · {trips} ture",
     meals: "Måltider lavet",
     mealAvg: "gns. pr. portion",
     mealCost: "Kostede ca. {cost} · {pp} pr. portion",
@@ -88,8 +110,10 @@ const TEXT = {
     resetGo: "Nulstil valgte",
     resetConfirm: "Tryk igen for at nulstille",
     resetDone: "Hukommelsen er nulstillet",
-    clearList: "Ryd indkøbslisten",
-    clearConfirm: "Tryk igen for at rydde",
+    clearList: "Slet hele listen",
+    clearConfirm: "Tryk igen: alt på listen slettes",
+    clearTicked: "Slet de afkrydsede ({n})",
+    clearedTicked: "De afkrydsede varer er slettet",
     cleared: "Indkøbslisten er ryddet. «Regn indkøbslisten om» laver den igen.",
     easy: "Nem aften",
     easyToday: "Nem aften",
@@ -642,7 +666,7 @@ const TEXT = {
     sourceActual: "receipt",
     sourceEst: "estimate",
     receipts: "Receipts",
-    receiptHint: "Enter what the trip actually cost. A week with receipts counts with them instead of the estimate.",
+    receiptHint: "Enter what the trip actually cost. The receipt only replaces the estimate for what was bought in the same store on those days.",
     receiptAmount: "Amount, e.g. 412.50",
     receiptStore: "Store (optional)",
     receiptNoStore: "Choose store (optional)",
@@ -685,6 +709,28 @@ const TEXT = {
     todayNone: "No dish today.",
     todayNext: "Next: {dish} ({day})",
     receiptBad: "Enter an amount above 0",
+    receiptSent: "The picture is sent. You can close the app meanwhile.",
+    noDate: "Date missing",
+    dateSave: "Save date",
+    dateEdit: "Correct the date",
+    dateSaved: "The date is saved",
+    receiptItem: "1 item",
+    receiptItems: "{n} items",
+    sourceBoth: "partly receipt",
+    boughtTitle: "Spent and bought",
+    boughtModes: { week: "Week", month: "Month", year: "Year" },
+    boughtPrev: "Previous period",
+    boughtNext: "Next period",
+    boughtActual: "from receipts",
+    boughtGuess: "estimated from what you ticked",
+    boughtMixed: "{actual} from receipts · about {guess} estimated",
+    verReload: "reload",
+    verOld: "The card is version {card}, but Home Assistant runs {ha}. Tap to reload.",
+    boughtNone: "Nothing has been bought in this period yet.",
+    boughtRest: "Discounts, deposits and amounts without items",
+    boughtTimes: "{n} times",
+    boughtStores: "Shopped in {n} stores · {trips} trips",
+    boughtStore: "Shopped in 1 store · {trips} trips",
     meals: "Meals cooked",
     mealAvg: "avg. per portion",
     mealCost: "Cost approx. {cost} · {pp} per portion",
@@ -701,8 +747,10 @@ const TEXT = {
     resetGo: "Reset selected",
     resetConfirm: "Tap again to reset",
     resetDone: "The memory is reset",
-    clearList: "Clear the shopping list",
-    clearConfirm: "Tap again to clear",
+    clearList: "Delete the whole list",
+    clearConfirm: "Tap again: everything on the list is deleted",
+    clearTicked: "Delete the ticked ({n})",
+    clearedTicked: "The ticked items are deleted",
     cleared: "The shopping list is cleared. “Recalculate” makes it again.",
     easy: "Easy evening",
     easyToday: "Easy evening",
@@ -1020,6 +1068,21 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .top .name { flex: 1; min-width: 0; }
 .top h2 .t2 { color: var(--mm-title-2, inherit); }
 .top h2 { color: var(--mm-title, inherit); margin: 0; font-size: 1.25rem; font-weight: 700; letter-spacing: .2px; }
+.top h2 { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 7px; }
+.ver { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; white-space: nowrap; border-radius: 999px; font-size: .66rem; font-weight: 700; letter-spacing: .4px; font-variant-numeric: tabular-nums; color: var(--mm-on, inherit); background: linear-gradient(120deg, rgba(255,255,255,.34), rgba(255,255,255,.12)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.35); }
+.ver i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: verpulse 2.8s ease-in-out infinite; }
+.ver.old { border: 0; cursor: pointer; font-family: inherit; color: #3b2300; background: #ffd27a; }
+@media (max-width: 480px) {
+  .top { gap: 7px; }
+  .top > svg { width: 36px; height: 36px; flex: none; }
+  .top .paint { width: 30px; height: 30px; }
+  .top .make { padding-left: 10px; padding-right: 12px; font-size: .84rem; }
+  .top h2 { font-size: 1.15rem; gap: 2px 5px; }
+  .ver { font-size: .56rem; padding: 2px 6px; letter-spacing: 0; }
+  .ver:not(.old) i { display: none; }
+}
+@keyframes verpulse { 50% { opacity: .35; transform: scale(.7); } }
+@media (prefers-reduced-motion: reduce) { .ver i { animation: none; } }
 .top .sub { opacity: .88; font-size: .85rem; margin-top: 2px; }
 .make { background: #fff; color: var(--mm-green-dark); font-weight: 700; padding: 9px 14px; border-radius: 999px; display: inline-flex; gap: 6px; align-items: center; box-shadow: 0 2px 8px rgba(0,0,0,.18); white-space: nowrap; }
 .make.arm { background: var(--mm-orange); color: var(--mm-on-b, #fff); }
@@ -1207,6 +1270,18 @@ ol.steps.tick li.done > span:last-child { text-decoration: line-through; color: 
 .srow { display: grid; grid-template-columns: minmax(80px, 34%) 1fr auto; gap: 8px; align-items: center; font-size: .84rem; }
 .srow span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .srow span::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--c); margin-right: 6px; }
+.seg { display: flex; gap: 4px; padding: 4px; margin: 8px 0; border-radius: 12px; background: var(--mm-soft); }
+.seg button { flex: 1; padding: 7px 4px; border: 0; border-radius: 9px; background: none; color: inherit; font: inherit; font-size: .84rem; cursor: pointer; }
+.seg button.on { background: var(--mm-a); color: var(--mm-on-a, #fff); font-weight: 700; }
+.bsum { text-align: center; margin: 4px 0 12px; }
+.bsum b { display: block; font-size: 1.6rem; line-height: 1.2; }
+.bsum small { color: var(--secondary-text-color); font-size: .8rem; }
+.catrow { width: 100%; border: 0; background: none; color: inherit; font: inherit; font-size: .84rem; text-align: left; padding: 6px 0; cursor: pointer; }
+.srow.catrow { grid-template-columns: minmax(80px, 46%) 1fr auto; }
+.nodate { color: var(--error-color, #c62828); }
+.datein { display: inline-flex; gap: 6px; align-items: center; }
+.rrow button.link { width: auto; height: auto; border-radius: 0; color: inherit; }
+.datein .btn { width: auto; height: auto; border-radius: 10px; }
 .srow i { display: block; height: 8px; border-radius: 4px; }
 .form input { flex: 1 1 120px; min-width: 0; padding: 8px 12px; border-radius: 999px; border: 1px solid var(--mm-line); background: var(--card-background-color, #fff); color: var(--primary-text-color); font: inherit; font-size: .86rem; }
 .checks input { accent-color: var(--mm-a); width: 16px; height: 16px; }
@@ -1830,7 +1905,7 @@ class MenuMateCard extends HTMLElement {
         <div class="hero ${theme.mono ? "mono" : ""}">
           <div class="top">
             ${LOGO}
-            <div class="name"><h2>${this._titleHtml()}</h2><div class="sub">${sub}</div></div>
+            <div class="name"><h2><span>${this._titleHtml()}</span>${this._versionBadge(prefs.version)}</h2><div class="sub">${sub}</div></div>
             ${this._config.show_palette === false ? "" : `<button class="paint" data-act="palette" title="${esc(t.colors)}" aria-label="${esc(t.colors)}">${this._icon("palette-outline")}</button>`}
             <button class="make ${this._arm || this._armStop ? "arm" : ""}" data-act="${generating ? "stop" : "make"}">${makeIcon}${esc(makeLabel)}</button>
           </div>
@@ -2068,6 +2143,14 @@ class MenuMateCard extends HTMLElement {
       ${locked ? `<div class="palette"><small>${esc(t.colorsLocked)}</small></div>` : ""}`;
   }
 
+  // Versionen, der kører. Er kortet et andet (gemt i appen), skal siden genindlæses.
+  _versionBadge(running) {
+    const t = this.t;
+    if (running && running !== CARD_VERSION)
+      return `<button class="ver old" data-act="reload" title="${esc(t.verOld.replace("{card}", CARD_VERSION).replace("{ha}", running))}">↻ ${esc(t.verReload)}</button>`;
+    return `<span class="ver" title="MenuMate ${CARD_VERSION}"><i></i>v${CARD_VERSION}</span>`;
+  }
+
   _titleHtml() {
     // Standardnavnet deles i to farver: "Menu" og "Mate". En egen titel står i én farve.
     const own = this._config && this._config.title;
@@ -2127,7 +2210,7 @@ class MenuMateCard extends HTMLElement {
       .map((w) => {
         const from = this._fmtDate(w.from);
         const to = this._fmtDate(w.to);
-        const src = w.source === "actual" ? `<span class="tag real">${esc(t.sourceActual)}</span>` : w.source === "estimated" ? `<span class="tag">${esc(t.sourceEst)}</span>` : "<span></span>";
+        const src = w.source === "actual" || w.source === "both" ? `<span class="tag real">${esc(w.source === "both" ? t.sourceBoth : t.sourceActual)}</span>` : w.source === "estimated" ? `<span class="tag">${esc(t.sourceEst)}</span>` : "<span></span>";
         return `<span>${esc(t.week)} ${this._weekNumber(w.from)} <small>${from.day}.–${to.day}.</small></span>${src}<b>${esc(this._fmtPrice(w.spent))}</b>`;
       })
       .join("");
@@ -2135,8 +2218,12 @@ class MenuMateCard extends HTMLElement {
     const receipts = (a.receipts || [])
       .map((r) => {
         const d = this._fmtDate(r.day);
-        const info = [r.store, r.note].filter(Boolean).join(" · ");
-        return `<div class="rrow"><span>${esc(d.weekday)} ${d.day}. ${esc(d.month)}${info ? ` <small>· ${esc(info)}</small>` : ""}</span><b>${esc(this._fmtPrice(r.amount))}</b>
+        const info = [r.store, r.items ? (r.items === 1 ? t.receiptItem : t.receiptItems.replace("{n}", r.items)) : r.note].filter(Boolean).join(" · ");
+        const edit = r.no_date || this._dateOpen === r.id;
+        const when = edit
+          ? `${r.no_date ? `<b class="nodate">⚠️ ${esc(t.noDate)}</b> ` : ""}<span class="datein"><input type="date" max="${this._todayIso()}" data-input="date:${esc(r.id)}" data-enter="receipt-date" data-id="${esc(r.id)}" aria-label="${esc(t.noDate)}" value="${esc(this._in[`date:${r.id}`] || (r.no_date ? "" : r.day))}"><button class="btn" data-act="receipt-date" data-id="${esc(r.id)}" ${this._busy ? "disabled" : ""}>${esc(t.dateSave)}</button></span>`
+          : `<button class="link" data-act="receipt-date-open" data-id="${esc(r.id)}" title="${esc(t.dateEdit)}">${esc(d.weekday)} ${d.day}. ${esc(d.month)}</button>`;
+        return `<div class="rrow"><span>${when}${info ? ` <small>· ${esc(info)}</small>` : ""}</span><b>${esc(this._fmtPrice(r.amount))}</b>
           <button data-act="receipt-remove" data-id="${esc(r.id)}" title="${esc(t.receiptRemove)}" aria-label="${esc(t.receiptRemove)}">×</button></div>`;
       })
       .join("");
@@ -2164,6 +2251,7 @@ class MenuMateCard extends HTMLElement {
           ${warn}${empty}
           ${weeks ? `<h4 style="margin:10px 0 6px;font-size:.85rem">${esc(t.weeks)}</h4><div class="wk">${weeks}</div>` : ""}
         </div>
+        ${this._bought(state)}
         <div class="mbox">
           <h3><span>${esc(t.receipts)}</span></h3>
           <p>${esc(t.receiptHint)}</p>
@@ -2171,6 +2259,7 @@ class MenuMateCard extends HTMLElement {
             <button class="btn primary" data-act="receipt-add" ${this._busy ? "disabled" : ""}>${this._icon("receipt-text-plus-outline")}${esc(t.receiptAdd)}</button>
             <label class="btn filebtn ${this._busy ? "disabled" : ""}">${this._icon("camera-outline")}${esc(t.receiptPhoto)}<input type="file" accept="image/*" multiple data-receipt-file ${this._busy ? "disabled" : ""}></label></div>
           <p>${esc(t.receiptPhotoHint)}</p>
+          ${this._receiptJob(a.receipt_job)}
           ${receipts ? `<div class="rlist">${receipts}</div>` : ""}
           ${this._byStore(a.receipts_by_store || {})}
         </div>
@@ -2187,6 +2276,102 @@ class MenuMateCard extends HTMLElement {
           <button class="btn ${this._armReset ? "red" : ""}" data-act="reset" ${this._resetParts.size && !this._busy ? "" : "disabled"}>${this._icon("restore")}${esc(this._armReset ? t.resetConfirm : t.resetGo)}</button>
         </div>
       </div>`;
+  }
+
+  _receiptJob(job) {
+    if (!job) return "";
+    const busy = job.state === "reading" || job.state === "sorting";
+    return `<div class="${job.state === "failed" ? "error" : "note"}" role="status">${busy ? `<span class="spin"></span> ` : job.state === "done" ? "✅ " : "⚠️ "}${esc(job.text)}</div>`;
+  }
+
+  // Den uge, måned eller det år, der vises: [første dag, sidste dag, overskrift, undertekst].
+  _boughtRange() {
+    const t = this.t;
+    const mode = this._boughtMode || "month";
+    const at = this._boughtAt || this._todayIso();
+    const [y, m] = at.split("-").map(Number);
+    const p = (v) => String(v).padStart(2, "0");
+    if (mode === "week") {
+      const first = this._monday(at);
+      const last = this._shiftDays(first, 6);
+      const a = this._fmtDate(first);
+      const b = this._fmtDate(last);
+      return [first, last, `${t.week} ${this._weekNumber(first)}`, `${a.day}. ${a.month} – ${b.day}. ${b.month} ${last.slice(0, 4)}`];
+    }
+    if (mode === "year") return [`${y}-01-01`, `${y}-12-31`, String(y), ""];
+    const name = new Date(y, m - 1, 1, 12).toLocaleDateString(this._lang() === "da" ? "da-DK" : "en-GB", { month: "long" });
+    return [`${y}-${p(m)}-01`, `${y}-${p(m)}-${p(new Date(y, m, 0).getDate())}`, name.charAt(0).toUpperCase() + name.slice(1), String(y)];
+  }
+
+  // Hentes først, når økonomien vises, og igen, når der er sket noget i den.
+  async _loadBought(key, range) {
+    this._boughtLoading = key;
+    let data;
+    try {
+      const res = await this._hass.callWS({
+        type: "call_service",
+        domain: "menumate",
+        service: "get_purchases",
+        service_data: { start_date: range[0], end_date: range[1] },
+        return_response: true,
+      });
+      data = (res && res.response) || {};
+    } catch (err) {
+      data = { error: (err && err.message) || String(err) };
+    }
+    if (this._boughtLoading !== key) return; // en nyere forespørgsel er i gang
+    this._boughtLoading = null;
+    this._boughtData = { key, data };
+    this._render();
+  }
+
+  _bought(state) {
+    const t = this.t;
+    const range = this._boughtRange();
+    const key = [range[0], range[1], state.last_updated].join("|");
+    if ((!this._boughtData || this._boughtData.key !== key) && this._boughtLoading !== key) this._loadBought(key, range);
+    const [first, last, head, sub] = range;
+    const mode = this._boughtMode || "month";
+    const d = this._boughtData && this._boughtData.key === key ? this._boughtData.data : null;
+    const oldest = this._boughtData && this._boughtData.data.oldest;
+    const canBack = !oldest || first > oldest;
+    const canFwd = last < this._todayIso();
+    const nav = `<div class="seg" role="group">${["week", "month", "year"].map((k) => `<button class="${k === mode ? "on" : ""}" data-act="bought-mode" data-key="${k}" aria-pressed="${k === mode}">${esc(t.boughtModes[k])}</button>`).join("")}</div>
+        <div class="weeknav">
+          <button class="btn" data-act="bought-prev" ${canBack ? "" : "disabled"} aria-label="${esc(t.boughtPrev)}">${this._icon("chevron-left")}</button>
+          <div><b>${esc(head)}</b><small>${esc(sub)}</small></div>
+          <button class="btn" data-act="bought-next" ${canFwd ? "" : "disabled"} aria-label="${esc(t.boughtNext)}">${this._icon("chevron-right")}</button>
+        </div>`;
+    let body;
+    if (!d) body = `<p>${esc(t.loading)}…</p>`;
+    else if (d.error) body = `<div class="error">${esc(d.error)}</div>`;
+    else if (!d.total) body = `<p>${esc(t.boughtNone)}</p>`;
+    else {
+      const top = Math.max(1, ...d.categories.map((c) => c.total));
+      const rows = d.categories
+        .map((c, i) => {
+          const color = STORE_COLORS[i % STORE_COLORS.length];
+          const open = this._boughtOpen === c.key;
+          const items = open
+            ? `<div class="rlist">${c.items.map((x) => `<div class="rrow"><span>${esc(x.name)} <small>${esc([x.amount, x.count > 1 ? t.boughtTimes.replace("{n}", x.count) : ""].filter(Boolean).join(" · "))}</small></span><b>${x.estimated ? "~" : ""}${esc(this._fmtPrice(x.total))}</b></div>`).join("")}</div>`
+            : "";
+          return `<button class="srow catrow" data-act="bought-open" data-key="${esc(c.key)}" aria-expanded="${open}"><span style="--c:${color}">${esc(c.name)} · ${c.count}</span><i style="width:${Math.max(2, (c.total / top) * 100)}%;background:${color}"></i><b>${esc(this._fmtPrice(c.total))} ${open ? "▴" : "▾"}</b></button>${items}`;
+        })
+        .join("");
+      const rest = Math.abs(d.rest) >= 0.5 ? `<div class="rrow"><span>${esc(t.boughtRest)}</span><b>${esc(this._fmtPrice(d.rest))}</b></div>` : "";
+      const stores = d.stores.length
+        ? `<h4 style="margin:12px 0 6px;font-size:.85rem">${esc((d.store_count === 1 ? t.boughtStore : t.boughtStores).replace("{n}", d.store_count).replace("{trips}", d.trips))}</h4><div class="rlist">${d.stores
+            .map((s) => {
+              const dates = s.dates.map((x) => { const f = this._fmtDate(x); return `${f.day}. ${f.month}`; }).join(", ");
+              return `<div class="rrow"><span>${esc(s.name || t.noStore)} <small>· ${esc(dates || t.noDate)}</small></span><b>${esc(this._fmtPrice(s.total))}</b></div>`;
+            })
+            .join("")}</div>`
+        : "";
+      const guess = d.total - d.actual;
+      const how = guess < 0.5 ? t.boughtActual : d.actual < 0.5 ? t.boughtGuess : t.boughtMixed.replace("{actual}", this._fmtPrice(d.actual)).replace("{guess}", this._fmtPrice(guess));
+      body = `<div class="bsum"><b>${esc(this._fmtPrice(d.total))}</b><small>${esc(how)}</small></div><div class="sbars">${rows}</div>${rest}${stores}`;
+    }
+    return `<div class="mbox"><h3><span>🧺 ${esc(t.boughtTitle)}</span></h3>${nav}${body}</div>`;
   }
 
   _storeSelect(stores) {
@@ -2897,9 +3082,12 @@ class MenuMateCard extends HTMLElement {
       }
       const picked = this._receiptStore && this._receiptStore !== "__other" ? this._receiptStore : "";
       const data = picked ? { image: images, store: picked } : { image: images };
-      const out = await this._hass.callService("menumate", "read_receipt", data, undefined, false, true);
-      const r = (out && out.response) || {};
-      this._say(t.receiptRead.replace("{total}", this._fmtPrice(r.total)).replace("{n}", (r.matched || []).length));
+      // AI'en kan være minutter om det. Kortet venter ikke: sensoren viser, hvor langt den er.
+      this._hass.callService("menumate", "read_receipt", data, undefined, false, true).catch((err) => {
+        if (err && err.code === 3) return; // forbindelsen røg, men Home Assistant læser videre
+        this._say(`${t.failed}: ${(err && err.message) || err}`, true);
+      });
+      this._say(t.receiptSent);
     } catch (err) {
       this._say(`${t.failed}: ${(err && err.message) || err}`, true);
     } finally {
@@ -3102,6 +3290,7 @@ class MenuMateCard extends HTMLElement {
       .join("");
     const missing = price && price.attributes.items_without_price;
     const all = (price && price.attributes.lists) || [];
+    const ticked = all.reduce((n, l) => n + l.items.filter((i) => i.done).length, 0);
     const waiting = all.filter((l) => l.pending).map((l) => this._storeList(l, "#9e9e9e")).join("");
     const lists = all
       .filter((l) => !l.pending)
@@ -3126,6 +3315,7 @@ class MenuMateCard extends HTMLElement {
           ${(price && price.attributes.lists || []).some((l) => l.items.some((i) => i.own)) ? `<button class="btn" data-act="own-prices" ${this._busy ? "disabled" : ""}>${this._icon("tag-outline")}${esc(t.ownUpdate)}</button>` : ""}
           <button class="btn" data-act="review" title="${esc(t.reviewHint)}" ${this._busy || this._generating() ? "disabled" : ""}>${this._generating() ? `<span class="spin"></span>` : this._icon("auto-fix")}${esc(t.review)}</button>
           ${todo ? `<button class="btn" data-act="list">${this._icon("cart-outline")}${esc(t.openList)}</button>` : ""}
+          ${ticked ? `<button class="btn" data-act="clear-ticked" ${this._busy ? "disabled" : ""}>${this._icon("check-all")}${esc(t.clearTicked.replace("{n}", ticked))}</button>` : ""}
           <button class="btn ${this._armClear ? "red" : ""}" data-act="clear-list" ${this._busy ? "disabled" : ""}>${this._icon("broom")}${esc(this._armClear ? t.clearConfirm : t.clearList)}</button>
         </div>
         ${this._storePrefs()}
@@ -3665,6 +3855,44 @@ class MenuMateCard extends HTMLElement {
           this._resetParts = new Set();
           this._call("menumate", "reset_memory", { what }, this.t.resetDone);
         }
+        break;
+      case "clear-ticked":
+        this._call("menumate", "clear_shopping_list", { only_checked: true }, this.t.clearedTicked);
+        break;
+      case "receipt-date-open":
+        this._dateOpen = el.dataset.id;
+        this._render();
+        break;
+      case "receipt-date": {
+        const day = (this._in[`date:${el.dataset.id}`] || "").trim();
+        this._dateOpen = null;
+        if (!day) this._render();
+        else this._call("menumate", "update_receipt", { id: el.dataset.id, date: day }, this.t.dateSaved);
+        break;
+      }
+      case "reload":
+        window.location.reload();
+        break;
+      case "bought-mode": {
+        // Er i dag i den periode, man så på, så vis ugen eller måneden med i dag.
+        const [from, to] = this._boughtRange();
+        const now = this._todayIso();
+        this._boughtAt = from <= now && now <= to ? now : to;
+        this._boughtMode = el.dataset.key;
+        this._boughtOpen = null;
+        this._render();
+        break;
+      }
+      case "bought-prev":
+      case "bought-next": {
+        const [first, last] = this._boughtRange();
+        this._boughtAt = act === "bought-prev" ? this._shiftDays(first, -1) : this._shiftDays(last, 1);
+        this._render();
+        break;
+      }
+      case "bought-open":
+        this._boughtOpen = this._boughtOpen === el.dataset.key ? null : el.dataset.key;
+        this._render();
         break;
       case "clear-list":
         if (!this._armClear) {
@@ -4445,14 +4673,16 @@ class MenuMateLogCard extends HTMLElement {
     if (!menu || !this._drawn) return;
     const busy = !!menu.attributes.generating;
     this._n = (this._n || 0) + 1;
-    if (busy && this._log && this._log.on && this._n % 4 === 0) this._load();
+    // Også kvitteringer og stavetjek spørger AI'en, uden at der laves en menu.
+    const pending = !!this._log && (this._log.calls || []).some((c) => !c.answer && !c.error);
+    if (this._log && this._log.on && this._n % (busy || pending ? 4 : 15) === 0) this._load();
     const view = menu.attributes.progress_view;
     const now = busy ? pctNow(view) : null;
     const set = (sel, text) => {
       const el = this.shadowRoot.querySelector(sel);
       if (el) el.textContent = text;
     };
-    set("[data-now]", busy ? menu.attributes.progress || this.t.making : this.t.logIdle);
+    set("[data-now]", busy ? menu.attributes.progress || this.t.making : pending ? this.t.logWaiting : this.t.logIdle);
     set("[data-pct]", busy ? pctText(view, this.t, (s) => roundDur(s, this._da)) : "");
     const bar = this.shadowRoot.querySelector(".bar");
     if (bar) {
