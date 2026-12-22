@@ -143,7 +143,11 @@ class NoticeMixin(_Base):
 
     def snapshot(self) -> dict[str, Any]:
         return {
-            "menu": {d.day.isoformat(): d.dish.name for d in self.dinners},
+            "menu": {
+                key: d.dish.name
+                for d in self.dinners
+                if (key := d.day.isoformat()) not in self.carried
+            },
             "list": {r.key: r.text for r in self.rows()},
         }
 

@@ -26,7 +26,7 @@ from functools import lru_cache
 from typing import Any
 
 from .i18n import msg
-from .matcher import _NOT_HEADED, _root, significant_tokens
+from .matcher import _NOT_HEADED, NOT_A_KIND_OF, _root, significant_tokens
 from .matcher import collapse as _collapse
 from .models import Offer, Store
 from .providers.base import ProviderError
@@ -218,15 +218,6 @@ _ALIASES: dict[str, tuple[str, ...]] = {
     "wraps": ("tortilla",),
     "kyllingefilet": ("kyllingebrystfilet",),
     "kalv og flæsk": ("hakket kalv og flæsk",),
-}
-
-# Sammensatte ord, der er en anden vare end deres sidste led: hvidløg er ikke løg.
-_NOT_A_KIND_OF: dict[str, tuple[str, ...]] = {
-    "løg": ("hvidløg", "rødløg", "forårsløg", "purløg", "skalotteløg"),
-    "smør": ("jordnøddesmør", "peanutsmør", "mandelsmør", "kakaosmør"),
-    "æg": ("påskeæg", "chokoladeæg"),
-    "ris": ("grødris",),
-    "peber": ("cayennepeber",),
 }
 
 # Ord, der ikke gør varen til noget andet.
@@ -432,7 +423,7 @@ def _word_cost(token: str, word: str) -> int | None:
     """0 = samme ord, 1 = en nøjere udskæring, 2 = en slags af varen (piskefløde for fløde)."""
     if _same(token, word):
         return 0
-    if any(_same(word, other) for other in _NOT_A_KIND_OF.get(token, ())):
+    if any(_same(word, other) for other in NOT_A_KIND_OF.get(token, ())):
         return None
     flat, target = collapse(token), collapse(word)
     if flat.startswith(collapse("kyllingebryst")) and target.startswith(flat):

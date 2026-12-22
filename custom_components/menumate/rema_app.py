@@ -220,7 +220,7 @@ async def async_check_login(hass: HomeAssistant, email: str, password: str) -> N
     try:
         await RemaApp(session, email, password).login()
     finally:
-        await session.close()
+        session.detach()  # forbindelserne er Home Assistants egne og må ikke lukkes
 
 
 class RemaAppMixin(_Base):
@@ -286,7 +286,7 @@ class RemaAppMixin(_Base):
                     self.tr(key, err=err, n=done, count=len(lines))
                 ) from err
             finally:
-                await session.close()
+                session.detach()
                 if done:
                     self.rema_sent[chosen["id"]] = {"menu": self.menu_id, "lines": sorted(sent)}
                     await self.async_save()

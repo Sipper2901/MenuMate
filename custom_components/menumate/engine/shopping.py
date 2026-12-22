@@ -23,7 +23,7 @@ from .ingredients import (
 from .matcher import collapse
 from .models import PricedOffer
 from .packs import MEAT_PACKS_KG, MIN_REST, pack_plan
-from .pantry import Pantry
+from .pantry import Pantry, PantryItem, in_unit
 from .pricebook import (  # noqa: F401 (piece_weight og AVG_PIECE_KG bruges også udefra)
     AVG_PIECE_KG,
     DEFAULT_BOOK,
@@ -389,25 +389,45 @@ def subtract_pantry(
     needs: list[Need], pantry: Pantry, language: str = "da"
 ) -> list[tuple[Need, Need | None, str]]:
     """Træk lageret fra. Returnerer (oprindeligt behov, rest eller None, note)."""
-    result: list[tuple[Need, Need | None, str]] = []
-    for need in needs:
-        item = pantry.find(need.name) or (pantry.find(need.label) if need.label else None)
-        if item is None:
-            result.append((need, need, ""))
-            continue
-        have = item.base_amount()
-        if need.amount is None or have is None:
-            # Lageret siger kun, at man har noget; vi tror på det.
-            result.append((need, None, msg(language, "on_hand")))
-        elif have.unit != need.unit:
-            result.append((need, need, msg(language, "pantry_other_unit")))
-        elif have.value >= need.amount:
-            result.append((need, None, msg(language, "covered_by_pantry")))
-        else:
-            rest = Need(need.name, round(need.amount - have.value, 4), need.unit, need.label)
-            amount = format_amount(have.value, have.unit, language)
-            result.append((need, rest, msg(language, "pantry_partial", amount=amount)))
-    return result
+    found = [pantry.find(n.name) or (pantry.find(n.label) if n.label else None) for n in needs]
+
+    def exact(index: int) -> bool:
+        item = found[index]
+        return item is not None and normalise_name(item.name) == normalise_name(needs[index].name)
+
+    # Det samme på lageret kan kun bruges én gang. Den vare, der hedder det samme, får det først.
+    left: dict[str, float] = {}
+    result: dict[int, tuple[Need, Need | None, str]] = {}
+    for index in sorted(range(len(needs)), key=lambda i: not exact(i)):
+        result[index] = _take(needs[index], found[index], left, language)
+    return [result[i] for i in range(len(needs))]
+
+
+def _take(
+    need: Need, item: PantryItem | None, left: dict[str, float], language: str
+) -> tuple[Need, Need | None, str]:
+    """Hvad der mangler af ``need``, når ``item`` er brugt. ``left`` er, hvad der er tilbage."""
+    if item is None:
+        return need, need, ""
+    have = item.base_amount()
+    if need.amount is None or need.unit is None or have is None:
+        # Lageret siger kun, at man har noget; vi tror på det.
+        return need, None, msg(language, "on_hand")
+    key = normalise_name(item.name)
+    stock = left.get(key, have.value)
+    usable = in_unit(need.name, stock, have.unit, need.unit)
+    if usable is None:
+        return need, need, msg(language, "pantry_other_unit")
+    if usable <= 0:
+        return need, need, ""
+    if usable >= need.amount:
+        left[key] = stock * (1 - need.amount / usable)
+        return need, None, msg(language, "covered_by_pantry")
+    left[key] = 0.0
+    missing = shopping_amount(need.amount - usable, need.unit)
+    amount = format_amount(stock, have.unit, language)
+    rest = Need(need.name, round(missing, 4), need.unit, need.label)
+    return need, rest, msg(language, "pantry_partial", amount=amount)
 
 
 def _amount_in_offer_unit(need: Need, offer: PricedOffer) -> float | None:

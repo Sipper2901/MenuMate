@@ -300,7 +300,7 @@ class TjekMcpProvider:
             raw_stores = data.get("stores") if isinstance(data, dict) else None
             if not isinstance(raw_stores, list):
                 raise McpError("stores_search: uventet svar")
-            stores.extend(parse_store(s) for s in raw_stores if isinstance(s, dict))
+            stores.extend(parse_store(s) for s in raw_stores if isinstance(s, dict) and s.get("id"))
         return stores
 
     async def search_offers(
@@ -335,6 +335,8 @@ class TjekMcpProvider:
                     if query not in result:
                         continue
                     result[query].extend(
-                        parse_offer(o) for o in entry.get("offers") or [] if isinstance(o, dict)
+                        parse_offer(o)
+                        for o in entry.get("offers") or []
+                        if isinstance(o, dict) and o.get("id")
                     )
         return result

@@ -19,7 +19,17 @@ from .similarity import protein_group
 MEAT_PACKS_KG: tuple[float, ...] = (0.45, 0.7, 0.8)
 MEAT_GROUPS = frozenset({"kylling", "kalkun", "svin", "lam", "okse", "hakket kød"})
 # Kød, der ikke sælges i de bakker (pålæg, pølser, hele fugle ...).
-_NOT_TRAYS = ("bacon", "skinke", "pølse", "spegepølse", "pålæg", "hel kylling", "helt", "hel ")
+_NOT_TRAYS = (
+    "bacon",
+    "skinke",
+    "pølse",
+    "spegepølse",
+    "pålæg",
+    "hel kylling",
+    "helt",
+    "hel ",
+    "steg ",
+)
 MAX_PACKS = 4
 # Mindre end det tilovers regnes ikke som en rest (afrunding).
 MIN_REST = {"kg": 0.02, "l": 0.02, "stk": 0.5}

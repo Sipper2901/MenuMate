@@ -128,6 +128,8 @@ class AdjustMixin(_Base):
 
     async def _with_dish(self, old: Dish, new: Dish) -> PlanOutcome:
         today = dt_util.now().date()
+        # Restedagen spiser den samme ret, så den følger med.
+        dinners = [replace(d, dish=new) if d.dish == old else d for d in self.dinners]
         return await refresh_menu(
             provider=self.provider(),
             location=self.location,
@@ -135,8 +137,8 @@ class AdjustMixin(_Base):
             pantry=self.pantry,
             settings=self.settings,
             today=today,
-            # Restedagen spiser den samme ret, så den følger med.
-            current=[replace(d, dish=new) if d.dish == old else d for d in self.dinners],
+            current=dinners,
+            done=self.done_days(dinners),
             prices=self._price_book(today),
             shelves=self.shelves,
         )

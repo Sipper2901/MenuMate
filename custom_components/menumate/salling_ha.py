@@ -220,7 +220,7 @@ class SallingMixin(_Base):
             return []
         await self._waste_stores()
         await self.salling.refresh_waste()
-        favorites = self.settings.favorite_stores
+        favorites = self.favorite_stores
         return self.salling.waste_hints(favorites or tuple(self.salling.stores), self.language)
 
     def waste_for_row(self, row: Row) -> Waste | None:

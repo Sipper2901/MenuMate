@@ -162,9 +162,7 @@ class PantrySensor(MenuMateEntity, SensorEntity):
     def extra_state_attributes(self) -> dict[str, Any]:
         manager = self.manager
         language = manager.language
-        first = manager.pantry.use_first(
-            dt_util.now().date(), freezer=manager.settings.freezer_first
-        )
+        first = manager.pantry.use_first(dt_util.now().date(), freezer=manager.freezer_first)
         return {
             "items": [
                 {

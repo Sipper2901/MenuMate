@@ -7,6 +7,7 @@ forsigtig: hellere ingen vare end en forkert vare på indkøbslisten.
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 
 from .models import Offer
 
@@ -90,6 +91,10 @@ DEFAULT_EXCLUDES = (
     "mos",
     "færdigret",
     "snack",
+    "hakkede tomater",
+    "flåede tomater",
+    "soltørrede",
+    "sweet chili",
 )
 
 
@@ -140,6 +145,54 @@ _SHORT_HEADS = frozenset(collapse(w) for w in ("ris", "løg", "ost", "kål", "æ
 _NOT_HEADED = ("gris", "frost", "kost", "rost", "post", "skal", "katalog", "dialog", "blog")
 
 
+# Sammensatte ord, der er en anden vare end deres sidste (eller første) led: hvidløg er ikke løg,
+# og kokosmælk er ikke mælk.
+NOT_A_KIND_OF: dict[str, tuple[str, ...]] = {
+    "løg": ("hvidløg", "rødløg", "forårsløg", "purløg", "skalotteløg", "perleløg"),
+    "smør": ("jordnøddesmør", "peanutsmør", "mandelsmør", "kakaosmør", "smørrebrød"),
+    "æg": ("påskeæg", "chokoladeæg"),
+    "ris": ("grødris",),
+    "peber": ("cayennepeber", "peberfrugt", "citronpeber"),
+    "mælk": (
+        *("kokosmælk", "kærnemælk", "havremælk", "sojamælk", "mandelmælk", "rismælk"),
+        "mælkechokolade",
+    ),
+    "fløde": ("madlavningsfløde", "flødeost", "flødeboller", "flødeis", "kaffefløde"),
+    "ost": ("flødeost", "smøreost", "smelteost", "hytteost", "leverpost"),
+    "salat": (
+        *("kartoffelsalat", "pastasalat", "tunsalat", "rejesalat", "skinkesalat", "hønsesalat"),
+        *("æggesalat", "laksesalat", "karrysalat"),
+    ),
+    "sukker": ("sukkerærter",),
+    "bønner": ("kaffebønner",),
+    "ærter": ("kikærter",),
+}
+# Slutninger, der gør råvaren til et andet produkt: kartoffelmel, tomatsauce, kyllingebouillon.
+_PRODUCT_ENDINGS = tuple(
+    collapse(w)
+    for w in (
+        *("mel", "sauce", "sovs", "suppe", "bouillon", "fond", "krydderi", "pulver", "puré"),
+        *("pure", "ketchup", "juice", "saft", "marmelade", "dressing", "postej", "pålæg", "kiks"),
+    )
+)
+
+
+@lru_cache(maxsize=4096)
+def _other_goods(token: str) -> frozenset[str]:
+    return frozenset(_root(w) for w in NOT_A_KIND_OF.get(token, ()))
+
+
+def _is_other_goods(token: str, word: str) -> bool:
+    """Er ``word`` (fx "kartofelmel") en anden vare end ``token`` ("kartofler")?"""
+    if _root(word) in _other_goods(token):
+        return True
+    own = collapse(token)
+    return any(
+        word.endswith(e) and len(word) > len(e) + 2 and not own.endswith(e)
+        for e in _PRODUCT_ENDINGS
+    )
+
+
 def significant_tokens(text: str) -> list[str]:
     words = re.findall(r"[\wæøå]+", text.casefold())
     return [w for w in words if w not in _STOPWORDS and (len(w) >= 3 or w in _SHORT_OK)]
@@ -154,8 +207,14 @@ def _word_has_root(token: str, flat: str) -> bool:
     """
     root = collapse(token)
     if len(root) > 3:
-        return _root(token) in flat.replace(" ", "")
+        stem = _root(token)
+        hits = [word for word in flat.split() if stem in word]
+        if hits:
+            return any(not _is_other_goods(token, word) for word in hits)
+        return stem in flat.replace(" ", "")
     for word in flat.split():
+        if _is_other_goods(token, word):
+            continue
         if word == root:
             return True
         if (

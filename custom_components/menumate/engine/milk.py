@@ -37,7 +37,7 @@ def _core(name: str) -> str:
     for prefix in _PREFIXES:
         if key.startswith(prefix) and key != prefix.strip():
             key = key[len(prefix) :]
-    return key
+    return "skummælk" if key == "skummetmælk" else key
 
 
 def is_generic_milk(name: str) -> bool:

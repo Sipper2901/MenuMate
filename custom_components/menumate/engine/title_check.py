@@ -75,8 +75,13 @@ _GROUPS: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
 _NOT_A_PROMISE = ("rispapir", "rice paper")
 
 
+# "ristede tomater" og "rist" lover ikke ris
+_NOT_AFTER = {"ris": r"(?!t)"}
+
+
 def _word_start(word: str, title: str) -> bool:
-    return re.search(rf"(?<![a-zæøå]){re.escape(word)}", title) is not None
+    pattern = rf"(?<![a-zæøå]){re.escape(word)}{_NOT_AFTER.get(word, '')}"
+    return re.search(pattern, title) is not None
 
 
 def missing_from_title(title: str, ingredient_names: Iterable[str]) -> list[str]:
@@ -107,6 +112,7 @@ def missing_from_steps(steps: Iterable[str], ingredients: Iterable[str]) -> list
     Kun almindelige varer fra pristabellen tæller, ikke krydderier, salt eller vand, så en
     advarsel betyder, at der nok mangler noget på indkøbslisten."""
     from .pricebook import REFERENCE_PRICES  # undgå ring-import
+    from .rema import _same
 
     vocabulary = sorted(
         (k for k in REFERENCE_PRICES if " " not in k and len(k) >= 4), key=len, reverse=True
@@ -115,13 +121,16 @@ def missing_from_steps(steps: Iterable[str], ingredients: Iterable[str]) -> list
     joined = " ".join(str(t).casefold() for t in ingredients)
 
     def present(word: str) -> bool:
-        if word in joined:
+        # Fanger bøjninger: "kartoffel" i trinet er "kartofler" i ingredienserne.
+        if word in joined or any(_same(word, w) for w in have):
             return True
         return any(len(w) >= 4 and (w.startswith(word) or word.startswith(w)) for w in have)
 
     found: list[str] = []
     for step in steps:
-        for token in _STEP_WORD.findall(str(step).casefold()):
+        # "Smør rugbrødet med leverpostej": først i en sætning er smør noget, man gør.
+        text = re.sub(r"(?:^|[.!?:]\s+)smør\s", " ", str(step).casefold().strip())
+        for token in _STEP_WORD.findall(text):
             if token in _STEP_SKIP or len(token) < 4:
                 continue
             word = next((v for v in vocabulary if token.startswith(v)), None)

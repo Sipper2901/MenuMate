@@ -1081,6 +1081,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: MenuMateConfigEntry) -> 
     unsubscribe = manager.async_listen_external()
     if unsubscribe is not None:
         entry.async_on_unload(unsubscribe)
+    entry.async_on_unload(manager.async_stop_work)
     entry.async_on_unload(manager.async_stop_sync)
     entry.async_on_unload(manager.async_stop_lists)
     entry.async_on_unload(manager.async_stop_stores)

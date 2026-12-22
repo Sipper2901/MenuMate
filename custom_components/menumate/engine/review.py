@@ -105,7 +105,7 @@ def swap_item(dish: Dish, item: str, to: str) -> Dish:
     return replace(
         dish,
         ingredients=tuple(
-            replace(i, name=to, name_da="", was=i.was or i.name)
+            replace(i, name=to, name_da="", was=i.was or i.match_name)
             if normalise_name(i.match_name) == key
             else i
             for i in dish.ingredients

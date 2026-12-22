@@ -22,10 +22,25 @@ PROTEINS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("tun", ("tun", "tuna")),
     ("rejer", ("reje", "rejer", "shrimp", "prawn")),
     ("hvid fisk", ("torsk", "sej", "kuller", "rødspætte", "fisk", "cod", "fish")),
-    ("svin", ("svin", "flæsk", "bacon", "skinke", "mørbrad", "kotelet", "nakke", "pork", "ham")),
+    (
+        "svin",
+        (
+            "svin",
+            "flæsk",
+            "bacon",
+            "skinke",
+            "mørbrad",
+            "kotelet",
+            "nakke",
+            "pork",
+            "ham",
+            "gris",
+            "ribben",
+        ),
+    ),
     ("lam", ("lam", "lamb")),
     ("okse", ("okse", "bøf", "beef", "kalv", "veal")),
-    ("hakket kød", ("hakket", "hakkekød", "minced", "ground")),
+    ("hakket kød", ("hakket", "hakkekød", "hakkebøf", "minced", "ground")),
     ("pølser", ("pølse", "sausage")),
     ("æg", ("æg", "skrabeæg", "egg")),
     ("bælgfrugter", ("linse", "kikært", "bønne", "lentil", "chickpea", "bean")),
@@ -82,10 +97,23 @@ def protein_of(dish: Dish) -> str | None:
     return protein_group(dish.name)
 
 
+# Smager af det, men er det ikke: kyllingebouillon, fiskesauce, kyllingekrydderi.
+FLAVOURINGS = ("bouillon", "bouillonterning", "fond", "krydderi", "sauce", "sovs", "stock")
+_MINCED_KINDS = ("kød", "fars", "bøf", "bøffer", "meat")
+
+
 def protein_group(text: str) -> str | None:
-    words = re.findall(r"[\wæøå]+", normalise_name(text))
+    words = [
+        w for w in re.findall(r"[\wæøå]+", normalise_name(text)) if not w.endswith(FLAVOURINGS)
+    ]
     for group, starts in PROTEINS:
+        # "hakket persille" og "ground cumin" er ikke kød
+        minced = len(words) == 1 or any(w.endswith(_MINCED_KINDS) for w in words)
+        if group == "hakket kød" and not minced:
+            continue
         for word in words:
+            if word.startswith("hamburger") and not word.startswith("hamburgerryg"):
+                continue  # "ham" er skinke på engelsk, men en hamburger er det ikke
             if any(word.startswith(s) for s in starts) or (group == "æg" and word.endswith("æg")):
                 return group
     return None

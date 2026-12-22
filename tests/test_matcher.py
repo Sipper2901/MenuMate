@@ -8,7 +8,6 @@ from engine.matcher import guess_department, name_matches
     [
         ("kartofler", "Danske brune kartofler"),
         ("kartofler", "Kartoffel 2 kg"),
-        ("løg", "Danske rødløg"),
         ("gulerødder", "Gulerod 1 kg"),
         ("gulerod", "Gulerødder"),
         ("mælk", "Coop Mælk"),
@@ -18,7 +17,6 @@ from engine.matcher import guess_department, name_matches
         ("flæskesteg", "Økologisk flæskesteg"),
         ("ris", "Basmati ris 1 kg"),
         ("ris", "Jasminris"),
-        ("løg", "Hvidløg"),
         ("æg", "Skrabeæg 10 stk"),
         ("æg", "Økologiske æg"),
         ("ost", "Skiveost 45+"),

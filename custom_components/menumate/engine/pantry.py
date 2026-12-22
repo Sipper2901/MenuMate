@@ -16,6 +16,7 @@ from .ingredients import (
     format_amount,
     normalise_name,
     package_size,
+    plain_fractions,
     to_base,
 )
 from .matcher import name_matches
@@ -39,7 +40,8 @@ _FROZEN = re.compile(
     r"|\b(?:på frost|i fryseren|fra fryseren|in the freezer|from the freezer))\s*$",
     re.IGNORECASE,
 )
-_SPLIT = re.compile(r"(?<!\d),(?!\d)|[;\n]")
+# Et komma mellem to tal er et decimaltal ("1,5 l"); alle andre deler teksten op.
+_SPLIT = re.compile(r"(?<!\d),|,(?!\d)|[;\n]")
 
 
 def _without_unit(name: str, amount: float) -> PantryItem:
@@ -63,7 +65,7 @@ def parse_pantry_text(text: str) -> PantryItem:
 
     Eksempler: "2 kg kartofler", "6 æg" (stk), "1,5 l mælk", "kartofler 2 kg", "hakket oksekød".
     """
-    raw = " ".join(text.split())
+    raw = plain_fractions(" ".join(text.split()))
     thawless = _FROZEN.sub("", raw).strip(" ,.-")
     if thawless != raw and re.search(rf"[{_LETTER}]", thawless):
         return replace(parse_pantry_text(thawless), frozen=True)
@@ -178,12 +180,21 @@ class Pantry:
             frozen = existing.frozen or item.frozen
             dates = [existing.expires] if frozen else [existing.expires, item.expires]
             expires = min((d for d in dates if d), default=None)
-            if a is not None and b is not None and a.unit == b.unit:
-                total = a.value + b.value
+            more = in_unit(item.name, b.value, b.unit, a.unit) if a and b else None
+            if a is not None and more is not None:
+                total = a.value + more
                 merged = replace(
                     existing,
                     amount=total,
                     unit=a.unit,
+                    use_first=existing.use_first or item.use_first,
+                    expires=expires,
+                    frozen=frozen,
+                )
+            elif a is not None and b is None:
+                # "kartofler" uden mængde siger ikke noget nyt om de 2 kg, der står der.
+                merged = replace(
+                    existing,
                     use_first=existing.use_first or item.use_first,
                     expires=expires,
                     frozen=frozen,
@@ -283,6 +294,11 @@ class Pantry:
         from .names import same_item  # undgå ring-import
 
         wanted = same_item(ingredient)
+        # Den helt rigtige vare går forud for en, der bare ligner.
+        exact = {normalise_name(ingredient), normalise_name(wanted)}
+        for item in self.items:
+            if exact & {normalise_name(item.name), normalise_name(same_item(item.name))}:
+                return item
         for item in self.items:
             if name_matches(ingredient, item.name) or name_matches(wanted, same_item(item.name)):
                 return item
@@ -329,7 +345,7 @@ class Use:
     unit: str
 
 
-def _in_unit(name: str, value: float, unit: str, wanted: str) -> float | None:
+def in_unit(name: str, value: float, unit: str, wanted: str) -> float | None:
     """``value`` i ``unit`` omregnet til ``wanted`` (kg, l eller stk). None, hvis det ikke går."""
     if unit == wanted:
         return value
@@ -373,7 +389,7 @@ def consume(pantry: Pantry, uses: Iterable[Use]) -> list[PantryItem]:
         have = item.base_amount()
         if have is None:
             continue
-        wanted = _in_unit(use.name, need.value, need.unit, have.unit)
+        wanted = in_unit(use.name, need.value, need.unit, have.unit)
         if wanted is None:
             continue
         used = min(wanted, have.value)

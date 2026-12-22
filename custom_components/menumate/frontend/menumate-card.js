@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry" eller "economy": vis kun den ene fane, fx et rent lagerkort). */
 
-const CARD_VERSION = "0.26.0";
+const CARD_VERSION = "0.26.1";
 
 const TEXT = {
   da: {
@@ -1517,6 +1517,11 @@ class MenuMateCard extends HTMLElement {
     }
   }
 
+  connectedCallback() {
+    // Kortet kan blive taget af skærmen og sat på igen: start uret igen, og vis det nyeste.
+    if (this._hass && this._config) this._render();
+  }
+
   disconnectedCallback() {
     this._timer(false);
   }
@@ -1528,7 +1533,8 @@ class MenuMateCard extends HTMLElement {
   _ids() {
     const h = this._hass;
     if (!h) return {};
-    if (this._found && h.states[this._found.menu]) return this._found;
+    // Mangler der noget (fx mens Home Assistant starter), ledes der igen lidt efter.
+    if (this._found && h.states[this._found.menu] && (this._foundAll || Date.now() - this._foundAt < 5000)) return this._found;
     const registry = h.entities || {};
     const all = Object.keys(h.states);
     const mine = (id, key) => {
@@ -1555,7 +1561,11 @@ class MenuMateCard extends HTMLElement {
       todo: sibling("todo", "shopping", () => false),
       generate: pick("button", "generate", null),
     };
-    if (Object.keys(h.states).includes(menu)) this._found = found;
+    if (h.states[menu]) {
+      this._found = found;
+      this._foundAll = Object.values(found).every(Boolean);
+      this._foundAt = Date.now();
+    }
     return found;
   }
 
@@ -1694,7 +1704,7 @@ class MenuMateCard extends HTMLElement {
     const generating = !!a.generating;
     const dealCount = dinners.reduce((sum, d) => sum + (d.on_offer || []).length, 0);
     const total = price ? Number(price.state) : null;
-    const first = dinners[0];
+    const first = dinners[Math.floor(dinners.length / 2)]; // midt i menuen: den første kan være fra ugen før
     const clock = a.started_at
       ? ` <span data-elapsed="${esc(a.started_at)}">${esc(this._dur(this._elapsed(a.started_at)))}</span>`
       : "";
@@ -2194,9 +2204,11 @@ class MenuMateCard extends HTMLElement {
   }
 
   _amount(text) {
-    // "412,50", "412.50", "1.234,50 kr." -> 412.5 / 1234.5
+    // "412,50", "412.50", "1.234,50 kr.", "3.400" -> 412.5 / 1234.5 / 3400
     let v = String(text || "").replace(/kr\.?|dkk/gi, "").replace(/\s/g, "");
-    if (v.includes(",")) v = v.replace(/\./g, "").replace(",", ".");
+    if (v.includes(",") && v.lastIndexOf(".") > v.indexOf(",")) v = v.replace(/,/g, "");
+    else if (v.includes(",")) v = v.replace(/\./g, "").replace(",", ".");
+    else if (/^\d{1,3}(\.\d{3})+$/.test(v)) v = v.replace(/\./g, "");
     const n = Number(v);
     return Number.isFinite(n) ? n : NaN;
   }
@@ -3379,6 +3391,7 @@ class MenuMateCard extends HTMLElement {
         if (ev.key === "Enter") {
           const key = input.dataset.wish;
           // Ret kan fortrydes, byt kan ikke, så Enter retter.
+          input.blur();
           if (key === "__many") this._swap([...this._picked], this._wish[key]);
           else this._adjust(key);
         }
@@ -3387,13 +3400,19 @@ class MenuMateCard extends HTMLElement {
     root.querySelectorAll("[data-pantry]").forEach((input) => {
       input.addEventListener("input", () => (this._pantryText = input.value));
       input.addEventListener("keydown", (ev) => {
-        if (ev.key === "Enter") this._pantryAdd();
+        if (ev.key === "Enter") {
+          input.blur(); // et felt, der skrives i, tegnes ikke om, så teksten ville blive stående
+          this._pantryAdd();
+        }
       });
     });
     root.querySelectorAll("[data-input]").forEach((input) => {
       input.addEventListener("input", () => (this._in[input.dataset.input] = input.value));
       input.addEventListener("keydown", (ev) => {
-        if (ev.key === "Enter" && input.dataset.enter) this._act({ dataset: { ...input.dataset, act: input.dataset.enter } });
+        if (ev.key === "Enter" && input.dataset.enter) {
+          input.blur();
+          this._act({ dataset: { ...input.dataset, act: input.dataset.enter } });
+        }
         if (ev.key === "Escape" && input.dataset.input === "edit") {
           this._edit = null;
           delete this._in.edit;
@@ -3652,6 +3671,7 @@ class MenuMateCard extends HTMLElement {
         const price = Number(String(this._in[k] ?? "").replace(",", "."));
         if (!(price > 0)) {
           this._say(this.t.paidBad, true);
+          this._render();
           break;
         }
         delete this._in[k];
@@ -3686,6 +3706,7 @@ class MenuMateCard extends HTMLElement {
         const ingredients = (this._in.ring || "").trim();
         if (!name || !(minutes > 0) || !ingredients) {
           this._say(this.t.recipeMissing, true);
+          this._render();
           break;
         }
         this._call(
@@ -3804,7 +3825,10 @@ class MenuMateCard extends HTMLElement {
         }
         this._arm = false;
         this._say(this.t.started);
-        this._hass.callService("menumate", "generate_plan", {}).catch((err) => this._say(`${this.t.failed}: ${err.message || err}`, true));
+        this._hass.callService("menumate", "generate_plan", {}).catch((err) => {
+          this._say(`${this.t.failed}: ${(err && err.message) || err}`, true);
+          this._render();
+        });
         this._render();
         break;
       case "tick": {
@@ -3817,7 +3841,10 @@ class MenuMateCard extends HTMLElement {
             item: el.dataset.key,
             status: done ? "completed" : "needs_action",
           })
-          .catch((err) => this._say(`${this.t.failed}: ${err.message || err}`, true));
+          .catch((err) => {
+            this._say(`${this.t.failed}: ${(err && err.message) || err}`, true);
+            this._render();
+          });
         break;
       }
       case "rate": {
@@ -3964,7 +3991,8 @@ class MenuMateCard extends HTMLElement {
         this._saveDays(el.dataset.days.split(",").map(Number));
         break;
       case "wishes-save": {
-        const text = (this._in.wishes ?? "").trim();
+        // Er der ikke skrevet noget nyt, gemmes det, der står: et tryk på Gem må ikke slette ønsket.
+        const text = (this._in.wishes ?? this._prefs().next_wishes ?? "").trim();
         delete this._in.wishes;
         if (this.shadowRoot.activeElement) this.shadowRoot.activeElement.blur();
         this._call("menumate", "set_wishes", { next_menu: text }, this.t.wishesSaved);
@@ -4191,7 +4219,7 @@ class MenuMateCard extends HTMLElement {
         this._call("menumate", "remove_avoid_item", { name }, null);
         break;
       case "chef-save": {
-        const text = (this._in.chef ?? "").trim();
+        const text = (this._in.chef ?? this._prefs().chef_name ?? "").trim();
         delete this._in.chef;
         if (this.shadowRoot.activeElement) this.shadowRoot.activeElement.blur();
         this._call("menumate", "set_chef_name", { name: text }, this.t.chefSaved);

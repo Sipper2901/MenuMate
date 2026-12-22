@@ -91,7 +91,7 @@ class Rema:
         self.calls: list[tuple] = []
         self.fail_on: int | None = None
 
-    async def close(self) -> None:
+    def detach(self) -> None:
         pass
 
     def get(self, url, **kw):

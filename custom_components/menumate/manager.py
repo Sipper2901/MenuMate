@@ -119,8 +119,8 @@ from .engine.ingredients import (
     DEFAULT_STAPLES,
     clean_name,
     format_amount,
+    ingredient_text,
     normalise_name,
-    to_base,
 )
 from .engine.lists import Row, build_rows, group_by_store, looks_like_ours, manual_key
 from .engine.milk import milk_name, other_milks, swap_milk, valid_milk
@@ -325,6 +325,9 @@ class MenuMateManager(
         self.busy: dict[str, str] = {}  # travle dage fra kalenderen: dato -> aftalen
         # Dage, hvor I spiser ude: dato -> dagene, som de var (så det kan fortrydes)
         self.eating_out: dict[str, list[PlannedDinner]] = {}
+        # Dage fra den forrige menu, der endnu ikke er spist, når den nye starter senere (dato).
+        self.carried: set[str] = set()
+        self._closed = False  # integrationen er lukket (fx genindlæst)
         self.cooks: dict[str, str] = {}  # dato -> person-id; tom tekst = ingen den dag
         self.thaw_told: list[str] = []  # «dato|vare», der er sendt tø op-besked om
         self.fridge: FridgeDish | None = None  # én ret fra køleskabet, uden for menuen
@@ -511,6 +514,15 @@ class MenuMateManager(
         self.notify()
 
     @property
+    def favorite_stores(self) -> tuple[str, ...]:
+        """De faste butikker. Uden ``settings``, som er tungt at bygge for hver visning."""
+        return clean_favorites(self.options.get(CONF_FAVORITE_STORES))[:MAX_FAVORITES]
+
+    @property
+    def freezer_first(self) -> bool:
+        return bool(self.options.get(CONF_FREEZER_FIRST, False))
+
+    @property
     def preferred(self) -> tuple[Preference, ...]:
         return parse_preferences(self.options.get(CONF_PREFERRED))
 
@@ -565,7 +577,7 @@ class MenuMateManager(
             diets=valid_diets(opts.get(CONF_DIETS) or []),
             spice=valid_spice(opts.get(CONF_SPICE)),
             max_stores=max(0, min(9, int(opts.get(CONF_MAX_STORES) or 0))),
-            favorite_stores=clean_favorites(opts.get(CONF_FAVORITE_STORES))[:MAX_FAVORITES],
+            favorite_stores=self.favorite_stores,
             language=valid_language(self.language),
             organic=organic,
             detail="detailed" if opts.get(CONF_DETAIL) == "detailed" else "normal",
@@ -586,7 +598,7 @@ class MenuMateManager(
             max_cold=self.cold_max,
             blocked=tuple((k, tuple(v)) for k, v in self.blocked.items()),
             search_as=tuple(self.search_as.items()),
-            freezer_first=bool(self.options.get(CONF_FREEZER_FIRST, False)),
+            freezer_first=self.freezer_first,
             stock_repeat=bool(self.options.get(CONF_STOCK_REPEAT, True)),
             now=dt_util.now(),
             dinner_time=self.dinner_time,
@@ -705,6 +717,7 @@ class MenuMateManager(
             str(k): PantryItem.from_dict(v) for k, v in (data.get("bought") or {}).items()
         }
         self.skipped = set(data.get("skipped") or [])
+        self.carried = set(data.get("carried") or [])
         self.recipes = [
             r for r in (recipe_from_dict(d) for d in data.get("recipes") or []) if r is not None
         ]
@@ -797,6 +810,7 @@ class MenuMateManager(
                 "cooked": {day: [i.to_dict() for i in items] for day, items in self.cooked.items()},
                 "bought": {k: i.to_dict() for k, i in self.bought.items()},
                 "skipped": sorted(self.skipped),
+                "carried": sorted(self.carried),
                 "paid": self.paid,
                 "recipes": [recipe_to_dict(r) for r in self.recipes],
                 "start_notified": (
@@ -825,6 +839,8 @@ class MenuMateManager(
 
     @callback
     def notify(self) -> None:
+        if self._closed:
+            return
         self._push()
         self.schedule_sync()
         self.schedule_own_prices()
@@ -1002,6 +1018,12 @@ class MenuMateManager(
             except PlanError as err:
                 self.last_error = str(err)
                 raise ServiceValidationError(str(err)) from err
+            except HomeAssistantError:
+                raise
+            except Exception as err:  # en fejl i MenuMate selv: sig det i stedet for at tie stille
+                _LOGGER.exception("Uventet fejl, mens menuen blev lavet")
+                self.last_error = self.tr("unexpected", err=str(err) or type(err).__name__)
+                raise ServiceValidationError(self.last_error) from err
             finally:
                 self._work_task = None
                 if self._rotator is not None:
@@ -1065,6 +1087,14 @@ class MenuMateManager(
                 return
             self._show_progress()
             self._push()
+
+    @callback
+    def async_stop_work(self) -> None:
+        """Integrationen lukkes: stop kokken, så han ikke gemmer oven i det, der læses ind igen."""
+        self._closed = True
+        if self._work_task is not None and not self._work_task.done():
+            self._cancel_requested = True
+            self._work_task.cancel()
 
     async def async_cancel(self) -> None:
         """Stop kokken: den menu, der laves nu, droppes, og den gamle bliver stående."""
@@ -1181,10 +1211,13 @@ class MenuMateManager(
         # De gamle dage, den nye menu ikke dækker, kommer i historikken, før de forsvinder.
         new_start = min((d.day for d in outcome.dinners), default=dt_util.now().date())
         self._archive(d for d in self.dinners if d.day < new_start or self._was_cooked(d))
-        self._apply(outcome)
+        # Laves menuen søndag og starter mandag, skal søndagens ret stadig stå der til i aften.
+        today = dt_util.now().date()
+        keep = [d for d in self.dinners if today <= d.day < new_start]
+        self._apply(outcome, keep=keep)
+        self.carried = {d.day.isoformat() for d in keep}
         self.approved_at = None  # en ny menu skal godkendes igen
         # Dagene, hvor I spiser ude, bliver husket, men de gamle retter hører til den gamle menu.
-        today = dt_util.now().date()
         self.eating_out = {k: [] for k in self.eating_out if k >= today.isoformat()}
         # Egne varer, der er købt (krydset af), hører til den gamle tur og ryger med den.
         self.manual_items = [t for t in self.manual_items if manual_key(t) not in self.checked]
@@ -1209,7 +1242,9 @@ class MenuMateManager(
             EVENT_PLAN_READY,
             {
                 "automatic": automatic,
-                "dinners": [{"date": d.day.isoformat(), "dish": d.dish.name} for d in self.dinners],
+                "dinners": [
+                    {"date": d.day.isoformat(), "dish": d.dish.name} for d in outcome.dinners
+                ],
                 "estimated_total": self.shopping.estimated_total,
             },
         )
@@ -1222,7 +1257,11 @@ class MenuMateManager(
     def menu_summary(self) -> str:
         """Kort tekst om menuen, fx til en notifikation."""
         names = WEEKDAYS[self.language]
-        lines = [f"{names[d.day.weekday()][:3]}: {d.dish.name}" for d in self.dinners]
+        lines = [
+            f"{names[d.day.weekday()][:3]}: {d.dish.name}"
+            for d in self.dinners
+            if d.day.isoformat() not in self.carried
+        ]
         total = self.shopping.estimated_total
         if total:
             lines.append(self.tr("notify_total", total=f"{total:.0f}"))
@@ -1339,11 +1378,13 @@ class MenuMateManager(
                 prices=self._price_book(dt_util.now().date()),
                 shelves=self.shelves,
                 max_minutes=max_minutes,
+                done=self.done_days(self.dinners) - set(days),
             )
 
         before = {d.day: d.dish.name for d in self.dinners}
         outcome = await self._locked(work)
         self._apply(outcome)
+        self.carried -= {d.isoformat() for d in days}
         # Dage med en ny ret: svar om mælk og "sprunget over" hørte til den gamle ret.
         for dinner in self.dinners:
             if before.get(dinner.day) not in (None, dinner.dish.name):
@@ -1406,6 +1447,7 @@ class MenuMateManager(
             if any(d.leftovers_from == following.day for d in self.dinners):
                 raise ServiceValidationError(self.tr("leftovers_next_has_leftovers"))
             changed = replace(following, dish=source.dish, leftovers_from=day)
+            history = list(self.history.entries)
             # Retten, der var planlagt den dag, er ikke spist, så den tæller ikke i historikken.
             self.history.entries = [
                 e
@@ -1417,7 +1459,11 @@ class MenuMateManager(
                 )
             ]
             dinners = [changed if d.day == following.day else d for d in self.dinners]
-            return await self._refresh(dinners)
+            try:
+                return await self._refresh(dinners)
+            except Exception:
+                self.history.entries = history
+                raise
         if following is None or following.leftovers_from != day:
             return None
         return await self.async_replace(dates=[following.day])
@@ -1480,6 +1526,7 @@ class MenuMateManager(
         )
         if same_amounts:
             self.dinners = dinners
+            self.carried -= {ka, kb}
             await self.async_save()
             self.notify()
             return
@@ -1519,10 +1566,19 @@ class MenuMateManager(
                 found.append(match.id)
         return tuple(found)
 
-    def _apply(self, outcome: PlanOutcome, *, refresh: bool = False) -> None:
-        self.dinners = outcome.dinners
+    def _apply(
+        self,
+        outcome: PlanOutcome,
+        *,
+        refresh: bool = False,
+        keep: Iterable[PlannedDinner] = (),
+    ) -> None:
+        if refresh:
+            # Er en dag fra den forrige menu ændret, skal der også købes ind til den.
+            self.carried &= {d.isoformat() for d in self.done_days(outcome.dinners)}
+        self.dinners = sorted([*keep, *outcome.dinners], key=lambda d: d.day)
         self.shopping = outcome.shopping
-        names = {d.dish.name for d in outcome.dinners}
+        names = {d.dish.name for d in self.dinners}
         self.why = {k: v for k, v in {**self.why, **outcome.why}.items() if k in names}
         self.prune_adjusted()
         if refresh:
@@ -1533,14 +1589,16 @@ class MenuMateManager(
             self.generated_at = dt_util.now()
         if outcome.spares is not None:
             self.spares = list(outcome.spares)
-        on_menu = [d.dish.name for d in outcome.dinners]
+        on_menu = [d.dish.name for d in self.dinners]
         self.spares = [
             x for x in self.spares if not any(same_dish(x.dish.name, n) for n in on_menu)
         ]
         self.household_units = outcome.household.total_units
         self.list_stale = False
         self.chains = [c.business.name for c in outcome.chains]
-        self.dish_costs = dict(outcome.dish_costs)
+        # Dage, der er gået eller lavet, er ikke med i den nye beregning, men beholder deres pris.
+        old = {k: v for k, v in self.dish_costs.items() if k in names}
+        self.dish_costs = {**old, **outcome.dish_costs}
         self.main_store = outcome.main_store
         self.start_salling_fill()
 
@@ -1632,6 +1690,20 @@ class MenuMateManager(
             raise ServiceValidationError(self.tr("no_menu_to_change"))
         return await self._refresh(self.dinners)
 
+    def done_days(self, dinners: Iterable[PlannedDinner]) -> set[date]:
+        """Dage, der ikke skal købes ind til igen: de er gået, eller maden er lavet.
+
+        Dage fra den forrige menu tæller også med, så længe retten og mængderne er de samme."""
+        today = dt_util.now().date()
+        before = {d.day: d for d in self.dinners}
+        found = set()
+        for d in dinners:
+            key = d.day.isoformat()
+            same = before.get(d.day) == d
+            if d.day < today or key in self.cooked or (key in self.carried and same):
+                found.add(d.day)
+        return found
+
     async def _refresh(self, dinners: list[PlannedDinner]) -> PlanOutcome:
         today = dt_util.now().date()
 
@@ -1646,6 +1718,7 @@ class MenuMateManager(
                 current=dinners,
                 prices=self._price_book(today),
                 shelves=self.shelves,
+                done=self.done_days(dinners),
             )
 
         outcome = await self._locked(work)
@@ -1760,8 +1833,11 @@ class MenuMateManager(
             known = ", ".join(d.day.isoformat() for d in self.dinners) or "-"
             raise ServiceValidationError(self.tr("no_such_day", day=key, known=known))
         if skipped:
-            for item in self.cooked.pop(key, []):
+            returned = self.cooked.pop(key, [])
+            for item in returned:
                 self.pantry.add(item)
+            if returned:
+                self._pantry_changed()
             self.skipped.add(key)
             self.ledger.forget_meal(day)
             # Ikke spist: retten må gerne komme igen snart.
@@ -1806,6 +1882,19 @@ class MenuMateManager(
         count = self._archive(d for d in self.dinners if d.day < today)
         before = len(self.archive.days)
         self.archive.prune(today, self.history_days)
+        # En dag fra den forrige menu forsvinder, når den er spist og trukket fra lageret.
+        waits = bool(self.options.get(CONF_AUTO_CONSUME, True))
+        eaten = {
+            d.day.isoformat()
+            for d in self.dinners
+            if d.day < today
+            and (key := d.day.isoformat()) in self.carried
+            and (not waits or key in self.cooked or key in self.skipped)
+        }
+        if eaten:
+            self.carried -= eaten
+            self.dinners = [d for d in self.dinners if d.day.isoformat() not in eaten]
+            self._push()
         if count or len(self.archive.days) != before:
             await self.async_save()
         return count
@@ -2079,7 +2168,7 @@ class MenuMateManager(
         """Butikkerne til rullelisten under Kvitteringer: faste butikker, kæderne i nærheden og
         butikker fra tidligere kvitteringer først, så de almindelige danske kæder."""
         used = [r.store for r in sorted(self.ledger.receipts, key=lambda r: r.day, reverse=True)]
-        known = [*self.settings.favorite_stores, *self.chains, *(s for s in used if s)]
+        known = [*self.favorite_stores, *self.chains, *(s for s in used if s)]
         return store_choices(known)
 
     def economy(self) -> dict[str, Any]:
@@ -2547,7 +2636,7 @@ class MenuMateManager(
 
     def staple_store(self) -> str | None:
         """Butikken, basisvarer købes i: den første faste butik, ellers hovedbutikken."""
-        favorites = self.settings.favorite_stores
+        favorites = self.favorite_stores
         return favorites[0] if favorites else self.main_store
 
     def missing_staples(self) -> set[str]:
@@ -2612,7 +2701,7 @@ class MenuMateManager(
 
     def known_store(self, store: str) -> str:
         """Butikkens navn, som MenuMate kender det ("rema" -> "REMA 1000"). Ellers som skrevet."""
-        known = [*self.store_names(), *self.settings.favorite_stores, *self.chains]
+        known = [*self.store_names(), *self.favorite_stores, *self.chains]
         return next((k for k in known if same_store(store, k)), " ".join(store.split()))
 
     async def async_add_shopping(self, text: str, store: str | None = None) -> None:
@@ -2635,7 +2724,7 @@ class MenuMateManager(
                 dishes,
                 today,
                 self.language,
-                freezer=bool(self.options.get(CONF_FREEZER_FIRST, False)),
+                freezer=self.freezer_first,
             )
             if dishes
             else []
@@ -2731,14 +2820,10 @@ class MenuMateManager(
         lines = []
         for ingredient in [] if dinner.is_leftovers else dinner.dish.ingredients:
             factor = cook / dinner.dish.base_servings if cook else 1.0
-            base = to_base(ingredient.amount * factor, ingredient.unit)
-            if base is not None and base.value <= 0.01:
-                lines.append(ingredient.name)  # fx citron til lidt citronsaft: ingen "0 stk"
-            elif base is not None:
-                amount = format_amount(base.value, base.unit, self.language)
-                lines.append(f"{amount} {ingredient.name}")
-            else:
-                lines.append(f"{ingredient.name} ({ingredient.unit})")
+            line = ingredient_text(
+                ingredient.name, ingredient.amount * factor, ingredient.unit, self.language
+            )
+            lines.append(line or f"{ingredient.name} ({ingredient.unit})")
             if ingredient.was:
                 lines[-1] += f" ({self.tr('instead_of', item=ingredient.was)})"
         cost = self.dish_costs.get(dinner.dish.name)
@@ -2847,6 +2932,7 @@ class MenuMateManager(
                 await self.async_save()
                 self.notify()
                 return
+            history = list(self.history.entries)
             restored = {r.day: r for r in rows}
             dinners = [restored.pop(d.day, d) for d in self.dinners]
             dinners.extend(restored.values())
@@ -2854,7 +2940,13 @@ class MenuMateManager(
             for row in rows:
                 if not row.is_leftovers:
                     self.history.record_served(row.dish.name, row.day)
-            await self._refresh(dinners)
+            try:
+                await self._refresh(dinners)
+            except Exception:
+                # Listen kunne ikke regnes om: dagen er stadig «vi spiser ude».
+                self.eating_out[key] = rows
+                self.history.entries = history
+                raise
             return
 
         today = dt_util.now().date()
@@ -2883,6 +2975,7 @@ class MenuMateManager(
                 continue
             dinners.append(d)
         self.eating_out[key] = affected
+        history, milk = list(self.history.entries), self.milk_ok.get(key)
         if not dinner.is_leftovers:
             self.history.entries = [
                 e
@@ -2896,6 +2989,9 @@ class MenuMateManager(
             await self._refresh(dinners)
         except Exception:
             self.eating_out.pop(key, None)
+            self.history.entries = history
+            if milk:
+                self.milk_ok[key] = milk
             raise
 
     async def _set_weekday(self, weekday: int, on: bool) -> None:
@@ -3173,7 +3269,7 @@ class MenuMateManager(
             external=self.external_items,
             main_store=self.main_store,
             order=self.store_order,
-            stores=self.settings.favorite_stores,
+            stores=self.favorite_stores,
         )
 
     def rows_by_store(self) -> dict[str, list[Row]]:

@@ -537,9 +537,9 @@ async def _select_dishes(
         if limits:
             limits = list(limits)
             for dish in own:
-                fits = [x for x in limits if x >= dish.minutes]
-                if fits:
-                    limits.remove(min(fits))
+                roomy = [x for x in limits if x >= dish.minutes]
+                if roomy:
+                    limits.remove(min(roomy))
         avoid_extra = avoid_extra + [d.name for d in own]
     count -= len(own)
     if count <= 0:
@@ -1114,11 +1114,13 @@ async def replace_dishes(
     prices: PriceBook | None = None,
     max_minutes: int | None = None,
     shelves: tuple[Shelf, ...] = (),
+    done: Collection[date] = (),
 ) -> PlanOutcome:
     """Skift retterne på nogle dage ud med nye. De øvrige dage og deres retter røres ikke.
 
     De gamle retter foreslås ikke igen, og indkøbslisten og priserne regnes om for hele menuen.
-    Med ``max_minutes`` må de nye retter højst tage så lang tid (fx en nem aften).
+    Med ``max_minutes`` må de nye retter højst tage så lang tid (fx en nem aften). Der købes ikke
+    ind igen til dagene i ``done``: de er gået, eller maden er lavet.
     """
     if not persons:
         raise PlanError(msg(settings.language, "no_persons"))
@@ -1225,7 +1227,7 @@ async def replace_dishes(
         else:
             planned.append(p)
     notes.extend(_slow_notes(settings, [p for p in planned if p.day in replacements]))
-    all_dishes, units = _cooking(planned, portions)
+    all_dishes, units = _cooking([p for p in planned if p.day not in done], portions)
 
     # Tilbud til de beholdte retter, hvis de ikke allerede er slået op.
     if market.chains:
@@ -1299,12 +1301,13 @@ async def refresh_menu(
     generation: GenerationResult | None = None,
     prices: PriceBook | None = None,
     shelves: tuple[Shelf, ...] = (),
+    done: Collection[date] = (),
 ) -> PlanOutcome:
     """Regn indkøbsliste og priser om for en menu, der allerede findes. AI'en bruges ikke.
 
     Bruges, når en dag får flere gæster, eller nogen ikke spiser med: retterne er de samme, men
     mængderne er det ikke, og tilbuddene kan vælges anderledes, når der skal købes mere eller
-    mindre.
+    mindre. Der købes ikke ind igen til dagene i ``done``: de er gået, eller maden er lavet.
     """
     if not current:
         raise PlanError(msg(settings.language, "no_days"))
@@ -1319,7 +1322,7 @@ async def refresh_menu(
         (replace(p, dish=settings.adapt(p.dish)) for p in current),
         key=lambda x: x.day,
     )
-    dishes, units = _cooking(planned, portions)
+    dishes, units = _cooking([p for p in planned if p.day not in done], portions)
 
     market = await _open_market(
         provider, location, settings, today, notes, light=True, shelves=shelves

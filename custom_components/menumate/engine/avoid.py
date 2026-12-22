@@ -57,6 +57,10 @@ GROUPS: dict[str, tuple[str, ...]] = {
     "oliven": ("oliven",),
     "koriander": ("koriander",),
     "rosiner": ("rosin",),
+    "æg": ("ægge",),  # æggeblomme, æggenudler
+    "tun": ("tunfisk", "tunbøf", "tunsteak"),
+    "ost": ("parmesan", "mozzarella", "feta", "cheddar", "halloumi", "ricotta", "mascarpone"),
+    "svinekød": ("svine", "gris", "bacon", "skinke", "flæsk", "medister", "hamburgerryg"),
 }
 
 
@@ -64,6 +68,7 @@ GROUPS: dict[str, tuple[str, ...]] = {
 # rødløg, skalotteløg, perleløg eller purløg. Dem skriver man for sig, hvis de skal undgås.
 EXCLUDE: dict[str, tuple[str, ...]] = {
     "løg": ("hvid", "forår", "rød", "skalot", "perle", "pur", "sylte"),
+    "nødder": ("muskat", "kokos"),
 }
 # Ord, der kun rammer sig selv som et helt ord, ikke sidst i et sammensat ord.
 WHOLE_WORD = frozenset({"løg"})
@@ -91,7 +96,9 @@ def _terms(item: str) -> tuple[str, ...]:
     extra = GROUPS.get(key, ())
     # "svampe" skal også fange "svamp", og "rosiner" "rosin": tag en kort stamme med.
     stem = key[:-1] if key.endswith(("e", "r")) and len(key) > 4 else key
-    return tuple(dict.fromkeys([key, stem, *extra]))
+    # "tomater" skal også fange "tomat"
+    short = key[:-2] if key.endswith("er") and len(key) > 5 else key
+    return tuple(dict.fromkeys([key, stem, short, *extra]))
 
 
 def _hit(name: str, term: str, exclude: tuple[str, ...] = ()) -> bool:

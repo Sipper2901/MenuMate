@@ -8,6 +8,7 @@ så de ikke står og bliver varme i kurven.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 
 from .matcher import _hint_in_word, collapse
@@ -287,6 +288,17 @@ _HINTS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "timian",
             "grønt",
             "aubergine",
+            "ananas",
+            "mango",
+            "melon",
+            "asparges",
+            "fennikel",
+            "jordskok",
+            "rodfrugt",
+            "hindbær",
+            "kiwi",
+            "nektarin",
+            "fersken",
             "knoldselleri",
             "rucola",
             "spidskål",
@@ -404,12 +416,27 @@ _HINTS: tuple[tuple[str, tuple[str, ...]], ...] = (
 )
 
 
+# Ord, der ellers ville blive taget for noget andet: rucola er ikke cola, og kødboller ikke brød.
+_FIRST: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("produce", ("rucola", "vandmelon", "hakket persille", "hakket løg", "hakket hvidløg")),
+    ("meat_fish", ("kødboller", "fiskekage", "hakkebøf", "bøffer", "oksebøf", "musling")),
+    ("pantry", ("tun i vand", "tun i olie", "tun i tomat", "kikærter", "chilisauce")),
+    ("pantry", ("sweet chili", "tomatsauce", "kyllingebouillon", "kyllingefond", "fiskesauce")),
+    ("pantry", ("jordnøddesmør", "peanutsmør", "peanut butter")),
+    ("dairy", ("kaffefløde", "fraîche")),
+    ("drinks", ("hvidvin", "rødvin")),
+)
+
+
 def classify(name: str) -> str:
     """Hvilken afdeling en vare hører til. ``other`` hvis det er uvist."""
     text = collapse(name)
     if not text:
         return OTHER
     words = text.split()
+    for aisle, phrases in _FIRST:
+        if any(collapse(p) in text for p in phrases) and not re.search(r"\bfro[sz]", text):
+            return aisle
     # "hakkede tomater", "kokosmælk" og alt på dåse er tørvarer, selv om ordet ligner noget andet.
     for phrase in (
         "hakkede tomater",

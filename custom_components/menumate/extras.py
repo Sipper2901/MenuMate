@@ -24,7 +24,7 @@ from .const import (
     WEEKDAYS,
 )
 from .engine.fridge import FridgeDish, from_source, in_house, make_fridge_dish, missing_items
-from .engine.ingredients import format_amount, normalise_name, to_base
+from .engine.ingredients import format_amount, ingredient_text, normalise_name, to_base
 from .engine.pantry import PantryItem, Use, consume, parse_pantry_text, split_pantry_text
 from .engine.planner import PlannedDinner
 from .engine.thaw import earliest_day, need_for, needs_thaw, take_out_day
@@ -349,10 +349,12 @@ class ExtrasMixin(_Base):
         factor = f.units / f.dish.base_servings if f.dish.base_servings else 1.0
         rows = []
         for ingredient in f.dish.ingredients:
-            base = to_base(ingredient.amount * factor, ingredient.unit)
-            text = ingredient.name
-            if base is not None and base.value > 0.01:
-                text = f"{format_amount(base.value, base.unit, self.language)} {ingredient.name}"
+            text = (
+                ingredient_text(
+                    ingredient.name, ingredient.amount * factor, ingredient.unit, self.language
+                )
+                or ingredient.name
+            )
             rows.append({"text": text, "missing": normalise_name(ingredient.match_name) in keys})
         return {
             "dish": f.dish.name,

@@ -45,7 +45,7 @@ UNIT_TABLE: dict[str, tuple[str, float]] = {
     "stk.": ("stk", 1.0),
     "stykke": ("stk", 1.0),
     "stykker": ("stk", 1.0),
-    "fed": ("stk", 1.0),
+    "fed": ("stk", 0.1),  # et helt hvidløg har ca. 10 fed
     "dåse": ("stk", 1.0),
     "dåser": ("stk", 1.0),
     "bundt": ("stk", 1.0),
@@ -60,8 +60,8 @@ UNIT_TABLE: dict[str, tuple[str, float]] = {
     "pc": ("stk", 1.0),
     "piece": ("stk", 1.0),
     "pieces": ("stk", 1.0),
-    "clove": ("stk", 1.0),
-    "cloves": ("stk", 1.0),
+    "clove": ("stk", 0.1),
+    "cloves": ("stk", 0.1),
     "can": ("stk", 1.0),
     "cans": ("stk", 1.0),
     "tin": ("stk", 1.0),
@@ -95,6 +95,25 @@ class Amount:
 
     value: float
     unit: str  # "kg" | "l" | "stk"
+
+
+_FRACTIONS = {"½": 1 / 2, "¼": 1 / 4, "¾": 3 / 4}
+_FRACTION = re.compile(
+    r"(?<![\d.,/])(?:(?P<w>\d{1,2})\s*(?P<s>[½¼¾])|(?:(?P<n>\d{1,2})\s+)?(?P<a>[123])/(?P<b>[234])"
+    r"(?![\d/])|(?P<o>[½¼¾]))"
+)
+
+
+def plain_fractions(text: str) -> str:
+    """Brøker som almindelige tal: "½ kg" -> "0.5 kg", "1½ dl" og "1 1/2 dl" -> "1.5 dl"."""
+
+    def number(match: re.Match[str]) -> str:
+        whole = int(match["w"] or match["n"] or 0)
+        sign = match["s"] or match["o"]
+        part = _FRACTIONS[sign] if sign else int(match["a"]) / int(match["b"])
+        return f"{whole + part:.4g}"
+
+    return _FRACTION.sub(number, text)
 
 
 def normalise_name(name: str) -> str:
@@ -247,6 +266,23 @@ def format_amount(value: float, unit: str, lang: str = "da") -> str:
         frac = "¼" if value < 0.375 else "½" if value < 0.625 else "¾"
         return f"{frac} {word}"
     return f"{_half_up(value)} {word}"
+
+
+CLOVES = frozenset({"fed", "clove", "cloves"})
+
+
+def ingredient_text(name: str, amount: float, unit: str, lang: str = "da") -> str | None:
+    """En linje i en opskrift: "400 g pasta" eller "6 fed hvidløg". None ved ukendt enhed."""
+    base = to_base(amount, unit)
+    if base is None:
+        return None
+    if base.value <= 0.01:
+        return name  # fx citron til lidt citronsaft: ingen "0 stk"
+    if unit.casefold() in CLOVES:
+        count = max(1, _half_up(amount))
+        word = "fed" if lang == "da" else "clove" if count == 1 else "cloves"
+        return f"{count} {word} {name}"
+    return f"{format_amount(base.value, base.unit, lang)} {name}"
 
 
 def shopping_amount(value: float, unit: str) -> float:

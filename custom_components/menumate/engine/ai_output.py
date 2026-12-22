@@ -13,7 +13,14 @@ from functools import lru_cache
 from typing import Any
 
 from .i18n import msg
-from .ingredients import EXTRA_SMALL_UNITS, PACKAGE_SIZE, UNIT_TABLE, clean_name, to_base
+from .ingredients import (
+    EXTRA_SMALL_UNITS,
+    PACKAGE_SIZE,
+    UNIT_TABLE,
+    clean_name,
+    plain_fractions,
+    to_base,
+)
 from .title_check import missing_from_title
 
 MAX_STEPS = 20  # flere trin end før, så detaljerede opskrifter kan være med
@@ -146,22 +153,28 @@ def _to_number(value: Any) -> float | None:
     if isinstance(value, (int, float)):
         return float(value)
     if isinstance(value, str):
-        text = value.strip().replace(",", ".")
-        match = re.search(r"\d+(?:\.\d+)?", text)
-        if match:
-            number = float(match.group(0))
-            # "1/2" eller "½"
-            if "½" in text and number == 0:
-                return 0.5
-            return number
-        if "½" in text:
-            return 0.5
+        match = re.search(r"\d+(?:\.\d+)?", plain_fractions(value).replace(",", "."))
+        return float(match.group(0)) if match else None
     return None
 
 
-_STRING_INGREDIENT_RE = re.compile(
-    r"^\s*(?P<amount>\d+(?:[.,]\d+)?|½)\s*(?P<unit>[a-zæøå.]+)?\s+(?P<name>.+?)\s*$", re.IGNORECASE
+_HOURS = re.compile(
+    r"(\d+(?:[.,]\d+)?)\s*(?:timer?|t|hours?|hrs?|h)\b\.?(?:\D*?(\d+)\s*(?:m|min\w*)\b)?",
+    re.IGNORECASE,
 )
+
+
+def _to_minutes(value: Any) -> float | None:
+    """Tiden i minutter. "1 time 30 min" er 90, ikke 1."""
+    if isinstance(value, str) and (match := _HOURS.search(plain_fractions(value))):
+        return float(match.group(1).replace(",", ".")) * 60 + float(match.group(2) or 0)
+    return _to_number(value)
+
+
+_STRING_INGREDIENT_RE = re.compile(
+    r"^\s*(?P<amount>\d+(?:[.,]\d+)?)\s*(?P<unit>[a-zæøå.]+)?\s+(?P<name>.+?)\s*$", re.IGNORECASE
+)
+_UNIT_AFTER = re.compile(r"\d\s*([a-zæøå]+)\.?\s*$", re.IGNORECASE)
 
 
 def _known_unit(unit: str) -> bool:
@@ -172,7 +185,7 @@ def _parse_ingredient(raw: Any, lang: str = "da") -> Ingredient | str:
     """Returnerer en ingrediens, eller en tekst med årsagen til afvisning."""
     name_da = ""
     if isinstance(raw, str):
-        match = _STRING_INGREDIENT_RE.match(raw)
+        match = _STRING_INGREDIENT_RE.match(plain_fractions(raw))
         if not match:
             return msg(lang, "rej_unreadable_ingredient", text=raw[:40])
         amount = _to_number(match.group("amount"))
@@ -184,8 +197,13 @@ def _parse_ingredient(raw: Any, lang: str = "da") -> Ingredient | str:
             unit = "stk"
     elif isinstance(raw, dict):
         name = _first(raw, _NAME_KEYS)
-        amount = _to_number(_first(raw, _AMOUNT_KEYS))
+        amount_value = _first(raw, _AMOUNT_KEYS)
+        amount = _to_number(amount_value)
         unit_value = _first(raw, _UNIT_KEYS)
+        if not unit_value and isinstance(amount_value, str):
+            # Enheden står sammen med mængden: "500 g" er ikke 500 stk.
+            after = _UNIT_AFTER.search(plain_fractions(amount_value))
+            unit_value = after.group(1) if after else None
         unit = str(unit_value).strip().strip(".") if unit_value else "stk"
         danish = _first(raw, _DANISH_KEYS)
         name_da = str(danish).strip() if danish else ""
@@ -284,7 +302,7 @@ def parse_dishes(text: str, *, max_minutes: int, language: str = "da") -> ParseR
             result.rejected.append((label, msg(language, "rej_no_name")))
             continue
 
-        minutes_raw = _to_number(_first(raw, _MIN_KEYS))
+        minutes_raw = _to_minutes(_first(raw, _MIN_KEYS))
         if minutes_raw is None or minutes_raw <= 0:
             result.rejected.append((label, msg(language, "rej_no_time")))
             continue

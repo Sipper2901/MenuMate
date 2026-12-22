@@ -67,7 +67,7 @@ _DAIRY_EGG = (
 
 # Skal stå som et helt ord eller være enden på et sammensat ord (fx "svinekød", "hønseæg").
 _MEAT_TAIL = ("kød",)
-_MEAT_EXACT = ("and", "ænder", "gås", "gæs", "gæs")
+_MEAT_EXACT = ("and", "ænder", "gås", "gæs", "lam", "høne", "høns", "lever")
 _FISH_TAIL = ("sej", "tun")
 _DAIRY_TAIL = ("æg",)
 _NOT_CHEESE = ("frost", "kost", "rost", "post", "most", "lost", "cost")
@@ -81,6 +81,9 @@ _VEG_PREFIX = (
     "tofu", "falafel", "blomkål", "aubergine", "squash", "kartoffel", "rødbede", "champignon",
     "portobello", "quorn", "plante", "kokos", "peanut", "mandel",
 )  # fmt: skip
+
+
+_VEG_WORDS = ("vegetar", "vegan", "veggie", "plantebaseret", "kødfri")
 
 
 # Engelske ord (hele ord, evt. i flertal). Bruges, når menuen er på engelsk.
@@ -130,9 +133,13 @@ def _cheese(token: str) -> bool:
 
 
 def _text_has_meat(tokens: Iterable[str]) -> str | None:
+    before = ""
     for token in tokens:
-        if token.startswith(_VEG_PREFIX):
+        previous, before = before, token
+        if token.startswith(_VEG_PREFIX) or "tomat" in token:
             continue
+        if previous.startswith(_VEG_WORDS) or previous == "uden":
+            continue  # "vegetariske frikadeller", "lasagne uden kød"
         if token in _MEAT_EXACT or _has(token, _MEAT, _MEAT_TAIL):
             return token
     return None

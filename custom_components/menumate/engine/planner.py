@@ -318,7 +318,8 @@ async def generate_dishes(
                 continue
             info = history.check(dish.name, today, rules)
             if info.blocked and (info.disliked or not saves):
-                result.rejected.append((dish.name, f"{info.reason.lower()}"))
+                why = info.reason.lower() if request.language == "da" else msg("en", "rej_blocked")
+                result.rejected.append((dish.name, why))
                 continue
             if any(same_dish(dish.name, name) for name in avoid) or (
                 not saves and any(same_dish(dish.name, name) for name in lately)
@@ -467,11 +468,11 @@ def with_leftovers(
     following = source + timedelta(days=1)
     cook_days = [d for d in days if d != following]
     if limit_for is not None and dishes:
-        fits = [i for i, x in enumerate(dishes) if x.minutes <= limit_for(source)]
-        pick = fits or range(len(dishes))
+        quick = [i for i, x in enumerate(dishes) if x.minutes <= limit_for(source)]
+        pick = quick or range(len(dishes))
         big = (
             max(pick, key=lambda i: dishes[i].minutes)
-            if fits
+            if quick
             else min(pick, key=lambda i: dishes[i].minutes)
         )
         rest = [x for i, x in enumerate(dishes) if i != big]

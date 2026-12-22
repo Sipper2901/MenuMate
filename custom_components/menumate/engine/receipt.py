@@ -123,7 +123,8 @@ def parse_receipt(text: str) -> Receipt:
         store=" ".join(str(data.get("store") or "").split())[:60],
         day=_day(data.get("date")),
     )
-    for raw in (data.get("items") or [])[:MAX_LINES]:
+    rows = data.get("items")
+    for raw in rows[:MAX_LINES] if isinstance(rows, list) else ():
         if not isinstance(raw, dict):
             continue
         line = " ".join(str(raw.get("text") or raw.get("name") or "").split())[:80]

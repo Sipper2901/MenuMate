@@ -12,6 +12,7 @@ from dataclasses import dataclass
 
 from .ai_output import Dish
 from .ingredients import normalise_name
+from .similarity import FLAVOURINGS
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,13 +81,16 @@ _RULES: tuple[tuple[CoreTemp, tuple[str, ...]], ...] = (
     (SALMON, ("laks", "salmon")),
     (WHITE_FISH, ("torsk", "sej", "kuller", "rødspætte", "fiskefilet", "cod", "haddock")),
     (SHELLFISH, ("reje", "shrimp", "prawn")),
-    (PORK, ("svin", "flæsk", "mørbrad", "kotelet", "nakke", "pork", "tenderloin")),
+    (PORK, ("svin", "gris", "flæsk", "mørbrad", "kotelet", "nakke", "pork", "tenderloin")),
     (BEEF, ("okse", "bøf", "entrecote", "beef", "steak", "kalv")),
     (LAMB, ("lam", "lamb")),
 )
 
 # Varer, der allerede er færdige og kun skal varmes, eller ikke er kød.
 _SKIP = ("røget", "smoked", "pålæg", "bouillon", "fond", "sauce", "tun", "tuna", "skinke", "bacon")
+# Hakket kød skal op på 75 °C, også når det hedder oksefars, hakkebøffer eller kødboller.
+_MINCED = re.compile(r"fars|hakkebøf|burgerbøf|bøffer|kødbolle|meatball|patty|patties")
+_PLANT = ("plante", "vegetar", "vegan", "linse", "bønne", "kikært", "svampe", "soja")
 
 
 def _words(text: str) -> list[str]:
@@ -99,6 +103,12 @@ def core_temps(dish: Dish) -> list[CoreTemp]:
     for ingredient in dish.ingredients:
         words = _words(ingredient.match_name)
         if any(w.startswith(s) for w in words for s in _SKIP):
+            continue
+        if any(w.startswith(_PLANT) or w.endswith(FLAVOURINGS) for w in words):
+            continue
+        if any(_MINCED.search(w) for w in words):
+            if MINCED not in found:
+                found.append(MINCED)
             continue
         for temp, starts in _RULES:
             hit = any(

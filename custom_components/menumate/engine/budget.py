@@ -395,7 +395,8 @@ def price_meal(
         item = listed.get(normalise_name(name))
         cost: float | None = None
         if item is not None and item.price is not None and item.amount and item.unit:
-            per = item.price / item.amount
+            # Prisen er for hele pakken; det, der bliver tilovers, betaler en anden ret.
+            per = item.price / (item.bought_amount or item.amount)
             qty = convert_amount(name, base.value, base.unit, item.unit)
             if qty is not None:
                 cost = per * qty

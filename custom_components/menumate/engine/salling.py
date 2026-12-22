@@ -504,6 +504,9 @@ class Salling:
                 failures += 1
                 if getattr(err, "status", None) in (401, 403, 429):
                     break
+                # Bagest i køen, så én vare, der altid fejler, ikke spærrer for de andre.
+                self.queue.pop(key, None)
+                self.queue[key] = None
             else:
                 failures = 0
                 self.queue.pop(key, None)

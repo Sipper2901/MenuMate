@@ -80,7 +80,7 @@ def split_store(text: str, stores: Iterable[str]) -> tuple[str | None, str]:
 
 
 _MENUMATE_LINE = re.compile(
-    r"^\d+(?:[.,]\d+)?\s*(?:g|kg|ml|dl|l|stk|pcs)\s+\S.*\([^()]+\)$|^[¼½¾]\s*(?:stk|pcs)\s",
+    r"^(?:\d+\s*×\s*)?\d+(?:[.,]\d+)?\s*(?:g|kg|ml|dl|l|stk|pcs)\s+\S.*\([^()]+\)$|^[¼½¾]\s*(?:stk|pcs)\s",
     re.IGNORECASE,
 )
 

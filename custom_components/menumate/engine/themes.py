@@ -9,13 +9,14 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
+from dataclasses import replace
 
 from .ai_output import Dish
 from .avoid import avoided_in
 from .diet import Diet
 from .diet import violation as diet_violation
 from .ingredients import normalise_name
-from .similarity import protein_group, protein_of
+from .similarity import FLAVOURINGS, protein_group, protein_of
 
 MAX_THEME = 60
 WEEKDAYS = {
@@ -70,7 +71,13 @@ def format_themes(themes: Mapping[int, str], language: str = "da") -> str:
 
 
 def is_fish(dish: Dish) -> bool:
-    return protein_of(dish) in _FISH_GROUPS or avoided_in(dish, ("fisk", "skaldyr")) is not None
+    if protein_of(dish) in _FISH_GROUPS:
+        return True
+    # Fiskesauce i en kyllingeret gør den ikke til en fiskeret.
+    real = tuple(
+        i for i in dish.ingredients if not normalise_name(i.match_name).endswith(FLAVOURINGS)
+    )
+    return avoided_in(replace(dish, ingredients=real), ("fisk", "skaldyr")) is not None
 
 
 def is_vegetarian(dish: Dish, language: str = "da") -> bool:

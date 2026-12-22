@@ -52,7 +52,7 @@ _MULTIPACK_RE = re.compile(
 )
 _RANGE_RE = re.compile(rf"(?<![\w.,]){_NUM}\s*[-–]\s*{_NUM}\s*{_UNIT}{_END}", re.IGNORECASE)
 _SINGLE_RE = re.compile(rf"(?<![\w.,]){_NUM}\s*{_UNIT}{_END}", re.IGNORECASE)
-_FRACTION_RE = re.compile(r"(½|¼|¾|\b1/2|\b1/4)\s*(kg|l)\b", re.IGNORECASE)
+_FRACTION_RE = re.compile(r"(?:\b(\d)\s*)?(½|¼|¾|\b1/2|\b1/4)\s*(kg|l)\b", re.IGNORECASE)
 _PR_BEFORE_RE = re.compile(r"(?:\bpr\.?|\bper|/)\s*$", re.IGNORECASE)
 _LIMIT_BEFORE_RE = re.compile(
     r"(?:\bmax\.?|\bmaks\.?|\bmin\.?|\bend|\bhøjst|\bop til|\bkøb af|\bved køb)\s*$",
@@ -130,8 +130,8 @@ def parse_package(text: str) -> Quantity | None:
         return Quantity(amount, family)
 
     if half is not None:
-        value = fractions[half.group(1).lower()]
-        amount, family = _convert(value, half.group(2))
+        value = int(half.group(1) or 0) + fractions[half.group(2).lower()]
+        amount, family = _convert(value, half.group(3))
         return Quantity(amount, family)
 
     return pieces

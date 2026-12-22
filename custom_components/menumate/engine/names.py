@@ -45,6 +45,7 @@ _SAME: dict[str, tuple[str, ...]] = {
 _LOOKUP = {normalise_name(other): name for name, others in _SAME.items() for other in others}
 
 _PERCENT = re.compile(r"(\d{1,2})(?:[.,]\d+)?\s*%")
+_FRESH = re.compile(r"^ferske?\s+")
 _WHIPPING_PERCENT = 30  # fløde med mindst så meget fedt kan piskes
 
 
@@ -52,6 +53,9 @@ def same_item(name: str) -> str:
     """Navnet, varen skal have på listen. Ukendte navne kommer uændret tilbage."""
     percent = _PERCENT.search(name)
     key = normalise_name(_PERCENT.sub(" ", name))
+    fresh = _FRESH.sub("", key)
+    if fresh != key and fresh:  # "fersk laksefilet" og "laksefilet" er ét køb
+        return same_item(fresh)
     if key in ("fløde", "frisk fløde") and percent:
         return "piskefløde" if int(percent.group(1)) >= _WHIPPING_PERCENT else "madlavningsfløde"
     if key in ("piskefløde", "madlavningsfløde", "creme fraiche"):

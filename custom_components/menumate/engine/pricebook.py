@@ -186,6 +186,7 @@ REFERENCE_PRICES: dict[str, tuple[float, str]] = {
     "letmælk": (12.0, "l"),
     "minimælk": (12.0, "l"),
     "skummetmælk": (11.0, "l"),
+    "skummælk": (11.0, "l"),
     "sødmælk": (14.0, "l"),
     "fløde": (40.0, "l"),
     "madlavningsfløde": (35.0, "l"),

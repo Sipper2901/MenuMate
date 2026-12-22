@@ -314,6 +314,7 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
 - **Every Sunday** a new menu is made automatically (day and time can be changed or turned off). When it is
   ready – or if it failed – you get a message: as a notification in Home Assistant, or on your
   phone if you enter e.g. `notify.mobile_app_your_phone` under *Automatic menu*.
+  Sunday's own dish stays until it is eaten, even though the new menu starts on Monday.
 - **Leftovers:** press *Make enough for tomorrow* on a dish, and twice as much is made; the next
   day says *Leftovers*. Shopping covers both days, and the dish planned for that day is dropped.
   The AI is not used. Change your mind, and the day gets a new dish.

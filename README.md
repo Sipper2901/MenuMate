@@ -326,6 +326,7 @@ tilbud i butikkerne i nærheden.
 - **Hver søndag** laves en ny menu automatisk (tid og ugedag kan ændres eller slås fra). Når
   den er klar – eller hvis den fejlede – får du besked: som notifikation i Home Assistant, eller
   på telefonen, hvis du skriver fx `notify.mobile_app_din_telefon` under *Automatisk menu*.
+  Søndagens egen ret bliver stående, til den er spist, selv om den nye menu begynder mandag.
 - **Rester:** tryk *Lav nok til i morgen* på en ret, så laves der dobbelt, og dagen efter står
   der *Rester*. Der købes ind til begge dage, og retten, der stod der før, udgår. AI'en bruges
   ikke. Ombestemmer du dig, får dagen en ny ret.

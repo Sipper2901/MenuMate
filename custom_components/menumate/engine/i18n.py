@@ -459,6 +459,7 @@ MESSAGES: dict[str, dict[str, str]] = {
             "tjenester → MenuMate → Konfigurér → AI og basisvarer ({err})"
         ),
         "ai_error": "AI-opgaven fejlede: {err}",
+        "unexpected": "Der skete en uventet fejl i MenuMate: {err}. Se loggen for mere",
         "ai_empty": "AI-opgaven gav intet svar",
         "no_menu_to_change": "Der er ingen menu at ændre endnu",
         "no_such_day": "Der er ingen ret på {day}. Dage på menuen: {known}",
@@ -1066,6 +1067,7 @@ MESSAGES: dict[str, dict[str, str]] = {
             "MenuMate → Configure → AI and staples ({err})"
         ),
         "ai_error": "The AI task failed: {err}",
+        "unexpected": "Something unexpected went wrong in MenuMate: {err}. See the log",
         "ai_empty": "The AI task gave no answer",
         "no_menu_to_change": "There is no menu to change yet",
         "no_such_day": "There is no dish on {day}. Days on the menu: {known}",
