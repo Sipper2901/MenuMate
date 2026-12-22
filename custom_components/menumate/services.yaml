@@ -769,11 +769,17 @@ fridge_dish:
       required: false
       selector:
         text:
-    use_pantry:
+    source:
       required: false
-      default: true
+      default: both
       selector:
-        boolean:
+        select:
+          translation_key: fridge_source
+          options:
+            - both
+            - fridge
+            - freezer
+            - typed
     max_minutes:
       required: false
       selector:

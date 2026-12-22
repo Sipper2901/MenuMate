@@ -383,6 +383,14 @@
         "show": "Show in the card",
         "notify": "Show, and send at most one message a day"
       }
+    },
+    "fridge_source": {
+      "options": {
+        "both": "Both",
+        "fridge": "Fridge and cupboard",
+        "freezer": "Freezer",
+        "typed": "Only what I write"
+      }
     }
   },
   "entity": {
@@ -1202,10 +1210,6 @@
           "name": "We have",
           "description": "Separated by commas, e.g. kyllingebryst, porre, fløde."
         },
-        "use_pantry": {
-          "name": "Use the pantry too",
-          "description": "Include what is in the pantry."
-        },
         "max_minutes": {
           "name": "Time at most",
           "description": "Otherwise the usual time for the day is used."
@@ -1213,6 +1217,10 @@
         "wishes": {
           "name": "Wishes",
           "description": "E.g. something with pasta."
+        },
+        "source": {
+          "name": "Where the food comes from",
+          "description": "Both, only the fridge and cupboard, only the freezer, or only what you write."
         }
       }
     },

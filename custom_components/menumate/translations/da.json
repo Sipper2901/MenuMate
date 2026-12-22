@@ -383,6 +383,14 @@
         "show": "Vis i kortet",
         "notify": "Vis, og send højst én besked om dagen"
       }
+    },
+    "fridge_source": {
+      "options": {
+        "both": "Begge dele",
+        "fridge": "Køleskab og skab",
+        "freezer": "Fryser",
+        "typed": "Kun det, jeg skriver"
+      }
     }
   },
   "entity": {
@@ -1202,10 +1210,6 @@
           "name": "Det har vi",
           "description": "Adskilt med komma, fx kyllingebryst, porre, fløde."
         },
-        "use_pantry": {
-          "name": "Brug også lageret",
-          "description": "Tag det på lageret med."
-        },
         "max_minutes": {
           "name": "Højst så lang tid",
           "description": "Ellers bruges dagens almindelige tid."
@@ -1213,6 +1217,10 @@
         "wishes": {
           "name": "Ønsker",
           "description": "Fx noget med pasta."
+        },
+        "source": {
+          "name": "Hvor skal maden komme fra",
+          "description": "Begge dele, kun køleskab og skab, kun fryseren eller kun det, I skriver."
         }
       }
     },

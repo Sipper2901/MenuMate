@@ -245,3 +245,31 @@ async def test_failed_suggestion_keeps_the_old_one(hass, setup) -> None:
     with pytest.raises(ServiceValidationError):
         await _do(hass, "fridge_dish", items="torsk")
     assert _attrs(hass)["fridge"]["dish"] == "Pasta med kylling"
+
+
+@pytest.mark.parametrize(
+    ("source", "inside", "outside"),
+    [
+        ("both", ["kyllingebryst", "porre"], []),
+        ("fridge", ["porre"], ["kyllingebryst"]),
+        ("freezer", ["kyllingebryst"], []),
+    ],
+)
+async def test_fridge_dish_from_the_chosen_place(hass, setup, source, inside, outside) -> None:
+    calls = _ai(hass, STEW)
+    await _do(hass, "add_pantry_item", name="1 kg kyllingebryst (frost), 4 stk porre")
+    await _do(hass, "fridge_dish", source=source)
+    prompt = calls[0].data["instructions"]
+    first = next(line for line in prompt.splitlines() if "skal bruges først" in line)
+    assert all(x in first for x in inside) and not any(x in prompt for x in outside)
+    fridge = _attrs(hass)["fridge"]
+    assert fridge["source"] == source and fridge["missing"] == []
+    assert fridge["thaw"][0].endswith("kyllingebryst")  # skal tø op, før man går i gang
+    if source == "freezer":
+        assert "porre" not in first and "I skabet har vi også: porre" in prompt
+
+
+async def test_empty_freezer_is_explained(hass, setup) -> None:
+    await _do(hass, "add_pantry_item", name="4 stk porre")
+    with pytest.raises(ServiceValidationError, match="fryseren"):
+        await _do(hass, "fridge_dish", source="freezer")

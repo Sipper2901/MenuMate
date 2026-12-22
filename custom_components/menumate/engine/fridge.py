@@ -21,6 +21,9 @@ from .service import PlanError, PlanSettings
 from .shopping import ShoppingItem, build_shopping_list
 
 SUGGESTIONS = 2  # AI'en laver et par forslag, og det med færrest manglende varer vælges
+# Hvor maden skal komme fra. "typed" er kun det, der er skrevet ind.
+SOURCES = ("both", "fridge", "freezer", "typed")
+MAX_ALSO = 20  # så mange ting fra skabet nævnes, når retten skal laves af fryseren
 MAX_REMEMBERED = 6  # så mange tidligere forslag undgås, når man beder om et andet
 
 
@@ -28,7 +31,7 @@ MAX_REMEMBERED = 6  # så mange tidligere forslag undgås, når man beder om et 
 class FridgeDish:
     dish: Dish
     have: tuple[PantryItem, ...]  # det, der er skrevet ind ud over lageret
-    use_pantry: bool
+    source: str  # se ``SOURCES``
     units: float  # voksenportioner
     missing: tuple[ShoppingItem, ...]
     minutes: int
@@ -39,7 +42,7 @@ class FridgeDish:
         return {
             "dish": recipe_to_dict(self.dish),
             "have": [i.to_dict() for i in self.have],
-            "use_pantry": self.use_pantry,
+            "source": self.source,
             "units": self.units,
             "missing": [i.to_dict() for i in self.missing],
             "minutes": self.minutes,
@@ -58,7 +61,7 @@ class FridgeDish:
             return cls(
                 dish=dish,
                 have=tuple(PantryItem.from_dict(i) for i in data.get("have") or ()),
-                use_pantry=bool(data.get("use_pantry", True)),
+                source=valid_source(data.get("source"), bool(data.get("use_pantry", True))),
                 units=float(data["units"]),
                 missing=tuple(ShoppingItem.from_dict(i) for i in data.get("missing") or ()),
                 minutes=int(data.get("minutes") or 45),
@@ -69,9 +72,30 @@ class FridgeDish:
             return None
 
 
-def in_house(pantry: Pantry, have: tuple[PantryItem, ...], use_pantry: bool) -> Pantry:
-    """Lageret (hvis det skal med) plus det, der er skrevet ind. Det rigtige lager røres ikke."""
-    together = Pantry(list(pantry.items) if use_pantry else [])
+def valid_source(value: object, use_pantry: bool = True) -> str:
+    """Kilden, eller det, det gamle valg «Brug også lageret» svarede til."""
+    if value in SOURCES:
+        return str(value)
+    return "both" if use_pantry else "typed"
+
+
+def from_source(pantry: Pantry, source: str) -> list[PantryItem]:
+    """De ting på lageret, retten skal bygges over."""
+    if source == "typed":
+        return []
+    if source == "freezer":
+        return [i for i in pantry.items if i.frozen]
+    if source == "fridge":
+        return [i for i in pantry.items if not i.frozen]
+    return list(pantry.items)
+
+
+def in_house(pantry: Pantry, have: tuple[PantryItem, ...], source: str) -> Pantry:
+    """Alt, der ikke skal købes. Det rigtige lager røres ikke.
+
+    Vælger man kun fryseren, har man stadig ris og pasta i skabet, så hele lageret tæller med,
+    undtagen når retten kun skal laves af det, der er skrevet ind."""
+    together = Pantry([] if source == "typed" else list(pantry.items))
     for item in have:
         together.add(item)
     return together
@@ -104,7 +128,7 @@ async def make_fridge_dish(
     persons: list[Person],
     pantry: Pantry,
     have: tuple[PantryItem, ...],
-    use_pantry: bool,
+    source: str,
     settings: PlanSettings,
     today: date,
     minutes: int,
@@ -115,17 +139,24 @@ async def make_fridge_dish(
     lang = settings.language
     if not persons:
         raise PlanError(msg(lang, "no_persons"))
-    house = in_house(pantry, have, use_pantry)
-    if not house.items:
-        raise PlanError(msg(lang, "fridge_empty"))
+    house = in_house(pantry, have, source)
+    chosen = from_source(pantry, source)
+    if not have and not chosen:
+        raise PlanError(
+            msg(lang, "fridge_empty_freezer" if source == "freezer" else "fridge_empty")
+        )
     portions = household_portions(persons, today)
     if portions.total_units <= 0:
         raise PlanError(msg(lang, "nobody_eats"))
 
     # Det, der er skrevet ind, er det, man står og kigger på: det nævnes først.
     first = Pantry(list(have)).prompt_items(today, lang)
-    rest = [t for t in house.prompt_items(today, lang) if t not in first] if use_pantry else []
+    rest = [t for t in Pantry(chosen).prompt_items(today, lang) if t not in first]
     wish = msg(lang, "fridge_wish")
+    if source == "freezer":
+        cupboard = [i.name for i in pantry.items if not i.frozen][:MAX_ALSO]
+        if cupboard:
+            wish += " " + msg(lang, "fridge_also", items=", ".join(cupboard))
     request = PlanRequest(
         dinners=SUGGESTIONS,
         max_minutes=minutes,
@@ -158,7 +189,7 @@ async def make_fridge_dish(
     return FridgeDish(
         dish=replace(dish, own=False),
         have=have,
-        use_pantry=use_pantry,
+        source=source,
         units=portions.total_units,
         missing=missing,
         minutes=minutes,

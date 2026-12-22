@@ -21,7 +21,7 @@ from .const import (
     MIN_MINUTES,
 )
 from .engine.aisles import classify
-from .engine.fridge import FridgeDish, in_house, make_fridge_dish, missing_items
+from .engine.fridge import FridgeDish, from_source, in_house, make_fridge_dish, missing_items
 from .engine.ingredients import format_amount, normalise_name, to_base
 from .engine.pantry import PantryItem, Use, consume, parse_pantry_text, split_pantry_text
 from .engine.planner import PlannedDinner
@@ -44,8 +44,11 @@ class ExtrasMixin(_Base):
 
     def thaw_items(self, dinner: PlannedDinner) -> list[str]:
         """Det, retten bruger fra fryseren, og som skal op i god tid: "500 g hakket oksekød"."""
+        return self._frozen_in(self._uses(dinner))
+
+    def _frozen_in(self, uses: list[Use]) -> list[str]:
         found: dict[str, str] = {}
-        for use in self._uses(dinner):
+        for use in uses:
             item = self.pantry.find(use.name)
             # Grøntsager kan lægges frosne i gryden.
             if item is None or not item.frozen or classify(item.name) == "produce":
@@ -180,7 +183,7 @@ class ExtrasMixin(_Base):
         self,
         text: str = "",
         *,
-        use_pantry: bool = True,
+        source: str = "both",
         minutes: int | None = None,
         wishes: str = "",
     ) -> FridgeDish:
@@ -189,8 +192,9 @@ class ExtrasMixin(_Base):
             have = tuple(parse_pantry_text(part) for part in split_pantry_text(text))
         except ValueError as err:
             raise ServiceValidationError(self.tr("pantry_parse", text=text)) from err
-        if not have and not (use_pantry and self.pantry.items):
-            raise ServiceValidationError(self.tr("fridge_empty"))
+        if not have and not from_source(self.pantry, source):
+            key = "fridge_empty_freezer" if source == "freezer" else "fridge_empty"
+            raise ServiceValidationError(self.tr(key))
         today = dt_util.now().date()
         limit = minutes or self.settings.limit_for(today)
         limit = max(MIN_MINUTES, min(int(limit), MAX_MINUTES))
@@ -199,7 +203,7 @@ class ExtrasMixin(_Base):
             before is not None
             and {normalise_name(i.name) for i in before.have}
             == {normalise_name(i.name) for i in have}
-            and before.use_pantry == use_pantry
+            and before.source == source
         )
         earlier = before.earlier if before is not None and same else ()
         on_menu = tuple(d.dish.name for d in self.dinners if d.day >= today)
@@ -210,7 +214,7 @@ class ExtrasMixin(_Base):
                 persons=self.persons,
                 pantry=self.pantry,
                 have=have,
-                use_pantry=use_pantry,
+                source=source,
                 settings=self.settings,
                 today=today,
                 minutes=limit,
@@ -235,7 +239,7 @@ class ExtrasMixin(_Base):
         if self.fridge is None:
             return []
         f = self.fridge
-        house = in_house(self.pantry, f.have, f.use_pantry)
+        house = in_house(self.pantry, f.have, f.source)
         book = self._price_book(dt_util.now().date())
         return list(missing_items(f.dish, f.units, house, self.settings, book))
 
@@ -301,5 +305,15 @@ class ExtrasMixin(_Base):
                 for i in missing
             ],
             "have": ", ".join(i.text(self.language) for i in f.have),
-            "use_pantry": f.use_pantry,
+            "source": f.source,
+            # Det, retten bruger fra fryseren, og som skal tø op, før man kan gå i gang
+            "thaw": self._frozen_in(
+                [
+                    Use(i.match_name, i.amount * factor, i.unit)
+                    for i in f.dish.ingredients
+                    if i.amount > 0
+                ]
+            )
+            if f.source != "typed"
+            else [],
         }

@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry" eller "economy": vis kun den ene fane, fx et rent lagerkort). */
 
-const CARD_VERSION = "0.17.1";
+const CARD_VERSION = "0.17.2";
 
 const TEXT = {
   da: {
@@ -111,10 +111,12 @@ const TEXT = {
     wasteLeft: "{n} stk",
     wasteEnds: "til og med",
     wasteAdd: "Skriv på listen",
-    fridge: "Ret fra køleskabet",
+    fridge: "Ret fra køl eller frys",
     fridgeHint: "Skriv det, I har og gerne vil bruge i dag, også det, der ikke står på lageret. Ugens menu ændres ikke.",
     fridgePlaceholder: "Fx kyllingebryst, porre, fløde",
-    fridgeUsePantry: "Brug også lageret",
+    fridgeSource: "Maden skal komme fra",
+    fridgeSources: { both: "Begge dele", fridge: "🥛 Køleskab og skab", freezer: "❄️ Fryser", typed: "Kun det, jeg skriver" },
+    fridgeThaw: "Skal tø op først: {items}",
     fridgeWish: "Ønske, fx noget med pasta",
     fridgeGo: "Find på en ret",
     fridgeAgain: "Et andet forslag",
@@ -576,10 +578,12 @@ const TEXT = {
     wasteLeft: "{n} left",
     wasteEnds: "until",
     wasteAdd: "Add to the list",
-    fridge: "Dish from the fridge",
+    fridge: "Dish from fridge or freezer",
     fridgeHint: "Write what you have and want to use today, also things not in the pantry. The weekly menu is not changed.",
     fridgePlaceholder: "E.g. kyllingebryst, porre, fløde",
-    fridgeUsePantry: "Use the pantry too",
+    fridgeSource: "The food comes from",
+    fridgeSources: { both: "Both", fridge: "🥛 Fridge and cupboard", freezer: "❄️ Freezer", typed: "Only what I write" },
+    fridgeThaw: "Must thaw first: {items}",
     fridgeWish: "Wish, e.g. something with pasta",
     fridgeGo: "Suggest a dish",
     fridgeAgain: "Another suggestion",
@@ -2232,7 +2236,10 @@ class MenuMateCard extends HTMLElement {
   _fridgePanel(f, generating) {
     const t = this.t;
     const off = this._busy || generating ? "disabled" : "";
-    const usePantry = this._fridgePantry !== undefined ? this._fridgePantry : f ? f.use_pantry : true;
+    const source = this._fridgeSource || (f && f.source) || "both";
+    const sources = ["both", "fridge", "freezer", "typed"]
+      .map((k) => `<button class="btn ${k === source ? "on" : ""}" data-act="fridge-source" data-key="${k}" aria-pressed="${k === source}">${esc(t.fridgeSources[k])}</button>`)
+      .join("");
     if (this._in.fridge === undefined && f && f.have) this._in.fridge = f.have;
     let got = "";
     if (f) {
@@ -2243,7 +2250,7 @@ class MenuMateCard extends HTMLElement {
         ? `<h4>${esc(t.fridgeMissing)}</h4><div class="rlist">${f.missing.map((m) => `<div class="rrow"><span>${esc(m.text)}</span>${m.price != null ? `<b>~${esc(this._fmtPrice(m.price))}</b>` : ""}</div>`).join("")}</div>`
         : `<p>✅ ${esc(t.fridgeAll)}</p>`;
       got = `<div class="got"><b>${esc(f.dish)}</b> <span class="pill">${this._icon("clock-outline")}${f.minutes} ${esc(t.minutes)}</span>
-          ${f.description ? `<p style="margin-top:6px">${esc(f.description)}</p>` : ""}${missing}
+          ${f.description ? `<p style="margin-top:6px">${esc(f.description)}</p>` : ""}${(f.thaw || []).length ? `<div class="milkbox">🧊 ${esc(t.fridgeThaw.replace("{items}", f.thaw.join(", ")))}</div>` : ""}${missing}
           <h4>${esc(t.ingredients)}</h4><ul class="ing">${rows}</ul>
           ${(f.steps || []).length ? `<h4>${esc(t.steps)}</h4><ol class="steps">${f.steps.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}
           <div class="acts" style="margin-top:10px">
@@ -2256,7 +2263,7 @@ class MenuMateCard extends HTMLElement {
         <h3><span>🧊 ${esc(t.fridge)}</span><button class="link" data-act="fridge-close">${esc(t.fridgeClose)}</button></h3>
         <p>${esc(t.fridgeHint)}</p>
         <div class="form">${this._input("fridge", t.fridgePlaceholder, 'data-enter="fridge-go"')}${this._input("fridgeWish", t.fridgeWish, 'data-enter="fridge-go"')}</div>
-        <div class="checks"><label><input type="checkbox" data-fridge-pantry ${usePantry ? "checked" : ""}> ${esc(t.fridgeUsePantry)}</label></div>
+        <div class="frow"><small>${esc(t.fridgeSource)}</small></div><div class="acts" style="margin:6px 0 10px">${sources}</div>
         <button class="btn ${f ? "" : "primary"}" data-act="fridge-go" ${off}>${generating ? `<span class="spin"></span>` : this._icon("auto-fix")}${esc(f ? t.fridgeAgain : t.fridgeGo)}</button>
         ${got}</div>`;
   }
@@ -2933,12 +2940,6 @@ class MenuMateCard extends HTMLElement {
         this._setColor(box.dataset.color, box.value);
       });
     });
-    root.querySelectorAll("[data-fridge-pantry]").forEach((box) =>
-      box.addEventListener("change", () => {
-        this._fridgePantry = box.checked;
-        box.blur();
-      })
-    );
     root.querySelectorAll("[data-reset]").forEach((box) =>
       box.addEventListener("change", () => {
         if (box.checked) this._resetParts.add(box.dataset.reset);
@@ -3469,12 +3470,16 @@ class MenuMateCard extends HTMLElement {
         this._fridgeOpen = false;
         this._render();
         break;
+      case "fridge-source":
+        this._fridgeSource = el.dataset.key;
+        this._render();
+        break;
       case "fridge-go": {
         if (this.shadowRoot.activeElement) this.shadowRoot.activeElement.blur();
         const f = this._hass.states[ids.menu].attributes.fridge;
         const data = {
           items: (this._in.fridge || "").trim(),
-          use_pantry: this._fridgePantry !== undefined ? this._fridgePantry : f ? f.use_pantry : true,
+          source: this._fridgeSource || (f && f.source) || "both",
           wishes: (this._in.fridgeWish || "").trim(),
         };
         // AI'en kan være længe om det. Kortet følger med via statusteksten og venter ikke her.

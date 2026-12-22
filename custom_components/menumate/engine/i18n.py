@@ -421,6 +421,8 @@ MESSAGES: dict[str, dict[str, str]] = {
         "cooks_off": "Slå «Hvem laver mad» til først",
         "cook_line": "{name} laver mad.",
         "fridge_empty": "Skriv, hvad I har, eller læg noget på lageret først",
+        "fridge_empty_freezer": "Intet er markeret som i fryseren. Tryk ❄️ på Lager-fanen først",
+        "fridge_also": "I skabet har vi også: {items}.",
         "fridge_none": "Der er ingen ret fra køleskabet lige nu",
         "fridge_failed": "Kunne ikke finde på en ret: {detail}",
         "fridge_wish": (
@@ -884,6 +886,8 @@ MESSAGES: dict[str, dict[str, str]] = {
         "cooks_off": 'Turn on "Who cooks" first',
         "cook_line": "{name} is cooking.",
         "fridge_empty": "Write what you have, or add something to the pantry first",
+        "fridge_empty_freezer": "Nothing is marked as frozen. Press ❄️ on the Pantry tab first",
+        "fridge_also": "In the cupboard we also have: {items}.",
         "fridge_none": "There is no dish from the fridge right now",
         "fridge_failed": "Could not come up with a dish: {detail}",
         "fridge_wish": (

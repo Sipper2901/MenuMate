@@ -110,6 +110,7 @@ from .const import (
 )
 from .engine.archive import KEEP_CHOICES
 from .engine.diet import Diet, Spice
+from .engine.fridge import SOURCES, valid_source
 from .engine.i18n import msg
 from .engine.milk import MILK_CHOICES
 from .engine.models import Verdict
@@ -293,7 +294,8 @@ COOK_OPTIONS_SCHEMA = vol.Schema(
 FRIDGE_SCHEMA = vol.Schema(
     {
         vol.Optional("items", default=""): cv.string,
-        vol.Optional("use_pantry", default=True): cv.boolean,
+        vol.Optional("source"): vol.In(SOURCES),
+        vol.Optional("use_pantry", default=True): cv.boolean,  # det gamle valg
         vol.Optional("max_minutes"): vol.All(vol.Coerce(int), vol.Range(min=5, max=240)),
         vol.Optional("wishes", default=""): cv.string,
     }
@@ -639,7 +641,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def fridge(call: ServiceCall) -> None:
         await _manager(hass).async_fridge_dish(
             call.data["items"],
-            use_pantry=call.data["use_pantry"],
+            source=valid_source(call.data.get("source"), call.data["use_pantry"]),
             minutes=call.data.get("max_minutes"),
             wishes=call.data["wishes"],
         )

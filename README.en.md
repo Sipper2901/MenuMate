@@ -27,8 +27,10 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
 - **The same item only once:** *fløde* and *piskefløde* are the same item and become *piskefløde*;
   the same goes for e.g. *kyllingebryst* and *kyllingebrystfilet*. *Madlavningsfløde* is always its
   own item.
-- **Dish from the fridge:** press *Dish from the fridge* on the *Menu* tab, write what you have
-  (also things not in the pantry), and get one dish for today. The chef makes two suggestions and
+- **Dish from fridge or freezer:** press *Dish from fridge or freezer* on the *Menu* tab, and choose
+  where the food comes from: *both*, *fridge and cupboard*, *freezer* (items marked with ❄️) or
+  *only what I write*. Feel free to add things not in the pantry, and get one dish for today. If
+  something must thaw first, the dish says so. The chef makes two suggestions and
   picks the one with the least to buy. *Add to the list* puts what is missing on the shopping list,
   and *Cooked* takes what was used from the pantry. The weekly menu is not changed.
 - **Thaw reminder:** press ❄️ next to pantry items that are in the freezer (or write
@@ -440,7 +442,7 @@ walkthrough are in [`docs/dashboard.md`](docs/dashboard.md) (Danish).
 | `menumate.use_alternative` | Put one of the other suggestions on a day: `date` and `dish`. The AI is not used |
 | `menumate.eat_out` | You eat out on `date`: the dish comes off the menu. `every_week: true` also turns the weekday off; `eating_out: false` undoes it |
 | `menumate.approve_menu` | Approve this week's menu (`approved: false` undoes it) |
-| `menumate.fridge_dish` | One dish for today: `items` (what you have), `use_pantry`, `max_minutes` and `wishes` |
+| `menumate.fridge_dish` | One dish for today: `items` (what you have), `source` (`both`, `fridge`, `freezer`, `typed`), `max_minutes` and `wishes` |
 | `menumate.fridge_dish_to_list` / `menumate.fridge_dish_save` / `menumate.fridge_dish_done` | Add what is missing to the list, save the recipe, or mark the dish as cooked |
 | `menumate.set_cook` | Who cooks: `date`, `person` and optionally `every_week` |
 | `menumate.set_cook_options` | Turn "Who cooks" on/off (`enabled`), or choose a person's phone (`person`, `phone`) |

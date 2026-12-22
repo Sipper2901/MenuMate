@@ -27,8 +27,10 @@ tilbud i butikkerne i nærheden.
 - **Samme vare står kun ét sted:** *fløde* og *piskefløde* er samme vare og bliver til
   *piskefløde*; det samme gælder fx *kyllingebryst* og *kyllingebrystfilet*. *Madlavningsfløde* er
   altid sin egen vare.
-- **Ret fra køleskabet:** tryk *Ret fra køleskabet* på *Menu*-fanen, skriv det, I har (også det,
-  der ikke står på lageret), og få én ret til i dag. Kokken laver to forslag og vælger det, hvor
+- **Ret fra køl eller frys:** tryk *Ret fra køl eller frys* på *Menu*-fanen, og vælg, hvor maden
+  skal komme fra: *begge dele*, *køleskab og skab*, *fryser* (det, der er markeret med ❄️) eller
+  *kun det, jeg skriver*. Skriv gerne det, der ikke står på lageret, og få én ret til i dag. Skal
+  noget tø op først, står det på retten. Kokken laver to forslag og vælger det, hvor
   der mangler mindst. *Skriv på listen* sætter det manglende på indkøbslisten, og *Lavet* trækker
   det brugte fra lageret. Ugens menu ændres ikke.
 - **Besked om at tø op:** tryk ❄️ ud for det på lageret, der ligger i fryseren (eller skriv
@@ -437,7 +439,7 @@ opsætning, entitets-id'er og en testguide.
 | `menumate.use_alternative` | Sæt et af de andre forslag på en dag: `date` og `dish`. AI'en bruges ikke |
 | `menumate.eat_out` | I spiser ude på `date`: retten tages af menuen. `every_week: true` slår også ugedagen fra; `eating_out: false` fortryder |
 | `menumate.approve_menu` | Godkend ugens menu (`approved: false` fortryder) |
-| `menumate.fridge_dish` | Én ret til i dag: `items` (det, I har), `use_pantry`, `max_minutes` og `wishes` |
+| `menumate.fridge_dish` | Én ret til i dag: `items` (det, I har), `source` (`both`, `fridge`, `freezer`, `typed`), `max_minutes` og `wishes` |
 | `menumate.fridge_dish_to_list` / `menumate.fridge_dish_save` / `menumate.fridge_dish_done` | Skriv det manglende på listen, gem opskriften, eller marker retten som lavet |
 | `menumate.set_cook` | Hvem laver mad: `date`, `person` og evt. `every_week` |
 | `menumate.set_cook_options` | Slå «Hvem laver mad» til/fra (`enabled`), eller vælg en persons telefon (`person`, `phone`) |
