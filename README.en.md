@@ -23,6 +23,13 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
 - **Who cooks (off by default):** turn it on in the card or under *The menu*, and choose a person
   per day or every week. If a phone is chosen for that person, the messages about starting and
   thawing go there.
+- **Real prices in Netto, føtex and Bilka (optional):** with your own free key from Salling Group,
+  the price in your own store is used. No key is included; yours is only stored in your Home
+  Assistant. Guide: [`docs/salling.md`](docs/salling.md#english).
+- **Food waste offers (same key):** if an item with a short date matches something on the shopping
+  list, it is shown under the item with price and stock, and the whole list is at the bottom of
+  *Shopping*. If the menu starts today or tomorrow, the AI is told about them, and the dishes using
+  them come first. You choose whether to get one message a day.
 - **REMA 1000's real prices:** MenuMate fetches REMA's range once a day, so items without an offer
   get the store's own price instead of an estimate. *REMA price* and the name of the product are
   shown under the item. Used when REMA is nearby, but not if you have only chosen other favourite
@@ -424,6 +431,7 @@ walkthrough are in [`docs/dashboard.md`](docs/dashboard.md) (Danish).
 | `menumate.set_cook` | Who cooks: `date`, `person` and optionally `every_week` |
 | `menumate.set_cook_options` | Turn "Who cooks" on/off (`enabled`), or choose a person's phone (`person`, `phone`) |
 | `menumate.check_thaw` | Send the thaw reminder at once |
+| `menumate.check_salling_prices` | See if the Salling key works, and what up to three items cost |
 | `menumate.check_rema_prices` | Fetch REMA 1000's prices now and see which products `items` (comma separated, in Danish) give. Does not change the menu |
 | `menumate.read_receipt` | Read a receipt from a picture: `image` (media-source id or the media field), optional `store` and `remove_image`. Responds with what was read |
 | `menumate.milk_choice` | Answer a milk notice: `date`, `item` (e.g. `sødmælk`) and `use_usual` (`false` = keep the recipe's) |
@@ -466,6 +474,8 @@ data:
 - **To eTilbudsavis:** your town or postcode (or Home Assistant's coordinates), the radius and
   the names of the ingredients being searched.
 - **To REMA 1000:** nothing about you. The whole range is fetched and searched locally.
+- **To Salling Group (only with a key):** your key, the coordinates of the nearest Netto, føtex or
+  Bilka, and the product numbers of the items being priced.
 - The menu, pantry, ratings and check-offs are stored locally in Home Assistant.
 
 ## Limitations
@@ -499,7 +509,7 @@ data:
 - **REMA's API is unofficial.** REMA 1000 has not documented it and may change it without notice;
   MenuMate then goes back to estimates. The price is REMA's own, but the product is chosen by
   name, so check the list. MenuMate is not affiliated with REMA 1000.
-- **Regular prices outside REMA 1000 are estimates.** The table of regular prices holds average Danish prices,
+- **Regular prices outside REMA 1000 (and Netto, føtex and Bilka with a key) are estimates.** The table of regular prices holds average Danish prices,
   and an item MenuMate does not know is estimated by department (e.g. meat about 100 kr./kg).
   The economy is therefore an estimate until you enter receipts.
 - The diet check in the code is based on words in dish names and ingredients. It catches the

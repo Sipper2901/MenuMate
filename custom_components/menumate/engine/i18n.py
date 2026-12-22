@@ -31,6 +31,21 @@ MESSAGES: dict[str, dict[str, str]] = {
         "rema_none": "REMA 1000's priser kunne ikke hentes, så varer uden tilbud er skønnet",
         "rema_old": "REMA 1000's priser kunne ikke hentes i dag. Priserne fra {date} er brugt",
         "rema_item": "REMA-pris: {name}",
+        "salling_no_key": "Skriv din Salling-nøgle under Konfigurér → Tilbud og butikker først",
+        "salling_key": (
+            "Salling-nøglen har ikke adgang til {apis}, så priser i Netto, føtex og Bilka er "
+            "skønnet. Tjek nøglen og dens «Scope»"
+        ),
+        "salling_down": "Salling svarede ikke, så nogle priser i Netto, føtex og Bilka er skønnet",
+        "shelf_item": "{store}-pris: {name}",
+        "waste_before": "før {price} kr.",
+        "waste_stock": "{n} stk tilbage",
+        "waste_ends": "til og med {date}",
+        "waste_title": "Madspild til jeres liste",
+        "prompt_waste": (
+            "Disse varer er sat ned i dag på grund af kort dato: {items}. Brug gerne en eller to "
+            "af dem i en ret, hvis de passer, men lav aldrig en ret, der kun virker med dem."
+        ),
         "menu_failed": "Kunne ikke lave en menu: {detail}",
         "no_usable_dishes": "AI'en gav ingen brugbare retter",
         "few_dishes": "Kun {n} af {count} retter levede op til kravene efter {attempts} forsøg",
@@ -445,6 +460,23 @@ MESSAGES: dict[str, dict[str, str]] = {
         "rema_none": "Could not fetch REMA 1000's prices, so items without offers are estimated",
         "rema_old": "Could not fetch REMA 1000's prices today. Prices from {date} were used",
         "rema_item": "REMA price: {name}",
+        "salling_no_key": "Enter your Salling key under Configure → Offers and stores first",
+        "salling_key": (
+            "The Salling key has no access to {apis}, so prices in Netto, føtex and Bilka are "
+            'estimates. Check the key and its "Scope"'
+        ),
+        "salling_down": (
+            "Salling did not answer, so some prices in Netto, føtex and Bilka are estimates"
+        ),
+        "shelf_item": "{store} price: {name}",
+        "waste_before": "was {price} kr.",
+        "waste_stock": "{n} left",
+        "waste_ends": "until {date}",
+        "waste_title": "Food waste offers for your list",
+        "prompt_waste": (
+            "These items are reduced today because of a short date: {items}. Feel free to use one "
+            "or two of them in a dish if they fit, but never make a dish that only works with them."
+        ),
         "menu_failed": "Could not make a menu: {detail}",
         "no_usable_dishes": "The AI gave no usable dishes",
         "few_dishes": "Only {n} of {count} dishes met the requirements after {attempts} tries",

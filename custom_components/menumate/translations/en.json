@@ -102,14 +102,20 @@
               "use_app_price": "Use prices that need the store's app",
               "rema_prices": "Use REMA 1000's own prices",
               "monthly_budget": "Food budget per month",
-              "meat_packs": "Meat trays (grams)"
+              "meat_packs": "Meat trays (grams)",
+              "salling_key": "Salling key (Netto, føtex, Bilka)",
+              "salling_stores": "Netto, føtex and Bilka: your stores",
+              "food_waste": "Food waste offers (requires the Salling key)"
             },
             "data_description": {
               "max_stores": "How many stores the shopping may be split over. MenuMate picks the ones that together have the cheapest items in this week's leaflets.",
               "favorite_stores": "Stores that must always be included. Pick from the list or type the name. Their offers are used first, and the menu is chosen so there are items from them.",
               "rema_prices": "MenuMate fetches REMA 1000's range once a day, so items without offers get the real price. Used when REMA is nearby, and not if your only favourite stores are others. Unofficial: if it stops working, prices are estimated as before.",
               "monthly_budget": "What you want to spend on food per month. The card's Economy tab shows what is spent and left. 0 = no budget.",
-              "meat_packs": "The sizes meat is usually sold in, e.g. «450, 700, 800». The list shows whole trays, and the rest goes to the pantry."
+              "meat_packs": "The sizes meat is usually sold in, e.g. «450, 700, 800». The list shows whole trays, and the rest goes to the pantry.",
+              "salling_key": "Optional. With your own free key from developer.sallinggroup.dev, the store's real prices are used. The key is only stored in your Home Assistant and only sent to Salling. Guide: docs/salling.md on GitHub.",
+              "salling_stores": "Empty = the nearest one in each chain. The list appears once the key has been used for a menu or a check.",
+              "food_waste": "Items reduced because of a short date. If one matches something on the shopping list, it is shown under the item, and the AI is told about them when the menu starts today or tomorrow."
             }
           },
           "lists": {
@@ -365,6 +371,13 @@
         "182": "½ year",
         "365": "1 year",
         "730": "2 years"
+      }
+    },
+    "food_waste": {
+      "options": {
+        "off": "Off",
+        "show": "Show in the card",
+        "notify": "Show, and send at most one message a day"
       }
     }
   },
@@ -1226,6 +1239,16 @@
     "check_thaw": {
       "name": "Send the thaw reminder now",
       "description": "See if anything for tomorrow must come out of the freezer, and send the message at once."
+    },
+    "check_salling_prices": {
+      "name": "Check Netto, føtex and Bilka",
+      "description": "See if the Salling key works: which stores are used, and what up to three items cost. Uses some of the 100 daily price lookups. The menu is not changed.",
+      "fields": {
+        "items": {
+          "name": "Items",
+          "description": "Danish names separated by commas, at most three."
+        }
+      }
     }
   }
 }

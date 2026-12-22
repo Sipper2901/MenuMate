@@ -23,6 +23,13 @@ tilbud i butikkerne i nærheden.
 - **Hvem laver mad (fra som standard):** slå det til i kortet eller under *Menuen*, og vælg en
   person pr. dag eller fast hver uge. Har personen fået valgt en telefon, går beskederne om at gå
   i gang og tø op dertil.
+- **Rigtige priser i Netto, føtex og Bilka (valgfrit):** med jeres egen gratis nøgle fra Salling
+  Group bruges prisen i jeres egen butik. Der følger ingen nøgle med; den gemmes kun i jeres Home
+  Assistant. Guide: [`docs/salling.md`](docs/salling.md).
+- **Madspild (samme nøgle):** passer en vare med kort dato til noget på indkøbslisten, står den
+  under varen med pris og antal, og hele listen kan ses nederst i *Indkøb*. Starter menuen i dag
+  eller i morgen, får AI'en besked om dem, og retterne med dem kommer først. Vælg selv, om I vil
+  have én besked om dagen.
 - **REMA 1000's rigtige priser:** MenuMate henter REMA's sortiment én gang om dagen, så varer uden
   tilbud får butikkens egen pris i stedet for et skøn. Under varen står *REMA-pris* og navnet på
   den vare, prisen gælder. Bruges, når REMA er i nærheden, men ikke hvis I kun har valgt andre
@@ -421,6 +428,7 @@ opsætning, entitets-id'er og en testguide.
 | `menumate.set_cook` | Hvem laver mad: `date`, `person` og evt. `every_week` |
 | `menumate.set_cook_options` | Slå «Hvem laver mad» til/fra (`enabled`), eller vælg en persons telefon (`person`, `phone`) |
 | `menumate.check_thaw` | Send tø op-beskeden med det samme |
+| `menumate.check_salling_prices` | Se, om Salling-nøglen virker, og hvad op til tre varer koster |
 | `menumate.check_rema_prices` | Hent REMA 1000's priser nu, og se hvilke varer `items` (adskilt med komma) giver. Ændrer ikke menuen |
 | `menumate.read_receipt` | Læs en kvittering fra et billede: `image` (media-source-id eller mediefeltet), valgfrit `store` og `remove_image`. Svarer med det, der blev læst |
 | `menumate.milk_choice` | Svar på en mælk-besked: `date`, `item` (fx `sødmælk`) og `use_usual` (`false` = behold opskriftens) |
@@ -473,6 +481,8 @@ data:
 - **Til eTilbudsavis:** din by/postnummer (eller Home Assistants koordinater), radius og
   navne på de varer, der søges tilbud på.
 - **Til REMA 1000:** ingenting om jer. Hele sortimentet hentes, og varerne findes lokalt.
+- **Til Salling Group (kun med en nøgle):** jeres nøgle, koordinaterne på den nærmeste Netto, føtex
+  eller Bilka, og varenumrene på de varer, der slås priser op på.
 - Menu, lager, bedømmelser og afkrydsninger gemmes lokalt i Home Assistant.
 
 ## Begrænsninger
@@ -506,7 +516,7 @@ data:
 - **REMA's API er uofficielt.** REMA 1000 har ikke dokumenteret det og kan ændre det uden varsel;
   så går MenuMate tilbage til skøn. Prisen er REMA's egen, men varen er valgt ud fra navnet, så
   se efter på listen. MenuMate er ikke tilknyttet REMA 1000.
-- **Normalpriser uden for REMA 1000 er skøn.** Tabellen over normalpriser er gennemsnitlige danske priser, og en
+- **Normalpriser uden for REMA 1000 (og Netto, føtex og Bilka med en nøgle) er skøn.** Tabellen over normalpriser er gennemsnitlige danske priser, og en
   vare, MenuMate ikke kender, skønnes efter afdelingen (fx kød ca. 100 kr./kg). Økonomien er
   derfor et skøn, indtil du skriver kvitteringer ind.
 - Kostkontrollen i koden bygger på ord i retnavn og ingredienser. Den fanger de almindelige

@@ -285,7 +285,7 @@ async def _plan(family, shelf, tjek, **settings):
         settings=PlanSettings(dinners=1, **settings),
         today=TODAY,
         prices=PriceBook(),
-        shelf=shelf,
+        shelves=(shelf,),
     )
 
 

@@ -43,6 +43,7 @@ from .const import (
     CONF_EXTERNAL_LIST,
     CONF_EXTERNAL_WRITE,
     CONF_FAVORITE_STORES,
+    CONF_FOOD_WASTE,
     CONF_HISTORY_DAYS,
     CONF_INCLUDE_ONLINE,
     CONF_LANGUAGE,
@@ -61,6 +62,8 @@ from .const import (
     CONF_RADIUS,
     CONF_REMA_PRICES,
     CONF_REPEAT_WEEKS,
+    CONF_SALLING_KEY,
+    CONF_SALLING_STORES,
     CONF_SKIP_DATES,
     CONF_SPICE,
     CONF_STAPLES,
@@ -83,6 +86,7 @@ from .const import (
     DEFAULT_REPEAT_WEEKS,
     DEFAULT_THAW_HOUR,
     DOMAIN,
+    FOOD_WASTE_CHOICES,
     MAX_BUDGET,
 )
 from .engine.aisles import format_order, parse_order
@@ -305,6 +309,19 @@ class MenuMateOptionsFlow(OptionsFlow):
         manager = getattr(self.config_entry, "runtime_data", None)
         return list(getattr(manager, "chains", []) or [])
 
+    def _salling_stores(self, chosen: list[str]) -> list[selector.SelectOptionDict]:
+        """Netto, føtex og Bilka i nærheden. Listen kendes, når nøglen har været brugt én gang."""
+        manager = getattr(self.config_entry, "runtime_data", None)
+        nearby = getattr(getattr(manager, "salling", None), "nearby", None) or {}
+        options = {
+            s["id"]: ", ".join(x for x in (s["name"] or brand, s["address"]) if x)
+            for brand, stores in nearby.items()
+            for s in stores
+        }
+        for store in chosen:
+            options.setdefault(store, store)
+        return [selector.SelectOptionDict(value=k, label=v) for k, v in options.items()]
+
     def _persons(self) -> list[Person]:
         return [Person.from_dict(p) for p in self.config_entry.options.get(CONF_PERSONS, [])]
 
@@ -413,6 +430,9 @@ class MenuMateOptionsFlow(OptionsFlow):
                 CONF_INCLUDE_ONLINE: bool(shop.get(CONF_INCLUDE_ONLINE, False)),
                 CONF_USE_APP_PRICE: bool(shop.get(CONF_USE_APP_PRICE, True)),
                 CONF_REMA_PRICES: bool(shop.get(CONF_REMA_PRICES, True)),
+                CONF_SALLING_KEY: "".join(str(shop.get(CONF_SALLING_KEY) or "").split()),
+                CONF_SALLING_STORES: [str(s) for s in shop.get(CONF_SALLING_STORES) or []],
+                CONF_FOOD_WASTE: str(shop.get(CONF_FOOD_WASTE) or "show"),
                 CONF_REPEAT_WEEKS: int(rules.get(CONF_REPEAT_WEEKS, DEFAULT_REPEAT_WEEKS)),
                 CONF_DISLIKE_WEEKS: int(rules.get(CONF_DISLIKE_WEEKS, DEFAULT_DISLIKE_WEEKS)),
                 CONF_DISLIKE_FOREVER: bool(rules.get(CONF_DISLIKE_FOREVER, False)),
@@ -611,6 +631,32 @@ class MenuMateOptionsFlow(OptionsFlow):
             vol.Required(
                 CONF_REMA_PRICES, default=val("shop", CONF_REMA_PRICES, True)
             ): selector.BooleanSelector(),
+            vol.Optional(
+                CONF_SALLING_KEY,
+                description={"suggested_value": val("shop", CONF_SALLING_KEY, "")},
+            ): selector.TextSelector(
+                selector.TextSelectorConfig(
+                    type=selector.TextSelectorType.PASSWORD, autocomplete="off"
+                )
+            ),
+            vol.Optional(
+                CONF_SALLING_STORES, default=list(val("shop", CONF_SALLING_STORES, []) or [])
+            ): selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=self._salling_stores(val("shop", CONF_SALLING_STORES, []) or []),
+                    multiple=True,
+                    mode=selector.SelectSelectorMode.DROPDOWN,
+                )
+            ),
+            vol.Required(
+                CONF_FOOD_WASTE, default=val("shop", CONF_FOOD_WASTE, "show")
+            ): selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=list(FOOD_WASTE_CHOICES),
+                    translation_key="food_waste",
+                    mode=selector.SelectSelectorMode.DROPDOWN,
+                )
+            ),
             vol.Required(CONF_BUDGET, default=val("shop", CONF_BUDGET, 0) or 0): _number(
                 0, MAX_BUDGET, "kr.", step=50
             ),

@@ -145,6 +145,15 @@ class ShoppingItem:
         if self.offer_id and self.offer_id.startswith(ID_PREFIX):
             # Prisen er fra REMA selv: vis hvilken vare det er, så den kan findes og tjekkes.
             parts.append(msg(language, "rema_item", name=self.offer_name or self.name))
+        elif self.offer_id and self.offer_id.startswith("salling-"):
+            parts.append(
+                msg(
+                    language,
+                    "shelf_item",
+                    store=self.store or "Salling",
+                    name=self.offer_name or self.name,
+                )
+            )
         each = self.pack_price
         if each is not None:
             parts.append(msg(language, "price_each", price=_money(each, language)))

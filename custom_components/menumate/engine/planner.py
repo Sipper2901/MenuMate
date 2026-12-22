@@ -43,6 +43,7 @@ class PlanRequest:
     avoid: tuple[str, ...] = ()  # ting, der ikke må være i maden, fx "svampe"
     soft_avoid: tuple[str, ...] = ()  # lært af bedømmelserne: bruges helst ikke
     max_cold: int | None = None  # højst så mange kolde retter (smørrebrød, salat); None = frit
+    food_waste: tuple[str, ...] = ()  # nedsat i dag på grund af kort dato
     favorites: tuple[str, ...] = ()  # ting, I gerne vil have i maden tit, fx "kylling"
     always: tuple[str, ...] = ()  # ting, der skal i alle retter, hvor det passer, fx "hvidløg"
     seasoning: str = (
@@ -172,6 +173,8 @@ def build_prompt(
             msg(lang, "prompt_offers_saving" if request.prefer_offers else "prompt_offers")
         )
         lines.extend(f"- {line}" for line in request.featured_offers)
+    if request.food_waste:
+        lines.append(msg(lang, "prompt_waste", items=", ".join(request.food_waste)))
     joiner = " og " if lang == "da" else " and "
     if request.favorite_stores:
         lines.append(msg(lang, "prompt_favorites", stores=joiner.join(request.favorite_stores)))

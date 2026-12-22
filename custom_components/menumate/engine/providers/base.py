@@ -3,6 +3,7 @@ følge denne grænseflade; resten af MenuMate kender ikke til eTilbudsavis."""
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Protocol
 
 from ..geo import Location
@@ -11,6 +12,26 @@ from ..models import Business, Offer, Store
 
 class ProviderError(Exception):
     """Kilden svarede ikke, eller svaret var ikke til at forstå."""
+
+
+class Shelf(Protocol):
+    """En kædes egne priser (ikke kun tilbud), fx REMA 1000's sortiment."""
+
+    def covers(self, name: str) -> bool:
+        """Har den priser for kæden med dette navn?"""
+
+    def note(self, today: date, language: str) -> str | None:
+        """En note til menuen, hvis priserne ikke kunne hentes."""
+
+    async def offers(
+        self,
+        names: list[str],
+        today: date,
+        business_id: str,
+        business_name: str,
+        near: Store | None = None,
+    ) -> dict[str, list[Offer]]:
+        """Varerne, der passer til hver ingrediens, med butikkens pris. Fejler aldrig."""
 
 
 class OfferProvider(Protocol):

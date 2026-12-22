@@ -56,7 +56,7 @@ async def test_menu_uses_rema_prices_when_switched_on(
     hass: HomeAssistant, setup: MockConfigEntry, aioclient_mock: AiohttpClientMocker
 ) -> None:
     manager = setup.runtime_data
-    assert manager.shelf is None  # slået fra i testenes indstillinger
+    assert manager.shelves == ()  # slået fra i testenes indstillinger
     provider = manager._provider
     hass.config_entries.async_update_entry(setup, options={**setup.options, "rema_prices": True})
     await hass.async_block_till_done()

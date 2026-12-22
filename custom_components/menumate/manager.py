@@ -152,7 +152,7 @@ from .engine.preferences import (
 )
 from .engine.pricebook import PriceBook
 from .engine.progress import PHASES, listening
-from .engine.providers.base import OfferProvider, ProviderError
+from .engine.providers.base import OfferProvider, ProviderError, Shelf
 from .engine.providers.tjek_mcp import HttpResponse, McpClient, TjekMcpProvider
 from .engine.receipt import match_lines, parse_receipt, receipt_prompt
 from .engine.recipes import MAX_RECIPES, make_recipe, recipe_from_dict, recipe_to_dict
@@ -181,6 +181,7 @@ from .engine.taste import Learned, learned_dislikes
 from .engine.title_check import missing_from_steps, missing_from_title
 from .engine.units import price_offer
 from .extras import ExtrasMixin
+from .salling_ha import SallingMixin
 from .targets import notify_targets
 
 MAX_FAVORITE_ITEMS = 30
@@ -209,7 +210,7 @@ def default_start(today: date) -> date:
     return today
 
 
-class MenuMateManager(ExtrasMixin):
+class MenuMateManager(ExtrasMixin, SallingMixin):
     """Ejer personer, lager, historik, ugens menu og indkøbsliste."""
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -227,6 +228,8 @@ class MenuMateManager(ExtrasMixin):
         self.rema = RemaPrices(
             self._fetch_rema, load=self._rema_store.async_load, save=self._rema_store.async_save
         )
+
+        self.setup_salling()
 
         self.pantry = Pantry()
         self.history = History()
@@ -803,9 +806,12 @@ class MenuMateManager(ExtrasMixin):
             raise ProviderError(f"REMA 1000: {err or type(err).__name__}") from err
 
     @property
-    def shelf(self) -> RemaPrices | None:
-        """REMA's egne priser, hvis de ikke er slået fra."""
-        return self.rema if self.options.get(CONF_REMA_PRICES, True) else None
+    def shelves(self) -> tuple[Shelf, ...]:
+        """Kæder med egne priser: REMA, hvis det ikke er slået fra, og Salling med en nøgle."""
+        found: list[Shelf] = [self.rema] if self.options.get(CONF_REMA_PRICES, True) else []
+        if self.salling is not None:
+            found.append(self.salling)
+        return tuple(found)
 
     async def async_check_rema(self, items: list[str]) -> dict[str, Any]:
         """Hent REMA's priser nu, og vis hvilke varer nogle ingredienser rammer."""
@@ -1037,6 +1043,10 @@ class MenuMateManager(ExtrasMixin):
                 settings = replace(settings, **overrides)
 
             today = dt_util.now().date()
+            begin = start or default_start(today)
+            waste = await self.async_waste_hints(begin)
+            if waste:
+                settings = replace(settings, food_waste=tuple(waste))
             return await make_plan(
                 ask=self.ask_ai,
                 provider=self.provider(),
@@ -1046,10 +1056,10 @@ class MenuMateManager(ExtrasMixin):
                 history=self.history,
                 settings=settings,
                 today=today,
-                start=start or default_start(today),
+                start=begin,
                 previous=self.dinners,
                 prices=self._price_book(today),
-                shelf=self.shelf,
+                shelves=self.shelves,
             )
 
         used_wishes = self.next_wishes.strip() if wishes is None else ""
@@ -1228,7 +1238,7 @@ class MenuMateManager(ExtrasMixin):
                 days=days,
                 wishes=wishes or "",
                 prices=self._price_book(dt_util.now().date()),
-                shelf=self.shelf,
+                shelves=self.shelves,
                 max_minutes=max_minutes,
             )
 
@@ -1430,6 +1440,7 @@ class MenuMateManager(ExtrasMixin):
         self.chains = [c.business.name for c in outcome.chains]
         self.dish_costs = dict(outcome.dish_costs)
         self.main_store = outcome.main_store
+        self.start_salling_fill()
 
     def current_dinner(self, today: date | None = None) -> PlannedDinner | None:
         """Dagens ret, eller den seneste, der har været, hvis der ikke er en i dag."""
@@ -1532,7 +1543,7 @@ class MenuMateManager(ExtrasMixin):
                 today=today,
                 current=dinners,
                 prices=self._price_book(today),
-                shelf=self.shelf,
+                shelves=self.shelves,
             )
 
         outcome = await self._locked(work)
@@ -2533,8 +2544,10 @@ class MenuMateManager(ExtrasMixin):
             for d in self.dinners
             if d.day >= today and (event := self.busy.get(d.day.isoformat()))
         ]
+        salling = self.salling.problem(self.language) if self.salling is not None else None
         return [
             *self.notes,
+            *([salling] if salling else []),
             *extra,
             *milk,
             *busy,
@@ -3061,6 +3074,9 @@ class MenuMateManager(ExtrasMixin):
                             "offer_ends_text": offer_end_text(
                                 r.item.offer_ends if r.item else None, today, self.language
                             ),
+                            "waste": f"{waste.store}: {waste.text(self.language)}"
+                            if r.key not in self.checked and (waste := self.waste_for_row(r))
+                            else "",
                             "guess": r.item.guess if r.item and r.item.price is None else None,
                             "paid": self.paid.get(r.key),
                             "can_pay": r.item is not None and not r.item.covered_by_pantry,

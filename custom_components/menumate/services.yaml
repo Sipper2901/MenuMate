@@ -802,3 +802,10 @@ fridge_dish_done:
         boolean:
 check_thaw:
   fields: {}
+check_salling_prices:
+  fields:
+    items:
+      required: false
+      default: hakket oksekød, kartofler, letmælk
+      selector:
+        text:

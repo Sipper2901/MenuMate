@@ -25,9 +25,10 @@ from datetime import date
 from functools import lru_cache
 from typing import Any
 
+from .i18n import msg
 from .matcher import _NOT_HEADED, _root, significant_tokens
 from .matcher import collapse as _collapse
-from .models import Offer
+from .models import Offer, Store
 from .providers.base import ProviderError
 from .stores import same_store
 
@@ -278,6 +279,15 @@ _NEUTRAL = frozenset(
         "xl",
         "cirka",
         "ca",
+        "g",
+        "gr",
+        "kg",
+        "ml",
+        "cl",
+        "dl",
+        "ltr",
+        "liter",
+        "pk",
         "fedt",
     ]
 )
@@ -469,6 +479,23 @@ def _score(tokens: list[str], words: list[str]) -> int | None:
     return cost
 
 
+def is_dinner(name: str) -> bool:
+    """Ikke slik, sodavand, sæbe og den slags."""
+    return not _NOT_DINNER.search(name)
+
+
+def match_score(query: str, name: str) -> int | None:
+    """Hvor godt et varenavn passer til en ingrediens. 0 er bedst, None er en anden vare."""
+    plain = " ".join(query.casefold().split())
+    words = _WORD.findall(_rewrite(name))
+    scores = [
+        s
+        for alias in _ALIASES.get(plain, (plain,))
+        if (t := significant_tokens(_rewrite(alias))) and (s := _score(t, words)) is not None
+    ]
+    return min(scores) if scores else None
+
+
 @dataclass(slots=True)
 class Catalog:
     """Sortimentet fra én dag."""
@@ -487,8 +514,10 @@ class Catalog:
             ]
         return self._words
 
-    def find(self, query: str, day: date) -> list[ShelfItem]:
-        """De varer, der passer bedst til en ingrediens. Alle lige gode kommer med."""
+    def find(self, query: str, day: date, *, priced: bool = True) -> list[ShelfItem]:
+        """De varer, der passer bedst til en ingrediens. Alle lige gode kommer med.
+
+        Med ``priced=False`` kommer også varer, hvis pris ikke er hentet endnu."""
         plain = " ".join(query.casefold().split())
         wanted = [significant_tokens(_rewrite(alias)) for alias in _ALIASES.get(plain, (plain,))]
         hits: list[tuple[int, ShelfItem]] = []
@@ -501,7 +530,7 @@ class Catalog:
             kind = _OTHER_TYPE.search(item.detail)
             if kind and kind.group(1).casefold() not in f"{plain} {item.name.casefold()}":
                 continue
-            if item.price_on(day) is not None:
+            if not priced or item.price_on(day) is not None:
                 hits.append((min(scores), item))
         if not hits:
             return []
@@ -628,8 +657,25 @@ class RemaPrices:
             return "none"
         return "old" if self.error else "ok"
 
+    def covers(self, name: str) -> bool:
+        return is_rema(name)
+
+    def note(self, today: date, language: str) -> str | None:
+        """Til menuen, når dagens priser ikke kunne hentes."""
+        status = self.status(today)
+        if status == "none":
+            return msg(language, "rema_none")
+        if status == "old" and self.catalog is not None:
+            return msg(language, "rema_old", date=f"{self.catalog.fetched:%d.%m}")
+        return None
+
     async def offers(
-        self, names: list[str], today: date, business_id: str, business_name: str = REMA_NAME
+        self,
+        names: list[str],
+        today: date,
+        business_id: str,
+        business_name: str = REMA_NAME,
+        near: Store | None = None,
     ) -> dict[str, list[Offer]]:
         catalog = await self.get(today)
         if catalog is None:

@@ -4,15 +4,15 @@ from __future__ import annotations
 
 import logging
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
 
 from .geo import Location
 from .ingredients import normalise_name
 from .matcher import guess_department, is_organic, name_matches
-from .models import Offer, PricedOffer
-from .providers.base import OfferProvider
-from .rema import RemaPrices
+from .models import Offer, PricedOffer, Store
+from .providers.base import OfferProvider, Shelf
 from .units import is_usable_on, price_offer
 
 _LOGGER = logging.getLogger(__name__)
@@ -97,13 +97,12 @@ class OfferBook:
         keep: int = 8,
         favorite_ids: tuple[str, ...] = (),
         organic: str = "off",
-        shelf: RemaPrices | None = None,
-        shelf_id: str | None = None,
+        shelves: Mapping[str, tuple[Shelf, str, Store | None]] | None = None,
         lean: bool = False,
     ) -> None:
         self._lean = lean  # maden skal være fedtfattig: vælg magert hakket kød
-        self._shelf = shelf  # REMA's egne priser, og kædens id hos tilbudskilden
-        self._shelf_id = shelf_id
+        # Kædernes egne priser: kædens id -> (priserne, kædens navn, den nærmeste butik)
+        self._shelves = dict(shelves or {})
         self._organic = organic if organic in ("prefer", "only") else "off"
         self._provider = provider
         self._location = location
@@ -129,8 +128,7 @@ class OfferBook:
             keep=self._keep,
             favorite_ids=favorite_ids,
             organic=self._organic,
-            shelf=self._shelf,
-            shelf_id=self._shelf_id,
+            shelves=self._shelves,
             lean=self._lean,
         )
         if self._featured_all is not None:
@@ -226,35 +224,34 @@ class OfferBook:
                 )
             for name in unique:
                 offers = found.get(name, []) + found.get(f"{ORGANIC_WORD} {name}", [])
-                own = shelf.get(name)
-                if own:
-                    # Butikkens egne priser gælder frem for kildens kopi af det faste sortiment.
-                    offers = [
-                        o
-                        for o in offers
-                        if o.business_id != self._shelf_id or o.source == "publication"
-                    ] + own
+                for business_id, own in shelf.items():
+                    if own.get(name):
+                        # Butikkens egne priser gælder frem for kildens kopi af det faste sortiment.
+                        offers = [
+                            o
+                            for o in offers
+                            if o.business_id != business_id or o.source == "publication"
+                        ] + own[name]
                 result[normalise_name(name)] = self._evaluate(name, offers, department)
         return result
 
     @property
-    def uses_shelf(self) -> bool:
-        """Bruges REMA's egne priser? Ikke hvis der er valgt faste butikker, og REMA ikke er en af
-        dem: så skal alle de almindelige varer ikke pludselig købes i REMA."""
-        return (
-            self._shelf is not None
-            and self._shelf_id in self._business_ids
-            and (not self._favorites or self._shelf_id in self._favorites)
-        )
+    def shelves(self) -> dict[str, tuple[Shelf, str, Store | None]]:
+        """De kæder, hvis egne priser bruges. Er der valgt faste butikker, er det kun dem: ellers
+        ville alle de almindelige varer pludselig skulle købes i en butik, I ikke handler i."""
+        return {
+            business_id: value
+            for business_id, value in self._shelves.items()
+            if business_id in self._business_ids
+            and (not self._favorites or business_id in self._favorites)
+        }
 
-    @property
-    def shelf(self) -> RemaPrices | None:
-        return self._shelf if self.uses_shelf else None
-
-    async def _shelf_offers(self, names: list[str]) -> dict[str, list[Offer]]:
-        if self._shelf is None or self._shelf_id is None or not self.uses_shelf:
-            return {}
-        return await self._shelf.offers(list(dict.fromkeys(names)), self._today, self._shelf_id)
+    async def _shelf_offers(self, names: list[str]) -> dict[str, dict[str, list[Offer]]]:
+        unique = list(dict.fromkeys(names))
+        return {
+            business_id: await shelf.offers(unique, self._today, business_id, name, near)
+            for business_id, (shelf, name, near) in self.shelves.items()
+        }
 
     async def featured_all(self) -> list[FeaturedOffer]:
         """Billigste vare for hvert søgeord i hver kæde. Hentes én gang pr. bog."""

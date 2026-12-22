@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry" eller "economy": vis kun den ene fane, fx et rent lagerkort). */
 
-const CARD_VERSION = "0.15.0";
+const CARD_VERSION = "0.16.0";
 
 const TEXT = {
   da: {
@@ -87,6 +87,12 @@ const TEXT = {
     cleared: "Indkøbslisten er ryddet. «Regn indkøbslisten om» laver den igen.",
     easy: "Nem aften",
     easyToday: "Nem aften",
+    waste: "Madspild i nærheden",
+    wasteHint: "Sat ned på grund af kort dato. Tallene ændrer sig hurtigt, så varen kan være væk.",
+    wasteBefore: "før {price}",
+    wasteLeft: "{n} stk",
+    wasteEnds: "til og med",
+    wasteAdd: "Skriv på listen",
     fridge: "Ret fra køleskabet",
     fridgeHint: "Skriv det, I har og gerne vil bruge i dag, også det, der ikke står på lageret. Ugens menu ændres ikke.",
     fridgePlaceholder: "Fx kyllingebryst, porre, fløde",
@@ -528,6 +534,12 @@ const TEXT = {
     cleared: "The shopping list is cleared. “Recalculate” makes it again.",
     easy: "Easy evening",
     easyToday: "Easy evening",
+    waste: "Food waste offers nearby",
+    wasteHint: "Reduced because of a short date. The numbers change quickly, so an item may be gone.",
+    wasteBefore: "was {price}",
+    wasteLeft: "{n} left",
+    wasteEnds: "until",
+    wasteAdd: "Add to the list",
     fridge: "Dish from the fridge",
     fridgeHint: "Write what you have and want to use today, also things not in the pantry. The weekly menu is not changed.",
     fridgePlaceholder: "E.g. kyllingebryst, porre, fløde",
@@ -1057,6 +1069,11 @@ ol.steps.tick li.done > span:last-child { text-decoration: line-through; color: 
 .day.out .dish { font-style: italic; }
 .outacts { margin-top: 8px; }
 .filebtn input { display: none; }
+.li .waste { display: block; font-size: .74rem; color: var(--mm-green-text); font-weight: 600; margin-top: 2px; }
+.waste-box { margin-top: 12px; border-top: 1px dashed var(--mm-line); padding-top: 10px; }
+.waste-box > button { font-weight: 650; font-size: .9rem; color: var(--mm-green-text); padding: 6px 0; text-align: left; }
+.waste-box p { margin: 4px 0; font-size: .78rem; color: var(--secondary-text-color); }
+.waste-box h4 { margin: 10px 0 0; font-size: .84rem; }
 .fridge { margin: 0 2px 12px; padding: 12px; border: 1px solid var(--mm-line); border-radius: 16px; }
 .fridge h3 { margin: 0 0 4px; font-size: .95rem; display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--mm-green-text); }
 .fridge p { margin: 0 0 8px; font-size: .8rem; color: var(--secondary-text-color); }
@@ -2494,12 +2511,42 @@ class MenuMateCard extends HTMLElement {
         ${missing ? `<div class="legend"><span style="--c:#9e9e9e">${missing} ${esc(t.noPrice)}</span></div>` : ""}
         ${stale ? `<div class="stale"><span>${esc(t.listStale)}</span></div>` : ""}
         ${lists}
+        ${this._wasteBox((price && price.attributes.food_waste) || [])}
         <div class="shopbar">
           <button class="btn ${stale ? "orange" : ""}" data-act="recalc" ${this._busy ? "disabled" : ""}>${this._icon("cart-arrow-down")}${esc(t.recalc)}</button>
           ${todo ? `<button class="btn" data-act="list">${this._icon("cart-outline")}${esc(t.openList)}</button>` : ""}
           <button class="btn ${this._armClear ? "red" : ""}" data-act="clear-list" ${this._busy ? "disabled" : ""}>${this._icon("broom")}${esc(this._armClear ? t.clearConfirm : t.clearList)}</button>
         </div>
       </div>`;
+  }
+
+  _wasteBox(stores) {
+    const t = this.t;
+    const count = stores.reduce((s, x) => s + (x.count || 0), 0);
+    if (!count) return "";
+    const head = `<button data-act="waste-toggle" aria-expanded="${!!this._wasteOpen}">♻️ ${esc(t.waste)} · ${count} ${this._wasteOpen ? "▴" : "▾"}</button>`;
+    if (!this._wasteOpen) return `<div class="waste-box">${head}</div>`;
+    const kr = (v) => `${Number(v).toLocaleString(this._lang() === "da" ? "da-DK" : "en-GB", { maximumFractionDigits: 2 })} kr.`;
+    const body = stores
+      .map((store) => {
+        const rows = store.items
+          .map((w) => {
+            const info = [];
+            if (w.before) info.push(t.wasteBefore.replace("{price}", kr(w.before)));
+            if (w.percent) info.push(`−${w.percent} %`);
+            if (w.stock != null) info.push(t.wasteLeft.replace("{n}", w.stock));
+            if (w.ends) {
+              const d = this._fmtDate(w.ends);
+              info.push(`${t.wasteEnds} ${d.day}. ${d.month}`);
+            }
+            return `<div class="rrow"><span>${esc(w.name)}<br><small>${esc(info.join(" · "))}</small></span><b>${esc(kr(w.price))}${w.per_kg ? "/kg" : ""}</b>
+              <button data-act="waste-add" data-name="${esc(w.name)}" data-store="${esc(store.chain)}" title="${esc(t.wasteAdd)}" aria-label="${esc(t.wasteAdd)}" ${this._busy ? "disabled" : ""}>+</button></div>`;
+          })
+          .join("");
+        return `<h4>${esc(store.store)}</h4><div class="rlist">${rows}</div>`;
+      })
+      .join("");
+    return `<div class="waste-box">${head}<p>${esc(t.wasteHint)}</p>${body}</div>`;
   }
 
   _storeList(list, color) {
@@ -2528,7 +2575,7 @@ class MenuMateCard extends HTMLElement {
         const aisle = item.aisle ? `<small>${esc(item.aisle)}</small>` : "";
         return `<div class="li ${item.done ? "done" : ""}" data-act="tick" data-key="${esc(item.key)}" data-done="${item.done ? "1" : ""}">
             <span class="n">${n + 1}</span><span class="box">${item.done ? "✓" : ""}</span>
-            <span class="txt">${esc(item.text)}${aisle}${item.uses ? `<span class="ptxt">${esc(item.uses)}</span>` : ""}${item.price_text ? `<span class="ptxt">${esc(item.price_text)}</span>` : ""}${ends}</span>${cost}</div>`;
+            <span class="txt">${esc(item.text)}${aisle}${item.uses ? `<span class="ptxt">${esc(item.uses)}</span>` : ""}${item.price_text ? `<span class="ptxt">${esc(item.price_text)}</span>` : ""}${item.waste ? `<span class="waste">♻️ ${esc(item.waste)}</span>` : ""}${ends}</span>${cost}</div>`;
       })
       .join("");
     const total = list.total ? `${esc(this._fmtPrice(list.total))} · ` : "";
@@ -3306,6 +3353,13 @@ class MenuMateCard extends HTMLElement {
         this._call("menumate", "update_pantry_item", data, null);
         break;
       }
+      case "waste-toggle":
+        this._wasteOpen = !this._wasteOpen;
+        this._render();
+        break;
+      case "waste-add":
+        this._call("menumate", "add_shopping_item", { item: name, store: el.dataset.store }, this.t.itemAdded);
+        break;
       case "freeze":
         this._call("menumate", "update_pantry_item", { name, frozen: !!el.dataset.on }, null);
         break;

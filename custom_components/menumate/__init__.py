@@ -56,6 +56,7 @@ from .const import (
     SERVICE_CANCEL,
     SERVICE_CHECK_EXPIRY,
     SERVICE_CHECK_REMA,
+    SERVICE_CHECK_SALLING,
     SERVICE_CHECK_THAW,
     SERVICE_CHEF_NAME,
     SERVICE_CLEAR_SHOPPING,
@@ -651,6 +652,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def check_rema(call: ServiceCall) -> ServiceResponse:
         return await _manager(hass).async_check_rema(call.data["items"])
 
+    async def check_salling(call: ServiceCall) -> ServiceResponse:
+        return await _manager(hass).async_check_salling(call.data["items"])
+
     async def eat_out(call: ServiceCall) -> None:
         await _manager(hass).async_eat_out(
             call.data["date"], call.data["eating_out"], every_week=call.data["every_week"]
@@ -760,6 +764,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     )
     hass.services.async_register(
         DOMAIN,
+        SERVICE_CHECK_SALLING,
+        check_salling,
+        schema=CHECK_REMA_SCHEMA,
+        supports_response=SupportsResponse.ONLY,
+    )
+    hass.services.async_register(
+        DOMAIN,
         SERVICE_READ_RECEIPT,
         read_receipt,
         schema=READ_RECEIPT_SCHEMA,
@@ -835,6 +846,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: MenuMateConfigEntry) -> 
         )
     )
 
+    if manager.salling is not None:
+        await manager.salling.load()
+
+        @callback
+        def _waste(now: datetime) -> None:
+            if 7 <= now.hour <= 21:
+                entry.async_create_background_task(
+                    hass, _check_waste(manager), name="menumate food waste"
+                )
+
+        entry.async_on_unload(async_track_time_change(hass, _waste, minute=[5, 35], second=40))
+
     @callback
     def _phone_action(event: Event) -> None:
         # Knapperne på telefonbeskeden (Godkend / Byt dyreste ret).
@@ -895,6 +918,13 @@ async def _check_thaw(manager: MenuMateManager) -> None:
         await manager.async_check_thaw()
     except Exception:
         _LOGGER.exception("Beskeden om at tage kød op af fryseren kunne ikke sendes")
+
+
+async def _check_waste(manager: MenuMateManager) -> None:
+    try:
+        await manager.async_check_waste()
+    except Exception:
+        _LOGGER.exception("Madspild kunne ikke hentes")
 
 
 async def _auto_consume(manager: MenuMateManager) -> None:

@@ -102,14 +102,20 @@
               "use_app_price": "Brug priser, der kræver butikkens app",
               "rema_prices": "Brug REMA 1000's egne priser",
               "monthly_budget": "Madbudget pr. måned",
-              "meat_packs": "Bakker med kød (gram)"
+              "meat_packs": "Bakker med kød (gram)",
+              "salling_key": "Salling-nøgle (Netto, føtex, Bilka)",
+              "salling_stores": "Netto, føtex og Bilka: jeres butikker",
+              "food_waste": "Madspild (kræver Salling-nøglen)"
             },
             "data_description": {
               "max_stores": "Hvor mange butikker indkøbet må fordeles på. MenuMate vælger dem, der samlet har de billigste varer i ugens aviser.",
               "favorite_stores": "Butikker, der altid skal med. Vælg fra listen, eller skriv navnet. Deres tilbud bruges først, og menuen vælges, så der er varer derfra.",
               "rema_prices": "MenuMate henter sortimentet hos REMA 1000 én gang om dagen, så varer uden tilbud får den rigtige pris. Bruges, når REMA er i nærheden, og ikke hvis I kun har andre faste butikker. Uofficielt: holder det op med at virke, skønnes priserne som før.",
               "monthly_budget": "Hvad I vil bruge på mad om måneden. Kortets Økonomi-fane viser, hvad der er brugt og tilbage. 0 = intet budget.",
-              "meat_packs": "De størrelser, kød typisk sælges i, fx «450, 700, 800». Listen viser hele bakker, og resten kommer på lageret."
+              "meat_packs": "De størrelser, kød typisk sælges i, fx «450, 700, 800». Listen viser hele bakker, og resten kommer på lageret.",
+              "salling_key": "Valgfrit. Med jeres egen gratis nøgle fra developer.sallinggroup.dev bruges butikkens rigtige priser. Nøglen gemmes kun i jeres Home Assistant og sendes kun til Salling. Guide: docs/salling.md på GitHub.",
+              "salling_stores": "Tom = den nærmeste i hver kæde. Listen kommer frem, når nøglen har været brugt til en menu eller et tjek.",
+              "food_waste": "Varer, der er sat ned på grund af kort dato. Passer en til noget på indkøbslisten, står den under varen, og AI'en får besked om dem, når menuen starter i dag eller i morgen."
             }
           },
           "lists": {
@@ -365,6 +371,13 @@
         "182": "½ år",
         "365": "1 år",
         "730": "2 år"
+      }
+    },
+    "food_waste": {
+      "options": {
+        "off": "Fra",
+        "show": "Vis i kortet",
+        "notify": "Vis, og send højst én besked om dagen"
       }
     }
   },
@@ -1226,6 +1239,16 @@
     "check_thaw": {
       "name": "Send tø op-beskeden nu",
       "description": "Se, om noget til i morgen skal op af fryseren, og send beskeden med det samme."
+    },
+    "check_salling_prices": {
+      "name": "Tjek Netto, føtex og Bilka",
+      "description": "Se, om Salling-nøglen virker: hvilke butikker der bruges, og hvad op til tre varer koster. Bruger af de 100 daglige prisopslag. Menuen ændres ikke.",
+      "fields": {
+        "items": {
+          "name": "Varer",
+          "description": "Adskilt med komma, højst tre."
+        }
+      }
     }
   }
 }
