@@ -41,58 +41,58 @@ def _row(hass: HomeAssistant, name: str) -> dict[str, Any]:
 @pytest.fixture
 async def menu(hass: HomeAssistant, setup: MockConfigEntry) -> MockConfigEntry:
     setup.runtime_data._provider = StoreProvider(
-        {"n1": {"kartofler": 40, "pastinak": 10, "løg": 12, "hakket svinekød": 60}}
+        {"n1": {"løg": 60, "porrer": 10, "kartofler": 12, "hakket svinekød": 60}}
     )
     await _do(hass, "generate_plan")
     return setup
 
 
-SWAP = {"type": "cheaper", "item": "kartofler", "to": "pastinak", "reason": "Samme slags tilbehør"}
+SWAP = {"type": "cheaper", "item": "løg", "to": "porrer", "reason": "Samme slags smag"}
 
 
 async def test_nothing_changes_until_accepted_and_it_can_be_undone(hass, menu) -> None:
     manager = menu.runtime_data
     before = [i.display for i in manager.shopping.items]
-    _ai(hass, SWAP, {"type": "wrong", "item": "løg"})
+    _ai(hass, SWAP, {"type": "wrong", "item": "kartofler"})
     await _do(hass, "review_shopping_list")
     assert [i.display for i in manager.shopping.items] == before
     wrong, cheaper = _attrs(hass)["review"]["suggestions"]
-    assert cheaper["item"] == "kartofler" and cheaper["new_price"] < cheaper["price"]
+    assert cheaper["item"] == "løg" and cheaper["new_price"] < cheaper["price"]
 
     await _do(hass, "answer_suggestion", id=wrong["id"], accept=False)
     assert manager.blocked == {}
     await _do(hass, "answer_suggestion", id=cheaper["id"])
-    assert _row(hass, "pastinak")["was"] == "kartofler"
+    assert _row(hass, "porrer")["was"] == "løg"
     dinners = next(
         s.attributes["dinners"]
         for s in hass.states.async_all("sensor")
         if "dinners" in s.attributes
     )
     lines = [x for d in dinners for x in d["ingredients"]]
-    assert any(x.endswith("pastinak (i stedet for kartofler)") for x in lines)
+    assert any(x.endswith("porrer (i stedet for løg)") for x in lines)
     assert _attrs(hass)["review"]["suggestions"] == []
 
     await hass.config_entries.async_reload(menu.entry_id)
     await hass.async_block_till_done()
     manager = menu.runtime_data
-    manager._provider = StoreProvider({"n1": {"kartofler": 40}})
-    assert _row(hass, "pastinak")["was"] == "kartofler"  # huskes efter en genstart
-    await _do(hass, "undo_swap", item="pastinak")
-    assert _row(hass, "kartofler")["was"] == ""
+    manager._provider = StoreProvider({"n1": {"løg": 40}})
+    assert _row(hass, "porrer")["was"] == "løg"  # huskes efter en genstart
+    await _do(hass, "undo_swap", item="porrer")
+    assert _row(hass, "løg")["was"] == ""
     with pytest.raises(ServiceValidationError):
-        await _do(hass, "undo_swap", item="kartofler")
+        await _do(hass, "undo_swap", item="løg")
     with pytest.raises(ServiceValidationError):
         await _do(hass, "answer_suggestion", id="findes ikke")
 
 
 async def test_wrong_product_is_not_chosen_again(hass, menu) -> None:
     manager = menu.runtime_data
-    _ai(hass, {"type": "wrong", "item": "løg"})
+    _ai(hass, {"type": "wrong", "item": "kartofler"})
     await _do(hass, "review_shopping_list")
     (s,) = _attrs(hass)["review"]["suggestions"]
     await _do(hass, "answer_suggestion", id=s["id"])
-    assert manager.blocked == {"løg": ["n1-løg"]}
-    assert _row(hass, "løg")["check"] == "estimate"
+    assert manager.blocked == {"kartofler": ["n1-kartofler"]}
+    assert _row(hass, "kartofler")["check"] == "estimate"
     await _do(hass, "reset_memory", what=["prices"])
     assert manager.blocked == {}
 

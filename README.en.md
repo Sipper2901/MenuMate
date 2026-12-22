@@ -13,6 +13,20 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
 
 ## Features
 
+- **Price checks:** the code compares the week's leaflet with the store's own prices. Each item gets
+  a mark: *confirmed in two places*, *the store's own price*, *only from eTilbudsavis* or
+  *estimate*. If the leaflet and REMA disagree about the same product, REMA's price is used and both
+  are shown. You are also told if the offer is not the cheapest per kilo, and if the item is at
+  least 5 kr. cheaper in another store.
+- **Review with AI:** the button in *Shopping* lets the AI look for wrong products, duplicates,
+  better search names and cheaper choices. It sees no prices and may not write any; the code looks
+  them up and drops suggestions that are not cheaper, are not the same kind of item, or do not fit
+  your diet and *Avoid* list. You see both the first thought and the suggestion, and nothing changes
+  until you press *Use*. A swap can be undone on the list. It can also run after the automatic menu
+  (*AI and staples*, off by default). *Recalculate* works as before without AI.
+- **The same item only once:** *fløde* and *piskefløde* are the same item and become *piskefløde*;
+  the same goes for e.g. *kyllingebryst* and *kyllingebrystfilet*. *Madlavningsfløde* is always its
+  own item.
 - **Dish from the fridge:** press *Dish from the fridge* on the *Menu* tab, write what you have
   (also things not in the pantry), and get one dish for today. The chef makes two suggestions and
   picks the one with the least to buy. *Add to the list* puts what is missing on the shopping list,
@@ -431,6 +445,9 @@ walkthrough are in [`docs/dashboard.md`](docs/dashboard.md) (Danish).
 | `menumate.set_cook` | Who cooks: `date`, `person` and optionally `every_week` |
 | `menumate.set_cook_options` | Turn "Who cooks" on/off (`enabled`), or choose a person's phone (`person`, `phone`) |
 | `menumate.check_thaw` | Send the thaw reminder at once |
+| `menumate.review_shopping_list` | Review the list with AI. Suggestions are in the card and the `review` attribute |
+| `menumate.answer_suggestion` | Use or dismiss a suggestion: `id` and `accept` |
+| `menumate.undo_swap` | Undo a swap: `item` |
 | `menumate.check_salling_prices` | See if the Salling key works, and what up to three items cost |
 | `menumate.check_rema_prices` | Fetch REMA 1000's prices now and see which products `items` (comma separated, in Danish) give. Does not change the menu |
 | `menumate.read_receipt` | Read a receipt from a picture: `image` (media-source id or the media field), optional `store` and `remove_image`. Responds with what was read |

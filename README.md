@@ -13,6 +13,20 @@ tilbud i butikkerne i nærheden.
 
 ## Hvad den kan
 
+- **Priskontrol:** koden sammenligner ugens avis med butikkens egne priser. Hver vare får et
+  mærke: *bekræftet to steder*, *butikkens egen pris*, *kun fra eTilbudsavis* eller *skøn*. Siger
+  avisen og REMA noget forskelligt om samme vare, bruges REMA's pris, og begge står på varen. Der
+  står også, hvis tilbuddet ikke er billigst pr. kg, og hvis varen er mindst 5 kr. billigere i en
+  anden butik.
+- **Gennemgå med AI:** knappen i *Indkøb* lader AI'en lede efter forkerte varer, dubletter, bedre
+  søgeord og billigere valg. Den får ingen priser at se og må ikke skrive nogen; koden slår dem op
+  og fjerner forslag, der ikke er billigere, ikke er samme slags vare eller ikke passer til kosten
+  og *Undgå*. Du ser både det, kokken først tænkte på, og forslaget, og intet ændres, før du
+  trykker *Brug*. Et bytte kan fortrydes på listen. Kan også køre efter den automatiske menu (*AI
+  og basisvarer*, fra som standard). *Regn indkøbslisten om* virker som før uden AI.
+- **Samme vare står kun ét sted:** *fløde* og *piskefløde* er samme vare og bliver til
+  *piskefløde*; det samme gælder fx *kyllingebryst* og *kyllingebrystfilet*. *Madlavningsfløde* er
+  altid sin egen vare.
 - **Ret fra køleskabet:** tryk *Ret fra køleskabet* på *Menu*-fanen, skriv det, I har (også det,
   der ikke står på lageret), og få én ret til i dag. Kokken laver to forslag og vælger det, hvor
   der mangler mindst. *Skriv på listen* sætter det manglende på indkøbslisten, og *Lavet* trækker
@@ -428,6 +442,9 @@ opsætning, entitets-id'er og en testguide.
 | `menumate.set_cook` | Hvem laver mad: `date`, `person` og evt. `every_week` |
 | `menumate.set_cook_options` | Slå «Hvem laver mad» til/fra (`enabled`), eller vælg en persons telefon (`person`, `phone`) |
 | `menumate.check_thaw` | Send tø op-beskeden med det samme |
+| `menumate.review_shopping_list` | Gennemgå listen med AI. Forslagene står i kortet og i attributten `review` |
+| `menumate.answer_suggestion` | Brug eller afvis et forslag: `id` og `accept` |
+| `menumate.undo_swap` | Fortryd et bytte: `item` |
 | `menumate.check_salling_prices` | Se, om Salling-nøglen virker, og hvad op til tre varer koster |
 | `menumate.check_rema_prices` | Hent REMA 1000's priser nu, og se hvilke varer `items` (adskilt med komma) giver. Ændrer ikke menuen |
 | `menumate.read_receipt` | Læs en kvittering fra et billede: `image` (media-source-id eller mediefeltet), valgfrit `store` og `remove_image`. Svarer med det, der blev læst |
@@ -476,7 +493,7 @@ data:
 ## Hvad bliver sendt hvorhen
 
 - **Til AI'en:** antal voksne og børn, børnenes alder, tidsgrænse, kostvalg, krydderi, ønsker,
-  nogle billige varer fra ugens tilbud og hvilke retter der ikke må foreslås. **Aldrig** navne
+  indkøbslistens varer uden priser (kun ved *Gennemgå med AI*), nogle billige varer fra ugens tilbud og hvilke retter der ikke må foreslås. **Aldrig** navne
   eller køn.
 - **Til eTilbudsavis:** din by/postnummer (eller Home Assistants koordinater), radius og
   navne på de varer, der søges tilbud på.

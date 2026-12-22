@@ -266,8 +266,10 @@ def piece_weight(name: str) -> float | None:
     if key in AVG_PIECE_KG:
         return AVG_PIECE_KG[key]
     for word in reversed(key.split()):
-        if word in AVG_PIECE_KG:
-            return AVG_PIECE_KG[word]
+        # også i flertal: "porrer", "avocadoer", "auberginer"
+        for form in (word, word.removesuffix("r"), word.removesuffix("er")):
+            if form in AVG_PIECE_KG:
+                return AVG_PIECE_KG[form]
     return None
 
 

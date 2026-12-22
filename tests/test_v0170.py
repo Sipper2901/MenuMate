@@ -244,7 +244,7 @@ PRICES = {
         "porrer": 20,
         "kyllingebryst": 90,
         "skinke": 30,
-        "tofu": 95,
+        "champignon": 95,
     }
 }
 
@@ -339,6 +339,21 @@ async def test_same_wrong_and_search(family):
     assert found[0].offer_id == "n1-kyllingebryst" and found[0].reason == "Den er marineret"
 
 
+async def test_dish_name_must_still_be_true(family, monkeypatch):
+    row = {"type": "cheaper", "item": "kyllingebryst", "to": "skinke"}
+    assert [s.to for s in (await _review(family, _reply(row)))[0]] == ["skinke"]
+    monkeypatch.setitem(globals(), "SOUP", replace(SOUP, name="Suppe med kylling"))
+    assert (await _review(family, _reply(row)))[0] == []
+
+
+async def test_search_name_for_an_item_without_a_price(family, monkeypatch):
+    monkeypatch.setitem(PRICES, "n1", {"porrer": 20})
+    row = {"type": "search", "item": "forårsløg", "to": "porrer"}
+    (s,) = (await _review(family, _reply(row)))[0]
+    assert (s.kind, s.product, s.store) == ("search", "Porrer 1 kg", "Netto")
+    assert s.new_price > 0
+
+
 async def test_unreadable_answer(family):
     with pytest.raises(PlanError):
         await _review(family, "Det ved jeg ikke")
@@ -382,3 +397,11 @@ async def test_blocked_product_and_other_search_name(family):
     )
     assert items["kyllingebryst"].price is None
     assert items["forårsløg"].offer_name == "Porre 1 kg"
+
+
+def test_piece_weight_in_plural():
+    from engine.pricebook import piece_weight
+
+    assert piece_weight("porrer") == piece_weight("porre")
+    assert piece_weight("auberginer") == piece_weight("aubergine")
+    assert piece_weight("smør") is None
