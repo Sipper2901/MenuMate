@@ -295,7 +295,7 @@ class MenuMateManager(ExtrasMixin, SallingMixin, ReviewMixin):
         # Dage, hvor I spiser ude: dato -> dagene, som de var (så det kan fortrydes)
         self.eating_out: dict[str, list[PlannedDinner]] = {}
         self.cooks: dict[str, str] = {}  # dato -> person-id; tom tekst = ingen den dag
-        self.thaw_notified: date | None = None  # dagen, tø op-beskeden sidst blev sendt
+        self.thaw_told: list[str] = []  # «dato|vare», der er sendt tø op-besked om
         self.fridge: FridgeDish | None = None  # én ret fra køleskabet, uden for menuen
 
     # --- indstillinger -------------------------------------------------------
@@ -555,6 +555,8 @@ class MenuMateManager(ExtrasMixin, SallingMixin, ReviewMixin):
             max_cold=self.cold_max,
             blocked=tuple((k, tuple(v)) for k, v in self.blocked.items()),
             search_as=tuple(self.search_as.items()),
+            now=dt_util.now(),
+            dinner_time=self.dinner_time,
             skip_dates=tuple(
                 sorted(
                     {
@@ -696,11 +698,7 @@ class MenuMateManager(ExtrasMixin, SallingMixin, ReviewMixin):
         self.cooks = {str(k): str(v or "") for k, v in (data.get("cooks") or {}).items()}
         self.fridge = FridgeDish.from_dict(data.get("fridge"))
         self.load_review(data.get("review") or {})
-        thawed = data.get("thaw_notified")
-        try:
-            self.thaw_notified = date.fromisoformat(thawed) if thawed else None
-        except (TypeError, ValueError):
-            self.thaw_notified = None
+        self.thaw_told = [str(x) for x in data.get("thaw_told") or []]
         approved = data.get("approved_at")
         self.approved_at = dt_util.parse_datetime(approved) if approved else None
         start = data.get("consume_from")
@@ -762,7 +760,7 @@ class MenuMateManager(ExtrasMixin, SallingMixin, ReviewMixin):
                 "cooks": self.cooks,
                 "review": self.save_review(),
                 "fridge": self.fridge.to_dict() if self.fridge else None,
-                "thaw_notified": self.thaw_notified.isoformat() if self.thaw_notified else None,
+                "thaw_told": self.thaw_told,
                 "eating_out": {
                     k: [d.to_dict() for d in rows] for k, rows in self.eating_out.items()
                 },
@@ -2679,6 +2677,7 @@ class MenuMateManager(ExtrasMixin, SallingMixin, ReviewMixin):
             "cook": self.cook_name(dinner.day),
             # Hvad der skal op af fryseren dagen før
             "thaw": self.thaw_items(dinner),
+            "thaw_info": self.thaw_info(dinner),
         }
 
     # --- vi spiser ude ---------------------------------------------------------------

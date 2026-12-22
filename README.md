@@ -34,8 +34,11 @@ tilbud i butikkerne i nærheden.
   der mangler mindst. *Skriv på listen* sætter det manglende på indkøbslisten, og *Lavet* trækker
   det brugte fra lageret. Ugens menu ændres ikke.
 - **Besked om at tø op:** tryk ❄️ ud for det på lageret, der ligger i fryseren (eller skriv
-  *1 kg hakket oksekød (frost)*). Bruger morgendagens ret det, får I besked kl. 18 aftenen før.
-  Tiden kan ændres eller slås fra under *Lager*.
+  *1 kg hakket oksekød (frost)*). MenuMate skriver, hvor længe det ca. skal tø op i køleskabet, og
+  hvilken dag det tidligst kan bruges: et døgn for hakket kød, filet og fisk, og et døgn pr.
+  påbegyndt 1,8 kg for store hele stykker som en steg eller kalkun. En ny menu lægger retten på en
+  dag, hvor det kan nås, og I får besked kl. 18 den sidste aften, det skal op. Tiden kan ændres
+  eller slås fra under *Lager*.
 - **Hvem laver mad (fra som standard):** slå det til i kortet eller under *Menuen*, og vælg en
   person pr. dag eller fast hver uge. Har personen fået valgt en telefon, går beskederne om at gå
   i gang og tø op dertil.
@@ -538,6 +541,8 @@ data:
 - **Normalpriser uden for REMA 1000 (og Netto, føtex og Bilka med en nøgle) er skøn.** Tabellen over normalpriser er gennemsnitlige danske priser, og en
   vare, MenuMate ikke kender, skønnes efter afdelingen (fx kød ca. 100 kr./kg). Økonomien er
   derfor et skøn, indtil du skriver kvitteringer ind.
+- **Tø op-tider er ca.-tal** efter USDA's råd. Køleskabets temperatur og pakkens tykkelse betyder
+  meget, så mærk efter, om kødet er tøet helt op.
 - Kostkontrollen i koden bygger på ord i retnavn og ingredienser. Den fanger de almindelige
   tilfælde, men er ikke en garanti. **Brug ikke MenuMate som eneste sikring ved allergi.**
 - Opskrifterne er skrevet af en AI-model. Små lokale modeller kan lave fejl eller svare på

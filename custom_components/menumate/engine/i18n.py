@@ -417,7 +417,17 @@ MESSAGES: dict[str, dict[str, str]] = {
         "easy_leftovers": "Det er en restedag. Vælg dagen med den store ret i stedet",
         # --- tø op, køleskab og kok ---
         "thaw_title": "Tag op af fryseren",
-        "thaw_body": "{items} til i morgen: {dish}. Lad det tø op i køleskabet natten over.",
+        "thaw_body": (
+            "{items} til {day}: {dish}. Læg det i en skål i køleskabet; det tager ca. {time}."
+        ),
+        "thaw_late": (
+            "{items} til {day}: {dish}. Det tager ca. {time} i køleskabet og når det nok ikke. Læg "
+            "det i en tæt pose i koldt vand, skift vandet hver halve time, og tilbered det straks "
+            "efter, eller byt dag."
+        ),
+        "thaw_tomorrow": "i morgen",
+        "thaw_hours": "{n} timer",
+        "thaw_days": "{n} døgn",
         "cooks_off": "Slå «Hvem laver mad» til først",
         "cook_line": "{name} laver mad.",
         "fridge_empty": "Skriv, hvad I har, eller læg noget på lageret først",
@@ -882,7 +892,17 @@ MESSAGES: dict[str, dict[str, str]] = {
         "easy_leftovers": "That is a leftovers day. Choose the day with the big dish instead",
         # --- thawing, fridge and cook ---
         "thaw_title": "Take out of the freezer",
-        "thaw_body": "{items} for tomorrow: {dish}. Let it thaw in the fridge overnight.",
+        "thaw_body": (
+            "{items} for {day}: {dish}. Put it in a bowl in the fridge; it takes about {time}."
+        ),
+        "thaw_late": (
+            "{items} for {day}: {dish}. It takes about {time} in the fridge and may be too late. "
+            "Put it in a sealed bag in cold water, change the water every half hour, and cook it "
+            "right away, or swap days."
+        ),
+        "thaw_tomorrow": "tomorrow",
+        "thaw_hours": "{n} hours",
+        "thaw_days": "{n} days",
         "cooks_off": 'Turn on "Who cooks" first',
         "cook_line": "{name} is cooking.",
         "fridge_empty": "Write what you have, or add something to the pantry first",

@@ -16,15 +16,18 @@ from .const import (
     CONF_COOK_PHONES,
     CONF_COOKS,
     CONF_THAW,
+    CONF_THAW_HOUR,
+    DEFAULT_THAW_HOUR,
     DOMAIN,
     MAX_MINUTES,
     MIN_MINUTES,
+    WEEKDAYS,
 )
-from .engine.aisles import classify
 from .engine.fridge import FridgeDish, from_source, in_house, make_fridge_dish, missing_items
 from .engine.ingredients import format_amount, normalise_name, to_base
 from .engine.pantry import PantryItem, Use, consume, parse_pantry_text, split_pantry_text
 from .engine.planner import PlannedDinner
+from .engine.thaw import earliest_day, need_for, needs_thaw, take_out_day
 from .targets import notify_options, notify_targets
 
 if TYPE_CHECKING:
@@ -47,42 +50,99 @@ class ExtrasMixin(_Base):
         return self._frozen_in(self._uses(dinner))
 
     def _frozen_in(self, uses: list[Use]) -> list[str]:
-        found: dict[str, str] = {}
+        return [row["text"] for row in self._thaw_rows(uses)]
+
+    def _thaw_rows(self, uses: list[Use]) -> list[dict[str, Any]]:
+        found: dict[str, dict[str, Any]] = {}
         for use in uses:
             item = self.pantry.find(use.name)
-            # Grøntsager kan lægges frosne i gryden.
-            if item is None or not item.frozen or classify(item.name) == "produce":
+            if item is None or not needs_thaw(item):
                 continue
             need, have = to_base(use.amount, use.unit), item.base_amount()
             text = item.name
             if need is not None and (have is None or have.unit == need.unit):
                 amount = min(need.value, have.value) if have else need.value
                 text = f"{format_amount(amount, need.unit, self.language)} {item.name}"
-            found.setdefault(normalise_name(item.name), text)
+            info = need_for(item)
+            found.setdefault(
+                normalise_name(item.name),
+                {"name": item.name, "text": text, "hours": info.hours, "keep_days": info.keep_days},
+            )
         return list(found.values())
 
+    @property
+    def thaw_hour(self) -> int:
+        return max(0, min(int(self.options.get(CONF_THAW_HOUR, DEFAULT_THAW_HOUR)), 23))
+
+    def thaw_info(self, dinner: PlannedDinner) -> list[dict[str, Any]]:
+        """Til kortet: hvad skal op, hvor længe, og senest hvornår."""
+        rows = self._thaw_rows(self._uses(dinner))
+        now = dt_util.now()
+        for row in rows:
+            out = take_out_day(dinner.day, row["hours"], self.thaw_hour, self.dinner_time)
+            row["take_out"] = out.isoformat()
+            row["too_late"] = (
+                dinner.day >= now.date()
+                and earliest_day(now, row["hours"], self.dinner_time) > dinner.day
+            )
+        return rows
+
     async def async_check_thaw(self, *, force: bool = False) -> list[str]:
-        """Aftenen før: husk at tage kødet op. Sendes højst én gang om dagen."""
-        today = dt_util.now().date()
-        tomorrow = today + timedelta(days=1)
-        if not self.thaw_on or (not force and self.thaw_notified == today):
+        """Husk at tage kødet op i så god tid, at det når at tø op i køleskabet.
+
+        Hver ting nævnes, den sidste aften det kan nås: hakket kød dagen før, en stor steg flere
+        dage før. Den samme ting nævnes kun én gang pr. ret."""
+        now = dt_util.now()
+        today = now.date()
+        if not self.thaw_on:
             return []
-        dinner = next((d for d in self.dinners if d.day == tomorrow), None)
-        key = tomorrow.isoformat()
-        if dinner is None or key in self.cooked or key in self.skipped:
-            return []
-        items = self.thaw_items(dinner)
+        items: list[str] = []
+        lines: list[str] = []
+        targets: list[str] | None = None
+        told = [t for t in self.thaw_told if t[:10] >= today.isoformat()]
+        for dinner in sorted(self.dinners, key=lambda d: d.day):
+            key = dinner.day.isoformat()
+            if dinner.day <= today or key in self.cooked or key in self.skipped:
+                continue
+            due = []
+            for row in self.thaw_info(dinner):
+                mark = f"{key}|{normalise_name(row['name'])}"
+                if row["take_out"] > today.isoformat() or (mark in told and not force):
+                    continue
+                due.append(row)
+                if mark not in told:
+                    told.append(mark)
+            if not due:
+                continue
+            if not items:
+                targets = self.cook_targets(dinner.day)
+            items += [r["text"] for r in due]
+            hours = max(r["hours"] for r in due)
+            lines.append(
+                self.tr(
+                    "thaw_late" if any(r["too_late"] for r in due) else "thaw_body",
+                    items=", ".join(r["text"] for r in due),
+                    day=self.tr("thaw_tomorrow")
+                    if dinner.day == today + timedelta(days=1)
+                    else WEEKDAYS[self.language][dinner.day.weekday()],
+                    dish=dinner.dish.name,
+                    time=self.thaw_time(hours),
+                )
+            )
         if not items:
             return []
-        self.thaw_notified = today
+        self.thaw_told = told
         await self.async_save()
         await self.async_send_notification(
-            self.tr("thaw_title"),
-            self.tr("thaw_body", items=", ".join(items), dish=dinner.dish.name),
-            notification_id=THAW_ID,
-            targets=self.cook_targets(tomorrow),
+            self.tr("thaw_title"), "\n".join(lines), notification_id=THAW_ID, targets=targets
         )
         return items
+
+    def thaw_time(self, hours: int) -> str:
+        """ "24 timer" eller "3 døgn"."""
+        if hours <= 24:
+            return self.tr("thaw_hours", n=hours)
+        return self.tr("thaw_days", n=round(hours / 24))
 
     # --- hvem laver mad ------------------------------------------------------------
 
@@ -306,8 +366,8 @@ class ExtrasMixin(_Base):
             ],
             "have": ", ".join(i.text(self.language) for i in f.have),
             "source": f.source,
-            # Det, retten bruger fra fryseren, og som skal tø op, før man kan gå i gang
-            "thaw": self._frozen_in(
+            # Det, retten bruger fra fryseren, og hvor længe det skal tø op
+            "thaw": self._thaw_rows(
                 [
                     Use(i.match_name, i.amount * factor, i.unit)
                     for i in f.dish.ingredients

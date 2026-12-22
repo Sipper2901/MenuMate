@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import math
 from dataclasses import dataclass, field, replace
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Any
 
 from .ai_output import Dish
@@ -51,6 +51,7 @@ from .stores import (
     same_store,
     stores_line,
 )
+from .thaw import dish_needs, earliest_day, longest
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -104,6 +105,8 @@ class PlanSettings:
     # Lært af «Gennemgå med AI»: varer, der ikke er den rigtige, og bedre navne at søge på
     blocked: tuple[tuple[str, tuple[str, ...]], ...] = ()
     search_as: tuple[tuple[str, str], ...] = ()
+    now: datetime | None = None  # til at regne ud, hvad der når at tø op; None = regn ikke
+    dinner_time: time | None = None
     food_waste: tuple[str, ...] = ()  # nedsatte varer med kort dato, AI'en gerne må bruge
 
     def limit_for(self, day: date) -> int:
@@ -366,6 +369,41 @@ def waste_first(planned: list[PlannedDinner], waste: tuple[str, ...]) -> list[Pl
         if uses(result[late]):
             a, b = result[early], result[late]
             result[early], result[late] = replace(a, dish=b.dish), replace(b, dish=a.dish)
+    return result
+
+
+def thaw_later(
+    planned: list[PlannedDinner], pantry: Pantry, settings: PlanSettings
+) -> list[PlannedDinner]:
+    """Flyt retter med noget fra fryseren til den første dag, det når at tø op i køleskabet.
+
+    Retten bytter plads med en senere ret, der kan laves nu. Dagenes tidsgrænser holdes."""
+    if settings.now is None or any(p.is_leftovers for p in planned):
+        return planned
+
+    def ready(dish: Dish) -> date:
+        hours = longest(dish_needs(dish, pantry))
+        if not hours or settings.now is None:
+            return date.min
+        return earliest_day(settings.now, hours, settings.dinner_time)
+
+    result = sorted(planned, key=lambda p: p.day)
+    for i, early in enumerate(result):
+        if ready(early.dish) <= early.day:
+            continue
+        for j in range(i + 1, len(result)):
+            late = result[j]
+            if (
+                ready(early.dish) <= late.day
+                and ready(late.dish) <= early.day
+                and early.dish.minutes <= max(settings.limit_for(late.day), late.dish.minutes)
+                and late.dish.minutes <= max(settings.limit_for(early.day), early.dish.minutes)
+            ):
+                result[i], result[j] = (
+                    replace(early, dish=late.dish),
+                    replace(late, dish=early.dish),
+                )
+                break
     return result
 
 
@@ -826,6 +864,7 @@ async def make_plan(
         planned = assign_days(dishes, start, settings.weekdays, limit_for, days=days)
     if settings.food_waste and not varied:
         planned = waste_first(planned, settings.food_waste)
+    planned = thaw_later(planned, pantry, settings)
     notes.extend(_slow_notes(settings, planned))
     cooked, units = _cooking(planned, portions)
     shopping, main, costs = _final_list(

@@ -34,8 +34,11 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
   picks the one with the least to buy. *Add to the list* puts what is missing on the shopping list,
   and *Cooked* takes what was used from the pantry. The weekly menu is not changed.
 - **Thaw reminder:** press ❄️ next to pantry items that are in the freezer (or write
-  *1 kg hakket oksekød (frost)*). If tomorrow's dish uses it, you are told at 18:00 the evening
-  before. Change the time or turn it off under *Pantry*.
+  *1 kg hakket oksekød (frost)*). MenuMate shows about how long it takes to thaw in the fridge and
+  the earliest day it can be used: a day for minced meat, fillets and fish, and a day for every 1.8
+  kg or part of it for large whole pieces such as a roast or turkey. A new menu puts the dish on a
+  day that works, and you are told at 18:00 on the last evening to take it out. Change the time or
+  turn it off under *Pantry*.
 - **Who cooks (off by default):** turn it on in the card or under *The menu*, and choose a person
   per day or every week. If a phone is chosen for that person, the messages about starting and
   thawing go there.
@@ -531,6 +534,8 @@ data:
 - **Regular prices outside REMA 1000 (and Netto, føtex and Bilka with a key) are estimates.** The table of regular prices holds average Danish prices,
   and an item MenuMate does not know is estimated by department (e.g. meat about 100 kr./kg).
   The economy is therefore an estimate until you enter receipts.
+- **Thaw times are approximate**, based on USDA advice. The fridge's temperature and the thickness
+  of the pack matter a lot, so check that the meat is fully thawed.
 - The diet check in the code is based on words in dish names and ingredients. It catches the
   common cases but is not a guarantee. **Do not rely on MenuMate alone for allergies.**
 - Recipes are written by an AI model. Small local models can make mistakes or answer in the

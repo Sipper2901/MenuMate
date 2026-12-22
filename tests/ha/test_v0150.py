@@ -264,7 +264,8 @@ async def test_fridge_dish_from_the_chosen_place(hass, setup, source, inside, ou
     assert all(x in first for x in inside) and not any(x in prompt for x in outside)
     fridge = _attrs(hass)["fridge"]
     assert fridge["source"] == source and fridge["missing"] == []
-    assert fridge["thaw"][0].endswith("kyllingebryst")  # skal tø op, før man går i gang
+    assert fridge["thaw"][0]["text"].endswith("kyllingebryst")
+    assert fridge["thaw"][0]["hours"] == 24  # skal tø op, før man går i gang
     if source == "freezer":
         assert "porre" not in first and "I skabet har vi også: porre" in prompt
 

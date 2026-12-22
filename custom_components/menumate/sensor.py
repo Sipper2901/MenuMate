@@ -10,6 +10,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
 from . import MenuMateConfigEntry
+from .engine.thaw import needs_thaw, thaw_hours
 from .entity import MenuMateEntity
 
 
@@ -165,6 +166,7 @@ class PantrySensor(MenuMateEntity, SensorEntity):
                     "text": item.text(language),
                     "step": item.step()[0],
                     "step_unit": item.step()[1],
+                    "thaw_hours": thaw_hours(item) if needs_thaw(item) else None,
                 }
                 for item in manager.pantry.items
             ],

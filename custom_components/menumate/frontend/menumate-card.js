@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry" eller "economy": vis kun den ene fane, fx et rent lagerkort). */
 
-const CARD_VERSION = "0.17.2";
+const CARD_VERSION = "0.18.0";
 
 const TEXT = {
   da: {
@@ -116,7 +116,15 @@ const TEXT = {
     fridgePlaceholder: "Fx kyllingebryst, porre, fløde",
     fridgeSource: "Maden skal komme fra",
     fridgeSources: { both: "Begge dele", fridge: "🥛 Køleskab og skab", freezer: "❄️ Fryser", typed: "Kun det, jeg skriver" },
-    fridgeThaw: "Skal tø op først: {items}",
+    fridgeThaw: "Skal tø op i køleskabet først: {items}",
+    readyOn: "Tages det op nu, kan retten tidligst laves {day}.",
+    thawQuick: "Skal det være i dag: læg det i en tæt pose i koldt vand, skift vandet hver halve time, og tilbered det straks efter.",
+    thawTime: "ca. {n} timer",
+    thawDaysTime: "ca. {n} døgn",
+    thawPantry: "tø op {time} · klar {day}",
+    thawLate: "Når ikke at tø op i køleskabet til denne dag. Tidligst {day}: byt dag, eller brug koldt vand.",
+    dayToday: "i dag",
+    dayTomorrow: "i morgen",
     fridgeWish: "Ønske, fx noget med pasta",
     fridgeGo: "Find på en ret",
     fridgeAgain: "Et andet forslag",
@@ -134,7 +142,7 @@ const TEXT = {
     frozenOn: "Marker som frossen, så I får besked om at tage det op",
     frozenOff: "Ikke i fryseren mere",
     thaw: "Tø op",
-    thawText: "Tag op af fryseren dagen før: {items}",
+    thawText: "Tag op af fryseren senest {day}: {items}",
     cookTitle: "Hvem laver mad",
     cookNone: "Ingen valgt",
     cookWeekly: "Hver {day}",
@@ -583,7 +591,15 @@ const TEXT = {
     fridgePlaceholder: "E.g. kyllingebryst, porre, fløde",
     fridgeSource: "The food comes from",
     fridgeSources: { both: "Both", fridge: "🥛 Fridge and cupboard", freezer: "❄️ Freezer", typed: "Only what I write" },
-    fridgeThaw: "Must thaw first: {items}",
+    fridgeThaw: "Must thaw in the fridge first: {items}",
+    readyOn: "If you take it out now, the dish can be made {day} at the earliest.",
+    thawQuick: "Needed today? Put it in a sealed bag in cold water, change the water every half hour, and cook it right away.",
+    thawTime: "about {n} hours",
+    thawDaysTime: "about {n} days",
+    thawPantry: "thaw {time} · ready {day}",
+    thawLate: "Will not thaw in the fridge in time for this day. {day} at the earliest: swap days, or use cold water.",
+    dayToday: "today",
+    dayTomorrow: "tomorrow",
     fridgeWish: "Wish, e.g. something with pasta",
     fridgeGo: "Suggest a dish",
     fridgeAgain: "Another suggestion",
@@ -601,7 +617,7 @@ const TEXT = {
     frozenOn: "Mark as frozen, so you are reminded to take it out",
     frozenOff: "No longer in the freezer",
     thaw: "Thaw",
-    thawText: "Take out of the freezer the day before: {items}",
+    thawText: "Take out of the freezer by {day}: {items}",
     cookTitle: "Who cooks",
     cookNone: "Nobody chosen",
     cookWeekly: "Every {day}",
@@ -2055,7 +2071,7 @@ class MenuMateCard extends HTMLElement {
       isToday ? `<span class="pill today">${esc(t.today)}</span>` : "",
       d.busy && !d.cooked ? `<span class="pill warn">📅 ${esc(d.busy)}</span>` : "",
       d.cook && !d.cooked ? `<span class="pill">👩‍🍳 ${esc(d.cook)}</span>` : "",
-      (d.thaw || []).length && !d.cooked && d.date > today ? `<span class="pill warn">🧊 ${esc(t.thaw)}</span>` : "",
+      (d.thaw || []).length && !d.cooked && d.date >= today ? `<span class="pill warn">🧊 ${esc(t.thaw)}</span>` : "",
       d.cold ? `<span class="pill">❄️ ${esc(t.cold)}</span>` : "",
       d.leftovers_from
         ? `<span class="pill deal">${this._icon("food-variant")}${esc(t.leftovers)}</span>`
@@ -2178,7 +2194,7 @@ class MenuMateCard extends HTMLElement {
       : "";
     return `<div class="detail">
         ${mismatch}${stepsMissing}${own}${start}${this._cookLine(d)}
-        ${(d.thaw || []).length && !d.cooked && d.date > this._todayIso() ? `<div class="milkbox">🧊 ${esc(t.thawText.replace("{items}", d.thaw.join(", ")))}</div>` : ""}
+        ${this._thawBox(d)}
         ${d.description ? `<p>${esc(d.description)}</p>` : ""}
         ${this._eatPanel(d)}${leftovers}
         ${this._milkNotice(d)}
@@ -2233,6 +2249,51 @@ class MenuMateCard extends HTMLElement {
     return `<div class="line"><span>👩‍🍳 ${esc(t.cookTitle)}</span>${toggle}</div>${phones}`;
   }
 
+  _thawTime(hours) {
+    const t = this.t;
+    return hours <= 24 ? t.thawTime.replace("{n}", hours) : t.thawDaysTime.replace("{n}", Math.round(hours / 24));
+  }
+
+  // Den første dag, maden er tøet op til spisetid, hvis den tages op nu (samme regel som i motoren).
+  _readyOn(hours, now = new Date()) {
+    const ready = new Date(now.getTime() + (hours - 3) * 3600000);
+    const [h, m] = String(this._prefs().dinner_time || "18:00").split(":").map(Number);
+    if (ready.getHours() * 60 + ready.getMinutes() > h * 60 + (m || 0)) ready.setDate(ready.getDate() + 1);
+    const p = (v) => String(v).padStart(2, "0");
+    return `${ready.getFullYear()}-${p(ready.getMonth() + 1)}-${p(ready.getDate())}`;
+  }
+
+  _dayName(iso) {
+    const today = this._todayIso();
+    if (iso === today) return this.t.dayToday;
+    if (iso === this._addDay(today)) return this.t.dayTomorrow;
+    const d = this._fmtDate(iso);
+    return `${d.weekday} ${d.day}. ${d.month}`;
+  }
+
+  _thawItems(rows) {
+    return rows.map((r) => `${r.text} (${this._thawTime(r.hours)})`).join(", ");
+  }
+
+  _fridgeThawBox(rows) {
+    const t = this.t;
+    if (!rows.length) return "";
+    const day = this._dayName(this._readyOn(Math.max(...rows.map((r) => r.hours))));
+    return `<div class="milkbox">🧊 ${esc(t.fridgeThaw.replace("{items}", this._thawItems(rows)))}<br><b>${esc(t.readyOn.replace("{day}", day))}</b><br><small>${esc(t.thawQuick)}</small></div>`;
+  }
+
+  _thawBox(d) {
+    const t = this.t;
+    const rows = d.thaw_info || [];
+    if (!rows.length || d.cooked || d.date < this._todayIso()) return "";
+    const hours = Math.max(...rows.map((r) => r.hours));
+    if (this._readyOn(hours) > d.date) {
+      return `<div class="milkbox warnbox">🧊 ${esc(this._thawItems(rows))}<br><b>${esc(t.thawLate.replace("{day}", this._dayName(this._readyOn(hours))))}</b></div>`;
+    }
+    const out = rows.map((r) => r.take_out).sort()[0];
+    return `<div class="milkbox">🧊 ${esc(t.thawText.replace("{day}", this._dayName(out)).replace("{items}", this._thawItems(rows)))}</div>`;
+  }
+
   _fridgePanel(f, generating) {
     const t = this.t;
     const off = this._busy || generating ? "disabled" : "";
@@ -2250,7 +2311,7 @@ class MenuMateCard extends HTMLElement {
         ? `<h4>${esc(t.fridgeMissing)}</h4><div class="rlist">${f.missing.map((m) => `<div class="rrow"><span>${esc(m.text)}</span>${m.price != null ? `<b>~${esc(this._fmtPrice(m.price))}</b>` : ""}</div>`).join("")}</div>`
         : `<p>✅ ${esc(t.fridgeAll)}</p>`;
       got = `<div class="got"><b>${esc(f.dish)}</b> <span class="pill">${this._icon("clock-outline")}${f.minutes} ${esc(t.minutes)}</span>
-          ${f.description ? `<p style="margin-top:6px">${esc(f.description)}</p>` : ""}${(f.thaw || []).length ? `<div class="milkbox">🧊 ${esc(t.fridgeThaw.replace("{items}", f.thaw.join(", ")))}</div>` : ""}${missing}
+          ${f.description ? `<p style="margin-top:6px">${esc(f.description)}</p>` : ""}${this._fridgeThawBox(f.thaw || [])}${missing}
           <h4>${esc(t.ingredients)}</h4><ul class="ing">${rows}</ul>
           ${(f.steps || []).length ? `<h4>${esc(t.steps)}</h4><ol class="steps">${f.steps.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}
           <div class="acts" style="margin-top:10px">
@@ -2487,6 +2548,7 @@ class MenuMateCard extends HTMLElement {
               info.push(`${i.expires <= soon ? t.expiresSoon + " · " : ""}${t.expires} ${d.day}. ${d.month}`);
             }
             if (i.frozen) info.push(`❄️ ${t.frozen}`);
+            if (i.thaw_hours) info.push(t.thawPantry.replace("{time}", this._thawTime(i.thaw_hours)).replace("{day}", this._dayName(this._readyOn(i.thaw_hours))));
             if (i.use_first) info.push(t.useFirst);
             const cls = i.expires && i.expires <= soon ? "soon" : "";
             const editing = this._edit === i.name;

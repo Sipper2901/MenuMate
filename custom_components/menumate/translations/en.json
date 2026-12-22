@@ -150,7 +150,7 @@
               "bought_to_pantry": "When you tick an item from the menu on the shopping list, it is put in the pantry. Untick it, and it is taken out again.",
               "expiry_days": "Pantry items with an expiry date. You get one message a day (same place as the menu message), and they are shown at the top of the card's Pantry tab.",
               "expiry_hour": "What time of day the message is sent.",
-              "thaw_reminder": "If tomorrow's dish uses something in the freezer, you are told the evening before. Press ❄️ next to the item on the card's Pantry tab to mark it as frozen.",
+              "thaw_reminder": "If a dish uses something in the freezer, you are told in time for it to thaw in the fridge: minced meat the day before, a large roast several days before. Press ❄️ next to the item on the card's Pantry tab to mark it as frozen.",
               "thaw_hour": "What time of day the message is sent."
             }
           },

@@ -150,7 +150,7 @@
               "bought_to_pantry": "Når du krydser en vare fra menuen af på indkøbslisten, lægges den på lageret. Fjernes krydset, tages den af igen.",
               "expiry_days": "Ting på lageret med en udløbsdato. Du får én besked om dagen (samme sted som beskeden om menuen), og de står øverst på kortets Lager-fane.",
               "expiry_hour": "Hvornår på dagen beskeden kommer.",
-              "thaw_reminder": "Bruger morgendagens ret noget, der ligger i fryseren, får du besked aftenen før. Tryk ❄️ ud for tingen på kortets Lager-fane for at vise, at den er frossen.",
+              "thaw_reminder": "Skal en ret bruge noget, der ligger i fryseren, får du besked i så god tid, at det når at tø op i køleskabet: hakket kød dagen før, en stor steg flere dage før. Tryk ❄️ ud for tingen på kortets Lager-fane for at vise, at den er frossen.",
               "thaw_hour": "Hvornår på dagen beskeden kommer."
             }
           },
