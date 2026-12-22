@@ -922,3 +922,17 @@ undo_adjustment:
       required: true
       selector:
         date:
+answer_missing_item:
+  fields:
+    date:
+      required: true
+      selector:
+        date:
+    item:
+      required: true
+      selector:
+        text:
+    have:
+      required: true
+      selector:
+        boolean:

@@ -12,10 +12,12 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.util import dt as dt_util
 
 from .engine.adjust import MAX_CHANGE, AdjustError, adjust_dish, diff
-from .engine.ai_output import Dish
+from .engine.ai_output import Dish, Ingredient
 from .engine.history import same_dish
+from .engine.ingredients import is_staple
 from .engine.planner import PlannedDinner
 from .engine.service import PlanError, PlanOutcome, refresh_menu
+from .engine.title_check import missing_amount, missing_from_steps
 
 if TYPE_CHECKING:
     from .manager import MenuMateManager as _Base
@@ -27,6 +29,8 @@ class AdjustMixin(_Base):
     def setup_adjust(self) -> None:
         # Navnet på den rettede ret -> ændringen og retten, som den var (så den kan fortrydes)
         self.adjusted: dict[str, dict[str, Any]] = {}
+        # Retnavn -> varer i trinene, I har sagt, at I har
+        self.missing_ok: dict[str, list[str]] = {}
 
     def _open_dinner(self, day: date) -> PlannedDinner:
         """Retten den dag, hvis den stadig kan ændres."""
@@ -79,6 +83,48 @@ class AdjustMixin(_Base):
         outcome = await self._locked(lambda: self._with_dish(current, original))
         self.adjusted.pop(current.name, None)
         await self._dish_changed(outcome, current, original, "")
+
+    # --- noget i trinene, som ikke står i ingredienserne ------------------------------
+
+    def steps_missing(self, dinner: PlannedDinner) -> list[str]:
+        """Varer, trinene bruger, men som ikke er købt ind til. Det, der er hjemme, tæller ikke."""
+        if dinner.is_leftovers:
+            return []
+        dish = dinner.dish
+        accepted = self.missing_ok.get(dish.name, [])
+        return [
+            x
+            for x in missing_from_steps(
+                dish.steps, [n for i in dish.ingredients for n in (i.name, i.name_da, i.was)]
+            )
+            if x not in accepted and self.pantry.find(x) is None and not is_staple(x, self.staples)
+        ]
+
+    async def async_answer_missing(self, day: date, item: str, have: bool) -> dict[str, Any]:
+        """Har I varen? Ja: advarslen forsvinder. Nej: den kommer med i retten og på listen."""
+        dinner = self._open_dinner(day)
+        dish = dinner.dish
+        item = item.strip().casefold()
+        if item not in self.steps_missing(dinner):
+            raise ServiceValidationError(self.tr("missing_unknown", item=item))
+        if have:
+            self.missing_ok[dish.name] = [*self.missing_ok.get(dish.name, []), item]
+            await self.async_save()
+            self.notify()
+            return {"item": item, "have": True}
+        amount, unit, guessed = missing_amount(item, dish.steps)
+        new = replace(dish, ingredients=(*dish.ingredients, Ingredient(item, amount, unit)))
+        outcome = await self._locked(lambda: self._with_dish(dish, new))
+        self._apply(outcome, refresh=True)
+        await self.async_save()
+        self.notify()
+        row = next((i for i in self.shopping.items if i.name == item), None)
+        return {
+            "item": item,
+            "have": False,
+            "text": row.display if row is not None else item,
+            "guessed": guessed,
+        }
 
     async def _with_dish(self, old: Dish, new: Dish) -> PlanOutcome:
         today = dt_util.now().date()
@@ -140,3 +186,4 @@ class AdjustMixin(_Base):
     def prune_adjusted(self) -> None:
         names = {d.dish.name for d in self.dinners}
         self.adjusted = {k: v for k, v in self.adjusted.items() if k in names}
+        self.missing_ok = {k: v for k, v in self.missing_ok.items() if k in names}

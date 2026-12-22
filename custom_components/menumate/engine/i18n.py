@@ -209,6 +209,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "adjust_empty": "Skriv, hvad der skal ændres, fx «uden rødkål»",
         "adjust_leftovers": "Den dag er rester. Ret retten den dag, den laves",
         "adjust_done": ("Retten er lavet eller fra en dag, der er gået, så den kan ikke rettes"),
+        "missing_unknown": "{item} mangler ikke i den ret",
         "adjust_none": "Retten er ikke rettet, så der er ikke noget at fortryde",
         "why_adjusted": "Rettet af jer: {change}",
         "pantry_expires": "udløber {date}",
@@ -769,6 +770,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "adjust_done": (
             "The dish is cooked or from a day that has passed, so it cannot be changed"
         ),
+        "missing_unknown": "{item} is not missing in that dish",
         "adjust_none": "The dish has not been changed, so there is nothing to undo",
         "why_adjusted": "Changed by you: {change}",
         "pantry_expires": "expires {date}",

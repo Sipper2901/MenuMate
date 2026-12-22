@@ -129,3 +129,31 @@ def missing_from_steps(steps: Iterable[str], ingredients: Iterable[str]) -> list
                 continue
             found.append(word)
     return found[:4]
+
+
+# Er mængden ikke nævnt, gættes den efter afdelingen, til opskriftens grundportioner (4).
+_USUAL: dict[str, tuple[float, str]] = {
+    "produce": (400, "g"),
+    "meat_fish": (500, "g"),
+    "dairy": (200, "ml"),
+}
+_USUAL_OTHER = (200, "g")
+
+
+def missing_amount(item: str, steps: Iterable[str]) -> tuple[float, str, bool]:
+    """Mængden af en vare, der kun står i trinene: (antal, enhed, gættet)."""
+    from .aisles import classify
+
+    number = re.compile(
+        r"(\d+(?:[.,]\d+)?)\s*(kg|g|gram|ml|dl|l|spsk|tsk|stk)?\.?\s+(?:[^\W\d]+\s+)?"
+        + re.escape(item.casefold())
+    )
+    for step in steps:
+        hit = number.search(str(step).casefold())
+        if hit:
+            amount = float(hit.group(1).replace(",", "."))
+            if amount > 0:
+                unit = {"gram": "g", None: "stk"}.get(hit.group(2), hit.group(2))
+                return amount, str(unit), False
+    amount, unit = _USUAL.get(classify(item), _USUAL_OTHER)
+    return amount, unit, True

@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry" eller "economy": vis kun den ene fane, fx et rent lagerkort). */
 
-const CARD_VERSION = "0.21.1";
+const CARD_VERSION = "0.22.0";
 
 const TEXT = {
   da: {
@@ -47,7 +47,12 @@ const TEXT = {
     eatInUndo: "Fortryd",
     eatOutSaved: "Retten er taget af menuen, og indkøbslisten regnes om",
     eatOutWeekSaved: "{day} er slået fra fremover, og retten er taget af menuen",
-    stepsMissing: "Fremgangsmåden bruger {items}, som ikke står i ingredienserne. Tjek, om det skal købes.",
+    stepsMissing: "Fremgangsmåden bruger {items}, som ikke står i ingredienserne. Har I det?",
+    missHave: "Har vi",
+    missBuy: "Skal købes",
+    missOk: "Så er den på plads",
+    missAdded: "{text} er sat på indkøbslisten",
+    missGuessed: "{text} er sat på indkøbslisten. Mængden er et gæt, for den står ikke i opskriften",
     altTitle: "Andre forslag",
     altHint: "Retter fra samme pulje, der passer til dagens tid. AI'en bruges ikke.",
     altUse: "Brug den",
@@ -567,7 +572,12 @@ const TEXT = {
     eatInUndo: "Undo",
     eatOutSaved: "The dish is off the menu, and the shopping list is recalculated",
     eatOutWeekSaved: "{day} is turned off from now on, and the dish is off the menu",
-    stepsMissing: "The method uses {items}, which is not in the ingredients. Check whether you need to buy it.",
+    stepsMissing: "The method uses {items}, which is not in the ingredients. Do you have it?",
+    missHave: "We have it",
+    missBuy: "Must buy",
+    missOk: "All set",
+    missAdded: "{text} is on the shopping list",
+    missGuessed: "{text} is on the shopping list. The amount is a guess, as the recipe does not say",
     altTitle: "Other suggestions",
     altHint: "Dishes from the same pool that fit the day's time. The AI is not used.",
     altUse: "Use it",
@@ -1183,6 +1193,8 @@ ol.steps.tick li.done > span:last-child { text-decoration: line-through; color: 
 .morebtn small { flex: 1 0 100%; color: var(--secondary-text-color); }
 .more { padding: 0 0 6px 10px; border-left: 3px solid var(--mm-line); }
 .remabox select { padding: 6px 10px; border-radius: 999px; border: 1px solid var(--mm-line); background: var(--card-background-color, #fff); color: var(--primary-text-color); font: inherit; font-size: .82rem; }
+.missrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.missrow b { flex: 1 1 90px; }
 .why { font-size: .86rem; }
 .remabox { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 12px 0; padding: 10px; border: 1px solid var(--mm-line); border-radius: 12px; }
 .staple { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border-radius: 999px; background: var(--card-background-color, #fff); border: 1px solid var(--mm-line); font-size: .82rem; }
@@ -2422,7 +2434,7 @@ class MenuMateCard extends HTMLElement {
       : "";
     const own = d.own ? `<p class="owntag">📖 ${esc(t.ownRecipe)}</p>` : "";
     const stepsMissing = (d.steps_missing || []).length && !d.cooked
-      ? `<div class="milkbox warnbox">⚠️ ${esc(t.stepsMissing.replace("{items}", d.steps_missing.join(", ")))}</div>`
+      ? `<div class="milkbox warnbox">⚠️ ${esc(t.stepsMissing.replace("{items}", d.steps_missing.join(", ")))}${d.date >= this._todayIso() ? d.steps_missing.map((x) => `<div class="missrow"><b>${esc(x)}</b><button class="btn" data-act="miss-have" data-date="${esc(d.date)}" data-name="${esc(x)}" ${this._busy ? "disabled" : ""}>${this._icon("check")}${esc(t.missHave)}</button><button class="btn orange" data-act="miss-buy" data-date="${esc(d.date)}" data-name="${esc(x)}" ${this._busy ? "disabled" : ""}>${this._icon("cart-plus")}${esc(t.missBuy)}</button></div>`).join("") : ""}</div>`
       : "";
     return `<div class="detail">
         ${mismatch}${stepsMissing}${own}${start}${this._cookLine(d)}
@@ -3655,6 +3667,12 @@ class MenuMateCard extends HTMLElement {
       case "recalc":
         this._call("menumate", "recalculate_shopping_list", {}, this.t.recalculated);
         break;
+      case "miss-have":
+        this._missing(date, name, true);
+        break;
+      case "miss-buy":
+        this._missing(date, name, false);
+        break;
       case "adjust":
         this._adjust(date);
         break;
@@ -3968,6 +3986,23 @@ class MenuMateCard extends HTMLElement {
     const data = { dish: this._dishOn(date), verdict };
     if (names && names.length) data.disliked_by = names;
     this._call("menumate", "rate_dish", data, this.t.rated);
+  }
+
+  async _missing(date, item, have) {
+    const t = this.t;
+    if (this._busy) return;
+    this._busy = true;
+    this._render();
+    try {
+      const out = await this._hass.callService("menumate", "answer_missing_item", { date, item, have }, undefined, false, true);
+      const x = (out && out.response) || {};
+      this._say(have ? t.missOk : (x.guessed ? t.missGuessed : t.missAdded).replace("{text}", x.text || item));
+    } catch (err) {
+      this._say(`${t.failed}: ${(err && err.message) || err}`, true);
+    } finally {
+      this._busy = false;
+      this._render();
+    }
   }
 
   _adjust(date) {

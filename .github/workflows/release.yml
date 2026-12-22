@@ -30,5 +30,8 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "$TAG findes allerede"
           else
-            gh release create "$TAG" --target "$GITHUB_SHA" --title "MenuMate $TAG" --generate-notes
+            # Marketplace henter denne fil, og GitHub tæller, hvor tit den hentes. Udgivelsen bliver
+            # først synlig, når filen er lagt op, så ingen kan hente en version uden den.
+            (cd custom_components/menumate && zip -qr "$RUNNER_TEMP/menumate.zip" . -x '*__pycache__*')
+            gh release create "$TAG" "$RUNNER_TEMP/menumate.zip" --target "$GITHUB_SHA" --title "MenuMate $TAG" --generate-notes
           fi

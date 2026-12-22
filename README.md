@@ -3,6 +3,7 @@
 *[English version](README.en.md)*
 
 [![Version](https://img.shields.io/github/v/release/Sipper2901/MenuMate?label=version)](https://github.com/Sipper2901/MenuMate/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/Sipper2901/MenuMate/total?label=downloads%20inkl.%20opdateringer)](https://github.com/Sipper2901/MenuMate/releases)
 
 MenuMate laver ugens aftensmad til jeres husstand i Home Assistant, regner portionerne ud
 for hver enkelt i familien og sætter varerne på en indkøbsliste – gerne dem, der er på
@@ -40,6 +41,9 @@ tilbud i butikkerne i nærheden.
 - **Ret retten:** åbn en ret, skriv fx *uden rødkål*, og tryk *Ret retten*. Retten bliver, og kun det
   ændres. Koden kontrollerer, at det er væk, og at det stadig er samme ret; ellers bliver menuen, som
   den var. Kortet viser, hvad der kom til og fra, og det kan fortrydes. *Byt ret* giver en helt ny.
+- **Mangler der noget?** Bruger trinene en vare, der ikke står i ingredienserne, spørger kortet, om I
+  har den. *Skal købes* sætter den på listen med pris; er mængden ikke nævnt, er den et gæt. Står
+  varen på lageret eller blandt basisvarerne, spørges der ikke.
 - **Køkkenmaskiner:** skriv, hvad I har, enten bare typen (*pizzaovn*, *airfryer*) eller modellen
   (*Ooni Koda 16*). Kokken får det at vide og må bygge en ret eller to op om dem. Retter, der kræver
   en maskine, I ikke har, bliver afvist. Ovn og komfur er med fra start og kan slettes.

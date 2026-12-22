@@ -669,6 +669,7 @@ class MenuMateManager(
         self.next_theme = str(data.get("next_theme") or "")
         self.why = keyed(data.get("why") or {})
         self.adjusted = dict(data.get("adjusted") or {})
+        self.missing_ok = keyed(data.get("missing_ok") or {})
         self.rema_sent = dict(data.get("rema_sent") or {})
         self.cooked = {
             str(day): [PantryItem.from_dict(i) for i in items]
@@ -760,6 +761,7 @@ class MenuMateManager(
                 "next_theme": self.next_theme,
                 "why": self.why,
                 "adjusted": self.adjusted,
+                "missing_ok": self.missing_ok,
                 "rema_sent": self.rema_sent,
                 "cooked": {day: [i.to_dict() for i in items] for day, items in self.cooked.items()},
                 "bought": {k: i.to_dict() for k, i in self.bought.items()},
@@ -2724,12 +2726,7 @@ class MenuMateManager(
             "alternatives": self.alternatives_for(dinner),
             "cold": not dinner.is_leftovers and is_cold(dinner.dish),
             # Varer, fremgangsmåden nævner, men som ikke står i ingredienserne
-            "steps_missing": []
-            if dinner.is_leftovers
-            else missing_from_steps(
-                dinner.dish.steps,
-                [n for i in dinner.dish.ingredients for n in (i.name, i.name_da, i.was)],
-            ),
+            "steps_missing": self.steps_missing(dinner),
             "busy": self.busy.get(dinner.day.isoformat()),
             "cook": self.cook_name(dinner.day),
             # Hvad der skal op af fryseren dagen før

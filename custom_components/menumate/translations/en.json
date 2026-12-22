@@ -1422,6 +1422,24 @@
           "description": "The day the dish is cooked"
         }
       }
+    },
+    "answer_missing_item": {
+      "name": "Answer a missing item",
+      "description": "An item the method uses but the ingredients do not list: do you have it, or must it be bought?",
+      "fields": {
+        "date": {
+          "name": "Day",
+          "description": "The day the dish is cooked"
+        },
+        "item": {
+          "name": "Item",
+          "description": "As written in the warning"
+        },
+        "have": {
+          "name": "We have it",
+          "description": "No = it goes on the shopping list"
+        }
+      }
     }
   }
 }

@@ -55,6 +55,7 @@ from .const import (
     SERVICE_ADD_STAPLE,
     SERVICE_ADJUST,
     SERVICE_ANSWER,
+    SERVICE_ANSWER_MISSING,
     SERVICE_APPROVE,
     SERVICE_BUDGET,
     SERVICE_CANCEL,
@@ -196,6 +197,13 @@ WEEKLY_SCHEMA = vol.Schema(
     {
         vol.Required("name"): vol.All(cv.string, vol.Length(max=60)),
         vol.Optional("times", default=1): vol.All(vol.Coerce(int), vol.Range(min=0, max=7)),
+    }
+)
+MISSING_SCHEMA = vol.Schema(
+    {
+        vol.Required("date"): cv.date,
+        vol.Required("item"): cv.string,
+        vol.Required("have"): cv.boolean,
     }
 )
 ADJUST_SCHEMA = vol.Schema(
@@ -682,6 +690,11 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def adjust(call: ServiceCall) -> ServiceResponse:
         return await _manager(hass).async_adjust_dish(call.data["date"], call.data["change"])
 
+    async def answer_missing(call: ServiceCall) -> ServiceResponse:
+        return await _manager(hass).async_answer_missing(
+            call.data["date"], call.data["item"], call.data["have"]
+        )
+
     async def undo_adjust(call: ServiceCall) -> None:
         await _manager(hass).async_undo_adjust(call.data["date"])
 
@@ -862,6 +875,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         check_salling,
         schema=CHECK_REMA_SCHEMA,
         supports_response=SupportsResponse.ONLY,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_ANSWER_MISSING,
+        answer_missing,
+        schema=MISSING_SCHEMA,
+        supports_response=SupportsResponse.OPTIONAL,
     )
     hass.services.async_register(
         DOMAIN,

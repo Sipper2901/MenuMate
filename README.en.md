@@ -3,6 +3,7 @@
 *[Dansk version](README.md)*
 
 [![Version](https://img.shields.io/github/v/release/Sipper2901/MenuMate?label=version)](https://github.com/Sipper2901/MenuMate/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/Sipper2901/MenuMate/total?label=downloads%20incl.%20updates)](https://github.com/Sipper2901/MenuMate/releases)
 
 MenuMate plans the week's dinners for your household in Home Assistant, works out a portion
 for each person, and puts the groceries on a shopping list – preferably the ones on offer in
@@ -39,6 +40,8 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
   dishes someone dislikes are still blocked.
 - **Change the dish:** open a dish, write e.g. *without red cabbage* and press *Change dish*. Only that
   is changed; the code checks it, the card shows what came and went, and you can undo it.
+- **Something missing?** If the method uses an item the ingredients do not list, the card asks whether
+  you have it. *Must buy* puts it on the shopping list with a price.
 - **Kitchen machines:** write what you have, just the type (*pizza oven*, *air fryer*) or the model
   (*Ooni Koda 16*). Dishes that need a machine you do not have are rejected.
 - **Fixed days (off by default):** write freely what a weekday must be, e.g. *friday = pizza*.

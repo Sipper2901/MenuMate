@@ -1422,6 +1422,24 @@
           "description": "Dagen, retten laves"
         }
       }
+    },
+    "answer_missing_item": {
+      "name": "Svar på en manglende vare",
+      "description": "En vare, trinene bruger, men som ikke står i ingredienserne: har I den, eller skal den købes?",
+      "fields": {
+        "date": {
+          "name": "Dag",
+          "description": "Dagen, retten laves"
+        },
+        "item": {
+          "name": "Vare",
+          "description": "Som den står i advarslen"
+        },
+        "have": {
+          "name": "Vi har den",
+          "description": "Nej = den kommer på indkøbslisten"
+        }
+      }
     }
   }
 }

@@ -4,5 +4,7 @@
   "render_readme": true,
   "country": [
     "DK"
-  ]
+  ],
+  "zip_release": true,
+  "filename": "menumate.zip"
 }
