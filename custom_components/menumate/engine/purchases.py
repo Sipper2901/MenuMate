@@ -29,22 +29,37 @@ OTHER = "other"
 
 CATEGORIES: dict[str, tuple[str, str]] = {
     "meat": ("Kød", "Meat"),
+    "poultry": ("Fjerkræ", "Poultry"),
     "cold_cuts": ("Pålæg", "Cold cuts"),
     "fish": ("Fisk", "Fish"),
-    "produce": ("Frugt og grønt", "Fruit and vegetables"),
-    "dairy": ("Mejeri og æg", "Dairy and eggs"),
-    "bread": ("Brød og kager", "Bread and cakes"),
+    "fruit": ("Frugt", "Fruit"),
+    "vegetables": ("Grøntsager", "Vegetables"),
+    "dairy": ("Mejeri", "Dairy"),
+    "cheese": ("Ost", "Cheese"),
+    "eggs": ("Æg", "Eggs"),
+    "bread": ("Brød", "Bread"),
+    "breakfast": ("Morgenmad", "Breakfast"),
+    "cakes": ("Kager", "Cakes"),
     "sauces": ("Dressing og sovs", "Dressings and sauces"),
     "spices": ("Krydderier", "Spices"),
+    "grains": ("Pasta, ris og korn", "Pasta, rice and grains"),
+    "canned": ("Konserves", "Canned food"),
+    "baking": ("Bagning", "Baking"),
     "pantry": ("Kolonial", "Dry goods"),
     "snacks": ("Slik og snacks", "Sweets and snacks"),
     "drinks": ("Drikkevarer", "Drinks"),
+    "coffee": ("Kaffe og te", "Coffee and tea"),
+    "alcohol": ("Øl, vin og spiritus", "Beer, wine and spirits"),
     "frozen": ("Frost", "Frozen"),
-    HOUSEHOLD: ("Husholdning", "Household"),
-    OTHER: ("Andet", "Other"),
+    "ready": ("Færdigretter", "Ready meals"),
+    "household": ("Husholdning", "Household"),
+    "care": ("Personlig pleje", "Personal care"),
+    "baby": ("Baby", "Baby"),
+    "pets": ("Dyr", "Pets"),
+    "other": ("Andet", "Other"),
 }
 _AISLE = {
-    "produce": "produce",
+    "produce": "vegetables",
     "bakery": "bread",
     "pantry": "pantry",
     "drinks": "drinks",
@@ -53,36 +68,129 @@ _AISLE = {
     "dairy": "dairy",
     "frozen": "frozen",
 }
+NOT_FOOD = frozenset({HOUSEHOLD, "care", "baby", "pets"})  # skal ikke på lageret
 # Ord, der er mere præcise end afdelingen i butikken. Første fund vinder.
 _WORDS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
     (category, re.compile(pattern, re.IGNORECASE))
     for category, pattern in (
+        ("pantry", r"eddike|\bolie\b|olie\b"),
         (
-            HOUSEHOLD,
-            r"katte(?:mad|foder|grus)|hunde(?:mad|foder)|(?:bære|plast|affalds|fryse)pose|^pose"
-            r"|serviet|rengøring|deodorant|\bbind\b|tamponer|lyspære|\bpant\b",
+            "pets",
+            r"katte(?!tunge)|hunde(?!kiks)|kattegrus|\bfuglefrø|kaninfoder|dyrefoder",
         ),
-        ("frozen", r"flødeis|vaniljeis|isvaffel|isterning|\bis\b|\bfros(?:t|ne|sen)\b|\bfrozen\b"),
-        ("drinks", r"juice|sodavand|\bcola\b|kakaomælk"),
+        (
+            "baby",
+            r"\bble(?:er|en)?\b|babymos|babygrød|modermælkserstatning|\bbaby",
+        ),
+        (
+            "care",
+            r"shampoo|balsam(?!ico)|tandpasta|tandbørste|deodorant|\bbind\b|tamponer"
+            r"|barber|sæbe(?!spån)|bodylotion|håndcreme|solcreme|vatpinde|ansigtscreme"
+            r"|mundskyl",
+        ),
+        (
+            "household",
+            r"(?:bære|plast|affalds|fryse)pose|^pose|serviet|rengøring|lyspære|\bpant\b"
+            r"|opvask|vaskepulver|vaskemiddel|skyllemiddel|toiletpapir|køkkenrulle"
+            r"|bagepapir|sølvpapir|husholdningsfilm|batteri|stearinlys|fyrfadslys",
+        ),
+        (
+            "cakes",
+            r"\bkage|kage\b|wienerbrød|croissant|muffin"
+            r"|donut",
+        ),
+        (
+            "frozen",
+            r"flødeis|vaniljeis|isvaffel|\bis\b|isterning|\bfros(?:t|ne|sen)\b|\bfrozen\b",
+        ),
+        (
+            "ready",
+            r"færdigret|færdig(?:t|e)?\s+(?:ret|mad)|\bpizza\b|forårsrulle"
+            r"|\blasagne\b(?!plade)|nudelret|kop\s?nudler|\bsuppe\b(?!.*(?:urter"
+            r"|terning))",
+        ),
+        (
+            "alcohol",
+            r"(?<![a-zæøå])øl\b|\bpilsner|(?:rød|hvid|rosé)vin\b|\bvin\b|\bcider\b"
+            r"|\bgin\b|vodka|\brom\b|whisky|snaps|likør|champagne|prosecco|\bcava\b",
+        ),
+        (
+            "coffee",
+            r"kaffe(?!fløde)|\bte\b|tebreve|espresso|\bchai\b",
+        ),
+        (
+            "drinks",
+            r"juice|sodavand|\bcola\b|kakaomælk|saftevand|\bsaft\b|danskvand|energidrik"
+            r"|mineralvand",
+        ),
         (
             "sauces",
-            r"dressing|mayo|ketchup|sennep|remoulade|pesto|sauce|sovs|salsa|aioli|hummus|marinade",
+            r"dressing|mayo|ketchup|sennep|remoulade|pesto|sauce|sovs|salsa|aioli|hummus"
+            r"|marinade",
         ),
         (
             "cold_cuts",
-            r"pålæg(?!schoko)|postej|spegepølse|skinke|salami|pepperoni|chorizo|rullepølse|hamburgerryg",
+            r"pålæg(?!schoko)|postej|spegepølse|skinke|salami|pepperoni|chorizo"
+            r"|rullepølse|hamburgerryg",
         ),
-        ("fish", r"\blaks|torsk|rejer|\btun\b|tunfisk|makrel|\bsild|fisk|\bsalmon|\bshrimp"),
+        (
+            "canned",
+            r"\bdåse|konserves|hakkede tomater|flåede tomater|tomatkoncentrat|kikærter"
+            r"|\bmajs i|kidneybønner|hvide bønner|sorte bønner|kokosmælk"
+            r"|i skiver?\b.*(?:dåse|lage)|\bananas i\b|makrel i|tun i|tunfisk|syltede?\s",
+        ),
+        (
+            "fish",
+            r"\blaks|torsk|rejer|\btun\b|makrel|\bsild|fisk|\bsalmon|\bshrimp",
+        ),
         (
             "spices",
-            r"krydderi|^stødt |\b(?:hav)?salt\b|\bpeber\b|nellike|kanel|\bkarry|oregano|spidskommen"
-            r"|kardemomme|muskat",
+            r"krydderi|^stødt |\b(?:hav)?salt\b|\bpeber\b|nellike|kanel|\bkarry|oregano"
+            r"|spidskommen|kardemomme|muskat|bouillon|^gurkemeje",
         ),
         (
             "snacks",
-            r"chips|saltkiks|\bslik\b|chokolade|lakrids|vingummi|bolsje|popcorn|\bkiks|\bsnack",
+            r"chips|saltkiks|\bslik\b|chokolade(?!knap)|lakrids|vingummi|bolsje|popcorn"
+            r"|\bkiks|\bsnack|\bnødder|mandler|peanut|cashew",
         ),
-        ("pantry", r"marmelade|syltetøj|kokosm|kondenseret|\bdåse|konserves"),
+        (
+            "baking",
+            r"\bmel\b|hvedemel|rugmel|\bgær\b|bagepulver|natron|vaniljesukker|flormelis"
+            r"|kokosmel|\bsukker|sukker\b|marcipan|husblas|kakao(?:pulver)?\b|kondenseret"
+            r"|chokoladeknap|melis|farin\b",
+        ),
+        (
+            "breakfast",
+            r"havregryn|cornflakes|müsli|mysli|granola|morgenmad|marmelade|syltetøj"
+            r"|honning|nutella|pålægschokolade|havregrød",
+        ),
+        (
+            "grains",
+            r"pasta(?!sauce|sovs)|spaghetti|makaroni|\bpenne|fusilli|tagliatelle"
+            r"|lasagneplade|\bris\b|basmati|jasminris|bulgur|couscous|quinoa|nudler"
+            r"|perlebyg|\blinser",
+        ),
+        (
+            "poultry",
+            r"kylling|kalkun|\band(?:ebryst|elår)?\b|\bhøne|chicken|turkey",
+        ),
+        (
+            "eggs",
+            r"^(?:\w+\s)?\w*æg\b|\beggs?\b",
+        ),
+        (
+            "cheese",
+            r"(?<!k)ost\b|cottage cheese|ostehaps|ostepops|mozzarella|parmesan|\bfeta"
+            r"|cheddar|\bbrie\b|gouda|havarti|danbo|mascarpone|ricotta|halloumi|skyrost",
+        ),
+        (
+            "fruit",
+            r"(?:jord|hind|blå|brom|sol|trane|stikkels|goji)bær|\bribs|\bbær\b|appelsin"
+            r"|æble(?!eddike)|banan|\bpære|citron(?!græs)|\blime|\bkiwi|mango|melon"
+            r"|\bvindrue|\bdruer|ananas|fersken|nektarin|blomme|abrikos|klementin"
+            r"|mandarin|grapefrugt|granatæble|\bfrugt|kirsebær|daddel|dadler|\bfigen"
+            r"|\bfigner|\bavocado",
+        ),
     )
 )
 
@@ -92,11 +200,22 @@ def category_label(key: str, language: str = "da") -> str:
     return names[0] if language == "da" else names[1]
 
 
+def valid_category(category: Any, name: str = "") -> str:
+    """En gemt kategori, som den hedder nu. "Frugt og grønt" er blevet til frugt eller grønt."""
+    key = str(category or "")
+    if key == "produce":
+        found = categorise(name)
+        return found if found in ("fruit", "vegetables") else "vegetables"
+    return key if key in CATEGORIES else OTHER
+
+
 def categorise(name: str, guess: str = "") -> str:
     """Kategorien for en vare. ``guess`` er AI'ens bud, som bruges, når ordene ikke er nok."""
     for category, pattern in _WORDS:
         if pattern.search(name):
             return category
+    if guess == "produce":
+        return "vegetables"
     if guess in CATEGORIES and guess != OTHER:
         return guess
     return _AISLE.get(classify(name), OTHER)
@@ -115,6 +234,7 @@ class Bought:
     stored: bool = False  # er den lagt på lageret?
     claimed: str = ""  # varen på listen, der er krydset af bagefter for den her linje
     fixed: bool = False  # rettet af jer selv: må ikke ændres igen
+    used: bool = False  # I har sagt, at den er brugt, selv om ingen ret brugte den
     sized: bool = False  # stod vægten eller literne på bonen, eller er mængden et gæt?
 
     def to_dict(self) -> dict[str, Any]:
@@ -129,6 +249,7 @@ class Bought:
             "sized": self.sized,
             "fixed": self.fixed,
             "claimed": self.claimed,
+            "used": self.used,
         }
 
     @classmethod
@@ -138,23 +259,29 @@ class Bought:
             amount = float(data["amount"]) if data.get("amount") is not None else None
         except (KeyError, TypeError, ValueError):
             return None
-        category = str(data.get("category") or OTHER)
+        name = str(data.get("name") or "")
+        text = str(data.get("text") or "")
+        fixed = bool(data.get("fixed", False))
+        category = valid_category(data.get("category"), name or text)
+        if name and not fixed:  # sorteret, før der kom flere kategorier
+            category = categorise(name, category)
         return cls(
-            text=str(data.get("text") or ""),
+            text=text,
             price=price,
-            name=str(data.get("name") or ""),
+            name=name,
             amount=amount,
             unit=str(data["unit"]) if data.get("unit") else None,
-            category=category if category in CATEGORIES else OTHER,
+            category=category,
             stored=bool(data.get("stored", False)),
             sized=bool(data.get("sized", False)),
-            fixed=bool(data.get("fixed", False)),
+            fixed=fixed,
             claimed=str(data.get("claimed") or ""),
+            used=bool(data.get("used", False)),
         )
 
     def pantry_item(self) -> PantryItem | None:
         """Varen, som den skal ligge på lageret. Husholdning og ukendte linjer skal ikke."""
-        if not self.name or self.category == HOUSEHOLD or not self.amount or not self.unit:
+        if not self.name or self.category in NOT_FOOD or not self.amount or not self.unit:
             return None
         return PantryItem(
             name=self.name,

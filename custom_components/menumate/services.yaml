@@ -607,18 +607,33 @@ update_receipt_line:
           translation_key: purchase_category
           options:
             - meat
+            - poultry
             - cold_cuts
             - fish
-            - produce
+            - fruit
+            - vegetables
             - dairy
+            - cheese
+            - eggs
             - bread
+            - breakfast
+            - cakes
             - sauces
             - spices
+            - grains
+            - canned
+            - baking
             - pantry
             - snacks
             - drinks
+            - coffee
+            - alcohol
             - frozen
+            - ready
             - household
+            - care
+            - baby
+            - pets
             - other
     price:
       required: false
@@ -663,20 +678,52 @@ add_receipt_line:
           translation_key: purchase_category
           options:
             - meat
+            - poultry
             - cold_cuts
             - fish
-            - produce
+            - fruit
+            - vegetables
             - dairy
+            - cheese
+            - eggs
             - bread
+            - breakfast
+            - cakes
             - sauces
             - spices
+            - grains
+            - canned
+            - baking
             - pantry
             - snacks
             - drinks
+            - coffee
+            - alcohol
             - frozen
+            - ready
             - household
+            - care
+            - baby
+            - pets
             - other
 remove_receipt_line:
+  fields:
+    id:
+      required: true
+      selector:
+        text:
+    line:
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 200
+          mode: box
+    text:
+      required: false
+      selector:
+        text:
+store_receipt_line:
   fields:
     id:
       required: true
@@ -896,6 +943,28 @@ eat_out:
       default: false
       selector:
         boolean:
+remove_dish:
+  fields:
+    date:
+      required: true
+      selector:
+        date:
+    remove:
+      required: false
+      default: true
+      selector:
+        boolean:
+check_economy: {}
+fix_economy:
+  fields:
+    id:
+      required: true
+      selector:
+        text:
+    action:
+      required: false
+      selector:
+        text:
 check_rema_prices:
   fields:
     items:

@@ -79,6 +79,7 @@ class MenuSensor(MenuMateEntity, SensorEntity):
             "waiting_for_approval": manager.waiting_for_approval,
             "busy_days": manager.busy_days_state(),
             "eating_out": manager.eating_out_state(),
+            "removed_dish": manager.dropped_state(),
             "fridge": manager.fridge_state(),
         }
 

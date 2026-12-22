@@ -504,6 +504,36 @@ MESSAGES: dict[str, dict[str, str]] = {
         "receipt_line_amount": "Skriv mængden som fx 200 g, 1,5 l eller 3 stk",
         "receipt_future": "Datoen kan ikke ligge i fremtiden",
         "clear_none": "Der er ikke krydset noget af",
+        "line_not_food": "Den linje kan ikke ligge på lageret. Ret "
+        "navn, mængde eller kategori først",
+        "line_already_there": "Det, I købte, ligger der allerede: {item}",
+        "have_some": "noget",
+        "nothing_to_undo": "Der er ikke fjernet en ret, der kan komme tilbage",
+        "day_taken": "Der står allerede en ret på den dag",
+        "check_unknown": "Det kan ikke rettes på den måde. Prøv at tjekke igen",
+        "check_no_store": "ukendt butik",
+        "check_duplicate": "Kvitteringen fra {store} på {amount} ser ud til at være gemt to gange.",
+        "check_date": "Kvitteringen fra {store} på {amount} mangler dato. Skriv den under "
+        "Kvitteringer.",
+        "check_sum_over": "Linjerne på kvitteringen fra {store} {day} giver "
+        "{lines}, men beløbet er "
+        "{amount}.",
+        "check_sum_under": "Linjerne på kvitteringen fra {store} {day} giver "
+        "kun {lines} af {amount}. Der "
+        "mangler nok varer.",
+        "check_link": "{name} ({amount}, krydset af {day}) tæller som skøn, men står nok på "
+        "kvitteringen fra {receipt_store} {receipt_day}.",
+        "check_estimate": "{name} ({amount}, krydset af {day}) tæller som "
+        "skøn og har ingen kvittering.",
+        "check_gone": "{item} er købt, men ligger ikke på lageret, og ingen ret har brugt det.",
+        "check_list": "Lageret eller menuen er ændret, siden indkøbslisten blev lavet.",
+        "check_do_remove": "Fjern",
+        "check_do_keep": "Behold",
+        "check_do_set": "Brug linjernes sum",
+        "check_do_link": "Hører til kvitteringen",
+        "check_do_used": "Er brugt",
+        "check_do_back": "Læg på lageret",
+        "check_do_recalc": "Regn listen om",
         "clear_failed": "Varerne kunne ikke slettes på jeres egen liste. Prøv igen lidt senere",
         "budget_over": "Obs: listen er ca. {amount} kr. over det, der er tilbage af budgettet",
         "busy_note": "{day}: {event} i kalenderen, så retten tager højst {minutes} min.",
@@ -1143,6 +1173,36 @@ MESSAGES: dict[str, dict[str, str]] = {
         "receipt_line_amount": "Write the amount as e.g. 200 g, 1.5 l or 3 stk",
         "receipt_future": "The date cannot be in the future",
         "clear_none": "Nothing is ticked",
+        "line_not_food": "That line cannot be in the pantry. Correct "
+        "the name, amount or category first",
+        "line_already_there": "What you bought is already there: {item}",
+        "have_some": "some",
+        "nothing_to_undo": "No dish has been removed that can come back",
+        "day_taken": "There is already a dish on that day",
+        "check_unknown": "That cannot be fixed that way. Try checking again",
+        "check_no_store": "unknown shop",
+        "check_duplicate": "The receipt from {store} for {amount} seems to be saved twice.",
+        "check_date": "The receipt from {store} for {amount} has no date. Write it under Receipts.",
+        "check_sum_over": "The lines on the receipt from {store} on {day} add "
+        "up to {lines}, but the "
+        "total is {amount}.",
+        "check_sum_under": "The lines on the receipt from {store} on {day} "
+        "only add up to {lines} of "
+        "{amount}. Items are probably missing.",
+        "check_link": "{name} ({amount}, ticked {day}) counts as an estimate, "
+        "but is probably on the "
+        "receipt from {receipt_store} on {receipt_day}.",
+        "check_estimate": "{name} ({amount}, ticked {day}) counts as an "
+        "estimate and has no receipt.",
+        "check_gone": "{item} was bought, but is not in the pantry, and no dish has used it.",
+        "check_list": "The pantry or the menu has changed since the shopping list was made.",
+        "check_do_remove": "Remove",
+        "check_do_keep": "Keep",
+        "check_do_set": "Use the sum of the lines",
+        "check_do_link": "Belongs to the receipt",
+        "check_do_used": "It is used",
+        "check_do_back": "Put in the pantry",
+        "check_do_recalc": "Recalculate the list",
         "clear_failed": "The items could not be deleted on your own list. Try again a little later",
         "budget_over": "Note: the list is about {amount} kr. over what is left of the budget",
         "busy_note": "{day}: {event} in the calendar, so the dish takes at most {minutes} min.",

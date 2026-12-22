@@ -26,11 +26,11 @@ DAY = date(2026, 12, 10)
         ("stødt nellike", "", "spices"),
         ("smør", "", "dairy"),
         ("usaltet smør", "", "dairy"),
-        ("peberfrugt", "", "produce"),
-        ("appelsiner", "", "produce"),
+        ("peberfrugt", "", "vegetables"),
+        ("appelsiner", "", "fruit"),
         ("appelsinjuice", "", "drinks"),
         ("frosne ærter", "", "frozen"),
-        ("abrikosmarmelade", "", "pantry"),
+        ("abrikosmarmelade", "", "breakfast"),
         ("toiletpapir", "", "household"),
         ("dims", "vrøvl", "other"),
         ("dims", "snacks", "snacks"),
@@ -72,7 +72,7 @@ def test_the_answer_is_put_on_the_right_lines():
     assert (potato.name, potato.amount, potato.unit) == ("kartofler", 2.0, "kg")
     assert potato.pantry_item().name == "kartofler"
     assert unknown.name == "" and unknown.pantry_item() is None
-    assert soap.category == "household" and soap.pantry_item() is None
+    assert soap.category == "care" and soap.pantry_item() is None
     assert [x.name for x in sort_lines(lines, "det ved jeg ikke")] == ["", "", ""]
     assert "2. ??" in sort_prompt([t for t, _ in lines])
 
@@ -112,7 +112,7 @@ def test_overview_adds_up_to_what_was_spent():
     assert shown["Kød"]["total"] == 95.0 and shown["Kød"]["items"][0]["amount"] == "1 kg"
     assert shown["Kød"]["items"][0]["count"] == 2
     assert shown["Dressing og sovs"]["count"] == 1
-    assert shown["Mejeri og æg"]["items"][0]["estimated"]
+    assert shown["Æg"]["items"][0]["estimated"]
     assert sum(c["total"] for c in data["categories"]) + data["rest"] == data["total"]
     assert data["store_count"] == 2 and data["trips"] == 3 and data["missing_dates"] == 1
     assert data["stores"][0]["dates"] == ["2026-12-10", "2026-12-12"]

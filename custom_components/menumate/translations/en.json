@@ -445,18 +445,33 @@
     "purchase_category": {
       "options": {
         "meat": "Meat",
+        "poultry": "Poultry",
         "cold_cuts": "Cold cuts",
         "fish": "Fish",
-        "produce": "Fruit and vegetables",
-        "dairy": "Dairy and eggs",
-        "bread": "Bread and cakes",
+        "fruit": "Fruit",
+        "vegetables": "Vegetables",
+        "dairy": "Dairy",
+        "cheese": "Cheese",
+        "eggs": "Eggs",
+        "bread": "Bread",
+        "breakfast": "Breakfast",
+        "cakes": "Cakes",
         "sauces": "Dressings and sauces",
         "spices": "Spices",
+        "grains": "Pasta, rice and grains",
+        "canned": "Canned food",
+        "baking": "Baking",
         "pantry": "Dry goods",
         "snacks": "Sweets and snacks",
         "drinks": "Drinks",
+        "coffee": "Coffee and tea",
+        "alcohol": "Beer, wine and spirits",
         "frozen": "Frozen",
+        "ready": "Ready meals",
         "household": "Household",
+        "care": "Personal care",
+        "baby": "Baby",
+        "pets": "Pets",
         "other": "Other"
       }
     }
@@ -1683,6 +1698,56 @@
     "remove_receipt_line": {
       "name": "Delete a receipt line",
       "description": "Remove something that is not an item. It also leaves the pantry if it is still there.",
+      "fields": {
+        "id": {
+          "name": "Id",
+          "description": "The receipt's id."
+        },
+        "line": {
+          "name": "Line",
+          "description": "The line number; the first is 0."
+        },
+        "text": {
+          "name": "Text",
+          "description": "The line's text on the receipt. If it does not match, nothing is changed."
+        }
+      }
+    },
+    "remove_dish": {
+      "name": "Remove a dish",
+      "description": "Take a dish off the menu for good. Only the part of the shopping this dish needed goes; what other dishes use stays. What is already bought stays in the pantry.",
+      "fields": {
+        "date": {
+          "name": "Day",
+          "description": "The day the dish is on."
+        },
+        "remove": {
+          "name": "Remove",
+          "description": "Turn off to bring back the dish that was removed last."
+        }
+      }
+    },
+    "check_economy": {
+      "name": "Check that it adds up",
+      "description": "Find what does not match between receipts, ticked items, the pantry and the shopping list. Nothing is changed."
+    },
+    "fix_economy": {
+      "name": "Fix something that does not match",
+      "description": "Carry out one of the choices that Check that it adds up answers with.",
+      "fields": {
+        "id": {
+          "name": "Id",
+          "description": "The id from the check, a whole kind (estimate or gone) or safe for everything safe."
+        },
+        "action": {
+          "name": "Choice",
+          "description": "E.g. remove, keep, link, used, back, set or recalc."
+        }
+      }
+    },
+    "store_receipt_line": {
+      "name": "Put an item from the receipt in the pantry",
+      "description": "Put a line back in the pantry, e.g. when the item was removed by mistake. If some of it is still there, it is topped up to what was bought.",
       "fields": {
         "id": {
           "name": "Id",

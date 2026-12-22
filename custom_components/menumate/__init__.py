@@ -61,6 +61,7 @@ from .const import (
     SERVICE_APPROVE,
     SERVICE_BUDGET,
     SERVICE_CANCEL,
+    SERVICE_CHECK,
     SERVICE_CHECK_EXPIRY,
     SERVICE_CHECK_REMA,
     SERVICE_CHECK_SALLING,
@@ -73,6 +74,7 @@ from .const import (
     SERVICE_EASY_EVENING,
     SERVICE_EAT_OUT,
     SERVICE_FEEDBACK,
+    SERVICE_FIX,
     SERVICE_FIXED_DAYS,
     SERVICE_FRIDGE,
     SERVICE_FRIDGE_DONE,
@@ -96,6 +98,7 @@ from .const import (
     SERVICE_RECHECK,
     SERVICE_REFRESH,
     SERVICE_REMOVE_AVOID,
+    SERVICE_REMOVE_DISH,
     SERVICE_REMOVE_FAVORITE,
     SERVICE_REMOVE_KITCHEN,
     SERVICE_REMOVE_LINE,
@@ -117,6 +120,7 @@ from .const import (
     SERVICE_SKIP,
     SERVICE_SPICE,
     SERVICE_STAPLE_MISSING,
+    SERVICE_STORE_LINE,
     SERVICE_STORE_NOTICE,
     SERVICE_SWAP,
     SERVICE_TELL,
@@ -251,6 +255,10 @@ EAT_OUT_SCHEMA = vol.Schema(
         vol.Optional("every_week", default=False): cv.boolean,
     }
 )
+REMOVE_DISH_SCHEMA = vol.Schema(
+    {vol.Required("date"): cv.date, vol.Optional("remove", default=True): cv.boolean}
+)
+FIX_SCHEMA = vol.Schema({vol.Required("id"): cv.string, vol.Optional("action"): cv.string})
 APPROVE_SCHEMA = vol.Schema({vol.Optional("approved", default=True): cv.boolean})
 PAID_SCHEMA = vol.Schema(
     {
@@ -284,7 +292,7 @@ UPDATE_LINE_SCHEMA = vol.Schema(
         vol.Required("line"): vol.All(vol.Coerce(int), vol.Range(min=0)),
         vol.Required("name"): cv.string,
         vol.Optional("amount"): cv.string,
-        vol.Optional("category"): vol.In(list(CATEGORIES)),
+        vol.Optional("category"): vol.In([*CATEGORIES, "produce"]),
         vol.Optional("price"): LINE_PRICE,
         vol.Optional("text"): cv.string,
     }
@@ -295,7 +303,7 @@ ADD_LINE_SCHEMA = vol.Schema(
         vol.Required("name"): cv.string,
         vol.Optional("price", default=0): LINE_PRICE,
         vol.Optional("amount"): cv.string,
-        vol.Optional("category"): vol.In(list(CATEGORIES)),
+        vol.Optional("category"): vol.In([*CATEGORIES, "produce"]),
     }
 )
 REMOVE_LINE_SCHEMA = vol.Schema(
@@ -843,6 +851,15 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             call.data["date"], call.data["eating_out"], every_week=call.data["every_week"]
         )
 
+    async def remove_dish(call: ServiceCall) -> ServiceResponse:
+        return await _manager(hass).async_remove_dish(call.data["date"], call.data["remove"])
+
+    async def check_economy(_call: ServiceCall) -> ServiceResponse:
+        return _manager(hass).check_state()
+
+    async def fix_economy(call: ServiceCall) -> ServiceResponse:
+        return await _manager(hass).async_fix(call.data["id"], call.data.get("action", ""))
+
     async def approve(call: ServiceCall) -> None:
         await _manager(hass).async_approve(call.data["approved"])
 
@@ -888,6 +905,11 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
     async def remove_line(call: ServiceCall) -> ServiceResponse:
         return await _manager(hass).async_remove_line(
+            call.data["id"], call.data["line"], text=call.data.get("text")
+        )
+
+    async def store_line(call: ServiceCall) -> ServiceResponse:
+        return await _manager(hass).async_store_line(
             call.data["id"], call.data["line"], text=call.data.get("text")
         )
 
@@ -1101,6 +1123,15 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         schema=REMOVE_RECEIPT_SCHEMA,
         supports_response=SupportsResponse.ONLY,
     )
+    for name, handler, schema, response in (
+        (SERVICE_REMOVE_DISH, remove_dish, REMOVE_DISH_SCHEMA, SupportsResponse.OPTIONAL),
+        (SERVICE_STORE_LINE, store_line, REMOVE_LINE_SCHEMA, SupportsResponse.OPTIONAL),
+        (SERVICE_CHECK, check_economy, vol.Schema({}), SupportsResponse.ONLY),
+        (SERVICE_FIX, fix_economy, FIX_SCHEMA, SupportsResponse.OPTIONAL),
+    ):
+        hass.services.async_register(
+            DOMAIN, name, handler, schema=schema, supports_response=response
+        )
     hass.services.async_register(
         DOMAIN,
         SERVICE_GET_PURCHASES,

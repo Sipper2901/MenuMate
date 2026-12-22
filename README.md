@@ -52,6 +52,13 @@ tilbud i butikkerne i nærheden.
   mængde, pris eller kategori eller slette den. Mangler der en vare, kan den tilføjes. Lageret følger med, og rettelsen huskes til næste gang. Hos REMA 1000 findes
   varerne i kædens eget sortiment ud fra pris og tekst, så navn og vægt bliver rigtige; er der tvivl,
   bruges AI'ens bud, og ukendte linjer får et spørgsmålstegn i stedet for et gæt.
+- **Fjern en ret helt:** åbn retten, og tryk *Fjern retten*. Kun den del af indkøbet, retten skulle
+  bruge, forsvinder; det, andre retter også bruger, bliver stående med deres mængde, og det, I har købt,
+  bliver på lageret. Det kan fortrydes i en time. *Sprunget over* og *Vi spiser ude* retter listen på samme måde.
+- **Tjek, at det passer:** knappen under *Økonomi* sammenligner kvitteringer, afkrydsede varer, lager og
+  indkøbsliste. Den finder skøn uden kvittering, dobbelte kvitteringer, linjer, der ikke passer med beløbet,
+  og købt mad, der er væk fra lageret, og du vælger, hvad der skal ske. En enkelt vare kan også lægges på
+  lageret igen fra linjen på kvitteringen.
 - **Købte varer:** under *Økonomi* kan I bladre mellem uger, måneder og år og se, hvad I har brugt og købt, og
   hvilke butikker I har handlet i og hvornår.
 - **Afkrydsede varer bliver stående:** de streges over, til I trykker *Slet de afkrydsede* eller *Slet

@@ -26,6 +26,7 @@ from homeassistant.util import dt as dt_util
 
 from .adjust_ha import AdjustMixin
 from .ailog_ha import AiLogMixin
+from .books_ha import BooksMixin
 from .const import (
     ACTION_APPROVE,
     ACTION_SWAP_PRICIEST,
@@ -232,6 +233,7 @@ def default_start(today: date) -> date:
 
 
 class MenuMateManager(
+    BooksMixin,
     ExtrasMixin,
     SallingMixin,
     ReviewMixin,
@@ -339,6 +341,9 @@ class MenuMateManager(
         self.eating_out: dict[str, list[PlannedDinner]] = {}
         # Dage fra den forrige menu, der endnu ikke er spist, når den nye starter senere (dato).
         self.carried: set[str] = set()
+        # Dage, der skulle have været rester, men laves, fordi dagen før blev sprunget over
+        self.shifted: set[str] = set()
+        self.setup_books()
         self._closed = False  # integrationen er lukket (fx genindlæst)
         self.cooks: dict[str, str] = {}  # dato -> person-id; tom tekst = ingen den dag
         self.thaw_told: list[str] = []  # «dato|vare», der er sendt tø op-besked om
@@ -734,6 +739,8 @@ class MenuMateManager(
         }
         self.skipped = set(data.get("skipped") or [])
         self.carried = set(data.get("carried") or [])
+        self.shifted = set(data.get("shifted") or [])
+        self.load_books(data.get("dropped"))
         self.recipes = [
             r for r in (recipe_from_dict(d) for d in data.get("recipes") or []) if r is not None
         ]
@@ -831,6 +838,8 @@ class MenuMateManager(
                 "bought": {k: i.to_dict() for k, i in self.bought.items()},
                 "skipped": sorted(self.skipped),
                 "carried": sorted(self.carried),
+                "shifted": sorted(self.shifted),
+                "dropped": self.save_books(),
                 "paid": self.paid,
                 "recipes": [recipe_to_dict(r) for r in self.recipes],
                 "start_notified": (
@@ -1253,6 +1262,7 @@ class MenuMateManager(
             k for k in self.skipped if any(d.day.isoformat() == k for d in self.dinners)
         }
         self.milk_ok = {}
+        self.shifted, self.dropped = set(), {}
         self.suggestions, self.reviewed_at = [], None  # hørte til den gamle liste
         await self.async_save()
         self.notify()
@@ -1596,6 +1606,7 @@ class MenuMateManager(
             self.carried &= {d.isoformat() for d in self.done_days(outcome.dinners)}
         self.dinners = sorted([*keep, *outcome.dinners], key=lambda d: d.day)
         self.shopping = outcome.shopping
+        self.settle_bought()
         names = {d.dish.name for d in self.dinners}
         self.why = {k: v for k, v in {**self.why, **outcome.why}.items() if k in names}
         self.prune_adjusted()
@@ -1718,7 +1729,8 @@ class MenuMateManager(
         for d in dinners:
             key = d.day.isoformat()
             same = before.get(d.day) == d
-            if d.day < today or key in self.cooked or (key in self.carried and same):
+            gone = d.day < today or key in self.cooked or key in self.skipped
+            if gone or (key in self.carried and same):
                 found.add(d.day)
         return found
 
@@ -1861,17 +1873,16 @@ class MenuMateManager(
             self.skipped.add(key)
             self.ledger.forget_meal(day)
             # Ikke spist: retten må gerne komme igen snart.
-            self.history.entries = [
-                e
-                for e in self.history.entries
-                if not (
-                    e.verdict is None and e.served_on == day and same_dish(e.dish, dinner.dish.name)
-                )
-            ]
+            self._unserve(dinner)
         else:
             self.skipped.discard(key)
             if not dinner.is_leftovers:
                 self.history.record_served(dinner.dish.name, day)
+        dinners = self.dinners if self._lock.locked() else self._shift_leftovers(day, skipped)
+        if (day >= dt_util.now().date() or dinners != self.dinners) and not self._lock.locked():
+            # Det, retten skulle have brugt, skal ikke købes. Andre retters del bliver stående.
+            await self._recount(dinners, quiet=True)
+            return
         await self.async_save()
         self.notify()
 
@@ -2208,6 +2219,8 @@ class MenuMateManager(
         data = self.ledger.summary(today, self.budget, self.planned_left())
         data["stores"] = self.receipt_stores()
         data["receipt_job"] = self.receipt_status()
+        data["estimates"] = self.estimates_count()
+        data["to_check"] = len(self._issues())
         return data
 
     async def async_add_receipt(
@@ -2515,7 +2528,9 @@ class MenuMateManager(
         Menuen og lageret røres ikke, og det, der er købt, er stadig talt med i økonomien.
         Listen kan laves igen med *Regn indkøbslisten om*. Må MenuMate skrive på jeres almindelige
         liste, slettes varerne også dér; ellers røres jeres egne varer på den ikke."""
+        ticked = {k for k in self.checked if not k.startswith("ext:")} | set(self.bought)
         await self._clear_external(lambda uid: True)
+        self.close_rows(ticked)
         self.shopping = ShoppingList()
         self.manual_items = []
         self.manual_stores = {}
@@ -2908,7 +2923,7 @@ class MenuMateManager(
                 if not row.is_leftovers:
                     self.history.record_served(row.dish.name, row.day)
             try:
-                await self._refresh(dinners)
+                await self._recount(dinners)
             except Exception:
                 # Listen kunne ikke regnes om: dagen er stadig «vi spiser ude».
                 self.eating_out[key] = rows
@@ -2930,30 +2945,14 @@ class MenuMateManager(
             return
         if key in self.cooked:
             raise ServiceValidationError(self.tr("swap_done", day=key))
-        affected = [dinner]
-        dinners = []
-        for d in self.dinners:
-            if d.day == day:
-                continue
-            if d.leftovers_from == day:
-                # Resterne var fra dagen, hvor I spiser ude: lav retten dagen efter i stedet.
-                affected.append(d)
-                dinners.append(replace(d, leftovers_from=None))
-                continue
-            dinners.append(d)
+        dinners, affected = self._without(day)
         self.eating_out[key] = affected
         history, milk = list(self.history.entries), self.milk_ok.get(key)
         if not dinner.is_leftovers:
-            self.history.entries = [
-                e
-                for e in self.history.entries
-                if not (
-                    e.verdict is None and e.served_on == day and same_dish(e.dish, dinner.dish.name)
-                )
-            ]
+            self._unserve(dinner)
         self.milk_ok.pop(key, None)
         try:
-            await self._refresh(dinners)
+            await self._recount(dinners)
         except Exception:
             self.eating_out.pop(key, None)
             self.history.entries = history
@@ -3333,6 +3332,8 @@ class MenuMateManager(
         if any(manual_key(t) == key for t in self.manual_items):
             # Står der allerede: ingen dobbelt række (den kunne ikke slettes). Var den krydset
             # af, skal den købes igen.
+            if key in self.checked:
+                self.close_rows({key})
             self.checked.discard(key)
         else:
             self.manual_items.append(text)
@@ -3364,6 +3365,7 @@ class MenuMateManager(
 
     async def async_remove_rows(self, keys: list[str]) -> None:
         external = {r.key: r.uid for r in self.rows() if r.uid}
+        self.close_rows({k for k in keys if k in self.checked and k not in self.bought})
         for key in keys:
             if key.startswith("manual:"):
                 self.remove_manual(key)

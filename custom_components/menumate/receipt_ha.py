@@ -19,9 +19,9 @@ from .const import CONF_REMA_PRICES
 from .engine.budget import KEEP_DAYS, SAME_TRIP_DAYS, Purchase, Receipt
 from .engine.ingredients import format_amount, is_staple
 from .engine.lists import Row
-from .engine.matcher import collapse
+from .engine.matcher import collapse, name_matches
 from .engine.ownprice import read
-from .engine.pantry import Use, consume, scale_item
+from .engine.pantry import PantryItem, Use, consume, scale_item
 from .engine.pricebook import convert_amount
 from .engine.purchases import (
     CATEGORIES,
@@ -35,6 +35,7 @@ from .engine.purchases import (
     parse_amount,
     sort_lines,
     sort_prompt,
+    valid_category,
 )
 from .engine.receipt import ReceiptLine, match_lines, parse_receipt, receipt_prompt
 from .engine.receipt_shelf import identify
@@ -210,6 +211,7 @@ class ReceiptMixin(_Base):
             known = self.receipt_names.get(self._name_key(store, line.text))
             if known:
                 line = replace(line, **known)
+                line.category = valid_category(line.category, line.name)
             elif catalog is not None:
                 found = await self.hass.async_add_executor_job(identify, line, day, catalog)
                 line = found or line
@@ -241,10 +243,52 @@ class ReceiptMixin(_Base):
                     "category": x.category,
                     "stored": x.stored,
                     "fixed": x.fixed,
+                    "food": self._stockable(x) is not None,
+                    "here": have.amount_text(self.language) or self.tr("have_some")
+                    if (item := self._stockable(x)) and (have := self.pantry.find(item.name))
+                    else "",
                 }
                 for x in receipt.lines
             ],
         }
+
+    def _stockable(self, line: Bought) -> PantryItem | None:
+        """Varen, som den kan ligge på lageret. Ikke husholdning, ukendte linjer og basisvarer."""
+        item = line.pantry_item()
+        return None if item is None or is_staple(item.name, self.staples) else item
+
+    async def async_store_line(
+        self, receipt_id: str, index: int, *, text: str | None = None
+    ) -> dict[str, Any]:
+        """Læg en vare fra kvitteringen på lageret igen, fx når den er fjernet ved en fejl.
+
+        Kom linjen på lageret, da den blev læst, fyldes der kun op til det, der blev købt, så
+        det, der stadig er der, ikke tæller to gange."""
+        line = self._line_at(self._receipt_by_id(receipt_id), index, text)
+        item = self._stockable(line)
+        if item is None:
+            raise ServiceValidationError(self.tr("line_not_food"))
+        have = self.pantry.find(item.name)
+        base = have.base_amount() if have else None
+        there = convert_amount(item.name, base.value, base.unit, item.unit or "") if base else None
+        if there and item.amount and (line.stored or line.used or line.claimed):
+            if there >= item.amount * 0.999:
+                raise ServiceValidationError(
+                    self.tr("line_already_there", item=have.text(self.language) if have else "")
+                )
+            item = replace(item, amount=round(item.amount - there, 4))
+        self.pantry.add(replace(item, name=have.name) if have else item)
+        # Lagde krydset på listen varen på lageret, er det stadig det køb, der ejer den.
+        owner = any(
+            p.stored and p.receipt == receipt_id and name_matches(p.product or p.name, line.name)
+            for p in self.ledger.purchases.values()
+        )
+        line.stored, line.used = line.stored or not owner, False
+        self._pantry_changed()
+        await self.async_save()
+        self.notify()
+        now = self.pantry.find(item.name)
+        return {"pantry": True, "item": now.text(self.language) if now else ""}
 
     def _take_line(self, line: Bought) -> bool:
         """Tag en linje af lageret igen. False, hvis der er brugt af varen, eller den er rettet."""
@@ -343,7 +387,7 @@ class ReceiptMixin(_Base):
             "name": clean,
             "amount": qty,
             "unit": unit,
-            "category": category if category in CATEGORIES else categorise(clean),
+            "category": valid_category(category, clean) if category else categorise(clean),
             "sized": given is not None and unit != "stk",
             "fixed": True,
         }
@@ -611,6 +655,7 @@ class ReceiptMixin(_Base):
         if not rows:
             raise ServiceValidationError(self.tr("clear_none"))
         await self._clear_external(lambda uid: f"ext:{uid}" in self.checked)
+        self.close_rows({r.key for r in rows if r.key not in self.bought})
         for row in rows:
             if row.is_manual:
                 self.remove_manual(row.key)

@@ -40,11 +40,11 @@ CATALOG = Catalog(
 @pytest.mark.parametrize(
     ("text", "price", "guess", "expected"),
     [
-        ("KUKOSHELM", 14.95, "bouillon", ("kokosmel", 0.2, "kg", "pantry")),
-        ("KUKOSHELM", 14.95, "", ("kokosmel", 0.2, "kg", "pantry")),
+        ("KUKOSHELM", 14.95, "bouillon", ("kokosmel", 0.2, "kg", "baking")),
+        ("KUKOSHELM", 14.95, "", ("kokosmel", 0.2, "kg", "baking")),
         ("STOOT NELL.", 11.95, "nelliker", ("stødt nelliker", 0.02, "kg", "spices")),
         ("INGEFÆR STOOT", 12, "hakket ingefær", ("stødt ingefær", 0.018, "kg", "spices")),
-        ("KONDENSERET M.", 16.95, "kondenseret mælk", ("kondenseret mælk", 0.397, "kg", "pantry")),
+        ("KONDENSERET M.", 16.95, "kondenseret mælk", ("kondenseret mælk", 0.397, "kg", "baking")),
         ("TAGA CHURIZO", 9.95, "chorizo", ("chorizo", 0.09, "kg", "cold_cuts")),
         ("2 LETMÆLK", 20, "letmælk", ("letmælk", 2.0, "l", "dairy")),
         ("MÆLK", 10, "mælk", None),  # let- eller minimælk?

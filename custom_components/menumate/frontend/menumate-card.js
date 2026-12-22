@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry" eller "economy": vis kun den ene fane, fx et rent lagerkort). */
 
-const CARD_VERSION = "0.32.0";
+const CARD_VERSION = "0.33.0";
 const MAX_BON = 8; // billeder ad gangen
 
 const TEXT = {
@@ -47,6 +47,30 @@ const TEXT = {
     eatingOut: "Vi spiser ude",
     eatInUndo: "Fortryd",
     eatOutSaved: "Retten er taget af menuen, og indkøbslisten regnes om",
+    dropDish: "Fjern retten",
+    dropSure: "Tryk igen for at fjerne",
+    dropHint: "Kun det, retten skulle bruge, går af indkøbslisten. Det, andre retter også bruger, og det, I har købt, bliver.",
+    dropped: "Retten og dens del af indkøbet er fjernet",
+    droppedStale: "Retten er fjernet, men priserne kunne ikke hentes. Regn listen om, når der er forbindelse",
+    droppedLine: "Fjernet: {dish} ({day})",
+    dropUndo: "Fortryd",
+    dropBack: "Retten er tilbage på menuen",
+    checkTitle: "Tjek, at det passer",
+    checkHint: "Sammenlign kvitteringer, afkrydsede varer, lager og indkøbsliste. Intet ændres, før du vælger.",
+    checkGo: "Tjek nu",
+    checkAgain: "Tjek igen",
+    checkOk: "Det hele passer sammen",
+    checkFound: "{n} ting at se på",
+    checkSafe: "Ret alt det sikre ({n})",
+    checkAllEst: "Fjern alle skøn ({n})",
+    checkAllEstSure: "Tryk igen: fjern {n} skøn",
+    checkAllUsed: "Alt er brugt ({n})",
+    checkAllBack: "Læg alt på lageret ({n})",
+    checkDone: "Rettet",
+    estSee: "Se skønnene",
+    putBack: "Læg på lageret",
+    putBackDone: "Lagt på lageret",
+    notHere: "ikke på lageret",
     eatOutWeekSaved: "{day} er slået fra fremover, og retten er taget af menuen",
     stepsMissing: "Fremgangsmåden bruger {items}, som ikke står i ingredienserne. Har I det?",
     missHave: "Har vi",
@@ -712,6 +736,30 @@ const TEXT = {
     eatingOut: "Eating out",
     eatInUndo: "Undo",
     eatOutSaved: "The dish is off the menu, and the shopping list is recalculated",
+    dropDish: "Remove the dish",
+    dropSure: "Tap again to remove",
+    dropHint: "Only what this dish needed leaves the shopping list. What other dishes use, and what you have bought, stays.",
+    dropped: "The dish and its part of the shopping are removed",
+    droppedStale: "The dish is removed, but prices could not be fetched. Recalculate the list when you are online",
+    droppedLine: "Removed: {dish} ({day})",
+    dropUndo: "Undo",
+    dropBack: "The dish is back on the menu",
+    checkTitle: "Check that it adds up",
+    checkHint: "Compare receipts, ticked items, the pantry and the shopping list. Nothing changes until you choose.",
+    checkGo: "Check now",
+    checkAgain: "Check again",
+    checkOk: "Everything matches",
+    checkFound: "{n} things to look at",
+    checkSafe: "Fix everything safe ({n})",
+    checkAllEst: "Remove all estimates ({n})",
+    checkAllEstSure: "Tap again: remove {n} estimates",
+    checkAllUsed: "It is all used ({n})",
+    checkAllBack: "Put it all in the pantry ({n})",
+    checkDone: "Fixed",
+    estSee: "See the estimates",
+    putBack: "Put in the pantry",
+    putBackDone: "Put in the pantry",
+    notHere: "not in the pantry",
     eatOutWeekSaved: "{day} is turned off from now on, and the dish is off the menu",
     stepsMissing: "The method uses {items}, which is not in the ingredients. Do you have it?",
     missHave: "We have it",
@@ -1390,6 +1438,9 @@ ol.steps.tick li.done > span:last-child { text-decoration: line-through; color: 
 .pantry .add input { flex: 1; min-width: 0; padding: 8px 12px; border-radius: 999px; border: 1px solid var(--mm-line); background: var(--card-background-color, #fff); color: var(--primary-text-color); font: inherit; font-size: .86rem; }
 .pantry .items { display: flex; flex-wrap: wrap; gap: 6px; }
 .pantry .it { display: inline-flex; align-items: center; gap: 6px; padding: 4px 4px 4px 10px; border-radius: 999px; background: var(--mm-soft); border: 1px solid var(--mm-line); font-size: .84rem; }
+.checks2 { display: grid; gap: 8px; margin: 8px 0; }
+.ck { padding: 8px 10px; border-radius: 12px; background: var(--mm-soft); font-size: .86rem; }
+.ck .acts { margin-top: 6px; }
 .pantry .it small { color: var(--secondary-text-color); }
 .pantry .it button { width: 24px; height: 24px; border-radius: 50%; border: 0; background: transparent; color: var(--secondary-text-color); font-size: 1.05rem; line-height: 1; cursor: pointer; }
 .pantry .it button:hover { background: var(--mm-line); }
@@ -1903,7 +1954,11 @@ class MenuMateCard extends HTMLElement {
     }
     for (const store of prefs.favorite_stores || []) chips.push(`<span class="chip green">${esc(t.favorite)}: ${esc(store)}</span>`);
 
-    const notes = (a.notes || []).map((n) => `<div class="note">${esc(n)}</div>`).join("");
+    const gone = a.removed_dish && new Date(a.removed_dish.until) > new Date() ? a.removed_dish : null;
+    const undo = gone
+      ? `<div class="note undo">🗑️ ${esc(t.droppedLine.replace("{dish}", gone.dish).replace("{day}", gone.weekday))} <button class="link" data-act="dish-undo" data-date="${esc(gone.date)}" ${this._busy ? "disabled" : ""}>${esc(t.dropUndo)}</button></div>`
+      : "";
+    const notes = undo + (a.notes || []).map((n) => `<div class="note">${esc(n)}</div>`).join("");
     const error = a.last_error ? `<div class="error">${esc(a.last_error)}</div>` : "";
     const today = this._todayIso();
 
@@ -2325,11 +2380,12 @@ class MenuMateCard extends HTMLElement {
         <div class="mbox">
           <h3><span>${esc(t.spentIn.replace("{month}", monthName))}</span><b>${esc(this._fmtPrice(spent))}${budget > 0 ? ` <small style="font-size:.8rem;font-weight:500">/ ${esc(this._fmtPrice(budget))}</small>` : ""}</b></h3>
           ${gauge}${kpis}
-          ${parts.length ? `<p>${esc(parts.join(" · "))}</p>` : ""}
+          ${parts.length ? `<p>${esc(parts.join(" · "))}${a.estimates ? ` <button class="link" data-act="check-run">${esc(t.estSee)}</button>` : ""}</p>` : ""}
           <p>${esc(t.thisWeek)}: <b>${esc(this._fmtPrice(a.week_spent))}</b></p>
           ${warn}${empty}
           ${weeks ? `<h4 style="margin:10px 0 6px;font-size:.85rem">${esc(t.weeks)}</h4><div class="wk">${weeks}</div>` : ""}
         </div>
+        ${this._checkBox(a)}
         ${this._bought(state)}
         <div class="mbox">
           <h3><span>${esc(t.receipts)}</span></h3>
@@ -2357,6 +2413,70 @@ class MenuMateCard extends HTMLElement {
           <button class="btn ${this._armReset ? "red" : ""}" data-act="reset" ${this._resetParts.size && !this._busy ? "" : "disabled"}>${this._icon("restore")}${esc(this._armReset ? t.resetConfirm : t.resetGo)}</button>
         </div>
       </div>`;
+  }
+
+  // Passer kvitteringer, kryds, lager og liste sammen? Svaret kommer fra check_economy.
+  _checkBox(a) {
+    const t = this.t;
+    const off = this._busy ? "disabled" : "";
+    const c = this._check;
+    const n = Number(a.to_check) || 0;
+    const go = `<button class="btn ${c ? "" : "primary"}" data-act="check-run" ${off}>${this._icon("scale-balance")}${esc(c ? t.checkAgain : t.checkGo)}</button>`;
+    let body = "";
+    if (c && c.error) body = `<div class="error">${esc(c.error)}</div>`;
+    else if (c && c.ok) body = `<div class="note">✅ ${esc(t.checkOk)}</div>`;
+    else if (c) {
+      const count = (f) => c.issues.filter(f).length;
+      const all = (id, act, text, num, cls = "") => (num > 1 ? `<button class="btn ${cls}" data-act="check-fix" data-id="${id}" data-do="${act}" ${off}>${esc(text.replace("{n}", num))}</button>` : "");
+      const est = count((i) => i.id.startsWith("estimate:"));
+      const gone = count((i) => i.kind === "gone");
+      const bulk = [
+        all("safe", "", t.checkSafe, count((i) => i.safe)),
+        all("estimate", "remove", this._checkArm ? t.checkAllEstSure : t.checkAllEst, est, this._checkArm ? "red" : ""),
+        all("gone", "used", t.checkAllUsed, gone),
+        all("gone", "back", t.checkAllBack, gone),
+      ].join("");
+      body = `${bulk ? `<div class="acts">${bulk}</div>` : ""}<div class="checks2">${c.issues
+        .map((i) => `<div class="ck"><span>${esc(i.text)}</span>${i.actions.length ? `<div class="acts">${i.actions.map((x) => `<button class="btn" data-act="check-fix" data-id="${esc(i.id)}" data-do="${esc(x.key)}" ${off}>${esc(x.label)}</button>`).join("")}</div>` : ""}</div>`)
+        .join("")}</div>`;
+    }
+    return `<div class="mbox" data-check><h3><span>⚖️ ${esc(t.checkTitle)}</span>${n ? `<small>${esc(t.checkFound.replace("{n}", n))}</small>` : ""}</h3>
+        <p>${esc(t.checkHint)}</p>${body}<div class="acts">${go}</div></div>`;
+  }
+
+  async _checkCall(service, data = {}) {
+    if (this._busy) return;
+    this._busy = true;
+    this._checkArm = false;
+    this._render();
+    try {
+      const res = await this._hass.callWS({ type: "call_service", domain: "menumate", service, service_data: data, return_response: true });
+      this._check = (res && res.response) || null;
+      if (service === "fix_economy") this._say(this.t.checkDone);
+    } catch (err) {
+      this._say(`${this.t.failed}: ${(err && err.message) || err}`, true);
+    } finally {
+      this._busy = false;
+      this._boughtData = null; // tallene under «Brugt og købt» kan være ændret
+      this._render();
+    }
+  }
+
+  async _dropDish(date, remove) {
+    if (this._busy) return;
+    this._busy = true;
+    this._dropArm = null;
+    this._render();
+    try {
+      const res = await this._hass.callWS({ type: "call_service", domain: "menumate", service: "remove_dish", service_data: { date, remove }, return_response: true });
+      const out = (res && res.response) || {};
+      this._say(out.list_updated === false ? this.t.droppedStale : remove ? this.t.dropped : this.t.dropBack, out.list_updated === false);
+    } catch (err) {
+      this._say(`${this.t.failed}: ${(err && err.message) || err}`, true);
+    } finally {
+      this._busy = false;
+      this._render();
+    }
   }
 
   _receiptJob(job) {
@@ -3081,11 +3201,15 @@ class MenuMateCard extends HTMLElement {
 
   _outButtons(d) {
     const t = this.t;
-    if (d.cooked || d.date < this._todayIso()) return "";
+    const armed = this._dropArm === d.date;
+    const drop = `<button class="btn ${armed ? "red" : ""}" data-act="dish-drop" data-date="${esc(d.date)}" ${this._busy ? "disabled" : ""}>🗑️ ${esc(armed ? t.dropSure : t.dropDish)}</button>`;
+    const hint = armed ? `<p><small>${esc(t.dropHint)}</small></p>` : "";
+    if (d.cooked || d.date < this._todayIso()) return `<div class="acts outacts">${drop}</div>${hint}`;
     const weekday = this._fmtDate(d.date).weekday;
     return `<div class="acts outacts">
         <button class="btn" data-act="eat-out" data-date="${esc(d.date)}" ${this._busy ? "disabled" : ""}>🍽️ ${esc(t.eatOut)}</button>
-        <button class="btn" data-act="eat-out-week" data-date="${esc(d.date)}" ${this._busy ? "disabled" : ""}>🔁 ${esc(t.eatOutWeek.replace("{day}", weekday))}</button></div>`;
+        <button class="btn" data-act="eat-out-week" data-date="${esc(d.date)}" ${this._busy ? "disabled" : ""}>🔁 ${esc(t.eatOutWeek.replace("{day}", weekday))}</button>
+        ${drop}</div>${hint}`;
   }
 
   _alternatives(d) {
@@ -3170,7 +3294,7 @@ class MenuMateCard extends HTMLElement {
       .map((x, i) => {
         if (this._lineEdit === i) return this._lineForm(d, x);
         const what = x.name ? `${esc(x.name)} <small>${esc(x.amount)}</small>` : `<b class="nodate">⚠️ ${esc(t.lineWhat)}</b>`;
-        return `<button class="rrow line" data-act="line-edit" data-i="${i}" title="${esc(t.lineFix)}"><span>${what}<br><small>${esc(x.text)}</small></span><b>${esc(this._fmtPrice(x.price))}</b><i>✏️</i></button>`;
+        return `<button class="rrow line" data-act="line-edit" data-i="${i}" title="${esc(t.lineFix)}"><span>${what}<br><small>${esc(x.text)}${x.food && !x.here ? ` · <b class="nodate">${esc(t.notHere)}</b>` : ""}</small></span><b>${esc(this._fmtPrice(x.price))}</b><i>✏️</i></button>`;
       })
       .join("");
     const again = d.can_recheck ? `<button class="btn" data-act="bon-recheck" data-id="${esc(id)}" ${off}>${esc(t.lineRecheck)}</button>` : "";
@@ -3188,11 +3312,12 @@ class MenuMateCard extends HTMLElement {
     const chosen = this._lineCat || x.category;
     const opts = `${chosen ? "" : `<option value="">${esc(t.lineCat)}</option>`}${Object.entries(d.categories).map(([k, v]) => `<option value="${esc(k)}" ${k === chosen ? "selected" : ""}>${esc(v)}</option>`).join("")}`;
     const input = (key, label, v, more = "") => `<label><small>${esc(label)}</small><input data-input="${key}" data-enter="line-save" value="${val(key, v)}" ${more}></label>`;
+    const back = !fresh && x.food ? `<button class="btn orange" data-act="line-store" ${off}>${this._icon("fridge-outline")}${esc(t.putBack)}</button>` : "";
     return `<div class="lineform">${x.text ? `<small>${esc(t.lineSays)}: ${esc(x.text)}</small>` : ""}
         ${input("line-name", t.lineName, x.name)}
         <div class="two">${input("line-amount", t.lineAmount, x.amount)}${input("line-price", t.linePrice, x.price === "" ? "" : String(x.price).replace(".", ","), 'inputmode="decimal"')}</div>
         <select data-select="line-cat" aria-label="${esc(t.lineCat)}">${opts}</select>
-        <div class="acts"><button class="btn primary" data-act="line-save" ${off}>${esc(t.save)}</button><button class="btn" data-act="line-cancel">${esc(t.lineCancel)}</button>${fresh ? "" : `<button class="btn" data-act="line-remove" ${off}>${esc(this._lineArm ? t.lineSure : t.lineRemove)}</button>`}</div></div>`;
+        <div class="acts"><button class="btn primary" data-act="line-save" ${off}>${esc(t.save)}</button><button class="btn" data-act="line-cancel">${esc(t.lineCancel)}</button>${fresh ? "" : `<button class="btn" data-act="line-remove" ${off}>${esc(this._lineArm ? t.lineSure : t.lineRemove)}</button>`}${back}</div></div>`;
   }
 
   _lineReset(edit) {
@@ -3211,6 +3336,7 @@ class MenuMateCard extends HTMLElement {
       const res = await this._hass.callWS({ type: "call_service", domain: "menumate", service, service_data: data, return_response: true });
       const out = (res && res.response) || {};
       if (service === "recheck_receipt") this._say(out.changed.length ? t.lineChanged.replace("{n}", out.changed.length) : t.lineSame);
+      else if (service === "store_receipt_line") this._say(`${t.putBackDone}: ${out.item || ""}`);
       else this._say(out.pantry ? t.lineSaved : t.lineSavedOnly);
       this._lineReset(null);
       this._busy = false;
@@ -4124,6 +4250,39 @@ class MenuMateCard extends HTMLElement {
         }
         break;
       }
+      case "line-store": {
+        const x = this._lines && this._lines.lines[this._lineEdit];
+        if (x) this._bonChange("store_receipt_line", { id: this._linesOpen, line: this._lineEdit, text: x.text });
+        break;
+      }
+      case "check-run":
+        this._checkCall("check_economy").then(() => {
+          const box = this.shadowRoot.querySelector("[data-check]");
+          if (box && box.scrollIntoView) box.scrollIntoView({ block: "nearest" });
+        });
+        break;
+      case "check-fix": {
+        const all = el.dataset.id === "estimate";
+        if (all && !this._checkArm) {
+          this._checkArm = true;
+          this._render();
+          break;
+        }
+        const data = { id: el.dataset.id };
+        if (el.dataset.do) data.action = el.dataset.do;
+        this._checkCall("fix_economy", data);
+        break;
+      }
+      case "dish-drop":
+        if (this._dropArm === date) this._dropDish(date, true);
+        else {
+          this._dropArm = date;
+          this._render();
+        }
+        break;
+      case "dish-undo":
+        this._dropDish(date, false);
+        break;
       case "line-save": {
         const fresh = this._lineEdit === "new";
         const x = fresh ? { name: "", amount: "", price: "" } : this._lines && this._lines.lines[this._lineEdit];

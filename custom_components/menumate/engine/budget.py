@@ -82,6 +82,8 @@ class Purchase:
     unit: str | None = None
     receipt: str = ""  # kvitteringen, varen er fundet på
     stored: bool = False  # kom på lageret, da den blev krydset af
+    used: bool = False  # I har sagt, at den er brugt, selv om ingen ret brugte den
+    kept: bool = False  # I har sagt, at skønnet skal blive, selv om der ingen kvittering er
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -96,6 +98,8 @@ class Purchase:
             "unit": self.unit,
             "receipt": self.receipt,
             "stored": self.stored,
+            "used": self.used,
+            "kept": self.kept,
         }
 
     @classmethod
@@ -115,6 +119,8 @@ class Purchase:
             unit=str(data["unit"]) if data.get("unit") else None,
             receipt=str(data.get("receipt") or ""),
             stored=bool(data.get("stored", False)),
+            used=bool(data.get("used", False)),
+            kept=bool(data.get("kept", False)),
         )
 
 
@@ -129,6 +135,7 @@ class Receipt:
     note: str = ""
     no_date: bool = False  # datoen kunne ikke læses; ``day`` er dagen, den blev gemt
     lines: list[Bought] = field(default_factory=list)
+    kept: list[str] = field(default_factory=list)  # advarsler, I har sagt er i orden
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -139,11 +146,12 @@ class Receipt:
             "note": self.note,
             "no_date": self.no_date,
             "lines": [x.to_dict() for x in self.lines],
+            "kept": self.kept,
         }
 
     def summary(self) -> dict[str, Any]:
         """Til kortet: uden linjerne, som hentes for sig."""
-        data = {k: v for k, v in self.to_dict().items() if k != "lines"}
+        data = {k: v for k, v in self.to_dict().items() if k not in ("lines", "kept")}
         unknown = sum(1 for x in self.lines if not x.name)
         return {**data, "items": len(self.lines), "unknown": unknown}
 
@@ -164,6 +172,7 @@ class Receipt:
                 for raw in data.get("lines") or []
                 if isinstance(raw, dict) and (x := Bought.from_dict(raw)) is not None
             ],
+            kept=[str(x) for x in data.get("kept") or []],
         )
 
 

@@ -445,18 +445,33 @@
     "purchase_category": {
       "options": {
         "meat": "Kød",
+        "poultry": "Fjerkræ",
         "cold_cuts": "Pålæg",
         "fish": "Fisk",
-        "produce": "Frugt og grønt",
-        "dairy": "Mejeri og æg",
-        "bread": "Brød og kager",
+        "fruit": "Frugt",
+        "vegetables": "Grøntsager",
+        "dairy": "Mejeri",
+        "cheese": "Ost",
+        "eggs": "Æg",
+        "bread": "Brød",
+        "breakfast": "Morgenmad",
+        "cakes": "Kager",
         "sauces": "Dressing og sovs",
         "spices": "Krydderier",
+        "grains": "Pasta, ris og korn",
+        "canned": "Konserves",
+        "baking": "Bagning",
         "pantry": "Kolonial",
         "snacks": "Slik og snacks",
         "drinks": "Drikkevarer",
+        "coffee": "Kaffe og te",
+        "alcohol": "Øl, vin og spiritus",
         "frozen": "Frost",
+        "ready": "Færdigretter",
         "household": "Husholdning",
+        "care": "Personlig pleje",
+        "baby": "Baby",
+        "pets": "Dyr",
         "other": "Andet"
       }
     }
@@ -1683,6 +1698,56 @@
     "remove_receipt_line": {
       "name": "Slet en linje på en kvittering",
       "description": "Fjern noget, der ikke er en vare. Den tages også af lageret, hvis den stadig ligger der.",
+      "fields": {
+        "id": {
+          "name": "Id",
+          "description": "Kvitteringens id."
+        },
+        "line": {
+          "name": "Linje",
+          "description": "Linjens nummer; den første er 0."
+        },
+        "text": {
+          "name": "Tekst",
+          "description": "Linjens tekst på bonen. Passer den ikke, ændres intet."
+        }
+      }
+    },
+    "remove_dish": {
+      "name": "Fjern en ret helt",
+      "description": "Tag en ret helt af menuen. Kun den del af indkøbet, retten skulle bruge, forsvinder; det, andre retter også bruger, bliver. Det, der er købt, bliver på lageret.",
+      "fields": {
+        "date": {
+          "name": "Dag",
+          "description": "Dagen, retten står på."
+        },
+        "remove": {
+          "name": "Fjern",
+          "description": "Slå fra for at få den ret tilbage, der sidst blev fjernet."
+        }
+      }
+    },
+    "check_economy": {
+      "name": "Tjek, at det passer",
+      "description": "Find det, der ikke passer sammen mellem kvitteringer, afkrydsede varer, lager og indkøbsliste. Intet ændres."
+    },
+    "fix_economy": {
+      "name": "Ret noget, der ikke passer",
+      "description": "Udfør et af de valg, som Tjek, at det passer, svarer med.",
+      "fields": {
+        "id": {
+          "name": "Id",
+          "description": "Id'et fra tjekket, en hel slags (estimate eller gone) eller safe for alt det sikre."
+        },
+        "action": {
+          "name": "Valg",
+          "description": "Fx remove, keep, link, used, back, set eller recalc."
+        }
+      }
+    },
+    "store_receipt_line": {
+      "name": "Læg en vare fra kvitteringen på lageret",
+      "description": "Læg en linje på lageret igen, fx når varen er fjernet ved en fejl. Er noget af den der endnu, fyldes der op til det, der blev købt.",
       "fields": {
         "id": {
           "name": "Id",

@@ -51,6 +51,12 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
   price or category, or to delete it. You can also add an item that is missing. The pantry follows, and the correction is remembered. At REMA 1000 items are found in the
   chain's own range from price and text, so name and weight are right; if in doubt, the AI's suggestion
   is used, and unknown lines get a question mark instead of a guess.
+- **Remove a dish:** open the dish and tap *Remove the dish*. Only the part of the shopping it needed
+  goes; what other dishes use stays with their amount, and what you have bought stays in the pantry.
+  It can be undone for an hour. *Skipped* and *We're eating out* correct the list the same way.
+- **Check that it adds up:** the button under *Economy* compares receipts, ticked items, the pantry and
+  the shopping list, and you choose what to do. One item can also be put back in the pantry from its line
+  on the receipt.
 - **Bought items:** under *Economy*, step through weeks, months and years to see what you spent and bought, and
   which stores you shopped in and when.
 - **Ticked items stay:** they are struck out until you press *Delete the ticked* or *Delete the whole
