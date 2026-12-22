@@ -115,6 +115,7 @@ class PlanSettings:
     freezer_first: bool = False  # skal det i fryseren også bruges først?
     stock_repeat: bool = True  # må en ret komme igen, når den bruger noget fra lageret?
     kitchen: tuple[str, ...] = ()  # køkkenmaskiner, fx "ovn", "Ooni Koda 16"
+    feedback: tuple[str, ...] = ()  # det, I har sagt om tidligere retter, se ``feedback``
     themes: tuple[tuple[int, str], ...] = ()  # faste dage: ((ugedag, "pizza"), ...)
     weekly: tuple[tuple[str, int], ...] = ()  # hver uge mindst: (("fisk", 1), ("kylling", 2))
     food_waste: tuple[str, ...] = ()  # nedsatte varer med kort dato, AI'en gerne må bruge
@@ -486,6 +487,7 @@ def _request(
         max_cold=settings.max_cold,
         food_waste=settings.food_waste,
         kitchen=settings.kitchen,
+        feedback=settings.feedback,
         must=must,
     )
 
@@ -837,6 +839,7 @@ def _forget_unrated(history: History, dinners: list[PlannedDinner], start: date)
         for e in history.entries
         if not (
             e.verdict is None
+            and not e.has_feedback
             and e.served_on >= start
             and any(e.served_on == p.day and same_dish(e.dish, p.dish.name) for p in dinners)
         )

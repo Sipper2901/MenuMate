@@ -59,6 +59,7 @@ class PlanRequest:
     # Når tiden er forskellig fra dag til dag: ((minutter, antal retter), ...). Tom = kun max.
     time_limits: tuple[tuple[int, int], ...] = ()
     kitchen: tuple[str, ...] = ()  # køkkenmaskiner; tom = ingen kontrol
+    feedback: tuple[str, ...] = ()  # færdige linjer om tidligere retter
     must: str = ""  # alle retterne skal være dette, fx "pizza" (en fast dag) eller "fisk"
 
 
@@ -197,6 +198,7 @@ def build_prompt(
         lines.append(msg(lang, "prompt_only_stores", stores=", ".join(request.only_stores)))
     if request.liked:
         lines.append(msg(lang, "prompt_liked", items=", ".join(request.liked[:6])))
+    lines.extend(request.feedback)
     if avoid:
         # To pizzaer ligner altid hinanden: på en fast dag skal det bare være en anden udgave.
         key = "prompt_must_other" if request.must else "prompt_avoid"

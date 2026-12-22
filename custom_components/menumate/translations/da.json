@@ -430,6 +430,17 @@
         "freezer": "Fryser",
         "typed": "Kun det, jeg skriver"
       }
+    },
+    "feedback": {
+      "options": {
+        "too_long": "Tog for lang tid",
+        "too_hard": "For besværlig",
+        "bland": "Manglede smag",
+        "too_strong": "For stærk eller krydret",
+        "too_expensive": "For dyr",
+        "kids_liked": "Børnene kunne lide den",
+        "easy": "Nem at lave"
+      }
     }
   },
   "entity": {
@@ -1486,6 +1497,24 @@
     "test_store_notice": {
       "name": "Prøv beskeden i butikken",
       "description": "Sender beskeden nu til de valgte mobiler."
+    },
+    "dish_feedback": {
+      "name": "Feedback på en ret",
+      "description": "Fortæl kokken, hvordan retten var. Det bruges i de næste menuer.",
+      "fields": {
+        "dish": {
+          "name": "Ret",
+          "description": "Udeladt = dagens ret"
+        },
+        "feedback": {
+          "name": "Hvordan var den?",
+          "description": "Erstatter det, der stod før"
+        },
+        "comment": {
+          "name": "Kommentar",
+          "description": "Fx mere sovs næste gang. Sendes til AI'en"
+        }
+      }
     }
   }
 }

@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry" eller "economy": vis kun den ene fane, fx et rent lagerkort). */
 
-const CARD_VERSION = "0.24.0";
+const CARD_VERSION = "0.25.0";
 
 const TEXT = {
   da: {
@@ -291,6 +291,12 @@ const TEXT = {
     storeNone: "Ingen besked",
     storeTry: "Prøv nu",
     storeTried: "Beskeden er sendt, som om du stod i butikken",
+    fbTitle: "Fortæl kokken hvorfor",
+    fbPlaceholder: "Fx mere sovs næste gang",
+    fbSaved: "Kokken husker det til næste menu",
+    fbLearned: "Kokken har hørt",
+    fbForget: "Glem det",
+    fbTags: {"too_long": "Tog for lang tid", "too_hard": "For besværlig", "bland": "Manglede smag", "too_strong": "For stærk eller krydret", "too_expensive": "For dyr", "kids_liked": "Børnene kunne lide den", "easy": "Nem at lave"},
     adjust: "Ret retten",
     adjustEmpty: "Skriv først, hvad der skal ændres, fx uden rødkål",
     adjustDone: "Retten er rettet, og indkøbslisten er regnet om",
@@ -540,6 +546,12 @@ const TEXT = {
     storeNone: "No message",
     storeTry: "Try now",
     storeTried: "The message is sent as if you were in the store",
+    fbTitle: "Tell the chef why",
+    fbPlaceholder: "E.g. more sauce next time",
+    fbSaved: "The chef remembers it for the next menu",
+    fbLearned: "The chef has heard",
+    fbForget: "Forget it",
+    fbTags: {"too_long": "Took too long", "too_hard": "Too much work", "bland": "Lacked flavour", "too_strong": "Too spicy or strong", "too_expensive": "Too expensive", "kids_liked": "The kids liked it", "easy": "Easy to make"},
     adjust: "Change dish",
     adjustEmpty: "First write what to change, e.g. without red cabbage",
     adjustDone: "The dish is changed, and the shopping list is recalculated",
@@ -1225,6 +1237,7 @@ ol.steps.tick li.done > span:last-child { text-decoration: line-through; color: 
 .remabox select { padding: 6px 10px; border-radius: 999px; border: 1px solid var(--mm-line); background: var(--card-background-color, #fff); color: var(--primary-text-color); font: inherit; font-size: .82rem; }
 .missrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
 .missrow b { flex: 1 1 90px; }
+.fbrow { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin: 6px 0; font-size: .86rem; }
 .why { font-size: .86rem; }
 .remabox { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 12px 0; padding: 10px; border: 1px solid var(--mm-line); border-radius: 12px; }
 .staple { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border-radius: 999px; background: var(--card-background-color, #fff); border: 1px solid var(--mm-line); font-size: .82rem; }
@@ -2168,7 +2181,7 @@ class MenuMateCard extends HTMLElement {
       n ? `${t.kitchenTitle}: ${n}` : "",
     ].filter(Boolean);
     const head = `<button class="morebtn" data-act="more-toggle" aria-expanded="${open}"><b>📌 ${esc(t.moreTitle)}</b>${this._icon(open ? "chevron-up" : "chevron-down")}${open ? "" : `<small>${esc(parts.join(" · "))}</small>`}</button>`;
-    return open ? `${head}<div class="more">${this._fixedLine(prefs, names)}${this._weeklyLine(prefs)}${this._kitchenLine(prefs)}</div>` : head;
+    return open ? `${head}<div class="more">${this._fixedLine(prefs, names)}${this._weeklyLine(prefs)}${this._kitchenLine(prefs)}${this._feedbackLine(prefs)}</div>` : head;
   }
 
   _themeLine(prefs) {
@@ -2242,6 +2255,32 @@ class MenuMateCard extends HTMLElement {
       : "";
     return `<div class="remabox"><span>🔔 ${esc(t.tellTitle)}</span>${chips}${select}
         ${picked.length ? `<button class="btn primary" data-act="tell-send" ${off}>${this._icon("send")}${esc(t.tellSend)}</button>` : ""}</div>`;
+  }
+
+  // Hvorfor var retten god eller dårlig? Vises, når den er lavet eller bedømt.
+  _feedbackBox(d) {
+    const t = this.t;
+    const f = d.feedback || { tags: [], comment: "" };
+    if (!(d.verdict || d.cooked || d.date <= this._todayIso() || f.tags.length || f.comment)) return "";
+    const off = this._busy ? "disabled" : "";
+    const chips = Object.entries(t.fbTags)
+      .map(([k, label]) => `<button class="btn ${f.tags.includes(k) ? "on" : ""}" data-act="fb-tag" data-date="${esc(d.date)}" data-key="${k}" aria-pressed="${f.tags.includes(k)}" ${off}>${esc(label)}</button>`)
+      .join("");
+    const key = `fb:${d.date}`;
+    const value = this._in[key] !== undefined ? this._in[key] : f.comment;
+    return `<h4>${esc(t.fbTitle)}</h4><div class="acts fb">${chips}</div>
+        <div class="swap"><input data-input="${esc(key)}" data-enter="fb-comment" data-date="${esc(d.date)}" maxlength="160" placeholder="${esc(t.fbPlaceholder)}" value="${esc(value)}">
+          <button class="btn" data-act="fb-comment" data-date="${esc(d.date)}" ${off}>${esc(t.save)}</button></div>`;
+  }
+
+  _feedbackLine(prefs) {
+    const t = this.t;
+    const rows = prefs.feedback || [];
+    if (!rows.length) return "";
+    const items = rows
+      .map((x) => `<div class="fbrow"><span><b>${esc(x.dish)}</b><br><small>${esc([...x.tags.map((k) => t.fbTags[k] || k), x.comment ? `«${x.comment}»` : ""].filter(Boolean).join(" · "))}</small></span><button class="x" data-act="fb-forget" data-name="${esc(x.dish)}" title="${esc(t.fbForget)}" aria-label="${esc(t.fbForget)}">×</button></div>`)
+      .join("");
+    return `<div class="line"><span>💬 ${esc(t.fbLearned)}</span></div>${items}`;
   }
 
   _changeBox(d) {
@@ -2468,7 +2507,7 @@ class MenuMateCard extends HTMLElement {
     if (d.leftovers_from) {
       return `<div class="detail">${this._cookLine(d)}${leftovers}${this._eatPanel(d)}
         <h4>${esc(t.rate)}</h4>
-        <div class="acts">${verdictBtn("hit", "thumb-up-outline")}${verdictBtn("fine", "emoticon-neutral-outline")}${verdictBtn("dislike", "thumb-down-outline", "warn")}</div>${who}
+        <div class="acts">${verdictBtn("hit", "thumb-up-outline")}${verdictBtn("fine", "emoticon-neutral-outline")}${verdictBtn("dislike", "thumb-down-outline", "warn")}</div>${who}${this._feedbackBox(d)}
         <div class="acts" style="margin-top:8px">
           <button class="btn ${d.cooked ? "on" : ""}" data-act="cooked" data-date="${esc(d.date)}" ${this._busy ? "disabled" : ""}>${this._icon("pot-steam-outline")}${esc(t.cooked)}</button>
           <button class="btn ${d.skipped ? "on warn" : ""}" data-act="skip" data-date="${esc(d.date)}" ${this._busy ? "disabled" : ""}>${this._icon("debug-step-over")}${esc(t.skipped)}</button></div>
@@ -2497,7 +2536,7 @@ class MenuMateCard extends HTMLElement {
         ${this._nutrition(d)}
         <h4>${esc(t.ingredients)}</h4>${(d.on_offer || []).length ? `<div class="dealkey">${esc(t.legendDeal)}</div>` : ""}<ul class="ing">${ingredients}</ul>${steps}
         <h4>${esc(t.rate)}</h4>
-        <div class="acts">${verdictBtn("hit", "thumb-up-outline")}${verdictBtn("fine", "emoticon-neutral-outline")}${verdictBtn("dislike", "thumb-down-outline", "warn")}</div>${who}
+        <div class="acts">${verdictBtn("hit", "thumb-up-outline")}${verdictBtn("fine", "emoticon-neutral-outline")}${verdictBtn("dislike", "thumb-down-outline", "warn")}</div>${who}${this._feedbackBox(d)}
         <div class="acts" style="margin-top:8px">
           <button class="btn ${d.cooked ? "on" : ""}" data-act="cooked" data-date="${esc(d.date)}" ${this._busy ? "disabled" : ""}>${this._icon("pot-steam-outline")}${esc(t.cooked)}</button>
           <button class="btn ${d.skipped ? "on warn" : ""}" data-act="skip" data-date="${esc(d.date)}" ${this._busy ? "disabled" : ""}>${this._icon("debug-step-over")}${esc(t.skipped)}</button>
@@ -3762,6 +3801,23 @@ class MenuMateCard extends HTMLElement {
         this._call("menumate", "send_to_phones", { phones }, this.t.tellSent);
         break;
       }
+      case "fb-tag":
+      case "fb-comment": {
+        const dinner = (this._hass.states[ids.menu].attributes.dinners || []).find((x) => x.date === date);
+        if (!dinner) break;
+        const old = dinner.feedback || { tags: [], comment: "" };
+        const k = el.dataset.act === "fb-tag" ? el.dataset.key : "";
+        // Det sidst trykkede står til sidst: det vinder over sin modsætning.
+        const tags = k && old.tags.includes(k) ? old.tags.filter((x) => x !== k) : [...old.tags, ...(k ? [k] : [])];
+        const typed = this._in[`fb:${date}`];
+        delete this._in[`fb:${date}`];
+        if (this.shadowRoot.activeElement) this.shadowRoot.activeElement.blur();
+        this._call("menumate", "dish_feedback", { dish: dinner.dish, feedback: tags, comment: (typed !== undefined ? typed : old.comment).trim() }, this.t.fbSaved);
+        break;
+      }
+      case "fb-forget":
+        this._call("menumate", "dish_feedback", { dish: name, feedback: [], comment: "" }, null);
+        break;
       case "miss-have":
         this._missing(date, name, true);
         break;

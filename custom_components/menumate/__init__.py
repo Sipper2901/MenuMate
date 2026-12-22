@@ -70,6 +70,7 @@ from .const import (
     SERVICE_DINNER_TIME,
     SERVICE_EASY_EVENING,
     SERVICE_EAT_OUT,
+    SERVICE_FEEDBACK,
     SERVICE_FIXED_DAYS,
     SERVICE_FRIDGE,
     SERVICE_FRIDGE_DONE,
@@ -123,6 +124,7 @@ from .const import (
 )
 from .engine.archive import KEEP_CHOICES
 from .engine.diet import Diet, Spice
+from .engine.feedback import MAX_COMMENT, TAGS
 from .engine.fridge import SOURCES, valid_source
 from .engine.i18n import msg
 from .engine.milk import MILK_CHOICES
@@ -716,6 +718,11 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def test_store(call: ServiceCall) -> ServiceResponse:
         return {"message": await _manager(hass).async_test_store_notice()}
 
+    async def feedback(call: ServiceCall) -> None:
+        await _manager(hass).async_dish_feedback(
+            call.data.get("dish"), call.data["feedback"], call.data.get("comment")
+        )
+
     async def undo_adjust(call: ServiceCall) -> None:
         await _manager(hass).async_undo_adjust(call.data["date"])
 
@@ -850,6 +857,17 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         (SERVICE_FIXED_DAYS, fixed_days, FIXED_DAYS_SCHEMA),
         (SERVICE_WEEKLY, weekly, WEEKLY_SCHEMA),
         (SERVICE_THEME, set_theme, THEME_SCHEMA),
+        (
+            SERVICE_FEEDBACK,
+            feedback,
+            vol.Schema(
+                {
+                    vol.Optional("dish"): cv.string,
+                    vol.Optional("feedback", default=[]): vol.All(cv.ensure_list, [vol.In(TAGS)]),
+                    vol.Optional("comment"): vol.All(cv.string, vol.Length(max=MAX_COMMENT)),
+                }
+            ),
+        ),
         (
             SERVICE_STORE_NOTICE,
             store_notice,

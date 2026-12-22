@@ -44,6 +44,8 @@ tilbud i butikkerne i nærheden.
 - **Priser på egne varer:** det, I selv skriver på listen (også på jeres almindelige indkøbsliste), får
   selv en pris lidt efter: ugens tilbud, butikkens egen pris eller et skøn (vist med ~). Det sker
   uden AI, og kendes varen ikke, står der ingen pris. *Opdatér priser* slår dem op igen.
+- **Egne varer i økonomien:** krydser I en vare af, I selv har skrevet på, tæller den med, også når det
+  sker på jeres almindelige indkøbsliste. Har varen ingen pris, kan I skrive, hvad den kostede.
 - **Besked om ændringer:** vælg en eller flere mobiler på kortet, og tryk *Send besked*. Valget huskes
   ikke, så der sendes kun, når I beder om det. Ændringer står også under *Notifikationer* i Home
   Assistant, uden push (kan slås fra under *Automatisk menu*).
@@ -52,6 +54,9 @@ tilbud i butikkerne i nærheden.
   netop den butik først. Hjemme giver ingen besked, og andre steder, fx arbejde, kan vælges fra. Den
   samme butik giver højst én besked på 3 timer. Butikkerne hentes fra eTilbudsavis for området om
   hjemmet; jeres positioner bliver i Home Assistant.
+- **Fortæl kokken hvorfor:** tryk fx *Tog for lang tid*, *Manglede smag* eller *Børnene kunne lide den*
+  på en ret, eller skriv en kommentar. Kokken får det nyeste at vide, hver gang der laves en menu, i et
+  halvt år. Under *Faste dage, hver uge og maskiner* står, hvad han har hørt, og det kan glemmes igen.
 - **Mangler der noget?** Bruger trinene en vare, der ikke står i ingredienserne, spørger kortet, om I
   har den. *Skal købes* sætter den på listen med pris; er mængden ikke nævnt, er den et gæt. Står
   varen på lageret eller blandt basisvarerne, spørges der ikke.
@@ -541,8 +546,9 @@ data:
 ## Hvad bliver sendt hvorhen
 
 - **Til AI'en:** antal voksne og børn, børnenes alder, tidsgrænse, kostvalg, krydderi, ønsker,
-  indkøbslistens varer uden priser (kun ved *Gennemgå med AI*), nogle billige varer fra ugens tilbud og hvilke retter der ikke må foreslås. **Aldrig** navne
-  eller køn.
+  indkøbslistens varer uden priser (kun ved *Gennemgå med AI*), nogle billige varer fra ugens tilbud og hvilke retter der ikke må foreslås,
+  jeres køkkenmaskiner og jeres feedback på retter. **Aldrig** navne eller køn, medmindre I selv skriver
+  et navn i en kommentar eller et ønske.
 - **Til eTilbudsavis:** din by/postnummer (eller Home Assistants koordinater), radius og
   navne på de varer, der søges tilbud på.
 - **Til REMA 1000:** ingenting om jer. Hele sortimentet hentes, og varerne findes lokalt.

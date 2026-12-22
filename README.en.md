@@ -47,6 +47,8 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
 - **Message in the store (off by default):** choose a phone for each person on the card. When the
   person has been at a grocery store for 3 minutes, only that phone gets what is missing. Positions stay
   in Home Assistant. iPhones report their position rarely; a zone around the stores you use most helps.
+- **Tell the chef why:** tap e.g. *Took too long* or *The kids liked it* on a dish, or write a comment.
+  The chef hears the latest each time a menu is made.
 - **Something missing?** If the method uses an item the ingredients do not list, the card asks whether
   you have it. *Must buy* puts it on the shopping list with a price.
 - **Kitchen machines:** write what you have, just the type (*pizza oven*, *air fryer*) or the model

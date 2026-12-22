@@ -186,6 +186,7 @@ from .engine.title_check import missing_from_steps, missing_from_title
 from .engine.units import price_offer
 from .engine.why import keyed
 from .extras import ExtrasMixin
+from .feedback_ha import FeedbackMixin, OwnPurchaseMixin
 from .instore_ha import StoreNoticeMixin
 from .kitchen_ha import KitchenMixin
 from .list_ha import NoticeMixin, OwnPriceMixin
@@ -230,6 +231,8 @@ class MenuMateManager(
     OwnPriceMixin,
     NoticeMixin,
     StoreNoticeMixin,
+    FeedbackMixin,
+    OwnPurchaseMixin,
 ):
     """Ejer personer, lager, historik, ugens menu og indkøbsliste."""
 
@@ -585,6 +588,7 @@ class MenuMateManager(
             now=dt_util.now(),
             dinner_time=self.dinner_time,
             **self.kitchen_settings(),
+            feedback=self.feedback_lines(),
             skip_dates=tuple(
                 sorted(
                     {
@@ -1922,10 +1926,16 @@ class MenuMateManager(
         """Husk prisen på varer fra menuen, der krydses af, og glem den, når krydset fjernes."""
         today = dt_util.now().date()
         for key in undone:
-            self.ledger.forget_purchase(f"{self.menu_id}|{key}")
+            if not self.ledger.forget_purchase(f"{self.menu_id}|{key}"):
+                self.forget_own_purchase(key)
         for key in done:
             row = rows.get(key)
-            if row is None or row.item is None or row.item.covered_by_pantry:
+            if row is None:
+                continue
+            if row.item is None:
+                self.record_own_purchase(row)
+                continue
+            if row.item.covered_by_pantry:
                 continue
             item = row.item
             paid = self.paid.get(key)
@@ -1952,7 +1962,7 @@ class MenuMateManager(
         normalprisen passer bedre næste gang."""
         rows = {r.key: r for r in self.rows()}
         row = rows.get(key)
-        if row is None or row.item is None:
+        if row is None or (row.item is not None and row.item.covered_by_pantry):
             raise ServiceValidationError(self.tr("paid_unknown"))
         if price is None:
             self.paid.pop(key, None)
@@ -1964,12 +1974,18 @@ class MenuMateManager(
             today = dt_util.now().date()
             item = row.item
             # En tilbudspris er ikke normalprisen: den huskes ikke til skøn over normalpriser.
-            if not item.on_offer:
+            if item is not None and not item.on_offer:
                 # Prisen er for det, der blev købt (hele bakken), ikke kun det, menuen bruger.
                 amount = item.bought_amount or item.amount
                 self.prices.learn_paid(item.name, amount, item.unit, price, today)
         if key in self.checked:
             # Købet er allerede talt med: skift beløbet ud (samme dag som før).
+            if row.item is None:
+                bought_on = self.forget_own_purchase(key)
+                self.record_own_purchase(row, bought_on)
+                await self.async_save()
+                self.notify()
+                return
             old = self.ledger.purchases.get(f"{self.menu_id}|{key}")
             self._record_purchases(rows, set(), {key})
             self._record_purchases(rows, {key}, set())
@@ -2757,6 +2773,7 @@ class MenuMateManager(
             "thaw": self.thaw_items(dinner),
             "thaw_info": self.thaw_info(dinner),
             **self.why_state(dinner),
+            "feedback": self.dish_feedback(dinner.dish.name),
             "adjusted": None if dinner.is_leftovers else self.adjusted_state(dinner.dish) or None,
         }
 
@@ -3185,7 +3202,7 @@ class MenuMateManager(
                             else own.get("guess"),
                             "paid": self.paid.get(r.key),
                             "own": r.item is None,
-                            "can_pay": r.item is not None and not r.item.covered_by_pantry,
+                            "can_pay": r.item is None or not r.item.covered_by_pantry,
                         }
                         for r in rows
                         for own in [self.own_price(r)]
@@ -3377,6 +3394,13 @@ class MenuMateManager(
         """De åbne varer fra den anden liste, som MenuMate ikke selv har skrevet."""
         found = [(i.uid, i.summary) for i in foreign_items(items, self.mirror) if not i.done]
         if found != self.external_items:
+            before = {uid for uid, _ in self.external_items}
+            now = {uid for uid, _ in found}
+            done = {i.uid for i in items if i.done}
+            if before and self.external_ticked(
+                [r for r in self.rows() if r.uid], (before - now) & done, now - before
+            ):
+                self.hass.async_create_task(self.async_save(), name="menumate save purchases")
             self.external_items = found
             known = {f"ext:{uid}" for uid, _ in found}
             self.checked = {k for k in self.checked if not k.startswith("ext:") or k in known}
@@ -3558,6 +3582,7 @@ class MenuMateManager(
             "cooks": self.cooks_state(),
             "thaw": self.thaw_on,
             **self.kitchen_state(),
+            "feedback": self.feedback_state(),
             "phones": self.phones(),
             "store_notice": self.store_notice_state(),
             "rema_accounts": [a["name"] for a in self.rema_accounts],

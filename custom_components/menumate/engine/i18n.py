@@ -231,6 +231,25 @@ MESSAGES: dict[str, dict[str, str]] = {
         "store_person": "{name} findes ikke som person i Home Assistant",
         "store_no_shops": "Butikkerne kunne ikke hentes lige nu. Prøv igen lidt senere",
         "store_nothing": "Der mangler ikke noget på listen, så der er ikke noget at sende",
+        "feedback_unknown": "{dish} har ikke været på menuen",
+        "feedback_intro": (
+            "Husstanden har sagt dette om tidligere retter. Lær af det, men lav ikke de "
+            "samme retter igen:"
+        ),
+        "feedback_too_long": (
+            "- Tog for lang tid: {dishes}. Vælg retter, der er hurtigere, og regn hele "
+            "tiden med, også at skrælle, snitte og varme op."
+        ),
+        "feedback_too_hard": "- For besværlige: {dishes}. Brug færre trin og færre gryder.",
+        "feedback_bland": (
+            "- Manglede smag: {dishes}. Giv mere smag med krydderurter, syre, brunet kød "
+            "eller løg og en god sovs."
+        ),
+        "feedback_too_strong": "- For stærke eller krydrede: {dishes}. Hold smagen mildere.",
+        "feedback_too_expensive": "- For dyre: {dishes}. Vælg billigere råvarer.",
+        "feedback_kids_liked": "- Børnene kunne lide: {dishes}. Lav gerne noget i samme stil.",
+        "feedback_easy": "- Nemme at lave: {dishes}. Den slags må der gerne være flere af.",
+        "feedback_comments": "- Kommentarer: {comments}.",
         "missing_unknown": "{item} mangler ikke i den ret",
         "adjust_none": "Retten er ikke rettet, så der er ikke noget at fortryde",
         "why_adjusted": "Rettet af jer: {change}",
@@ -815,6 +834,27 @@ MESSAGES: dict[str, dict[str, str]] = {
         "store_person": "{name} is not a person in Home Assistant",
         "store_no_shops": "The stores could not be fetched right now. Try again a little later",
         "store_nothing": "Nothing is missing on the list, so there is nothing to send",
+        "feedback_unknown": "{dish} has not been on the menu",
+        "feedback_intro": (
+            "The household said this about earlier dishes. Learn from it, but do not make"
+            " the same dishes again:"
+        ),
+        "feedback_too_long": (
+            "- Took too long: {dishes}. Choose quicker dishes, and count all the time, "
+            "including peeling, chopping and heating up."
+        ),
+        "feedback_too_hard": "- Too much work: {dishes}. Use fewer steps and fewer pots.",
+        "feedback_bland": (
+            "- Lacked flavour: {dishes}. Add more flavour with herbs, acidity, browned "
+            "meat or onions and a good sauce."
+        ),
+        "feedback_too_strong": "- Too spicy or strong: {dishes}. Keep the flavour milder.",
+        "feedback_too_expensive": "- Too expensive: {dishes}. Choose cheaper ingredients.",
+        "feedback_kids_liked": (
+            "- The kids liked: {dishes}. Feel free to make something in the same style."
+        ),
+        "feedback_easy": "- Easy to make: {dishes}. More of that kind is welcome.",
+        "feedback_comments": "- Comments: {comments}.",
         "missing_unknown": "{item} is not missing in that dish",
         "adjust_none": "The dish has not been changed, so there is nothing to undo",
         "why_adjusted": "Changed by you: {change}",

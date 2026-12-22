@@ -61,26 +61,42 @@ class HistoryEntry:
     verdict: Verdict | None = None
     disliked_by: tuple[str, ...] = ()  # person-id'er. Tom + dislike = hele husstanden
     rated_on: date | None = None
+    tags: tuple[str, ...] = ()  # hvorfor, fx "too_long"; se ``feedback``
+    comment: str = ""
+    feedback_on: date | None = None
+
+    @property
+    def has_feedback(self) -> bool:
+        return bool(self.tags or self.comment)
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        data: dict[str, Any] = {
             "dish": self.dish,
             "served_on": self.served_on.isoformat(),
             "verdict": self.verdict.value if self.verdict else None,
             "disliked_by": list(self.disliked_by),
             "rated_on": self.rated_on.isoformat() if self.rated_on else None,
         }
+        if self.has_feedback:
+            data["tags"] = list(self.tags)
+            data["comment"] = self.comment
+            data["feedback_on"] = self.feedback_on.isoformat() if self.feedback_on else None
+        return data
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> HistoryEntry:
         verdict = data.get("verdict")
         rated = data.get("rated_on")
+        told = data.get("feedback_on")
         return cls(
             dish=str(data["dish"]),
             served_on=date.fromisoformat(data["served_on"]),
             verdict=Verdict(verdict) if verdict else None,
             disliked_by=tuple(str(x) for x in data.get("disliked_by", [])),
             rated_on=date.fromisoformat(rated) if rated else None,
+            tags=tuple(str(t) for t in data.get("tags") or ()),
+            comment=str(data.get("comment") or ""),
+            feedback_on=date.fromisoformat(told) if told else None,
         )
 
 
@@ -249,6 +265,41 @@ class History:
         )
         self.entries[index] = updated
         return updated
+
+    def feedback_for(self, dish: str) -> HistoryEntry | None:
+        """Den nyeste feedback til retten."""
+        found = [e for e in self.entries if e.has_feedback and same_dish(e.dish, dish)]
+        return max(found, key=lambda e: (e.feedback_on or e.served_on, e.served_on), default=None)
+
+    def give_feedback(
+        self,
+        dish: str,
+        tags: tuple[str, ...],
+        comment: str,
+        today: date,
+        *,
+        served_on: date | None = None,
+    ) -> None:
+        """Sæt feedback på den seneste gang, retten var på menuen. Gammel feedback erstattes, så
+        kokken kun hører det, I mener nu."""
+        target = next(
+            (e for e in self.entries if e.served_on == served_on and same_dish(e.dish, dish)),
+            None,
+        ) or self.latest_for(dish)
+        if target is None:
+            target = HistoryEntry(dish=dish, served_on=served_on or today)
+            self.entries.append(target)
+        self.entries = [
+            replace(
+                e,
+                tags=tags if e is target else (),
+                comment=comment if e is target else "",
+                feedback_on=today if e is target and (tags or comment) else None,
+            )
+            if e is target or (e.has_feedback and same_dish(e.dish, dish))
+            else e
+            for e in self.entries
+        ]
 
     def forget(self, dish: str) -> int:
         """Glem alt om en ret. Returnerer antal slettede poster."""

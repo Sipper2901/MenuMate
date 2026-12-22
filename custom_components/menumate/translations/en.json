@@ -430,6 +430,17 @@
         "freezer": "Freezer",
         "typed": "Only what I write"
       }
+    },
+    "feedback": {
+      "options": {
+        "too_long": "Took too long",
+        "too_hard": "Too much work",
+        "bland": "Lacked flavour",
+        "too_strong": "Too spicy or strong",
+        "too_expensive": "Too expensive",
+        "kids_liked": "The kids liked it",
+        "easy": "Easy to make"
+      }
     }
   },
   "entity": {
@@ -1486,6 +1497,24 @@
     "test_store_notice": {
       "name": "Test the message in the store",
       "description": "Sends the message now to the chosen phones."
+    },
+    "dish_feedback": {
+      "name": "Feedback on a dish",
+      "description": "Tell the chef how the dish was. It is used in the next menus.",
+      "fields": {
+        "dish": {
+          "name": "Dish",
+          "description": "Left out = today's dish"
+        },
+        "feedback": {
+          "name": "How was it?",
+          "description": "Replaces what was there before"
+        },
+        "comment": {
+          "name": "Comment",
+          "description": "E.g. more sauce next time. Sent to the AI"
+        }
+      }
     }
   }
 }

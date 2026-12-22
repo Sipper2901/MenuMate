@@ -962,3 +962,27 @@ set_store_notice:
         text:
 test_store_notice:
   fields: {}
+dish_feedback:
+  fields:
+    dish:
+      required: false
+      selector:
+        text:
+    feedback:
+      required: false
+      selector:
+        select:
+          multiple: true
+          translation_key: feedback
+          options:
+            - too_long
+            - too_hard
+            - bland
+            - too_strong
+            - too_expensive
+            - kids_liked
+            - easy
+    comment:
+      required: false
+      selector:
+        text:
