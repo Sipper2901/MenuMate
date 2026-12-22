@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass
 from datetime import date
 
@@ -37,6 +38,38 @@ ORGANIC_WORD = "økologisk"
 _UNIT_LABEL = {"kg": "kg", "l": "l", "stk": "stk"}
 
 
+_FAT = re.compile(r"(?:(\d{1,2})\s*[-–]\s*)?(\d{1,2})(?:[.,]\d+)?\s*%")
+_MINCED = re.compile(r"\bhakket\b.*(?:kød|kalv|flæsk|kylling|kalkun|gris|okse)", re.IGNORECASE)
+
+
+def fat_percent(offer: Offer) -> int | None:
+    """Højeste fedtprocent for varen: "Hk. oksekød 8-12%" er 12."""
+    match = _FAT.search(f"{offer.name} {offer.description}")
+    return int(match.group(2)) if match else None
+
+
+def leanest(query: str, offers: list[PricedOffer]) -> list[PricedOffer]:
+    """Hakket kød, når maden skal være fedtfattig: butikkernes magreste til normalpris.
+
+    Alt, der er på tilbud, bliver stående, så et godt tilbud på noget andet stadig kan vælges.
+    Står der selv en fedtprocent i opskriften, røres der ikke ved den."""
+    if not _MINCED.search(query) or "%" in query:
+        return offers
+    lowest: dict[str, int] = {}
+    for priced in offers:
+        fat = fat_percent(priced.offer)
+        if priced.offer.source != "publication" and fat is not None:
+            store = priced.offer.business_id
+            lowest[store] = min(fat, lowest.get(store, fat))
+    return [
+        p
+        for p in offers
+        if p.offer.source == "publication"
+        or p.offer.business_id not in lowest
+        or fat_percent(p.offer) == lowest[p.offer.business_id]
+    ]
+
+
 @dataclass(frozen=True, slots=True)
 class FeaturedOffer:
     query: str
@@ -66,7 +99,9 @@ class OfferBook:
         organic: str = "off",
         shelf: RemaPrices | None = None,
         shelf_id: str | None = None,
+        lean: bool = False,
     ) -> None:
+        self._lean = lean  # maden skal være fedtfattig: vælg magert hakket kød
         self._shelf = shelf  # REMA's egne priser, og kædens id hos tilbudskilden
         self._shelf_id = shelf_id
         self._organic = organic if organic in ("prefer", "only") else "off"
@@ -96,6 +131,7 @@ class OfferBook:
             organic=self._organic,
             shelf=self._shelf,
             shelf_id=self._shelf_id,
+            lean=self._lean,
         )
         if self._featured_all is not None:
             allowed = set(business_ids)
@@ -130,6 +166,8 @@ class OfferBook:
             organic = [p for p in good if is_organic(p.offer)]
             if self._organic == "only" or organic:
                 good = organic
+        if self._lean:
+            good = leanest(query, good)
         good.sort(key=lambda p: (p.unit_price or 0.0, p.offer.name))
         kept = good[: keep or self._keep]
         # De faste butikkers bedste tilbud skal med, også selvom andre butikker er billigere.

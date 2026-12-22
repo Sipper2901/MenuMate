@@ -19,6 +19,9 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
   stores. Can be turned off under *Offers and stores*. If the prices cannot be fetched, the latest
   ones are used (at most 30 days old), otherwise an estimate, and the menu says so. Try it with
   the action `menumate.check_rema_prices`.
+- **Lean minced meat for low-fat food:** with the low-fat diet chosen, the store's leanest minced
+  meat is picked (e.g. 4-7 % at REMA). If something else is on offer and cheaper, that is picked.
+  Otherwise it is the cheapest for the amount you need.
 - **Eating out:** open a day and press *We're eating out* to take the dish off the menu and
   recalculate the shopping list without the AI. *Out every Friday* also turns the weekday off
   from now on. The day shows *Eating out* with *Undo*, and a new menu skips it

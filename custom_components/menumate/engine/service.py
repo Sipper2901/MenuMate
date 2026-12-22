@@ -213,6 +213,7 @@ async def _open_market(
         organic=settings.organic,
         shelf=shelf,
         shelf_id=next((c.business.id for c in chains if is_rema(c.business.name)), None),
+        lean="low_fat" in settings.diets,
     )
     plan = StorePlan()
     featured: list[FeaturedOffer] = []

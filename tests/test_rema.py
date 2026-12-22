@@ -353,3 +353,30 @@ async def test_loose_weight_is_not_a_pack(family):
     # Små pakker i gram er stadig pakker
     pepper = price_offer(catalog.find("sort peber", TODAY)[0].offer_on(TODAY, "r1", "REMA 1000"))
     assert pepper.package_amount == 0.05
+
+
+# --- fedtfattig: magert hakket kød ----------------------------------------------------------------
+
+
+async def test_low_fat_picks_the_leanest_minced_meat(family):
+    usual = await _plan(family, RemaPrices(Shop()), {"n1": {"løg": 5}})
+    assert _item(usual, "hakket oksekød").offer_name == "Hk. oksekød 8-12%"
+    lean = await _plan(family, RemaPrices(Shop()), {"n1": {"løg": 5}}, diets=("low_fat",))
+    beef = _item(lean, "hakket oksekød")
+    assert beef.offer_name == "Hk. oksekød 4-7%" and beef.price == beef.packages * 49
+    assert _item(lean, "kartofler").price == 18  # andre varer er uændrede
+
+
+async def test_low_fat_still_takes_another_kind_on_offer(family):
+    rows = _products()
+    rows.append(
+        {
+            "id": 9003,
+            "name": "HK. OKSEKØD 15-18%",
+            "underline": "400 GR.",
+            "prices": [_price(40), _price(25, "2026-12-18", "2026-12-24", is_campaign=True)],
+        }
+    )
+    outcome = await _plan(family, RemaPrices(Shop(rows)), {"n1": {"løg": 5}}, diets=("low_fat",))
+    beef = _item(outcome, "hakket oksekød")
+    assert beef.offer_name == "Hk. oksekød 15-18%" and beef.on_offer

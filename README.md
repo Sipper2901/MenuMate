@@ -19,6 +19,9 @@ tilbud i butikkerne i nærheden.
   faste butikker. Kan slås fra under *Tilbud og butikker*. Kan priserne ikke hentes, bruges de
   seneste (højst 30 dage gamle), ellers et skøn, og det står på menuen. Prøv det med handlingen
   `menumate.check_rema_prices`.
+- **Magert hakket kød, når maden er fedtfattig:** har I valgt *Fedtfattig*, vælges butikkens
+  magreste hakkede kød (fx 4-7 % hos REMA). Er noget andet på tilbud og billigere, vælges det.
+  Uden *Fedtfattig* vælges det billigste til den mængde, I skal bruge.
 - **Vi spiser ude:** åbn en dag og tryk *Vi spiser ude*, så tages retten af menuen, og
   indkøbslisten regnes om uden AI'en. *Ude hver fredag* slår også ugedagen fra fremover. Dagen
   står som *Vi spiser ude* med *Fortryd*, og en ny menu springer den over
