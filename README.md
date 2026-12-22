@@ -41,6 +41,12 @@ tilbud i butikkerne i nærheden.
 - **Ret retten:** åbn en ret, skriv fx *uden rødkål*, og tryk *Ret retten*. Retten bliver, og kun det
   ændres. Koden kontrollerer, at det er væk, og at det stadig er samme ret; ellers bliver menuen, som
   den var. Kortet viser, hvad der kom til og fra, og det kan fortrydes. *Byt ret* giver en helt ny.
+- **Priser på egne varer:** det, I selv skriver på listen (også på jeres almindelige indkøbsliste), får
+  selv en pris lidt efter: ugens tilbud, butikkens egen pris eller et skøn (vist med ~). Det sker
+  uden AI, og kendes varen ikke, står der ingen pris. *Opdatér priser* slår dem op igen.
+- **Besked om ændringer:** vælg en eller flere mobiler på kortet, og tryk *Send besked*. Valget huskes
+  ikke, så der sendes kun, når I beder om det. Ændringer står også under *Notifikationer* i Home
+  Assistant, uden push (kan slås fra under *Automatisk menu*).
 - **Mangler der noget?** Bruger trinene en vare, der ikke står i ingredienserne, spørger kortet, om I
   har den. *Skal købes* sætter den på listen med pris; er mængden ikke nævnt, er den et gæt. Står
   varen på lageret eller blandt basisvarerne, spørges der ikke.

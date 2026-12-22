@@ -40,6 +40,10 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
   dishes someone dislikes are still blocked.
 - **Change the dish:** open a dish, write e.g. *without red cabbage* and press *Change dish*. Only that
   is changed; the code checks it, the card shows what came and went, and you can undo it.
+- **Prices of own items:** what you write on the list yourselves gets a price by itself: an offer, the
+  store's own price or an estimate (shown with ~). No AI is used.
+- **Tell about changes:** choose one or more phones on the card and press *Send message*. Changes are
+  also shown under *Notifications* in Home Assistant, without push (can be turned off).
 - **Something missing?** If the method uses an item the ingredients do not list, the card asks whether
   you have it. *Must buy* puts it on the shopping list with a price.
 - **Kitchen machines:** write what you have, just the type (*pizza oven*, *air fryer*) or the model

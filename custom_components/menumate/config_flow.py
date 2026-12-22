@@ -30,6 +30,7 @@ from .const import (
     CONF_BOUGHT_TO_PANTRY,
     CONF_BUDGET,
     CONF_BUSY_CALENDARS,
+    CONF_CHANGE_NOTICE,
     CONF_CHEF_NAME,
     CONF_COLD_MAX,
     CONF_COOKS,
@@ -513,6 +514,7 @@ class MenuMateOptionsFlow(OptionsFlow):
                 CONF_AUTO_WEEKDAY: int(schedule.get(CONF_AUTO_WEEKDAY, DEFAULT_AUTO_WEEKDAY)),
                 CONF_AUTO_HOUR: int(schedule.get(CONF_AUTO_HOUR, DEFAULT_AUTO_HOUR)),
                 CONF_NOTIFY: bool(schedule.get(CONF_NOTIFY, True)),
+                CONF_CHANGE_NOTICE: bool(schedule.get(CONF_CHANGE_NOTICE, True)),
                 CONF_NOTIFY_TARGET: notify_targets(schedule.get(CONF_NOTIFY_TARGET)),
             }
         )
@@ -870,6 +872,9 @@ class MenuMateOptionsFlow(OptionsFlow):
             vol.Required(CONF_NOTIFY, default=val("schedule", CONF_NOTIFY, True)): (
                 selector.BooleanSelector()
             ),
+            vol.Required(
+                CONF_CHANGE_NOTICE, default=val("schedule", CONF_CHANGE_NOTICE, True)
+            ): selector.BooleanSelector(),
             vol.Optional(
                 CONF_NOTIFY_TARGET,
                 description={

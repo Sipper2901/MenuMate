@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry" eller "economy": vis kun den ene fane, fx et rent lagerkort). */
 
-const CARD_VERSION = "0.22.0";
+const CARD_VERSION = "0.23.0";
 
 const TEXT = {
   da: {
@@ -276,6 +276,13 @@ const TEXT = {
     wishPlaceholder: "Ønske til den nye ret (valgfrit)",
     changePlaceholder: "Fx uden rødkål, eller noget med fisk",
     changeHint: "Ret retten beholder retten og ændrer kun det, du skriver. Byt ret giver en helt ny.",
+    ownItems: "egne varer (pris eller skøn)",
+    ownUpdate: "Opdatér priser",
+    ownUpdated: "Priserne på jeres egne varer er opdateret",
+    tellTitle: "Giv besked om ændringer",
+    tellPick: "Vælg mobil …",
+    tellSend: "Send besked",
+    tellSent: "Beskeden er sendt",
     adjust: "Ret retten",
     adjustEmpty: "Skriv først, hvad der skal ændres, fx uden rødkål",
     adjustDone: "Retten er rettet, og indkøbslisten er regnet om",
@@ -510,6 +517,13 @@ const TEXT = {
     wishPlaceholder: "Request for the new dish (optional)",
     changePlaceholder: "E.g. without red cabbage, or something with fish",
     changeHint: "Change dish keeps the dish and changes only what you write. Swap dish gives a completely new one.",
+    ownItems: "own items (price or estimate)",
+    ownUpdate: "Update prices",
+    ownUpdated: "The prices of your own items are updated",
+    tellTitle: "Tell about changes",
+    tellPick: "Choose phone …",
+    tellSend: "Send message",
+    tellSent: "The message is sent",
     adjust: "Change dish",
     adjustEmpty: "First write what to change, e.g. without red cabbage",
     adjustDone: "The dish is changed, and the shopping list is recalculated",
@@ -1270,7 +1284,8 @@ class MenuMateCard extends HTMLElement {
     this._seen = null;
     this._pendingRender = false;
     this._wish = {};
-    this._in = {}; // tekst i de øvrige felter, nøglet på data-input
+    this._in = {};
+    this._phones = []; // tekst i de øvrige felter, nøglet på data-input
     this._edit = null; // varen på lageret, hvis mængde rettes lige nu
     this._armStop = false;
     this._moveFrom = null; // dagen, hvis ret er ved at blive flyttet (tryk på en anden dag)
@@ -1676,7 +1691,7 @@ class MenuMateCard extends HTMLElement {
       .join("")}</div>`;
     const menuPart = tab === "today"
       ? `${error}${this._approveBar(a)}${this._todayView(dinners, today)}`
-      : tab === "menu" && this._historyOpen ? this._historyView() : tab === "menu" ? `${chips.length ? `<div class="chips">${chips.join("")}</div>` : ""}${chili}${seasoning}${this._prefsPanel(prefs)}${error}${this._approveBar(a)}${notes}${empty}${tools}${fridge}${days}${bar}` : "";
+      : tab === "menu" && this._historyOpen ? this._historyView() : tab === "menu" ? `${chips.length ? `<div class="chips">${chips.join("")}</div>` : ""}${chili}${seasoning}${this._prefsPanel(prefs)}${error}${this._approveBar(a)}${notes}${empty}${tools}${fridge}${days}${bar}${dinners.length ? this._tellBox() : ""}` : "";
     const toast = this._toast ? `<div class="toast ${this._toast.bad ? "bad" : ""}">${esc(this._toast.text)}</div>` : "";
 
     const theme = this._colors();
@@ -2192,6 +2207,24 @@ class MenuMateCard extends HTMLElement {
           ${this._input("kitchen", t.kitchenPlaceholder, 'data-enter="kitchen-add" maxlength="60"')}
           <button class="btn" data-act="kitchen-add" ${this._busy ? "disabled" : ""}>${esc(t.avoidAdd)}</button>
           <small class="sub">${esc(t.kitchenHint)}</small></div>`;
+  }
+
+  // Mobilerne vælges hver gang. Uden et valg sendes der ingenting.
+  _tellBox() {
+    const t = this.t;
+    const phones = this._prefs().phones || [];
+    if (!phones.length) return "";
+    const off = this._busy ? "disabled" : "";
+    const picked = this._phones.filter((v) => phones.some((p) => p.value === v));
+    const chips = picked
+      .map((v) => `<span class="staple"><span>${esc(phones.find((p) => p.value === v).label)}</span><button class="x" data-act="tell-remove" data-name="${esc(v)}" aria-label="${esc(t.pantryRemove)}">×</button></span>`)
+      .join("");
+    const rest = phones.filter((p) => !picked.includes(p.value));
+    const select = rest.length
+      ? `<select data-select="tell" aria-label="${esc(t.tellTitle)}" ${off}><option value="" selected>${esc(t.tellPick)}</option>${rest.map((p) => `<option value="${esc(p.value)}">${esc(p.label)}</option>`).join("")}</select>`
+      : "";
+    return `<div class="remabox"><span>🔔 ${esc(t.tellTitle)}</span>${chips}${select}
+        ${picked.length ? `<button class="btn primary" data-act="tell-send" ${off}>${this._icon("send")}${esc(t.tellSend)}</button>` : ""}</div>`;
   }
 
   _changeBox(d) {
@@ -2872,14 +2905,17 @@ class MenuMateCard extends HTMLElement {
     return `<div class="shop">
         <h3><span>${esc(t.shopping)}${open !== null && !Number.isNaN(open) ? ` · ${open}` : ""}</span><b>${esc(this._fmtPrice(price ? price.state : null))}</b></h3>
         ${entries.length ? `<div class="split">${bar}</div><div class="legend">${legend}</div>` : ""}
+        ${price && price.attributes.own_total ? `<div class="legend"><span style="--c:#8e6bbf">+ ${esc(this._fmtPrice(price.attributes.own_total))} ${esc(t.ownItems)}</span></div>` : ""}
         ${missing ? `<div class="legend"><span style="--c:#9e9e9e">${missing} ${esc(t.noPrice)}</span></div>` : ""}
         ${stale ? `<div class="stale"><span>${esc(t.listStale)}</span></div>` : ""}
         ${this._reviewBox((price && price.attributes.review) || {})}
         ${lists}
         ${this._remaBox()}
+        ${this._tellBox()}
         ${this._wasteBox((price && price.attributes.food_waste) || [])}
         <div class="shopbar">
           <button class="btn ${stale ? "orange" : ""}" data-act="recalc" title="${esc(t.recalcHint)}" ${this._busy ? "disabled" : ""}>${this._icon("cart-arrow-down")}${esc(t.recalc)}</button>
+          ${(price && price.attributes.lists || []).some((l) => l.items.some((i) => i.own)) ? `<button class="btn" data-act="own-prices" ${this._busy ? "disabled" : ""}>${this._icon("tag-outline")}${esc(t.ownUpdate)}</button>` : ""}
           <button class="btn" data-act="review" title="${esc(t.reviewHint)}" ${this._busy || this._generating() ? "disabled" : ""}>${this._generating() ? `<span class="spin"></span>` : this._icon("auto-fix")}${esc(t.review)}</button>
           ${todo ? `<button class="btn" data-act="list">${this._icon("cart-outline")}${esc(t.openList)}</button>` : ""}
           <button class="btn ${this._armClear ? "red" : ""}" data-act="clear-list" ${this._busy ? "disabled" : ""}>${this._icon("broom")}${esc(this._armClear ? t.clearConfirm : t.clearList)}</button>
@@ -3215,6 +3251,11 @@ class MenuMateCard extends HTMLElement {
           this._themeOwn = sel.value === "__own";
           if (this._themeOwn) this._render();
           else this._call("menumate", "set_theme", { theme: sel.value }, this.t.themeSaved);
+          return;
+        }
+        if (sel.dataset.select === "tell") {
+          if (sel.value) this._phones.push(sel.value);
+          this._render();
           return;
         }
         if (sel.dataset.select === "rema-account") this._remaAccount = sel.value;
@@ -3667,6 +3708,19 @@ class MenuMateCard extends HTMLElement {
       case "recalc":
         this._call("menumate", "recalculate_shopping_list", {}, this.t.recalculated);
         break;
+      case "own-prices":
+        this._call("menumate", "update_own_prices", {}, this.t.ownUpdated);
+        break;
+      case "tell-remove":
+        this._phones = this._phones.filter((v) => v !== name);
+        this._render();
+        break;
+      case "tell-send": {
+        const phones = this._phones;
+        this._phones = [];
+        this._call("menumate", "send_to_phones", { phones }, this.t.tellSent);
+        break;
+      }
       case "miss-have":
         this._missing(date, name, true);
         break;

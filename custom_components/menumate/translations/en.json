@@ -210,10 +210,12 @@
               "auto_weekday": "Weekday",
               "auto_hour": "Time (whole hour)",
               "notify": "Notify when the automatic menu is ready or failed",
-              "notify_target": "Send messages to (choose one or more)"
+              "notify_target": "Send messages to (choose one or more)",
+              "change_notice": "Show changes in Home Assistant"
             },
             "data_description": {
-              "notify_target": "Choose phones or other receivers from the list. None chosen = a notification in Home Assistant."
+              "notify_target": "Choose phones or other receivers from the list. None chosen = a notification in Home Assistant.",
+              "change_notice": "When the menu or the shopping list changes, it is shown under Notifications in Home Assistant. It is not a push message. Push is only sent when you choose a phone on the card."
             }
           }
         }
@@ -1438,6 +1440,20 @@
         "have": {
           "name": "We have it",
           "description": "No = it goes on the shopping list"
+        }
+      }
+    },
+    "update_own_prices": {
+      "name": "Update prices of own items",
+      "description": "Looks up the prices again for what you wrote on the list yourselves. Does not use AI."
+    },
+    "send_to_phones": {
+      "name": "Send message to phones",
+      "description": "Sends what is new on the menu and the shopping list to the chosen phones.",
+      "fields": {
+        "phones": {
+          "name": "Phones",
+          "description": "E.g. notify.mobile_app_phone"
         }
       }
     }

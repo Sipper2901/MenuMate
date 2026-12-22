@@ -936,3 +936,12 @@ answer_missing_item:
       required: true
       selector:
         boolean:
+update_own_prices:
+  fields: {}
+send_to_phones:
+  fields:
+    phones:
+      required: true
+      selector:
+        text:
+          multiple: true

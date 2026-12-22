@@ -136,6 +136,7 @@ class PriceSensor(MenuMateEntity, SensorEntity):
             "items_without_price": shopping.unpriced,
             "known_total": shopping.estimated_total,
             "guessed_total": shopping.guessed_total,
+            "own_total": manager.own_total(),
             "lists": manager.store_lists(),
             "food_waste": manager.waste_state(),
             "review": manager.review_state(),

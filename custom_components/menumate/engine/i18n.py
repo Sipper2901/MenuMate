@@ -209,6 +209,22 @@ MESSAGES: dict[str, dict[str, str]] = {
         "adjust_empty": "Skriv, hvad der skal ændres, fx «uden rødkål»",
         "adjust_leftovers": "Den dag er rester. Ret retten den dag, den laves",
         "adjust_done": ("Retten er lavet eller fra en dag, der er gået, så den kan ikke rettes"),
+        "own_elsewhere": "På tilbud i {store}: {price} kr.",
+        "own_failed": (
+            "Tilbuddene kunne ikke hentes lige nu, så der står kun skøn. Prøv igen lidt senere"
+        ),
+        "change_title": "MenuMate er opdateret",
+        "change_new_menu": "Ny madplan:",
+        "change_menu": "Madplanen er ændret:",
+        "change_day_off": "Taget af madplanen: {days}",
+        "change_list_new": "Indkøbslisten: {n} varer",
+        "change_added": "Ny på listen: {items}",
+        "change_edited": "Ændret på listen: {items}",
+        "change_removed": "Væk fra listen: {items}",
+        "change_more": "og {n} mere",
+        "tell_none": "Vælg mindst én mobil",
+        "tell_unknown": "Home Assistant kender ikke {name}",
+        "tell_failed": "Beskeden kom ikke frem til {name}",
         "missing_unknown": "{item} mangler ikke i den ret",
         "adjust_none": "Retten er ikke rettet, så der er ikke noget at fortryde",
         "why_adjusted": "Rettet af jer: {change}",
@@ -770,6 +786,23 @@ MESSAGES: dict[str, dict[str, str]] = {
         "adjust_done": (
             "The dish is cooked or from a day that has passed, so it cannot be changed"
         ),
+        "own_elsewhere": "On offer at {store}: DKK {price}",
+        "own_failed": (
+            "The offers could not be fetched right now, so there are only estimates"
+            ". Try again a little later"
+        ),
+        "change_title": "MenuMate is updated",
+        "change_new_menu": "New menu:",
+        "change_menu": "The menu has changed:",
+        "change_day_off": "Taken off the menu: {days}",
+        "change_list_new": "Shopping list: {n} items",
+        "change_added": "New on the list: {items}",
+        "change_edited": "Changed on the list: {items}",
+        "change_removed": "Off the list: {items}",
+        "change_more": "and {n} more",
+        "tell_none": "Choose at least one phone",
+        "tell_unknown": "Home Assistant does not know {name}",
+        "tell_failed": "The message did not reach {name}",
         "missing_unknown": "{item} is not missing in that dish",
         "adjust_none": "The dish has not been changed, so there is nothing to undo",
         "why_adjusted": "Changed by you: {change}",

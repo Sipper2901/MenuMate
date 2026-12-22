@@ -210,10 +210,12 @@
               "auto_weekday": "Ugedag",
               "auto_hour": "Klokkeslæt (hel time)",
               "notify": "Giv besked, når den automatiske menu er klar eller fejlede",
-              "notify_target": "Send beskeder til (vælg en eller flere)"
+              "notify_target": "Send beskeder til (vælg en eller flere)",
+              "change_notice": "Vis ændringer i Home Assistant"
             },
             "data_description": {
-              "notify_target": "Vælg telefoner eller andre modtagere på listen. Ingen valgt = en notifikation i Home Assistant."
+              "notify_target": "Vælg telefoner eller andre modtagere på listen. Ingen valgt = en notifikation i Home Assistant.",
+              "change_notice": "Når madplanen eller indkøbslisten ændres, står det under Notifikationer i Home Assistant. Det er ikke en push-besked. Push sendes kun, når I vælger en mobil på kortet."
             }
           }
         }
@@ -1438,6 +1440,20 @@
         "have": {
           "name": "Vi har den",
           "description": "Nej = den kommer på indkøbslisten"
+        }
+      }
+    },
+    "update_own_prices": {
+      "name": "Opdatér priser på egne varer",
+      "description": "Slår priserne op igen på det, I selv har skrevet på listen. Bruger ikke AI."
+    },
+    "send_to_phones": {
+      "name": "Send besked til mobiler",
+      "description": "Sender det, der er nyt i madplanen og på indkøbslisten, til de valgte mobiler.",
+      "fields": {
+        "phones": {
+          "name": "Mobiler",
+          "description": "Fx notify.mobile_app_telefon"
         }
       }
     }

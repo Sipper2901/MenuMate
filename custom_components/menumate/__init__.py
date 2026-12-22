@@ -84,6 +84,7 @@ from .const import (
     SERVICE_MILK,
     SERVICE_MILK_CHOICE,
     SERVICE_OWN_COUNT,
+    SERVICE_OWN_PRICES,
     SERVICE_RATE,
     SERVICE_READ_RECEIPT,
     SERVICE_REFRESH,
@@ -108,6 +109,7 @@ from .const import (
     SERVICE_SPICE,
     SERVICE_STAPLE_MISSING,
     SERVICE_SWAP,
+    SERVICE_TELL,
     SERVICE_THEME,
     SERVICE_TIME,
     SERVICE_UNDO_ADJUST,
@@ -695,6 +697,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             call.data["date"], call.data["item"], call.data["have"]
         )
 
+    async def own_prices(call: ServiceCall) -> ServiceResponse:
+        return {"priced": await _manager(hass).async_update_own_prices()}
+
+    async def tell(call: ServiceCall) -> ServiceResponse:
+        lines = await _manager(hass).async_tell_phones(call.data["phones"])
+        return {"message": "\n".join(lines)}
+
     async def undo_adjust(call: ServiceCall) -> None:
         await _manager(hass).async_undo_adjust(call.data["date"])
 
@@ -883,6 +892,17 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         schema=MISSING_SCHEMA,
         supports_response=SupportsResponse.OPTIONAL,
     )
+    for name, handler, schema in (
+        (SERVICE_OWN_PRICES, own_prices, vol.Schema({})),
+        (
+            SERVICE_TELL,
+            tell,
+            vol.Schema({vol.Required("phones"): vol.All(cv.ensure_list, [cv.string])}),
+        ),
+    ):
+        hass.services.async_register(
+            DOMAIN, name, handler, schema=schema, supports_response=SupportsResponse.OPTIONAL
+        )
     hass.services.async_register(
         DOMAIN,
         SERVICE_ADJUST,
@@ -1004,6 +1024,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: MenuMateConfigEntry) -> 
     if unsubscribe is not None:
         entry.async_on_unload(unsubscribe)
     entry.async_on_unload(manager.async_stop_sync)
+    entry.async_on_unload(manager.async_stop_lists)
     manager.schedule_sync(force=True)
     return True
 

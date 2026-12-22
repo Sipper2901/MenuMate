@@ -17,6 +17,7 @@ FOOD_WASTE_CHOICES = ("off", "show", "notify")
 CONF_AI_REVIEW = "ai_review"  # gennemgå listen med AI efter den automatiske menu
 CONF_FREEZER_FIRST = "freezer_first"  # brug også det i fryseren først
 CONF_STOCK_REPEAT = "stock_repeat"  # retter må gentages, når de bruger lageret op
+CONF_CHANGE_NOTICE = "change_notice"  # vis ændringer under Notifikationer i HA
 CONF_KITCHEN = "kitchen"  # køkkenmaskiner, type eller model
 CONF_FIXED_DAYS_ON = "fixed_days_on"
 CONF_FIXED_DAYS = "fixed_days"  # {"4": "pizza"}
@@ -109,6 +110,7 @@ LIGHT_OPTIONS = frozenset(
         CONF_COOK_DAYS,
         CONF_COOK_PHONES,
         CONF_KITCHEN,
+        CONF_CHANGE_NOTICE,
         CONF_FIXED_DAYS_ON,
         CONF_FIXED_DAYS,
         CONF_WEEKLY,
@@ -138,6 +140,8 @@ DEFAULT_POOL_FACTOR = 2  # sparemodus: lav dobbelt så mange retter og vælg de 
 
 STORAGE_VERSION = 1
 SERVICE_ANSWER_MISSING = "answer_missing_item"
+SERVICE_OWN_PRICES = "update_own_prices"
+SERVICE_TELL = "send_to_phones"
 SERVICE_ADJUST = "adjust_dish"
 SERVICE_UNDO_ADJUST = "undo_adjustment"
 SERVICE_ADD_KITCHEN = "add_kitchen_item"

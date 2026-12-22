@@ -53,6 +53,7 @@ def options() -> dict[str, Any]:
         "auto_generate": False,
         "language": "da",
         "skip_dates": "",  # ellers fejler testene op til jul, når juleaften springes over
+        "change_notice": False,  # venter et minut i baggrunden; se test_v0230
         "rema_prices": False,  # testene må ikke kontakte REMA; se test_v0140
     }
 

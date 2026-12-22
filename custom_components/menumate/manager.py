@@ -187,6 +187,7 @@ from .engine.units import price_offer
 from .engine.why import keyed
 from .extras import ExtrasMixin
 from .kitchen_ha import KitchenMixin
+from .list_ha import NoticeMixin, OwnPriceMixin
 from .rema_app import RemaAppMixin
 from .review_ha import ReviewMixin
 from .salling_ha import SallingMixin
@@ -219,7 +220,14 @@ def default_start(today: date) -> date:
 
 
 class MenuMateManager(
-    ExtrasMixin, SallingMixin, ReviewMixin, KitchenMixin, RemaAppMixin, AdjustMixin
+    ExtrasMixin,
+    SallingMixin,
+    ReviewMixin,
+    KitchenMixin,
+    RemaAppMixin,
+    AdjustMixin,
+    OwnPriceMixin,
+    NoticeMixin,
 ):
     """Ejer personer, lager, historik, ugens menu og indkøbsliste."""
 
@@ -243,6 +251,8 @@ class MenuMateManager(
         self.setup_review()
         self.setup_kitchen()
         self.setup_adjust()
+        self.setup_own_prices()
+        self.setup_notices()
         self.setup_rema_app()
 
         self.pantry = Pantry()
@@ -670,6 +680,9 @@ class MenuMateManager(
         self.why = keyed(data.get("why") or {})
         self.adjusted = dict(data.get("adjusted") or {})
         self.missing_ok = keyed(data.get("missing_ok") or {})
+        self.own_prices = dict(data.get("own_prices") or {})
+        self.told = data.get("told")
+        self.pushed = data.get("pushed")
         self.rema_sent = dict(data.get("rema_sent") or {})
         self.cooked = {
             str(day): [PantryItem.from_dict(i) for i in items]
@@ -762,6 +775,9 @@ class MenuMateManager(
                 "why": self.why,
                 "adjusted": self.adjusted,
                 "missing_ok": self.missing_ok,
+                "own_prices": self.own_prices,
+                "told": self.told,
+                "pushed": self.pushed,
                 "rema_sent": self.rema_sent,
                 "cooked": {day: [i.to_dict() for i in items] for day, items in self.cooked.items()},
                 "bought": {k: i.to_dict() for k, i in self.bought.items()},
@@ -796,6 +812,8 @@ class MenuMateManager(
     def notify(self) -> None:
         self._push()
         self.schedule_sync()
+        self.schedule_own_prices()
+        self.schedule_notice()
 
     @callback
     def _push(self) -> None:
@@ -3123,36 +3141,48 @@ class MenuMateManager(
             result.append(
                 {
                     "store": label,
-                    "total": totals.get(label),
+                    "total": round((totals.get(label) or 0) + self.own_total(store), 2) or None,
                     "items": [
                         {
                             "key": r.key,
                             "text": r.text,
                             "done": r.key in self.checked,
                             "aisle": names.get(r.aisle or classify(r.text), ""),
-                            "price": r.item.price if r.item else None,
-                            "price_text": r.item.price_text(self.language) if r.item else "",
+                            "price": r.item.price if r.item else own.get("price"),
+                            "price_text": r.item.price_text(self.language)
+                            if r.item
+                            else own.get("price_text", ""),
                             "uses": self.uses_text(r.item) if r.item else "",
-                            "offer": bool(r.item and r.item.offer_id),
-                            "on_offer": bool(r.item and r.item.on_offer),
+                            "offer": bool(r.item.offer_id if r.item else own.get("price")),
+                            "on_offer": bool(r.item.on_offer if r.item else own.get("on_offer")),
                             "offer_ends": r.item.offer_ends.isoformat()
                             if r.item and r.item.offer_ends
                             else None,
                             "offer_ends_text": offer_end_text(
-                                r.item.offer_ends if r.item else None, today, self.language
-                            ),
+                                r.item.offer_ends,
+                                today,
+                                self.language,
+                            )
+                            if r.item
+                            else own.get("ends", ""),
                             "check": r.item.check if r.item else "",
-                            "alerts": list(r.item.alerts) if r.item else [],
+                            "alerts": list(r.item.alerts)
+                            if r.item
+                            else [x for x in [own.get("elsewhere")] if x],
                             "was": first.get(normalise_name(r.item.name), "") if r.item else "",
                             "name": r.item.name if r.item else "",
                             "waste": f"{waste.store}: {waste.text(self.language)}"
                             if r.key not in self.checked and (waste := self.waste_for_row(r))
                             else "",
-                            "guess": r.item.guess if r.item and r.item.price is None else None,
+                            "guess": (r.item.guess if r.item.price is None else None)
+                            if r.item
+                            else own.get("guess"),
                             "paid": self.paid.get(r.key),
+                            "own": r.item is None,
                             "can_pay": r.item is not None and not r.item.covered_by_pantry,
                         }
                         for r in rows
+                        for own in [self.own_price(r)]
                     ],
                 }
             )
@@ -3522,6 +3552,7 @@ class MenuMateManager(
             "cooks": self.cooks_state(),
             "thaw": self.thaw_on,
             **self.kitchen_state(),
+            "phones": self.phones(),
             "rema_accounts": [a["name"] for a in self.rema_accounts],
         }
 
