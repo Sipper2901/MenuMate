@@ -31,8 +31,9 @@ ATTEMPTS = 2
 MIN_KEPT = 0.5  # så stor en del af de gamle ingredienser skal stadig være der
 MAX_MINUTES = 240
 _WITHOUT = re.compile(
-    r"\b(?:uden|ingen|fjern|drop|without|no|remove|skip)\s+"
-    r"(.+?)(?=\s+(?:men|og|i stedet|but|and|instead)\b|[,.;]|$)",
+    r"\b(?:uden|ingen|fjern|drop|i stedet for|erstat|udskift"
+    r"|without|no|remove|skip|instead of|replace)\s+"
+    r"(.+?)(?=\s+(?:men|og|med|i stedet|but|and|with|instead)\b|[,.;]|$)",
     re.IGNORECASE,
 )
 _SMALL = frozenset({"den", "det", "de", "at", "så", "meget", "mere", "for", "the", "any", "much"})
@@ -49,7 +50,8 @@ class Diff:
 
 
 def without(change: str) -> list[str]:
-    """Det, der skal væk: "uden rødkål, men med broccoli" -> ["rødkål"].
+    """Det, der skal væk: "uden rødkål, men med broccoli" -> ["rødkål"], og
+    "ris i stedet for kartofler" -> ["kartofler"].
 
     Kun korte navne: "uden at det bliver for stærkt" er ikke en vare."""
     found = []

@@ -17,6 +17,7 @@ NEW = dish_json(
     "Frikadeller med ris",
     30,
     [_row("hakket svinekød", 500, "g"), _row("ris", 300, "g"), _row("løg", 2, "stk")],
+    ["Kog risene", "Steg frikadellerne"],
 )
 
 

@@ -42,7 +42,9 @@ def _ai(*dishes: Dish):
 def test_what_must_go_is_read_from_the_text():
     assert without("uden rødkål") == ["rødkål"]
     assert without("Uden rødkål, men med broccoli") == ["rødkål"]
-    assert without("fjern løg og brug ris i stedet for kartofler") == ["løg"]
+    assert without("fjern løg og brug ris i stedet for kartofler") == ["løg", "kartofler"]
+    assert without("erstat kartofler med ris") == ["kartofler"]
+    assert without("rice instead of potatoes") == ["potatoes"]
     assert without("uden at det bliver for stærkt") == [] and without("mere sovs") == []
     assert without("without red cabbage but with peas") == ["red cabbage"]
 
