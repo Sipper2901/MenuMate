@@ -92,7 +92,9 @@ tilbud i butikkerne i nærheden.
   på en ret, eller skriv en kommentar. Kokken får det nyeste at vide, hver gang der laves en menu, i et
   halvt år. Under *Faste dage, hver uge og maskiner* står, hvad han har hørt, og det kan glemmes igen.
 - **Hvor langt er kokken?** Bjælken viser ca. hvor mange procent der er lavet, og hvor længe der er
-  tilbage. Det regnes ud fra, hvor hurtigt jeres AI plejer at svare, så første gang mangler tiden.
+  tilbage. Tempoet måles forfra, hver gang kokken går i gang, så tiden følger med, når I får en hurtigere
+  model eller bedre hardware. Indtil det første svar er kommet, gættes der ud fra sidste gang. Første
+  gang, og når I har skiftet AI eller model, mangler tiden, til det første svar er kommet.
 - **Kokkens samtale (et kort for sig selv, fra som standard):** tilføj kortet *MenuMate: Kokkens
   samtale* (`type: custom:menumate-log-card`), og slå det til på kortet. Så kan man se det, der sendes
   til AI'en, dens svar, og hvorfor en ret blev sorteret fra. De seneste 20 svar gemmes i hukommelsen,

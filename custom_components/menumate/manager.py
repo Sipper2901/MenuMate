@@ -16,6 +16,7 @@ from aiohttp import ClientError, ClientTimeout
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.dispatcher import async_dispatcher_send
@@ -719,6 +720,7 @@ class MenuMateManager(
         self.why = keyed(data.get("why") or {})
         pace = data.get("ai_pace")
         self.tracker.pace = float(pace) if isinstance(pace, int | float) and pace > 0 else None
+        self.tracker.source = data.get("ai_pace_source")
         self.adjusted = dict(data.get("adjusted") or {})
         self.missing_ok = keyed(data.get("missing_ok") or {})
         self.own_prices = dict(data.get("own_prices") or {})
@@ -823,6 +825,7 @@ class MenuMateManager(
                 "next_theme": self.next_theme,
                 "why": self.why,
                 "ai_pace": self.tracker.pace,
+                "ai_pace_source": self.tracker.source,
                 "adjusted": self.adjusted,
                 "missing_ok": self.missing_ok,
                 "own_prices": self.own_prices,
@@ -957,6 +960,28 @@ class MenuMateManager(
             "items": rows,
         }
 
+    def _ai_entity(self) -> str | None:
+        entity = self.options.get(CONF_AI_ENTITY)
+        if not entity:
+            # Ingen valgt: findes der kun én AI-opgave, bruger vi den. Ellers overlader vi det
+            # til Home Assistants foretrukne AI-opgave.
+            candidates = self.hass.states.async_entity_ids("ai_task")
+            if len(candidates) == 1:
+                entity = candidates[0]
+        return entity or None
+
+    def _ai_source(self) -> str:
+        """AI'en og dens model, fx Ollamas, som står på enheden. Bruges til at se et skift."""
+        entity = self._ai_entity()
+        entry = er.async_get(self.hass).async_get(entity) if entity else None
+        device = (
+            dr.async_get(self.hass).async_get(entry.device_id)
+            if entry is not None and entry.device_id
+            else None
+        )
+        parts = (entity, device.model, device.sw_version) if device else (entity,)
+        return "|".join(p or "" for p in parts)
+
     async def ask_ai(self, prompt: str, attachments: list[dict[str, str]] | None = None) -> str:
         """Send en opgave til Home Assistants AI-opgave og returnér svaret som tekst.
 
@@ -965,13 +990,7 @@ class MenuMateManager(
         data: dict[str, Any] = {"task_name": "MenuMate", "instructions": prompt}
         if attachments:
             data["attachments"] = attachments
-        entity = self.options.get(CONF_AI_ENTITY)
-        if not entity:
-            # Ingen valgt: findes der kun én AI-opgave, bruger vi den. Ellers overlader vi det
-            # til Home Assistants foretrukne AI-opgave.
-            candidates = self.hass.states.async_entity_ids("ai_task")
-            if len(candidates) == 1:
-                entity = candidates[0]
+        entity = self._ai_entity()
         if entity:
             data["entity_id"] = entity
         call, began = self.log_ask(prompt, len(attachments or ())), time.monotonic()
@@ -1016,6 +1035,7 @@ class MenuMateManager(
             self._phase = "market"
             self._detail = None
             self.tracker.reset()
+            self.tracker.use(self._ai_source())
             self.log_event(self.tr("log_start"))
             self._show_progress()
             self._ai_calls = 0

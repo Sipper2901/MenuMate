@@ -3,6 +3,9 @@
 En lokal model svarer med alle retterne på én gang, så midt i et svar kan man ikke se, hvor langt
 den er. I stedet læres tempoet: hvor mange sekunder pr. ret de seneste svar tog. Ud fra det kan
 kortet vise en procent, der bevæger sig jævnt, og en tid, der er tilbage. Begge dele er skøn.
+
+Tempoet måles forfra, hver gang kokken går i gang: det gamle tal er kun et gæt, indtil det første
+svar er kommet. Så passer tiden også, når man har fået en hurtigere model eller bedre hardware.
 """
 
 from __future__ import annotations
@@ -12,13 +15,15 @@ from typing import Any
 
 START = 4.0  # butikker og tilbud
 END = 93.0  # resten er priser og indkøbslisten
-BLEND = 0.5  # så meget vejer det nyeste svar
+BLEND = 0.5  # så meget vejer det nyeste svar, når der er flere i samme omgang
 TAIL_SECONDS = 15.0
 
 
 @dataclass(slots=True)
 class Tracker:
     pace: float | None = None  # sekunder pr. ret
+    source: str | None = None  # den AI og model, tempoet er målt på
+    fresh: bool = True  # intet svar endnu i denne omgang, så tempoet er fra sidste gang
     total: int = 0  # retter (eller forslag), der skal laves i alt
     base: int = 0  # fra de runder, der er færdige
     have: int = 0  # i den runde, der er i gang
@@ -35,6 +40,13 @@ class Tracker:
         self.phase = "start"
         self.planned = False
         self.percent = 0.0
+        self.fresh = True
+
+    def use(self, source: str) -> None:
+        """Er AI'en eller modellen skiftet, siger det gamle tempo ingenting."""
+        if self.source is not None and self.source != source:
+            self.pace = None
+        self.source = source
 
     @property
     def done(self) -> int:
@@ -71,7 +83,11 @@ class Tracker:
         if self.call_started is None:
             return
         took = (now - self.call_started) / (dishes or self.asked)
-        self.pace = took if self.pace is None else self.pace * (1 - BLEND) + took * BLEND
+        if self.pace is None or self.fresh:
+            self.pace = took
+        else:
+            self.pace = self.pace * (1 - BLEND) + took * BLEND
+        self.fresh = False
         self.pace = round(max(0.5, min(self.pace, 3600.0)), 1)
         self.call_started = None
 

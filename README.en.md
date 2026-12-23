@@ -82,8 +82,10 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
   in Home Assistant. iPhones report their position rarely; a zone around the stores you use most helps.
 - **Tell the chef why:** tap e.g. *Took too long* or *The kids liked it* on a dish, or write a comment.
   The chef hears the latest each time a menu is made.
-- **How far is the chef?** The bar shows roughly how much is done and how long is left, based on how
-  fast your AI usually answers.
+- **How far is the chef?** The bar shows roughly how much is done and how long is left. The pace is
+  measured afresh every time the chef starts, so the time follows along when you get a faster model or
+  better hardware. Until the first answer arrives it is a guess from last time. The first time, and
+  after a change of AI or model, there is no time until the first answer.
 - **The chef's conversation (a card of its own, off by default):** add `custom:menumate-log-card` and turn
   it on to see what is sent to the AI, its answers and why a dish was left out. Kept only in memory.
 - **Something missing?** If the method uses an item the ingredients do not list, the card asks whether
