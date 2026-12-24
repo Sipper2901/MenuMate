@@ -6,6 +6,7 @@ formater, men kontrollerer alt i kode, før noget kommer på menuen.
 
 from __future__ import annotations
 
+import ast
 import json
 import re
 from dataclasses import dataclass, field
@@ -111,7 +112,7 @@ class Dish:
             minutes=int(data["minutes"]),
             description=str(data.get("description", "")),
             ingredients=tuple(Ingredient.from_dict(i) for i in data["ingredients"]),
-            steps=tuple(fix_units_in(str(s)) for s in data.get("steps", [])),
+            steps=tuple(fix_units_in(step_text(s)) for s in data.get("steps", [])),
             base_servings=float(data.get("base_servings", BASE_SERVINGS)),
             own=bool(data.get("own", False)),
         )
@@ -261,11 +262,31 @@ def tidy_name(name: str) -> str:
     return lowered
 
 
+def step_text(raw: Any) -> str:
+    """Teksten i et trin. Nogle modeller svarer med ``{"step": "Kog ris"}`` i stedet for tekst.
+
+    Sådan et trin kan også være gemt som tekst (``"{'step': 'Kog ris'}"``) fra før 0.33.3."""
+    if isinstance(raw, str):
+        text = raw.strip()
+        if not (text.startswith("{") and text.endswith("}")):
+            return text
+        try:
+            raw = ast.literal_eval(text)
+        except (ValueError, SyntaxError, MemoryError, RecursionError):
+            return text
+        if not isinstance(raw, dict):
+            return text
+    if isinstance(raw, dict):
+        # {"step": 1, "text": "Kog ris"}: selve trinnet er den længste tekst
+        return max((v.strip() for v in raw.values() if isinstance(v, str)), key=len, default="")
+    return "" if raw is None else str(raw).strip()
+
+
 def _parse_steps(raw: Any) -> tuple[str, ...]:
     if isinstance(raw, str):
         parts = [p.strip(" -•\t") for p in re.split(r"\n+|\s(?=\d+\.\s)", raw)]
     elif isinstance(raw, list):
-        parts = [str(p).strip() for p in raw]
+        parts = [step_text(p) for p in raw]
     else:
         return ()
     cleaned = [re.sub(r"^\d+[.)]\s*", "", p) for p in parts if p]
