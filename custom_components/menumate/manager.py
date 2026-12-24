@@ -133,6 +133,7 @@ from .engine.lists import (
     manual_key,
     split_store,
 )
+from .engine.matcher import name_matches
 from .engine.milk import milk_name, other_milks, swap_milk, valid_milk
 from .engine.mirror import (
     ListItem,
@@ -155,7 +156,13 @@ from .engine.pantry import (
     split_pantry_text,
     step_pantry_item,
 )
-from .engine.planner import DEFAULT_SKIP_DATES, PlannedDinner, parse_skip_dates
+from .engine.planner import (
+    DEFAULT_SKIP_DATES,
+    PlannedDinner,
+    next_monday,
+    parse_skip_dates,
+    rest_of_week,
+)
 from .engine.portions import MAX_GUESTS, day_units, household_portions
 from .engine.preferences import (
     Preference,
@@ -229,7 +236,7 @@ def signal(entry_id: str) -> str:
 def default_start(today: date) -> date:
     """Menuen starter næste mandag, hvis den laves i weekenden, ellers i dag."""
     if today.weekday() >= 5:
-        return today + timedelta(days=7 - today.weekday())
+        return next_monday(today)
     return today
 
 
@@ -1164,6 +1171,7 @@ class MenuMateManager(
         wishes: str | None = None,
         theme: str | None = None,
         start: date | None = None,
+        period: str | None = None,
         diets: list[str] | None = None,
         spice: str | None = None,
         saving: bool | None = None,
@@ -1176,7 +1184,11 @@ class MenuMateManager(
         """Lav en ny menu og indkøbsliste.
 
         ``automatic``: lavet af tidsplanen, så der gives besked bagefter.
+        ``period``: "rest_of_week" (i dag til og med søndag) eller "next_week" (fra mandag).
         """
+        if period is not None:
+            now = dt_util.now().date()
+            start = next_monday(now) if period == "next_week" else now
 
         async def work() -> PlanOutcome:
             settings = self.settings
@@ -1187,6 +1199,13 @@ class MenuMateManager(
             if weekdays is not None:
                 days = tuple(sorted({int(d) for d in weekdays if 0 <= int(d) <= 6}))
                 overrides["weekdays"] = () if len(days) == 7 else days
+            if period == "rest_of_week":
+                chosen = replace(settings, **overrides)
+                left = rest_of_week(start, chosen.dinners, chosen.weekdays)
+                if not left:
+                    raise PlanError(self.tr("no_days_this_week"))
+                overrides["dinners"] = len(left)
+                overrides["weekdays"] = tuple(d.weekday() for d in left) if chosen.weekdays else ()
             if leftovers is not None:
                 overrides["leftovers"] = leftovers
             if max_minutes is not None:
@@ -1263,8 +1282,15 @@ class MenuMateManager(
         # Laves menuen søndag og starter mandag, skal søndagens ret stadig stå der til i aften.
         today = dt_util.now().date()
         keep = [d for d in self.dinners if today <= d.day < new_start]
+        if period == "rest_of_week":  # retterne i næste uge røres ikke
+            taken = {d.day for d in outcome.dinners}
+            keep = [d for d in self.dinners if d.day >= next_monday(today) and d.day not in taken]
+            keep += [d for d in self.dinners if today <= d.day < new_start]
+        # Vælger man selv dagene, mangler der måske stadig at blive købt ind til de dage, der
+        # bliver stående. Er alt til retten krydset af, skal der ikke købes ind igen.
+        unbought = self._still_to_buy(keep) if period else set()
         self._apply(outcome, keep=keep)
-        self.carried = {d.day.isoformat() for d in keep}
+        self.carried = {d.day.isoformat() for d in keep} - unbought
         self.approved_at = None  # en ny menu skal godkendes igen
         # Dagene, hvor I spiser ude, bliver husket, men de gamle retter hører til den gamle menu.
         self.eating_out = {k: [] for k in self.eating_out if k >= today.isoformat()}
@@ -1285,6 +1311,8 @@ class MenuMateManager(
         self.shifted, self.dropped = set(), {}
         self.suggestions, self.reviewed_at = [], None  # hørte til den gamle liste
         await self.async_save()
+        if unbought:
+            await self._recount(self.dinners, quiet=True)
         self.notify()
         self.hass.bus.async_fire(
             EVENT_PLAN_READY,
@@ -1301,6 +1329,18 @@ class MenuMateManager(
                 self.tr("notify_ready_title"), self.menu_summary(), actions=self.ready_actions()
             )
         return outcome
+
+    def _still_to_buy(self, dinners: Iterable[PlannedDinner]) -> set[str]:
+        """Dage, hvor mindst én af rettens varer stadig står på listen uden at være krydset af."""
+        missing = [
+            r.item.name for r in self.rows() if r.item is not None and r.key not in self.checked
+        ]
+        return {
+            key
+            for d in dinners
+            if (key := d.day.isoformat()) not in self.carried | set(self.cooked) | self.skipped
+            and any(name_matches(i.match_name, m) for i in d.dish.ingredients for m in missing)
+        }
 
     def menu_summary(self) -> str:
         """Kort tekst om menuen, fx til en notifikation."""

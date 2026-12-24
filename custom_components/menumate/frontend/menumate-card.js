@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry" eller "economy": vis kun den ene fane, fx et rent lagerkort). */
 
-const CARD_VERSION = "0.33.3";
+const CARD_VERSION = "0.34.0";
 const MAX_BON = 8; // billeder ad gangen
 
 const TEXT = {
@@ -287,7 +287,16 @@ const TEXT = {
     today: "I dag",
     makeMenu: "Lav menu",
     newMenu: "Ny menu",
-    confirmNew: "Tryk igen for at erstatte menuen",
+    startAsk: "Hvilke dage skal menuen dække?",
+    startRest: "Fra i dag til søndag",
+    startOnly: "Kun i dag",
+    startNext: "Fra næste mandag",
+    startKeeps: "Retterne før mandag bliver stående",
+    startReplaces: "Laver nye retter til denne uge",
+    startLater: "Næste uges retter bliver stående",
+    startRedo: "Laver nye retter til næste uge",
+    dinnerOne: "ret",
+    startNone: "Ingen valgte dage tilbage",
     empty: "Der er ingen menu endnu. Tryk på knappen for at lave den første.",
     making: "Kokken kokkerer",
     took: "tog",
@@ -568,7 +577,16 @@ const TEXT = {
     today: "Today",
     makeMenu: "Make menu",
     newMenu: "New menu",
-    confirmNew: "Tap again to replace the menu",
+    startAsk: "Which days should the menu cover?",
+    startRest: "From today to Sunday",
+    startOnly: "Only today",
+    startNext: "From next Monday",
+    startKeeps: "The dishes before Monday stay",
+    startReplaces: "Makes new dishes for this week",
+    startLater: "Next week's dishes stay",
+    startRedo: "Makes new dishes for next week",
+    dinnerOne: "dinner",
+    startNone: "No chosen days left",
     empty: "There is no menu yet. Press the button to make the first one.",
     making: "The chef is cooking",
     took: "took",
@@ -1281,6 +1299,13 @@ ha-card { container-type: inline-size; }
 .pill.movehere { background: var(--mm-green); color: var(--mm-on-a, #fff); font-weight: 650; flex: 0 0 auto; }
 .movebar { display: flex; gap: 8px; align-items: center; padding: 8px 12px; margin-bottom: 10px; border-radius: 12px; background: color-mix(in srgb, var(--mm-orange) 14%, transparent); color: var(--mm-orange-text); font-weight: 600; font-size: .9rem; }
 .movebar span { flex: 1; }
+.startbox { display: grid; gap: 8px; padding: 12px; margin-bottom: 12px; border-radius: 14px; background: var(--mm-soft); }
+.starthead { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.startopt { display: grid; gap: 2px; text-align: left; padding: 10px 14px; min-height: 44px; border: 1px solid var(--divider-color, #ddd); border-radius: 12px; background: var(--card-background-color, #fff); color: inherit; font: inherit; cursor: pointer; }
+.startopt.main { border: 2px solid var(--mm-a); }
+.startopt span { font-size: .88rem; }
+.startopt small { font-size: .8rem; opacity: .75; }
+.startopt[disabled] { opacity: .5; cursor: default; }
 .movebar.confirm { flex-wrap: wrap; margin: 0 10px 10px; background: color-mix(in srgb, var(--mm-green) 14%, transparent); color: var(--mm-green-text); }
 .chev { flex: 0 0 auto; color: var(--secondary-text-color); transition: transform .15s; }
 .open .chev { transform: rotate(180deg); }
@@ -1589,7 +1614,7 @@ class MenuMateCard extends HTMLElement {
     this._whoPicked = new Set();
     this._eatFor = null; // dagen, hvor man er ved at ændre, hvem der spiser med
     this._eat = { adults: 0, children: 0, absent: new Set() };
-    this._arm = false;
+    this._askStart = false; // valget af dage, når man laver en ny menu
     this._busy = false;
     this._toast = null;
     this._seen = null;
@@ -1990,7 +2015,7 @@ class MenuMateCard extends HTMLElement {
 
     const makeLabel = generating
       ? (this._armStop ? t.confirmStop : t.stop)
-      : dinners.length ? (this._arm ? t.confirmNew : t.newMenu) : t.makeMenu;
+      : dinners.length ? t.newMenu : t.makeMenu;
     const makeIcon = generating ? (this._armStop ? this._icon("stop") : `<span class="spin"></span>`) : this._icon("auto-fix");
     const progress = generating
       ? `<div class="progress"><i></i></div><div class="progress-text"><span data-progress>${esc(a.progress || t.making)}</span>…${clock}</div><div class="progress-text" data-pct>${esc(pctText(a.progress_view, t, (s) => roundDur(s, this._lang() === "da")))}</div>`
@@ -2041,7 +2066,7 @@ class MenuMateCard extends HTMLElement {
             ${LOGO}
             <div class="name"><h2><span>${this._titleHtml()}</span>${this._versionBadge(prefs.version)}</h2><div class="sub">${sub}</div></div>
             ${this._config.show_palette === false ? "" : `<button class="paint" data-act="palette" title="${esc(t.colors)}" aria-label="${esc(t.colors)}">${this._icon("palette-outline")}</button>`}
-            <button class="make ${this._arm || this._armStop ? "arm" : ""}" data-act="${generating ? "stop" : "make"}">${makeIcon}${esc(makeLabel)}</button>
+            <button class="make ${this._armStop ? "arm" : ""}" data-act="${generating ? "stop" : "make"}">${makeIcon}${esc(makeLabel)}</button>
           </div>
           <div class="stats">
             <div class="stat"><b>${dinners.length}</b><span>${esc(t.dinners)}</span></div>
@@ -2052,7 +2077,7 @@ class MenuMateCard extends HTMLElement {
           ${progress}${palette}
         </div>
         <div class="body">
-          ${tabs}${menuPart}${shop}${pantry}${money}${toast}
+          ${this._askStart && !generating ? this._startPanel(dinners, prefs, today) : ""}${tabs}${menuPart}${shop}${pantry}${money}${toast}
         </div>
       </ha-card>`;
     this._bind();
@@ -3841,6 +3866,44 @@ class MenuMateCard extends HTMLElement {
     return "";
   }
 
+  /** Datoerne, en ny menu kommer til at dække. Samme regler som menu_days og rest_of_week. */
+  _span(period, prefs, today) {
+    const week = (prefs.weekdays || []).map(Number);
+    const on = week.length && week.length < 7 ? new Set(week) : null;
+    const nr = (iso) => (new Date(`${iso}T12:00:00`).getDay() + 6) % 7;
+    const start = period === "next_week" ? this._shiftDays(this._monday(today), 7) : today;
+    const count = on ? on.size : Number(prefs.dinners) || 7;
+    const days = [];
+    for (let i = 0; i < 28 && days.length < count; i++) {
+      const iso = this._shiftDays(start, i);
+      if (period === "rest_of_week" && i && nr(iso) === 0) break;
+      if (!on || on.has(nr(iso))) days.push(iso);
+    }
+    return days;
+  }
+
+  _startPanel(dinners, prefs, today) {
+    const t = this.t;
+    const day = (iso) => { const f = this._fmtDate(iso); return `${f.weekday} ${f.day}. ${f.month}`; };
+    const monday = this._shiftDays(this._monday(today), 7);
+    const weekend = this._shiftDays(monday, -2) <= today;
+    const all = { rest_of_week: this._shiftDays(monday, -1) === today ? t.startOnly : t.startRest, next_week: t.startNext };
+    // I weekenden er næste uge det normale valg, ellers er det resten af denne uge.
+    const order = weekend ? ["next_week", "rest_of_week"] : ["rest_of_week", "next_week"];
+    const rows = order.map((key, i) => {
+      const days = this._span(key, prefs, today);
+      const text = !days.length ? t.startNone : days.length === 1 ? day(days[0]) : `${day(days[0])} – ${day(days[days.length - 1])}`;
+      const now = dinners.some((d) => d.date >= today && d.date < monday);
+      const later = dinners.some((d) => d.date >= monday);
+      const hint = (key === "next_week"
+        ? [later && t.startRedo, now && t.startKeeps]
+        : days.length ? [now && t.startReplaces, later && t.startLater] : []).filter(Boolean).join(" · ");
+      return `<button class="startopt ${i ? "" : "main"}" data-act="make-from" data-period="${key}" ${days.length ? "" : "disabled"}>
+          <b>${esc(all[key])}</b><span>${esc(text)}${days.length ? ` · ${days.length} ${esc(days.length === 1 ? t.dinnerOne : t.dinners.toLowerCase())}` : ""}</span>${hint ? `<small>${esc(hint)}</small>` : ""}</button>`;
+    }).join("");
+    return `<div class="startbox"><div class="starthead"><b>${esc(t.startAsk)}</b><button class="link" data-act="make">${esc(t.cancel)}</button></div>${rows}</div>`;
+  }
+
   _movable(d, today) {
     // Restedage følger dagen før, og det, der er lavet eller er gået, flyttes ikke.
     return !d.leftovers_from && !d.cooked && d.date >= today;
@@ -4505,19 +4568,13 @@ class MenuMateCard extends HTMLElement {
         this._render();
         break;
       case "make":
-        if ((this._hass.states[ids.menu].attributes.dinners || []).length && !this._arm) {
-          this._arm = true;
-          clearTimeout(this._armTimer);
-          this._armTimer = setTimeout(() => {
-            this._arm = false;
-            this._render();
-          }, 4000);
-          this._render();
-          return;
-        }
-        this._arm = false;
+        this._askStart = !this._askStart;
+        this._render();
+        break;
+      case "make-from":
+        this._askStart = false;
         this._say(this.t.started);
-        this._hass.callService("menumate", "generate_plan", {}).catch((err) => {
+        this._hass.callService("menumate", "generate_plan", { period: el.dataset.period }).catch((err) => {
           this._say(`${this.t.failed}: ${(err && err.message) || err}`, true);
           this._render();
         });

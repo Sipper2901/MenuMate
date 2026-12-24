@@ -125,6 +125,10 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
 - **Lean minced meat for low-fat food:** with the low-fat diet chosen, the store's leanest minced
   meat is picked (e.g. 4-7 % at REMA). If something else is on offer and cheaper, that is picked.
   Otherwise it is the cheapest for the amount you need.
+- **Choose the days when you make a new menu:** press *New menu* and choose *From today to
+  Sunday* or *From next Monday*. The buttons show the dates. The other week's dishes stay, and what
+  you still need to buy for them stays on the list. The *Make this week's menu* button makes the
+  rest of the week, and at weekends next week.
 - **Eating out:** open a day and press *We're eating out* to take the dish off the menu and
   recalculate the shopping list without the AI. *Out every Friday* also turns the weekday off
   from now on. The day shows *Eating out* with *Undo*, and a new menu skips it
@@ -472,7 +476,7 @@ walkthrough are in [`docs/dashboard.md`](docs/dashboard.md) (Danish).
 
 | Action | Purpose |
 | --- | --- |
-| `menumate.generate_plan` | Make a new menu. Optional, for this time only: `dinners`, `max_minutes`, `wishes`, `start_date`, `diets` (list), `spice`, `saving` (saving mode on/off), `max_stores` (0 = no limit), `favorite_stores` (at most two names) |
+| `menumate.generate_plan` | Make a new menu. Optional, for this time only: `dinners`, `max_minutes`, `wishes`, `start_date` or `period` (`rest_of_week`, `next_week`), `diets` (list), `spice`, `saving` (saving mode on/off), `max_stores` (0 = no limit), `favorite_stores` (at most two names) |
 | `menumate.replace_dish` | Swap dishes on the menu. `dishes` (names) and/or `dates`, optional `wishes` for the new dishes |
 | `menumate.set_cooking_time` | How long the food may take: `minutes`. Without `days` it is the standard time; with `days` (e.g. `[sat, sun]`) only those days, and `minutes: 0` puts them back to the standard |
 | `menumate.add_favorite_item` / `remove_favorite_item` | Things you would like in the food (`name`, several with commas). `always: true` = in every dish where it fits |

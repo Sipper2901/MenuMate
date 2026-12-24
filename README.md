@@ -141,6 +141,10 @@ tilbud i butikkerne i nærheden.
 - **Magert hakket kød, når maden er fedtfattig:** har I valgt *Fedtfattig*, vælges butikkens
   magreste hakkede kød (fx 4-7 % hos REMA). Er noget andet på tilbud og billigere, vælges det.
   Uden *Fedtfattig* vælges det billigste til den mængde, I skal bruge.
+- **Vælg dagene, når du laver en ny menu:** tryk *Ny menu*, og vælg *Fra i dag til søndag* eller
+  *Fra næste mandag*. Datoerne står på knapperne. Den anden uges retter bliver stående, og det, I
+  mangler at købe til dem, er stadig på listen. Knappen *Lav ugens menu* laver resten af ugen, og
+  i weekenden næste uge.
 - **Vi spiser ude:** åbn en dag og tryk *Vi spiser ude*, så tages retten af menuen, og
   indkøbslisten regnes om uden AI'en. *Ude hver fredag* slår også ugedagen fra fremover. Dagen
   står som *Vi spiser ude* med *Fortryd*, og en ny menu springer den over
@@ -485,7 +489,7 @@ opsætning, entitets-id'er og en testguide.
 
 | Handling | Bruges til |
 | --- | --- |
-| `menumate.generate_plan` | Lav en ny menu. Valgfrit, kun for denne gang: `dinners`, `max_minutes`, `wishes`, `start_date`, `diets` (liste), `spice`, `saving` (sparemodus til/fra), `max_stores` (0 = ingen grænse), `favorite_stores` (højst to navne) |
+| `menumate.generate_plan` | Lav en ny menu. Valgfrit, kun for denne gang: `dinners`, `max_minutes`, `wishes`, `start_date` eller `period` (`rest_of_week`, `next_week`), `diets` (liste), `spice`, `saving` (sparemodus til/fra), `max_stores` (0 = ingen grænse), `favorite_stores` (højst to navne) |
 | `menumate.replace_dish` | Skift retter på menuen. `dishes` (navne) og/eller `dates`, valgfrit `wishes` til de nye retter |
 | `menumate.set_cooking_time` | Hvor lang tid maden må tage: `minutes`. Uden `days` er det standardtiden; med `days` (fx `[sat, sun]`) kun de dage, og `minutes: 0` sætter dem tilbage til standarden |
 | `menumate.add_favorite_item` / `remove_favorite_item` | Ting, I gerne vil have i maden (`name`, gerne flere med komma). `always: true` = i alle retter, hvor det passer |

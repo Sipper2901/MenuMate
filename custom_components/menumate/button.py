@@ -5,6 +5,7 @@ from __future__ import annotations
 from homeassistant.components.button import ButtonEntity
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.util import dt as dt_util
 
 from . import MenuMateConfigEntry
 from .entity import MenuMateEntity
@@ -28,7 +29,9 @@ class GenerateButton(MenuMateEntity, ButtonEntity):
         super().__init__(manager, "generate")
 
     async def async_press(self) -> None:
-        await self.manager.async_generate()
+        # Som kortet: midt i ugen kun til og med søndag, så næste uge ikke bliver lavet om.
+        weekend = dt_util.now().weekday() >= 5
+        await self.manager.async_generate(period="next_week" if weekend else "rest_of_week")
 
 
 class RecalculateButton(MenuMateEntity, ButtonEntity):

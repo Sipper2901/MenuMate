@@ -433,6 +433,7 @@ MESSAGES: dict[str, dict[str, str]] = {
             "{amount} {item} bliver tilovers og kommer på lageret, så næste menu bruger det først"
         ),
         "skip_dates_note": "Ingen aftensmad fra MenuMate på {days} (dage uden aftensmad)",
+        "no_days_this_week": "Der er ingen valgte dage tilbage i ugen. Vælg «Fra næste mandag»",
         "skip_dates_all": "Alle dage i menuen er sat som dage uden aftensmad",
         "steps_missing_note": (
             "{dish}: fremgangsmåden nævner {items}, som ikke står i ingredienserne"
@@ -1098,6 +1099,7 @@ MESSAGES: dict[str, dict[str, str]] = {
             "{amount} {item} is left over and goes to the pantry, so the next menu uses it first"
         ),
         "skip_dates_note": "No dinner from MenuMate on {days} (days without dinner)",
+        "no_days_this_week": "No chosen days are left this week. Choose «From next Monday»",
         "skip_dates_all": "Every day of the menu is set as a day without dinner",
         "steps_missing_note": (
             "{dish}: the method mentions {items}, which is not in the ingredients"

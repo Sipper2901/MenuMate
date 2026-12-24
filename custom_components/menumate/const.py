@@ -128,6 +128,8 @@ LIGHT_OPTIONS = frozenset(
     }
 )
 LEFTOVERS_CHOICES = ("off", "random", *DAY_KEYS)
+# Hvilke dage en ny menu dækker: fra i dag til og med søndag, eller fra næste mandag
+PERIODS = ("rest_of_week", "next_week")
 
 
 DEFAULT_RADIUS_KM = 5

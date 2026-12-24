@@ -347,6 +347,12 @@
         "sun": "Søndag"
       }
     },
+    "period": {
+      "options": {
+        "rest_of_week": "Fra i dag til og med søndag",
+        "next_week": "Fra næste mandag"
+      }
+    },
     "leftovers_day": {
       "options": {
         "off": "Fra",
@@ -553,6 +559,10 @@
         "start_date": {
           "name": "Startdato",
           "description": "Menuens første dag. Standard: i dag, eller næste mandag, hvis det er weekend."
+        },
+        "period": {
+          "name": "Periode",
+          "description": "Fra i dag til og med søndag, eller fra næste mandag. Kan ikke bruges sammen med startdato."
         },
         "diets": {
           "name": "Kost",

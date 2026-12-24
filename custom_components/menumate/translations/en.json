@@ -347,6 +347,12 @@
         "sun": "Sunday"
       }
     },
+    "period": {
+      "options": {
+        "rest_of_week": "From today through Sunday",
+        "next_week": "From next Monday"
+      }
+    },
     "leftovers_day": {
       "options": {
         "off": "Off",
@@ -553,6 +559,10 @@
         "start_date": {
           "name": "Start date",
           "description": "First day of the menu. Default: today, or next Monday if it is a weekend."
+        },
+        "period": {
+          "name": "Period",
+          "description": "From today through Sunday, or from next Monday. Cannot be combined with a start date."
         },
         "diets": {
           "name": "Diet",

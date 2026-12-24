@@ -415,6 +415,18 @@ def menu_days(start: date, count: int, weekdays: tuple[int, ...] = ()) -> list[d
     return days
 
 
+def next_monday(today: date) -> date:
+    return today + timedelta(days=7 - today.weekday())
+
+
+def rest_of_week(today: date, dinners: int, weekdays: tuple[int, ...] = ()) -> list[date]:
+    """Dagene fra ``today`` til og med søndag, som menuen skal dække. Tom, når der ingen er."""
+    left = [d for d in range(today.weekday(), 7) if not weekdays or d in weekdays]
+    if not weekdays:
+        left = left[:dinners]
+    return [today + timedelta(days=d - today.weekday()) for d in left]
+
+
 DEFAULT_SKIP_DATES = ""  # ingen: der laves mad på alle de dage, der er valgt
 
 

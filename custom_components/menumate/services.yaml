@@ -29,6 +29,14 @@ generate_plan:
       required: false
       selector:
         date:
+    period:
+      required: false
+      selector:
+        select:
+          translation_key: period
+          options:
+            - rest_of_week
+            - next_week
     diets:
       required: false
       selector:
