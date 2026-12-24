@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
+from datetime import timedelta
 from typing import Any
 
 from engine.geo import Location
@@ -15,6 +17,20 @@ from engine.title_check import missing_from_title
 from .conftest import load_json
 
 
+class Clock:
+    """Så langt flyttes tilbuddenes datoer. Testene i ``ha`` kører med dagens dato og sætter den."""
+
+    shift = timedelta(0)
+
+
+def moved(offer: Offer) -> Offer:
+    return replace(
+        offer,
+        valid_from=offer.valid_from and offer.valid_from + Clock.shift,
+        valid_until=offer.valid_until and offer.valid_until + Clock.shift,
+    )
+
+
 class FakeProvider:
     """Svarer ud fra de optagede data i tests/fixtures."""
 
@@ -23,7 +39,7 @@ class FakeProvider:
         self.offer_calls: list[dict[str, Any]] = []
         self._offers: list[Offer] = []
         for entry in load_json("offers_real.json")["queries"]:
-            self._offers.extend(parse_offer(o) for o in entry["offers"])
+            self._offers.extend(moved(parse_offer(o)) for o in entry["offers"])
         self._stores = [parse_store(s) for s in load_json("stores.json")["stores"]]
         self._groceries = parse_groceries(load_json("publications.json"))
 
@@ -153,8 +169,8 @@ class StoreProvider:
                         app_price=None,
                         unit_price=price,
                         base_unit="kilogram",
-                        valid_from=date(2026, 12, 17),
-                        valid_until=date(2026, 12, 27),
+                        valid_from=date(2026, 12, 17) + Clock.shift,
+                        valid_until=date(2026, 12, 27) + Clock.shift,
                         source="publication",
                     )
                 )

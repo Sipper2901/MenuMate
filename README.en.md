@@ -132,8 +132,9 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
 - **Cold food, but not too often:** choose under *Menu* how many cold dishes (open sandwiches,
   cold salad) a menu may have at most. The default is 1, and 0 means only hot dinners. Cold
   dishes show ❄️.
-- **Days without dinner:** Christmas Eve and New Year's Eve are skipped by default. Add more
-  dates under *Menu* (e.g. *24.12, 31.12, 5.1.2027*).
+- **Days without dinner:** if you make your own food on Christmas Eve or other dates, add them
+  under *Menu* (e.g. *24.12, 31.12, 5.1.2027*). Otherwise every day you have chosen gets a
+  dinner.
 - **Plain item names:** if the AI copies a name like *COMBINO Pasta i bronzeform* or
   *KYLLINGEBRYSTFILET* from the offers, it becomes *pasta* and *kyllingebrystfilet*.
 - **Something missing from the recipe?** If the method mentions an item that is not in the

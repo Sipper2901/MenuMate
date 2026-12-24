@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry" eller "economy": vis kun den ene fane, fx et rent lagerkort). */
 
-const CARD_VERSION = "0.33.1";
+const CARD_VERSION = "0.33.2";
 const MAX_BON = 8; // billeder ad gangen
 
 const TEXT = {

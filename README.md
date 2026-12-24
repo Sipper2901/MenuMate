@@ -148,8 +148,9 @@ tilbud i butikkerne i nærheden.
 - **Kold mad, men ikke for tit:** vælg under *Menuen*, hvor mange kolde retter (smørrebrød,
   rugbrød med pålæg, kold salat) en menu højst må have. Standard er 1, og 0 betyder kun varm
   aftensmad. Kolde retter vises med ❄️.
-- **Dage uden aftensmad:** juleaften og nytårsaften er som standard sprunget over, fordi man
-  laver sin egen mad. Skriv flere datoer under *Menuen* (fx *24.12, 31.12, 5.1.2027*).
+- **Dage uden aftensmad:** laver I selv maden juleaften eller på andre bestemte datoer, så skriv
+  dem under *Menuen* (fx *24.12, 31.12, 5.1.2027*). Ellers laves der mad på alle de dage, I har
+  valgt.
 - **Rene varenavne:** skriver AI'en et navn fra avisen som *COMBINO Pasta i bronzeform* eller
   *KYLLINGEBRYSTFILET*, bliver det til *pasta* og *kyllingebrystfilet*, så varen kan findes.
 - **Mangler noget i opskriften?** Nævner fremgangsmåden en vare, der ikke står i

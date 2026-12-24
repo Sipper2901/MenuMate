@@ -415,7 +415,7 @@ def menu_days(start: date, count: int, weekdays: tuple[int, ...] = ()) -> list[d
     return days
 
 
-DEFAULT_SKIP_DATES = "24.12, 31.12"  # juleaften og nytårsaften laver man sin egen mad
+DEFAULT_SKIP_DATES = ""  # ingen: der laves mad på alle de dage, der er valgt
 
 
 def parse_skip_dates(text: object, start: date, span_days: int = 70) -> tuple[date, ...]:

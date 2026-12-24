@@ -89,7 +89,7 @@
               "easy_minutes": "When you tap “Easy evening” on a dish, it is swapped for something quick, preferably using what is in the pantry.",
               "busy_calendars": "Pick one or more calendars. If you have an event around dinner time (from 2 hours before to 2 hours after, or 4–8 pm if no dinner time is set), that day gets a dish that takes at most the «Easy evening» time. All-day events do not count.",
               "cold_max": "E.g. open sandwiches or a cold salad. 0 = only hot dinners.",
-              "skip_dates": "Dates when MenuMate makes no dinner, separated by commas. «24.12» applies every year, «24.12.2026» only that day. By default Christmas Eve and New Year's Eve.",
+              "skip_dates": "Dates when MenuMate makes no dinner, separated by commas. «24.12» applies every year, «24.12.2026» only that day. Leave it empty to get dinner on every chosen day.",
               "cooks": "Turn on to choose a person for each day in the card, also as a weekly habit. Messages about starting and thawing go to that person's phone, if you have chosen one.",
               "kitchen": "One per line: just the type (pizza oven, air fryer) or the model (Ooni Koda 16). If the AI knows the model, the recipe can be more precise. Dishes that need a machine you do not have are rejected.",
               "fixed_days_on": "Off: the chef decides every day. The text below is remembered.",

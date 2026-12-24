@@ -13,7 +13,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 
 from custom_components.menumate.const import DOMAIN
 
-from ..fakes import FakeProvider, dish_json
+from ..fakes import Clock, FakeProvider, dish_json
 
 
 @pytest.fixture(autouse=True)
@@ -35,6 +35,12 @@ def sample_dishes() -> list[dict[str, Any]]:
         dish_json("Kartoffelsuppe", 25),
         dish_json("Pasta med tomatsauce", 20),
     ]
+
+
+@pytest.fixture(autouse=True)
+def _offers_are_valid_today(monkeypatch: pytest.MonkeyPatch) -> None:
+    """De optagede tilbud gælder 20.12.2026. Uden flytningen fejler testene, når de udløber."""
+    monkeypatch.setattr(Clock, "shift", date.today() - date(2026, 12, 20))
 
 
 @pytest.fixture

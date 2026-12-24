@@ -89,7 +89,7 @@
               "easy_minutes": "Når du trykker «Nem aften» på en ret, skiftes den til noget hurtigt, helst af det, der er på lageret.",
               "busy_calendars": "Vælg en eller flere kalendere. Har I en aftale omkring spisetid (fra 2 timer før til 2 timer efter, eller fra kl. 16-20, hvis der ikke er valgt en spisetid), får den dag en ret, der højst tager «Nem aften»-tiden. Heldagsaftaler tæller ikke.",
               "cold_max": "Fx smørrebrød, rugbrød med pålæg eller en kold salat. 0 = kun varm aftensmad.",
-              "skip_dates": "Datoer, hvor MenuMate ikke laver aftensmad, adskilt af komma. «24.12» gælder hvert år, «24.12.2026» kun den dag. Som standard juleaften og nytårsaften.",
+              "skip_dates": "Datoer, hvor MenuMate ikke laver aftensmad, adskilt af komma. «24.12» gælder hvert år, «24.12.2026» kun den dag. Står feltet tomt, laves der mad på alle de valgte dage.",
               "cooks": "Slå til, så kan I vælge en person for hver dag i kortet, også fast hver uge. Beskeder om at gå i gang og tø op går til den persons telefon, hvis I har valgt en.",
               "kitchen": "Én pr. linje: enten bare typen (pizzaovn, airfryer) eller modellen (Ooni Koda 16). Kender AI'en modellen, kan opskriften blive mere præcis. Retter, der kræver en maskine, I ikke har, bliver afvist.",
               "fixed_days_on": "Fra: kokken bestemmer selv alle dage. Teksten herunder bliver husket.",
