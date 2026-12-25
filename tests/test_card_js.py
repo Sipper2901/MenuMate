@@ -38,6 +38,7 @@ def test_every_service_the_card_calls_exists():
         "add_recipe",
         "remove_recipe",
         "restore_recipe",
+        "load_recipes",
         "delete_binned_recipe",
         "plan_recipe",
         "unplan_recipe",

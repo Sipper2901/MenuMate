@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime, timedelta
+from http import HTTPStatus
 from pathlib import Path
 
 import voluptuous as vol
+from aiohttp import web
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import (
@@ -17,9 +19,10 @@ from homeassistant.core import (
     SupportsResponse,
     callback,
 )
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.event import async_track_time_change
+from homeassistant.helpers.http import KEY_HASS, HomeAssistantView
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
@@ -45,6 +48,7 @@ from .const import (
     MAX_BUDGET,
     MAX_RECIPE_IMAGES,
     PERIODS,
+    RECIPES_URL,
     RESET_PARTS,
     SEASONINGS,
     SERVICE_ADD_AVOID,
@@ -93,6 +97,7 @@ from .const import (
     SERVICE_HISTORY_DAYS,
     SERVICE_IMPORT_RECIPE,
     SERVICE_LEFTOVERS,
+    SERVICE_LOAD_RECIPES,
     SERVICE_MARK_RECIPE,
     SERVICE_MENU_DAYS,
     SERVICE_MILK,
@@ -547,7 +552,30 @@ def _manager(hass: HomeAssistant) -> MenuMateManager:
     return entries[0].runtime_data
 
 
+class RecipesView(HomeAssistantView):
+    """Filen med alle opskrifter. Kortet henter den med en midlertidig, underskrevet adresse."""
+
+    url = RECIPES_URL
+    name = "api:menumate:recipes"
+
+    async def get(self, request: web.Request) -> web.Response:
+        hass = request.app[KEY_HASS]
+        try:
+            manager = _manager(hass)
+        except HomeAssistantError:
+            return self.json_message("MenuMate", HTTPStatus.SERVICE_UNAVAILABLE)
+        name = f"menumate-opskrifter-{dt_util.now().date().isoformat()}.json"
+        return web.Response(
+            body=manager.recipes_file().encode(),
+            content_type="application/json",
+            headers={"Content-Disposition": f'attachment; filename="{name}"'},
+        )
+
+
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    if getattr(hass, "http", None) is not None:
+        hass.http.register_view(RecipesView())
+
     async def generate(call: ServiceCall) -> None:
         await _manager(hass).async_generate(
             dinners=call.data.get("dinners"),
@@ -806,6 +834,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
     async def restore_recipe(call: ServiceCall) -> None:
         await _manager(hass).async_restore_recipe(call.data["id"])
+
+    async def load_recipes(call: ServiceCall) -> dict[str, int]:
+        return await _manager(hass).async_load_recipes(call.data["text"])
 
     async def delete_binned(call: ServiceCall) -> None:
         await _manager(hass).async_delete_binned(call.data["id"])
@@ -1236,6 +1267,12 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     for name, handler, schema, response in (
         (SERVICE_REMOVE_DISH, remove_dish, REMOVE_DISH_SCHEMA, SupportsResponse.OPTIONAL),
         (SERVICE_GET_RECIPES, get_recipes, vol.Schema({}), SupportsResponse.ONLY),
+        (
+            SERVICE_LOAD_RECIPES,
+            load_recipes,
+            vol.Schema({vol.Required("text"): vol.All(cv.string, vol.Length(max=4_000_000))}),
+            SupportsResponse.OPTIONAL,
+        ),
         (SERVICE_IMPORT_RECIPE, import_recipe, IMPORT_RECIPE_SCHEMA, SupportsResponse.OPTIONAL),
         (SERVICE_PLAN_RECIPE, plan_recipe, PLAN_RECIPE_SCHEMA, SupportsResponse.OPTIONAL),
         (SERVICE_STORE_LINE, store_line, REMOVE_LINE_SCHEMA, SupportsResponse.OPTIONAL),

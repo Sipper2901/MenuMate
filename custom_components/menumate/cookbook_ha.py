@@ -7,7 +7,9 @@ from __future__ import annotations
 
 import asyncio
 import ipaddress
+import json
 import logging
+import math
 import re
 import socket
 import uuid
@@ -24,6 +26,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import CONF_AUTO_CONSUME, WEEKDAYS
 from .engine.ai_output import BASE_SERVINGS, Dish, Ingredient
+from .engine.avoid import avoided_in
 from .engine.cookbook import (
     DINNER,
     KINDS,
@@ -65,6 +68,7 @@ else:
 
 _LOGGER = logging.getLogger(__name__)
 MAX_PAGE = 5_000_000
+FILE_KEY = "menumate_recipes"
 MAX_HOPS = 6
 PAGE_TIMEOUT = ClientTimeout(total=30)
 _WATER = re.compile(r"(?:^|\s)\w*vand$|\bwater$", re.IGNORECASE)
@@ -293,11 +297,7 @@ class CookbookMixin(_Base):
         item = self._binned(recipe_id)
         if len(self.recipes) >= MAX_RECIPES:
             raise ServiceValidationError(self.tr("recipe_full", n=MAX_RECIPES))
-        name, n = item.recipe.name, 1
-        while self.exact_recipe(name) is not None:
-            word = self.tr("recipe_restored")
-            name = f"{item.recipe.name} ({word}{f' {n}' if n > 1 else ''})"
-            n += 1
+        name = self._free_name(item.recipe.name, self.tr("recipe_restored"))
         self.recipes = [*self.recipes, replace(item.recipe, name=name)]
         self.recipes.sort(key=lambda r: r.name.casefold())
         self.recipe_info[name] = item.info
@@ -309,6 +309,94 @@ class CookbookMixin(_Base):
         item = self._binned(recipe_id)
         self.recipe_bin = [b for b in self.recipe_bin if b is not item]
         await self._cookbook_changed()
+
+    def _free_name(self, wanted: str, word: str) -> str:
+        """Navnet, eller "navn (ord)", "navn (ord 2)" ..., hvis det er taget."""
+        name, n = wanted, 1
+        while self.exact_recipe(name) is not None:
+            name = f"{wanted} ({word}{f' {n}' if n > 1 else ''})"
+            n += 1
+        return name
+
+    # --- gem i en fil, og hent igen ----------------------------------------------------
+
+    def recipes_file(self) -> str:
+        """Alle opskrifter som tekst til en fil. Kan læses igen med ``async_load_recipes``."""
+        return json.dumps(
+            {
+                FILE_KEY: 1,
+                "saved": dt_util.now().date().isoformat(),
+                "recipes": [
+                    {**recipe_to_dict(r), "info": self.info_for(r.name).to_dict()}
+                    for r in self.recipes
+                ],
+            },
+            ensure_ascii=False,
+            indent=1,
+        )
+
+    @staticmethod
+    def _from_file(raw: Any) -> tuple[Dish, RecipeInfo] | None:
+        """Én opskrift fra filen. Filen kan være rettet i hånden, så intet tages for givet."""
+        if not isinstance(raw, dict):
+            return None
+        try:
+            recipe = recipe_from_dict(raw)
+            info = RecipeInfo.from_dict(raw.get("info"))
+        except (AttributeError, OverflowError, TypeError, ValueError):
+            return None
+        if recipe is None or not recipe.ingredients:
+            return None
+        numbers = [recipe.base_servings, *(i.amount for i in recipe.ingredients)]
+        name = " ".join(recipe.name.split())[:120]
+        if len(name) < 2 or not all(math.isfinite(n) and n > 0 for n in numbers):
+            return None
+        if not all(i.name for i in recipe.ingredients):
+            return None
+        recipe = replace(recipe, name=name, minutes=max(1, min(recipe.minutes, 100_000)))
+        if len(info.sections) != len(recipe.ingredients):
+            info = replace(info, sections=())
+        return recipe, info
+
+    async def async_load_recipes(self, text: str) -> dict[str, int]:
+        """Hent opskrifter fra en gemt fil. Intet, der er her i forvejen, bliver ændret:
+        den samme opskrift springes over, og en anden med samme navn får et nyt."""
+        try:
+            data = json.loads(text)
+            rows = data["recipes"] if data[FILE_KEY] else None
+        except (KeyError, TypeError, ValueError, RecursionError):
+            rows = None
+        if not isinstance(rows, list):
+            raise ServiceValidationError(self.tr("recipe_file_bad"))
+        count = {"added": 0, "same": 0, "failed": 0}
+        for raw in rows:
+            found = self._from_file(raw)
+            if found is None:
+                count["failed"] += 1
+                continue
+            recipe, info = found
+            if any(
+                replace(r, name=recipe.name) == recipe
+                for r in self.recipes
+                if r.name.casefold() == recipe.name.casefold()
+                or r.name.casefold().startswith(f"{recipe.name.casefold()} (")
+            ):
+                count["same"] += 1
+            elif len(self.recipes) >= MAX_RECIPES:
+                count["failed"] += 1
+            else:
+                name = self._free_name(recipe.name, self.tr("recipe_from_file"))
+                self.recipes.append(replace(recipe, name=name))
+                self.recipe_info[name] = info
+                count["added"] += 1
+        if count["added"]:
+            self.recipes.sort(key=lambda r: r.name.casefold())
+            await self._cookbook_changed()
+        return count
+
+    def avoided(self, dish: Dish) -> list[str]:
+        """Det i retten, I har skrevet under "Undgå"."""
+        return [x for x in self.avoid if avoided_in(dish, [x])]
 
     async def async_mark_recipe(
         self,
@@ -362,6 +450,7 @@ class CookbookMixin(_Base):
                     "ingredients": ingredient_lines(r.ingredients, self.info_for(r.name).sections),
                     "shown": self._shown(r.ingredients, 1.0),
                     "steps": list(r.steps),
+                    "avoid": self.avoided(r),
                     "on_menu": self.info_for(r.name).kind == DINNER
                     and not self.info_for(r.name).makes,
                 }
@@ -733,6 +822,7 @@ class CookbookMixin(_Base):
             "shopped": extra.shopped,
             "ingredients": self._shown(extra.dish.ingredients, extra.factor),
             "steps": scaled_steps(extra.dish, extra.factor, self.language, exact_amount),
+            "avoid": self.avoided(extra.dish),
             "estimated_cost": cost.estimated if cost else None,
             "check": [] if extra.done else check,
             "unanswered": 0 if extra.done else sum(1 for c in check if c["have"] is None),

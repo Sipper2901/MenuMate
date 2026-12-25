@@ -192,7 +192,9 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
 - **Recipes:** the *Recipes* tab holds your own: cakes, desserts, bread, sides, drinks and meals. Fetch one
   from a link, take pictures of a cookbook (needs an AI model that can see pictures), or write it yourself.
   You always look it through before it is saved, and what could not be read is marked. Search, and filter by
-  kind, tags and favourites. A deleted recipe stays in the bin for 30 days and can be restored. *Combine with another* puts e.g. the base of one cake and the cream of another
+  kind, tags and favourites. A deleted recipe stays in the bin for 30 days and can be restored.
+  The recipes can be saved to a file and loaded again, and there is a warning if a recipe contains something from
+  your *Avoid* list. *Combine with another* puts e.g. the base of one cake and the cream of another
   into a new recipe.
 - **Shopping list for a recipe:** choose a day and write how many it is for. The amounts only change if you
   write another number than the recipe's. It is shown on the day next to dinner (or instead of it), and the
@@ -530,6 +532,7 @@ walkthrough are in [`docs/dashboard.md`](docs/dashboard.md) (Danish).
 | `menumate.get_recipes` | Returns all recipes |
 | `menumate.import_recipe` | Fetch a recipe from `url` or `image` (up to 6 pictures). It is not saved until you have looked it through |
 | `menumate.restore_recipe` / `menumate.delete_binned_recipe` | Bring a deleted recipe back, or delete it for good (`id` from `bin` in `get_recipes`) |
+| `menumate.load_recipes` | Load recipes from a file saved from the card (`text` = the content of the file) |
 | `menumate.clear_recipe_draft` | Discard the fetched recipe |
 | `menumate.mark_recipe` | Change `favorite`, `kind` or `tags` of a recipe (`name`) |
 | `menumate.plan_recipe` | Put a recipe on a day: `name`, `date`, `people` and optionally `replace_dinner` |

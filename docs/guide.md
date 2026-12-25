@@ -109,7 +109,8 @@ Er der en ret, I ikke vil have, så åbn den, og tryk **Byt ret**.
 3. **Har I det hjemme?** Tryk *Har vi* eller *Mangler*. Det, der mangler, kommer på listen.
 4. **Bland med en anden** samler fx bunden fra én kage og cremen fra en anden.
 
-En slettet opskrift ligger i skraldespanden nederst på fanen i 30 dage.
+En slettet opskrift ligger i skraldespanden nederst på fanen i 30 dage. Dér kan I også gemme alle opskrifter i en fil og
+hente dem ind igen, fx i en ny Home Assistant.
 
 ## 8. Økonomi (valgfrit)
 

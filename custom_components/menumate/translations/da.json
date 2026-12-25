@@ -1219,6 +1219,16 @@
         }
       }
     },
+    "load_recipes": {
+      "name": "Hent opskrifter fra en fil",
+      "description": "Læs opskrifter fra en fil, der er gemt fra kortet. De opskrifter, der er her, bliver ikke ændret.",
+      "fields": {
+        "text": {
+          "name": "Tekst",
+          "description": "Indholdet af filen."
+        }
+      }
+    },
     "delete_binned_recipe": {
       "name": "Slet en opskrift helt",
       "description": "Fjern en opskrift fra skraldespanden. Det kan ikke fortrydes.",

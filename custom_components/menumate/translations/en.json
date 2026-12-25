@@ -1219,6 +1219,16 @@
         }
       }
     },
+    "load_recipes": {
+      "name": "Load recipes from a file",
+      "description": "Read recipes from a file saved from the card. The recipes already here are not changed.",
+      "fields": {
+        "text": {
+          "name": "Text",
+          "description": "The content of the file."
+        }
+      }
+    },
     "delete_binned_recipe": {
       "name": "Delete a recipe for good",
       "description": "Remove a recipe from the bin. This cannot be undone.",

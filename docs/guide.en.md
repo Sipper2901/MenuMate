@@ -108,7 +108,8 @@ If there is a dish you do not want, open it and swap it.
 3. **Do you have it at home?** Press *We have it* or *Missing*. What is missing goes on the list.
 4. **Combine with another** puts e.g. the base of one cake and the cream of another together.
 
-A deleted recipe stays in the bin at the bottom of the tab for 30 days.
+A deleted recipe stays in the bin at the bottom of the tab for 30 days. There you can also save all recipes to a file and
+load them again, e.g. in a new Home Assistant.
 
 ## 8. Economy (optional)
 

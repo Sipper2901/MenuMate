@@ -923,6 +923,13 @@ restore_recipe:
       required: true
       selector:
         text:
+load_recipes:
+  fields:
+    text:
+      required: true
+      selector:
+        text:
+          multiline: true
 delete_binned_recipe:
   fields:
     id:
