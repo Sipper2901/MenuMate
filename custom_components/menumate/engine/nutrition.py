@@ -214,6 +214,17 @@ _KEYS = sorted(TABLE, key=len, reverse=True)
 _CAN_UNITS = {"dåse", "dåser", "can", "cans", "tin", "tins"}
 
 
+# "Ristede løg" er ikke ris, "melon" er ikke mel, og "frost" er ikke ost.
+_ONLY_LAST = frozenset({"ris", "mel", "ost"})
+_NOT_KEY = ("karamel", "gris", "frost", "kompost", "anis", "radis")
+
+
+def _part_of(key: str, word: str) -> bool:
+    if word.endswith(key):
+        return not word.endswith(_NOT_KEY)
+    return word.startswith(key) and key not in _ONLY_LAST
+
+
 def lookup(name: str) -> str | None:
     """Tabellens navn for en vare: "MADVÆRKET Hakket oksekød" -> "hakket oksekød"."""
     text = normalise_name(name)
@@ -226,7 +237,7 @@ def lookup(name: str) -> str | None:
         for word in words:
             if key == "æg" and word.endswith("æg"):
                 return key
-            if word == key or (len(key) >= 3 and (word.startswith(key) or word.endswith(key))):
+            if word == key or (len(key) >= 3 and _part_of(key, word)):
                 return key
     return None
 

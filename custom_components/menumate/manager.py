@@ -1592,6 +1592,8 @@ class MenuMateManager(
             else d
             for d in self.dinners
         ]
+        ka, kb = day.isoformat(), other.isoformat()
+        before = (list(self.history.entries), dict(self.milk_ok), set(self.skipped))
         # Historikken skal vise den dag, retten nu bliver spist.
         entries = []
         for e in self.history.entries:
@@ -1602,12 +1604,17 @@ class MenuMateManager(
             entries.append(e)
         self.history.entries = entries
         # Svar om mælk hører til retten, så de flytter med.
-        ka, kb = day.isoformat(), other.isoformat()
         milk_a, milk_b = self.milk_ok.pop(ka, None), self.milk_ok.pop(kb, None)
         if milk_a:
             self.milk_ok[kb] = milk_a
         if milk_b:
             self.milk_ok[ka] = milk_b
+        # Var en af dem sprunget over, bliver begge retter lavet nu.
+        again = self.skipped & {ka, kb}
+        if again:
+            self.skipped -= again
+            self.history.record_served(b.dish.name, day)
+            self.history.record_served(a.dish.name, other)
         # Er mængderne de samme på begge dage, er indkøbslisten den samme. Ellers regnes den om.
         involved = [a, b, *(d for d in self.dinners if d.leftovers_from in moved)]
         same_amounts = (
@@ -1615,10 +1622,13 @@ class MenuMateManager(
             and a.extra_children == b.extra_children
             and a.absent == b.absent
             and len(involved) == 2
+            and not again
         )
         if same_amounts:
             self.dinners = dinners
-            self.carried -= {ka, kb}
+            # Er der købt ind til den ene ret, er der stadig det, når den flytter.
+            if len(self.carried & {ka, kb}) == 1:
+                self.carried ^= {ka, kb}
             await self.async_save()
             self.notify()
             return
@@ -1626,20 +1636,7 @@ class MenuMateManager(
             await self._refresh(dinners)
         except Exception:
             # Listen kunne ikke regnes om, så menuen er som før.
-            self.history.entries = [
-                replace(e, served_on=other)
-                if e.verdict is None and e.served_on == day and same_dish(e.dish, b.dish.name)
-                else replace(e, served_on=day)
-                if e.verdict is None and e.served_on == other and same_dish(e.dish, a.dish.name)
-                else e
-                for e in self.history.entries
-            ]
-            for key in (ka, kb):
-                self.milk_ok.pop(key, None)
-            if milk_a:
-                self.milk_ok[ka] = milk_a
-            if milk_b:
-                self.milk_ok[kb] = milk_b
+            self.history.entries, self.milk_ok, self.skipped = before
             raise
 
     def _person_ids(self, names: list[str]) -> tuple[str, ...]:
@@ -1948,6 +1945,8 @@ class MenuMateManager(
             # Det, retten skulle have brugt, skal ikke købes. Andre retters del bliver stående.
             await self._recount(dinners, quiet=True)
             return
+        if self._lock.locked() and day >= dt_util.now().date():
+            self._extras_changed = True  # listen, der laves nu, ved det ikke: vis, at den er gammel
         await self.async_save()
         self.notify()
 
@@ -2192,6 +2191,10 @@ class MenuMateManager(
             raise ServiceValidationError(self.tr("paid_unknown"))
         if price is None:
             self.paid.pop(key, None)
+            if key not in self.checked:  # at slette prisen er ikke at købe varen
+                await self.async_save()
+                self.notify()
+                return
         else:
             if price <= 0:
                 raise ServiceValidationError(self.tr("paid_positive"))
@@ -2535,6 +2538,7 @@ class MenuMateManager(
         self.paid = {}
         self.list_stale = self.has_plan
         self.extra_rows = {}
+        self.suggestions, self.reviewed_at = [], None  # hørte til varerne på listen
         await self.async_save()
         self.notify()
 
@@ -2799,7 +2803,7 @@ class MenuMateManager(
             line = ingredient_text(
                 ingredient.name, ingredient.amount * factor, ingredient.unit, self.language
             )
-            lines.append(line or f"{ingredient.name} ({ingredient.unit})")
+            lines.append(line or ingredient.name)
             if ingredient.was:
                 lines[-1] += f" ({self.tr('instead_of', item=ingredient.was)})"
         cost = self.dish_costs.get(dinner.dish.name)
@@ -2911,6 +2915,15 @@ class MenuMateManager(
                 self.notify()
                 return
             history = list(self.history.entries)
+            # Er dagen efter ændret eller lavet i mellemtiden, beholdes den, som den er nu.
+            now = {d.day: d for d in self.dinners}
+            rows = [
+                r
+                for r in rows
+                if r.day == day
+                or r.day not in now
+                or (now[r.day].dish == r.dish and r.day.isoformat() not in self.cooked)
+            ]
             restored = {r.day: r for r in rows}
             dinners = [restored.pop(d.day, d) for d in self.dinners]
             dinners.extend(restored.values())
@@ -3207,11 +3220,16 @@ class MenuMateManager(
         ]
         self.history.record_served(spare.dish.name, day)
         self.milk_ok.pop(day.isoformat(), None)
+        # Var dagen sprunget over, skal der købes ind til den nye ret.
+        skipped = day.isoformat() in self.skipped
+        self.skipped.discard(day.isoformat())
         try:
             return await self._refresh(dinners)
         except Exception:
             self.spares = before_spares
             self.history.entries = before_history
+            if skipped:
+                self.skipped.add(day.isoformat())
             raise
 
     # --- indkøbslister -------------------------------------------------------
@@ -3341,6 +3359,23 @@ class MenuMateManager(
         key = key.split("|", 1)[0]  # en ældre dobbelt række har "|" bag nøglen
         self.manual_items = [t for t in self.manual_items if manual_key(t) != key]
         self.manual_stores.pop(key, None)
+
+    def is_own_row(self, key: str) -> bool:
+        return any(r.key == key and r.is_manual for r in self.rows())
+
+    async def async_rename_own(self, key: str, text: str, done: bool) -> None:
+        """Teksten på en egen vare er rettet på to-do-listen: den nye afløser den gamle."""
+        store = self.manual_stores.get(key)
+        chosen, clean = split_store(text, [*self.store_names(), *self.auto_candidates()])
+        if key in self.checked:
+            await self.async_set_done([key], False)
+        self.remove_manual(key)
+        self.add_manual(clean, store or chosen)
+        if done:
+            await self.async_set_done([manual_key(clean)], True)
+            return
+        await self.async_save()
+        self.notify()
 
     async def async_set_done(self, keys: list[str], done: bool) -> None:
         """Kryds varer af eller fra. Varer fra den anden liste krydses også af dér."""

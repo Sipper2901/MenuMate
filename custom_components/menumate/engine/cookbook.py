@@ -64,8 +64,8 @@ _KIND_WORDS: tuple[tuple[str, str], ...] = (
     ),
     (
         "cake",
-        r"kage|tærte med (?:æble|bær|rabarber|jordbær|citron)|brownie|muffin|cupcake|småkage|"
-        r"cookie|vanillekrans|vaniljekrans|pebernød|honninghjerte|lagkage|cheesecake|roulade|"
+        r"(?<!pande)kage|tærte med (?:æble|bær|rabarber|jordbær|citron)|brownie|muffin|cupcake|"
+        r"småkage|cookie|vanillekrans|vaniljekrans|pebernød|honninghjerte|lagkage|cheesecake|roulade|"
         r"romkugle|\bcake|\btart\b|kransekage|marcipan|konfekt|macaron",
     ),
     (
@@ -121,9 +121,12 @@ def guess_kind(name: str, hints: Iterable[str] = ()) -> str:
     """Typen ud fra navnet og ellers sidens egne kategorier. Er der tvivl, er det aftensmad."""
     if _NOT_KIND.search(name):
         return DINNER
-    for text in (name, " ".join(hints)):
+    # "Pasta med tomatsauce" er ikke tilbehør, og "suppe med brød" er ikke et brød.
+    main = re.split(r"\s+(?:med|i|på|og|with|in|on|and)\s+", name, maxsplit=1)[0]
+    hint = " ".join(hints)
+    for text, head in ((name, main), (hint, hint)):
         for kind, words in _KIND_WORDS:
-            if re.search(words, text, re.IGNORECASE):
+            if re.search(words, head if kind in ("side", "bread") else text, re.IGNORECASE):
                 return kind
     return DINNER
 

@@ -4,6 +4,7 @@ Ligger for sig, så ``manager`` ikke vokser mere. ``MenuMateManager`` arver fra 
 
 from __future__ import annotations
 
+import uuid
 from dataclasses import replace
 from datetime import date, timedelta
 from typing import TYPE_CHECKING, Any
@@ -334,6 +335,7 @@ class ExtrasMixin(_Base):
                 ],
             )
             if taken:
+                self.note_used(f"fridge-{uuid.uuid4().hex[:8]}", taken, dt_util.now().date())
                 self._pantry_changed()
         self.fridge = None
         await self.async_save()

@@ -310,7 +310,7 @@ def ingredient_text(name: str, amount: float, unit: str, lang: str = "da") -> st
         halves = max(1, _half_up(amount * 2))
         number = f"{halves // 2 or ''}{'½' if halves % 2 else ''}"
         return f"{number} {spoon[0 if lang == 'da' else 1]} {name}"
-    if base.value <= 0.01:
+    if base.value <= 0.0004 or (base.unit == "stk" and base.value <= 0.01):
         return name  # fx citron til lidt citronsaft: ingen "0 stk"
     if unit.casefold() in CLOVES:
         count = max(1, _half_up(amount))

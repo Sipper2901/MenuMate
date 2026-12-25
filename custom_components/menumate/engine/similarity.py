@@ -17,7 +17,7 @@ from .ingredients import is_staple, normalise_name, to_base
 PROTEINS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("kylling", ("kylling", "chicken", "høne")),
     ("kalkun", ("kalkun", "turkey")),
-    ("and", ("andebryst", "andelår", "duck")),
+    ("and", ("andebryst", "andelår", "andesteg", "juleand", "duck")),
     ("laks", ("laks", "salmon")),
     ("tun", ("tun", "tuna")),
     ("rejer", ("reje", "rejer", "shrimp", "prawn")),
@@ -106,6 +106,8 @@ def protein_group(text: str) -> str | None:
     words = [
         w for w in re.findall(r"[\wæøå]+", normalise_name(text)) if not w.endswith(FLAVOURINGS)
     ]
+    if words and words[-1] == "and":
+        return "and"  # "hel and"; på engelsk står "and" aldrig sidst
     for group, starts in PROTEINS:
         # "hakket persille" og "ground cumin" er ikke kød
         minced = len(words) == 1 or any(w.endswith(_MINCED_KINDS) for w in words)

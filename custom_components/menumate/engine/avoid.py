@@ -69,9 +69,21 @@ GROUPS: dict[str, tuple[str, ...]] = {
 EXCLUDE: dict[str, tuple[str, ...]] = {
     "løg": ("hvid", "forår", "rød", "skalot", "perle", "pur", "sylte"),
     "nødder": ("muskat", "kokos"),
+    "ris": ("gris", "anis", "radis"),
+    "is": ("ris", "anis", "radis"),
+    "æg": ("pålæg",),
+    "ost": ("frost", "most", "kompost"),
+    "and": ("vand",),
+    "vin": ("svin",),
+    "mel": ("karamel",),
+    "peber": ("peberfrugt", "peberrod", "pebermynte"),
+    "ærter": ("kikært", "hjært"),
+    "bønner": ("kaffebøn",),
+    "mælk": ("kokosmælk", "havremælk", "sojamælk", "mandelmælk", "rismælk"),
+    "smør": ("jordnøddesmør", "peanutsmør", "mandelsmør", "kakaosmør"),
 }
 # Ord, der kun rammer sig selv som et helt ord, ikke sidst i et sammensat ord.
-WHOLE_WORD = frozenset({"løg"})
+WHOLE_WORD = frozenset({"løg", "te"})
 
 
 def parse_avoid(text: str | Iterable[str] | None) -> tuple[str, ...]:

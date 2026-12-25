@@ -249,7 +249,7 @@ class BooksMixin(_Base):
         return find_issues(
             self.ledger,
             self.pantry,
-            self.cooked,
+            self.all_used(),
             dt_util.now().date(),
             list_stale=self.list_stale and self.has_plan,
             use_pantry=self.bought_to_pantry,
@@ -335,7 +335,7 @@ class BooksMixin(_Base):
             else:
                 await self._drop_estimate(purchase)
         elif issue.kind == "gone":
-            gone = gone_items(self.ledger, self.pantry, self.cooked, dt_util.now().date())
+            gone = gone_items(self.ledger, self.pantry, self.all_used(), dt_util.now().date())
             entry = gone.get(target)
             if entry is None:
                 return False

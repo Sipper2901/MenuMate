@@ -318,13 +318,18 @@ def _cooking(
 
     Opskrifter ved siden af menuen (fx en dessert) er med; deres mængder er allerede ganget ud."""
     units = cooking_units(dinners, portions)
-    cooked = [d for d in dinners if not d.is_leftovers]
+    cooked: dict[Dish, float] = {}
+    for d in dinners:
+        if not d.is_leftovers:  # den samme ret på to dage laves til begge dages antal
+            cooked[d.dish] = round(cooked.get(d.dish, 0.0) + units[d.day], 4)
     special = {
-        d.dish.name: units[d.day] for d in cooked if abs(units[d.day] - portions.total_units) > 1e-9
+        dish.name: count
+        for dish, count in cooked.items()
+        if abs(count - portions.total_units) > 1e-9
     }
     extras = [settings.adapt(d) for d in settings.extras]
     special.update({d.name: 1.0 for d in extras})
-    return [*(d.dish for d in cooked), *extras], special
+    return [*cooked, *extras], special
 
 
 def _wanted(dishes: list[Dish], staples: tuple[str, ...]) -> list[str]:

@@ -51,6 +51,15 @@ def _money(value: Any) -> float:
     return round(min(number, MAX_AMOUNT), 2)
 
 
+def _qty(value: Any) -> float | None:
+    """Mængden i kg, l eller stk. 125 g må ikke blive til 120 g, når den gemmes."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return round(number, 4) if 0 < number <= MAX_AMOUNT else None
+
+
 def week_key(day: date) -> str:
     year, week, _ = day.isocalendar()
     return f"{year}-W{week:02d}"
@@ -115,7 +124,7 @@ class Purchase:
             store=str(data.get("store") or ""),
             estimated=bool(data.get("estimated", False)),
             product=str(data.get("product") or ""),
-            qty=_money(data.get("qty")) or None,
+            qty=_qty(data.get("qty")),
             unit=str(data["unit"]) if data.get("unit") else None,
             receipt=str(data.get("receipt") or ""),
             stored=bool(data.get("stored", False)),

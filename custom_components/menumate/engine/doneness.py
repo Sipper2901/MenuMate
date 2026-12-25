@@ -11,6 +11,7 @@ import re
 from dataclasses import dataclass, replace
 
 from .ai_output import Dish
+from .aisles import classify
 from .ingredients import normalise_name
 from .similarity import FLAVOURINGS
 
@@ -110,7 +111,10 @@ def core_temps(dish: Dish) -> list[CoreTemp]:
             if MINCED not in found:
                 found.append(MINCED)
             continue
+        meat = classify(ingredient.match_name) == "meat_fish"
         for temp, starts in _RULES:
+            if temp is MINCED and not meat:
+                continue  # "hakket persille" er ikke hakket kød
             hit = any(
                 w.startswith(s) and not (s == "and" and w not in ("and", "andebryst", "andelår"))
                 for w in words

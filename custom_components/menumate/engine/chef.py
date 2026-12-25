@@ -32,7 +32,7 @@ PHRASES: dict[str, dict[str, tuple[str, ...]]] = {
             "{chef} slår et smut forbi frostdisken",
             "{chef} vejer en melon i hånden",
             "{chef} kører en tur med indkøbsvognen",
-            "{chef} undgår vognen med den skæve hjul",
+            "{chef} undgår vognen med det skæve hjul",
             "{chef} læser varedeklarationer",
             "{chef} finder ud af, om 3 for 2 kan betale sig",
             "{chef} snakker med kassedamen om vejret",

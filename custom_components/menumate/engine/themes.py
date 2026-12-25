@@ -16,6 +16,7 @@ from .avoid import avoided_in
 from .diet import Diet
 from .diet import violation as diet_violation
 from .ingredients import normalise_name
+from .matcher import _NOT_HEADED
 from .similarity import FLAVOURINGS, protein_group, protein_of
 
 MAX_THEME = 60
@@ -123,6 +124,11 @@ def fits(dish: Dish, theme: str, language: str = "da") -> bool:
     text = " ".join(
         [dish.name, dish.description, *dish.steps, *(i.name for i in dish.ingredients)]
     ).casefold()
+    if len(stem) <= 3:  # "ris" er i "jasminris", men ikke i "friske"
+        return any(
+            w == stem or (w.endswith(stem) and not w.endswith(_NOT_HEADED))
+            for w in re.findall(r"[^\W\d_]+", text)
+        )
     return stem in text
 
 

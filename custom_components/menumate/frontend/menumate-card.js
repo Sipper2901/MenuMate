@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry", "economy" eller "recipes": vis kun den ene fane, fx et rent lagerkort). */
 
-const CARD_VERSION = "0.37.0";
+const CARD_VERSION = "0.37.1";
 const MAX_BON = 8; // billeder ad gangen
 const MAX_PAGES = 6; // billeder af den samme opskrift
 
@@ -171,6 +171,7 @@ const TEXT = {
     noMoney: "Kryds varer af på indkøbslisten, eller skriv kvitteringer ind, så kan du se, hvad maden koster.",
     budgetLabel: "Madbudget pr. måned",
     budgetPlaceholder: "Kr. pr. måned, fx 3400",
+    budgetBad: "Skriv et beløb, eller 0 for intet budget",
     budgetSave: "Gem budget",
     budgetSaved: "Budgettet er gemt",
     budgetOff: "Intet budget sat",
@@ -879,6 +880,7 @@ const TEXT = {
     noMoney: "Tick items on the shopping list or enter receipts to see what the food costs.",
     budgetLabel: "Food budget per month",
     budgetPlaceholder: "DKK per month, e.g. 3400",
+    budgetBad: "Enter an amount, or 0 for no budget",
     budgetSave: "Save budget",
     budgetSaved: "The budget is saved",
     budgetOff: "No budget set",
@@ -2058,6 +2060,12 @@ class MenuMateCard extends HTMLElement {
     const error = a.last_error ? `<div class="error">${esc(a.last_error)}</div>` : "";
     const today = this._todayIso();
 
+    // Er en af dagene væk (fx fordi der kom en ny menu), kan der ikke byttes med den mere.
+    const has = (iso) => dinners.some((d) => d.date === iso);
+    if (this._confirmMove && !(has(this._confirmMove.from) && has(this._confirmMove.to))) this._confirmMove = null;
+    if (this._moveFrom && !has(this._moveFrom)) this._moveFrom = null;
+    for (const iso of [...this._picked]) if (!has(iso)) this._picked.delete(iso);
+
     const outs = (a.eating_out || []).filter((o) => !dinners.some((d) => d.date === o.date));
     const days = [...dinners.map((d) => ({ date: d.date, html: this._day(d, today) })), ...outs.map((o) => ({ date: o.date, html: this._outDay(o) })), ...(a.extras || []).map((x) => ({ date: x.date, html: this._extraTile(x) }))]
       .sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0))
@@ -2175,7 +2183,11 @@ class MenuMateCard extends HTMLElement {
   }
 
   async _loadHistory(monday, force = false) {
-    if (!force && this._histCache[monday]) return;
+    const known = this._histCache[monday];
+    if (!force && known && !known.error) {
+      this._render(); // ugen er hentet før: vis den med det samme
+      return;
+    }
     this._histLoading = monday;
     this._render();
     try {
@@ -2941,7 +2953,8 @@ class MenuMateCard extends HTMLElement {
       .filter((x) => x.text !== undefined && x.text.trim() !== (days[String(x.i)] || ""));
     if (this.shadowRoot.activeElement) this.shadowRoot.activeElement.blur();
     for (const x of changed) {
-      await this._call("menumate", "set_fixed_days", { days: [x.key], text: x.text.trim() }, this.t.fixedSaved);
+      const ok = await this._call("menumate", "set_fixed_days", { days: [x.key], text: x.text.trim() }, this.t.fixedSaved);
+      if (!ok) return; // det skrevne bliver stående, så man kan prøve igen
       delete this._in[`fixed${x.i}`];
     }
     if (!changed.length) this._say(this.t.fixedSaved);
@@ -4964,9 +4977,11 @@ class MenuMateCard extends HTMLElement {
         this._call("menumate", "remove_receipt", { id: el.dataset.id }, null);
         break;
       case "budget-save": {
-        const amount = this._amount(this._in.budget);
-        if (!(amount >= 0)) {
-          this._say(this.t.receiptBad, true);
+        // Et tomt felt må ikke slå budgettet fra. Det gør man ved at skrive 0.
+        const typed = String(this._in.budget || "").trim();
+        const amount = this._amount(typed);
+        if (!typed || !(amount >= 0)) {
+          this._say(this.t.budgetBad, true);
           this._render();
           break;
         }
@@ -5146,7 +5161,9 @@ class MenuMateCard extends HTMLElement {
         break;
       case "paid-save": {
         const k = `paid:${el.dataset.key}`;
-        const price = Number(String(this._in[k] ?? "").replace(",", "."));
+        // Er der ikke skrevet noget nyt, gælder det tal, der står i feltet.
+        const box = this.shadowRoot.querySelector(`input[data-input="${CSS.escape(k)}"]`);
+        const price = Number(String(this._in[k] ?? (box ? box.value : "")).replace(",", "."));
         if (!(price > 0)) {
           this._say(this.t.paidBad, true);
           this._render();
@@ -5611,7 +5628,7 @@ class MenuMateCard extends HTMLElement {
         break;
       case "fridge-done":
       case "fridge-clear":
-        delete this._in.fridge;
+        this._in.fridge = ""; // tomt, ikke slettet: ellers fyldes feltet igen med det gamle
         delete this._in.fridgeWish;
         this._call("menumate", "fridge_dish_done", { cooked: act === "fridge-done" }, act === "fridge-done" ? this.t.fridgeCookedDone : null);
         break;
@@ -5753,7 +5770,11 @@ class MenuMateCard extends HTMLElement {
       return;
     }
     delete this._wish[date];
-    this._call("menumate", "adjust_dish", { date, change }, this.t.adjustDone);
+    this._call("menumate", "adjust_dish", { date, change }, this.t.adjustDone).then((ok) => {
+      if (ok || this._wish[date]) return;
+      this._wish[date] = change; // gik det galt, skal man ikke skrive det igen
+      this._render();
+    });
   }
 
   _swap(dates, wish) {
@@ -5933,7 +5954,14 @@ class MenuMateLogCard extends HTMLElement {
     this._drawn = true;
     const root = this.shadowRoot;
     root.querySelector("[data-toggle]").addEventListener("click", async () => {
-      await this._hass.callService("menumate", "set_ai_log", { enabled: !log.on });
+      try {
+        await this._hass.callService("menumate", "set_ai_log", { enabled: !log.on });
+      } catch (err) {
+        this._error = (err && err.message) || String(err);
+        this._render();
+        return;
+      }
+      this._loading = false; // et svar, der er på vej, er fra før der blev trykket
       this._load(true);
     });
     root.querySelectorAll("details").forEach((el) => el.addEventListener("toggle", () => (el.open ? this._open.add(el.dataset.id) : this._open.delete(el.dataset.id))));

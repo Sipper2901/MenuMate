@@ -64,6 +64,14 @@ def without(change: str) -> list[str]:
     return found
 
 
+def _mentions(item: str, text: str) -> bool:
+    """Står varen i teksten? "Rist løgene" har ikke ris i sig, og "friske" heller ikke."""
+    if len(item) > 4:
+        return re.search(rf"\b{re.escape(item)}", text) is not None
+    ending = r"(?:e?ne|e?rne|e?n|et|er)?"
+    return re.search(rf"\b{re.escape(item)}{ending}\b", text) is not None
+
+
 def _same(a: str, b: str) -> bool:
     return normalise_name(a) == normalise_name(b) or name_matches(a, b) or name_matches(b, a)
 
@@ -118,8 +126,8 @@ def check(old: Dish, new: Dish, change: str, settings: PlanSettings) -> str | No
     """Hvorfor forslaget ikke kan bruges, ellers None."""
     lang = settings.language
     for item in without(change):
-        in_text = any(re.search(rf"\b{re.escape(item)}", s.casefold()) for s in new.steps)
-        if avoided_in(new, (item,)) or in_text or item in normalise_name(new.name):
+        texts = [*(s.casefold() for s in new.steps), normalise_name(new.name)]
+        if avoided_in(new, (item,)) or any(_mentions(item, t) for t in texts):
             return msg(lang, "adjust_still", item=item)
     kept = len(old.ingredients) - len(diff(old, new).removed)
     if old.ingredients and kept / len(old.ingredients) < MIN_KEPT:

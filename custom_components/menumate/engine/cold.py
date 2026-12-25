@@ -12,7 +12,7 @@ from .ai_output import Dish
 
 DEFAULT_MAX_COLD = 1
 _HEAT = re.compile(
-    r"\b(ovn\w*|bag\w*|steg\w*|kog\w*|simr\w*|svits\w*|brun\w*|grill\w*|pande\w*|gryde\w*|"
+    r"\b(ovn\w*|bag(?!efter)\w*|steg\w*|kog\w*|simr\w*|svits\w*|brun\w*|grill\w*|pande\w*|gryde\w*|"
     r"varm\w*|damp\w*|rist\w*|opvarm\w*|mikro\w*|airfryer\w*|frituresteg\w*|wok\w*|lun\w*|"
     r"oven|bake\w*|fry\w*|fried|boil\w*|simmer\w*|roast\w*|heat\w*|steam\w*|saut\w*|toast\w*|"
     r"pan|pot|warm\w*|microwave\w*|cook\w*)\b",

@@ -121,7 +121,14 @@ class _BaseTodo(MenuMateEntity, TodoListEntity):
     async def async_update_todo_item(self, item: TodoItem) -> None:
         if item.uid is None:
             return
-        await self.manager.async_set_done([item.uid], item.status == TodoItemStatus.COMPLETED)
+        manager = self.manager
+        done = item.status == TodoItemStatus.COMPLETED
+        text = " ".join((item.summary or "").split())
+        old = next((i for i in self.todo_items or () if i.uid == item.uid), None)
+        if old is not None and text and text != old.summary and manager.is_own_row(item.uid):
+            await manager.async_rename_own(item.uid, text, done)
+            return
+        await manager.async_set_done([item.uid], done)
 
     async def async_delete_todo_items(self, uids: list[str]) -> None:
         await self.manager.async_remove_rows(uids)

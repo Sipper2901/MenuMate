@@ -410,6 +410,20 @@ _HINTS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "chickpeas",
             "coconut milk",
             "breadcrumbs",
+            "hvedemel",
+            "rugmel",
+            "grahamsmel",
+            "durummel",
+            "speltmel",
+            "kokosmel",
+            "mandelmel",
+            "melis",
+            "farin",
+            "vanilje",
+            "marcipan",
+            "nougat",
+            "husblas",
+            "sirup",
             "cous cous",
         ),
     ),
@@ -423,9 +437,17 @@ _FIRST: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("pantry", ("tun i vand", "tun i olie", "tun i tomat", "kikærter", "chilisauce")),
     ("pantry", ("sweet chili", "tomatsauce", "kyllingebouillon", "kyllingefond", "fiskesauce")),
     ("pantry", ("jordnøddesmør", "peanutsmør", "peanut butter")),
+    ("pantry", ("bouillon", "kalvefond", "oksefond", "andefond", "grøntsagsfond", "hønsefond")),
+    ("pantry", ("ketchup", "kartoffelmel", "majsstivelse", "majsmel", "majskiks", "chips")),
+    ("pantry", ("chiliflager", "chilipulver", "chiliolie", "stegeolie", "vineddike")),
+    ("pantry", ("ristede løg", "soltørrede", "syltede", "kakaopulver", "chokolade", "chocolate")),
+    ("dairy", ("stegemargarine",)),
     ("dairy", ("kaffefløde", "fraîche")),
     ("drinks", ("hvidvin", "rødvin")),
 )
+
+
+_CHOPPED = frozenset(collapse(w) for w in ("hakket", "finthakket", "grofthakket", "chopped"))
 
 
 def classify(name: str) -> str:
@@ -434,6 +456,10 @@ def classify(name: str) -> str:
     if not text:
         return OTHER
     words = text.split()
+    if len(words) > 1 and words[0] in _CHOPPED:  # "hakket dild" er dild, ikke kød
+        rest = classify(" ".join(words[1:]))
+        if rest in ("produce", "pantry") and "tomat" not in text:
+            return rest
     for aisle, phrases in _FIRST:
         if any(collapse(p) in text for p in phrases) and not re.search(r"\bfro[sz]", text):
             return aisle

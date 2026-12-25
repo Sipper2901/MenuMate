@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import ipaddress
 import json
 import logging
@@ -68,6 +69,7 @@ else:
 
 _LOGGER = logging.getLogger(__name__)
 MAX_PAGE = 5_000_000
+KEEP_USED_DAYS = 21  # som for ugens retter, se KEEP_COOKED_DAYS
 FILE_KEY = "menumate_recipes"
 MAX_HOPS = 6
 PAGE_TIMEOUT = ClientTimeout(total=30)
@@ -91,6 +93,8 @@ class CookbookMixin(_Base):
         self.recipe_info: dict[str, RecipeInfo] = {}  # opskriftens navn -> type, mærker, link
         self.recipe_bin: list[Binned] = []  # slettede opskrifter, den nyeste først
         self.extras: list[Extra] = []  # opskrifter lagt på en dag ved siden af menuen
+        # Det, opskrifterne og "ret fra køl" har brugt af lageret: "dato|id" -> varerne
+        self.side_used: dict[str, list[PantryItem]] = {}
         self.extra_rows: dict[str, str] = {}  # vare -> teksten, der står på listen for den
         self.recipe_draft: Draft | None = None
         self.recipe_job: dict[str, Any] | None = None
@@ -124,6 +128,10 @@ class CookbookMixin(_Base):
                 self.extras.append(Extra.from_dict(raw))
             except (KeyError, TypeError, ValueError):
                 continue
+        self.side_used = {}
+        for key, items in (data.get("side_used") or {}).items():
+            with contextlib.suppress(KeyError, TypeError, ValueError):
+                self.side_used[str(key)] = [PantryItem.from_dict(i) for i in items]
         self.extra_rows = {str(k): str(v) for k, v in (data.get("extra_rows") or {}).items()}
 
     def save_cookbook(self) -> dict[str, Any]:
@@ -141,6 +149,7 @@ class CookbookMixin(_Base):
             ],
             "extras": [e.to_dict() for e in self.extras],
             "extra_rows": self.extra_rows,
+            "side_used": {k: [i.to_dict() for i in v] for k, v in self.side_used.items()},
         }
 
     async def _cookbook_changed(self) -> None:
@@ -684,7 +693,21 @@ class CookbookMixin(_Base):
         self.extras = [e for e in self.extras if e is not extra]
         await self._extras_updated()
 
+    def note_used(self, key: str, items: list[PantryItem], day: date) -> None:
+        """Husk, hvad der blev brugt, så "Tjek, at det passer" ikke tror, det er forsvundet."""
+        oldest = (dt_util.now().date() - timedelta(days=KEEP_USED_DAYS)).isoformat()
+        self.side_used = {k: v for k, v in self.side_used.items() if k >= oldest}
+        if items:
+            self.side_used[f"{day.isoformat()}|{key}"] = items
+
+    def all_used(self) -> dict[str, list[PantryItem]]:
+        """Alt, maden har brugt af lageret, pr. dag: ugens menu og det ved siden af."""
+        return {**self.cooked, **self.side_used}
+
     def _give_back(self, extra: Extra) -> None:
+        self.side_used = {
+            k: v for k, v in self.side_used.items() if k.partition("|")[2] != extra.id
+        }
         for item in extra.taken:
             self.pantry.add(PantryItem.from_dict(item))
         extra.taken = []
@@ -695,7 +718,10 @@ class CookbookMixin(_Base):
             for i in self.settings.adapt(extra.scaled()).ingredients
             if i.amount > 0
         ]
-        extra.taken = [i.to_dict() for i in consume(self.pantry, uses)]
+        taken = consume(self.pantry, uses)
+        extra.taken = [i.to_dict() for i in taken]
+        # Er kagen bagt før dagen, er varerne brugt i dag.
+        self.note_used(extra.id, taken, min(extra.day, dt_util.now().date()))
 
     async def async_extra_done(self, extra_id: str, done: bool = True) -> None:
         """Den er lavet: træk det brugte fra lageret, og køb ikke ind til den mere."""

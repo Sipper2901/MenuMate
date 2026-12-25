@@ -422,6 +422,15 @@ def _hint_in_word(hint: str, word: str) -> bool:
 
 def guess_department(ingredient: str) -> str | None:
     """Gæt på hvilken afdeling en ingrediens hører til. None hvis uvist."""
+    from .aisles import classify  # undgå ring-import
+
+    found = _department(ingredient)
+    if found not in (None, "colonial") and classify(ingredient) == "pantry":
+        return None  # "kyllingebouillon" står ikke ved kødet, og "kartoffelmel" ikke ved grønt
+    return found
+
+
+def _department(ingredient: str) -> str | None:
     text = collapse(ingredient)
     words = text.split()
     # "hakkede tomater" er tørvarer, ikke grønt.

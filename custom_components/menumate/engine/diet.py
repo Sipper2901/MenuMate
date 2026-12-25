@@ -48,7 +48,7 @@ _MEAT = (
     "hakkebøf", "mørbrad", "culotte", "entrecote", "ribben", "kotelet", "schnitzel", "vildt",
     "hjort", "fasan", "kanin", "andebryst", "andelår", "leverpate", "hønsebouillon", "hønsefond",
     "hønsebryst", "hønsekød", "oksebouillon", "oksefond", "kødboller", "kødsovs", "kødpølse",
-    "bøf",
+    "bøf", "andefedt", "andefond", "andelever", "gelatine", "husblas",
 )  # fmt: skip
 _FISH = (
     "fisk", "laks", "torsk", "rødspætte", "makrel", "sild", "reje", "krebs", "hummer",
@@ -94,7 +94,8 @@ def _words(text: str) -> frozenset[str]:
 _EN_MEAT = _words(
     "chicken turkey beef pork veal lamb mutton bacon ham sausage meatball meatballs salami "
     "pepperoni chorizo steak ribs rib cutlet schnitzel venison rabbit duck goose mince minced "
-    "burger patty prosciutto pancetta meat liver gammon sirloin ribeye brisket oxtail"
+    "burger patty prosciutto pancetta meat liver gammon sirloin ribeye brisket oxtail gelatin "
+    "gelatine lard"
 )
 _EN_FISH = _words(
     "fish salmon cod plaice mackerel herring shrimp prawn crab lobster mussel oyster squid "
