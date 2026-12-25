@@ -142,6 +142,27 @@ def extract_json(text: str) -> Any:
     raise ValueError("no readable JSON")
 
 
+def whole_dishes(text: str) -> list[Any]:
+    """De hele retter i et svar, der blev klippet over, fordi modellen nåede sin grænse.
+
+    Den sidste, halve ret kommer ikke med: den kunne mangle ingredienser."""
+    cleaned = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL | re.IGNORECASE)
+    found: list[Any] = []
+    decoder = json.JSONDecoder()
+    start = re.search(r"\[\s*(?=\{)", cleaned)
+    at = start.end() if start else len(cleaned)
+    while at < len(cleaned) and cleaned[at] == "{":
+        try:
+            value, at = decoder.raw_decode(cleaned, at)
+        except json.JSONDecodeError:
+            break
+        if not _first(value, _ING_KEYS):
+            break  # det er ingredienserne i én ret, ikke en liste med retter
+        found.append(value)
+        at += len(cleaned[at:]) - len(cleaned[at:].lstrip(" \t\r\n,"))
+    return found
+
+
 def _first(data: dict[str, Any], keys: tuple[str, ...]) -> Any:
     lowered = {str(k).casefold(): v for k, v in data.items()}
     for key in keys:
@@ -311,6 +332,9 @@ def parse_dishes(text: str, *, max_minutes: int, language: str = "da") -> ParseR
         items = _first(data, _DISH_KEYS)
         if items is None and _first(data, _NAME_KEYS) and _first(data, _ING_KEYS):
             items = [data]
+            # Blev svaret klippet over, er det første, der kan læses, kun den første ret.
+            if len(whole := whole_dishes(text)) > 1:
+                items = whole
     if not isinstance(items, list) or not items:
         result.error = msg(language, "ai_no_list")
         return result

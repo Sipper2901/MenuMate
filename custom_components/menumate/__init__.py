@@ -412,7 +412,7 @@ RATE_SCHEMA = vol.Schema(
 ADD_PANTRY_SCHEMA = vol.Schema(
     {
         vol.Required("name"): cv.string,
-        vol.Optional("amount"): vol.All(vol.Coerce(float), vol.Range(min=0)),
+        vol.Optional("amount"): vol.All(vol.Coerce(float), vol.Range(min=0, min_included=False)),
         vol.Optional("unit"): cv.string,
         vol.Optional("use_first", default=True): cv.boolean,
         vol.Optional("expires"): cv.date,
@@ -615,7 +615,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                 use_first=call.data["use_first"],
                 expires=call.data.get("expires"),
                 frozen=call.data["frozen"],
-            )
+            ).measured()
         )
 
     async def leftovers(call: ServiceCall) -> None:
@@ -1259,7 +1259,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: MenuMateConfigEntry) -> 
     manager = MenuMateManager(hass, entry)
     await manager.async_load()
     await manager.async_archive_past()  # dage, der er gået, mens Home Assistant var slukket
-    await manager.async_new_day_extras()
+    await manager.async_new_day_extras(recount=False)
     entry.runtime_data = manager
 
     if entry.options.get(CONF_AUTO, True):

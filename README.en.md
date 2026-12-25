@@ -2,14 +2,27 @@
 
 *[Dansk version](README.md)*
 
+### 👉 [Getting started: a guide from start to finish with pictures](docs/guide.en.md)
+
 [![Version](https://img.shields.io/github/v/release/Sipper2901/MenuMate?label=version)](https://github.com/Sipper2901/MenuMate/releases/latest)
 
 MenuMate plans the week's dinners for your household in Home Assistant, works out a portion
 for each person, and puts the groceries on a shopping list – preferably the ones on offer in
 nearby stores. The offers come from Danish supermarkets, so the app is for Denmark.
 
-> **Status: early version.** It works in a test environment but has not been
-> used day to day yet. See [Limitations](#limitations).
+<p align="center">
+<img src="docs/img/menu-en.png" width="210" alt="The week's dishes">
+<img src="docs/img/indkoeb-en.png" width="210" alt="The shopping list">
+<img src="docs/img/opskrifter-en.png" width="210" alt="Recipes">
+<img src="docs/img/moerk-en.png" width="210" alt="Dark theme">
+</p>
+
+**Works with** Ollama (free, on your own computer), Google Gemini, OpenAI, Claude, OpenRouter and others that provide an
+*AI Task* in Home Assistant. Some are free, others are pay per use: see
+[what they cost](docs/guide.en.md#1-choose-an-ai-free-or-paid).
+
+> **Status: early version.** It is used day to day, but only in very few homes so far.
+> See [Limitations](#limitations).
 
 ## Features
 
@@ -400,7 +413,8 @@ address.
 3. Press **Download**, then **Restart Home Assistant**.
 4. *Settings → Devices & services → Add integration → MenuMate*. It only asks for the first
    person, your town or postcode and how far away to look for offers.
-5. You need an **AI Task** in Home Assistant, for example with Ollama. If there is only one,
+5. You need an **AI Task** in Home Assistant, for example with Ollama, Gemini, OpenAI or
+   Claude ([how to](docs/guide.en.md#1-choose-an-ai-free-or-paid)). If there is only one,
    MenuMate uses it by itself. Otherwise choose it under *Configure → AI and staples*.
 6. Add the card to a dashboard: *Add card → MenuMate*, and press *Make menu*. The card comes
    with the integration, so there is no resource to add.
@@ -583,6 +597,9 @@ data:
 - **To the AI:** number of adults and children, the children's ages, the time limit, diet,
   spice, wishes, a few cheap items from this week's offers and which dishes must not be
   suggested. **Never** names or sex.
+- **To the AI, when you ask for it:** pictures of receipts and cookbooks, and the text of a recipe page that does not
+  have the recipe as data. With an AI in the cloud they leave your home.
+- **To recipe sites:** only the link you paste yourself is fetched.
 - **To eTilbudsavis:** your town or postcode (or Home Assistant's coordinates), the radius and
   the names of the ingredients being searched.
 - **To REMA 1000:** nothing about you. The whole range is fetched and searched locally.

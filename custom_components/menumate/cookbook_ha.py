@@ -620,8 +620,11 @@ class CookbookMixin(_Base):
             self._give_back(extra)
         await self._extras_updated()
 
-    async def async_new_day_extras(self, today: date | None = None) -> int:
-        """Dage, der er gået: træk varerne fra lageret, og fjern opskriften fra dagen."""
+    async def async_new_day_extras(self, today: date | None = None, *, recount: bool = True) -> int:
+        """Dage, der er gået: træk varerne fra lageret, og fjern opskriften fra dagen.
+
+        Varerne til dem skal ikke købes mere, så listen regnes om. Under opstarten (``recount``
+        er falsk) er der måske ikke net endnu; så viser kortet, at listen kan regnes om."""
         today = today or dt_util.now().date()
         if self._tidy_bin(today):
             await self._cookbook_changed()
@@ -632,9 +635,14 @@ class CookbookMixin(_Base):
             if not extra.done and self.options.get(CONF_AUTO_CONSUME, True):
                 self._take(extra)
         self.extras = [e for e in self.extras if e.day >= today]
-        self._sync_extra_rows()
-        await self.async_save()
-        self.notify()
+        coming = self.open_extras() or any(d.day >= today for d in self.dinners)
+        if recount or not coming:
+            await self._extras_updated()
+        else:
+            self._sync_extra_rows()
+            self._pantry_changed()
+            await self.async_save()
+            self.notify()
         return len(past)
 
     def settle_extras(self, rows: Iterable[Any]) -> None:
@@ -693,8 +701,10 @@ class CookbookMixin(_Base):
     def _answer(self, extra: Extra, key: str) -> bool | None:
         """Svaret på varen. Er den købt siden, har I den."""
         have = extra.answers.get(key)
-        if have is False and manual_key(self.extra_rows.get(key, "")) in self.checked:
-            return True
+        if have is False and (text := self.extra_rows.get(key)):
+            row = manual_key(text)
+            if row in self.checked or all(manual_key(t) != row for t in self.manual_items):
+                return True  # krydset af, eller slettet på listen
         return have
 
     def extra_state(self, extra: Extra) -> dict[str, Any]:

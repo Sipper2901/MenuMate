@@ -294,11 +294,22 @@ def format_amount(value: float, unit: str, lang: str = "da") -> str:
 CLOVES = frozenset({"fed", "clove", "cloves"})
 
 
+_SPOONS = {
+    **dict.fromkeys(("tsk", "tsp", "teaspoon"), ("tsk", "tsp")),
+    **dict.fromkeys(("spsk", "tbsp", "tablespoon"), ("spsk", "tbsp")),
+}
+
+
 def ingredient_text(name: str, amount: float, unit: str, lang: str = "da") -> str | None:
     """En linje i en opskrift: "400 g pasta" eller "6 fed hvidløg". None ved ukendt enhed."""
     base = to_base(amount, unit)
     if base is None:
         return None
+    if (spoon := _SPOONS.get(unit.casefold().rstrip("."))) and amount > 0:
+        # Man måler med skeen: "2 tsk karry", ikke "10 ml karry" eller bare "karry".
+        halves = max(1, _half_up(amount * 2))
+        number = f"{halves // 2 or ''}{'½' if halves % 2 else ''}"
+        return f"{number} {spoon[0 if lang == 'da' else 1]} {name}"
     if base.value <= 0.01:
         return name  # fx citron til lidt citronsaft: ingen "0 stk"
     if unit.casefold() in CLOVES:

@@ -2,13 +2,26 @@
 
 *[English version](README.en.md)*
 
+### 👉 [Kom i gang: guide fra start til slut med billeder](docs/guide.md)
+
 [![Version](https://img.shields.io/github/v/release/Sipper2901/MenuMate?label=version)](https://github.com/Sipper2901/MenuMate/releases/latest)
 
 MenuMate laver ugens aftensmad til jeres husstand i Home Assistant, regner portionerne ud
 for hver enkelt i familien og sætter varerne på en indkøbsliste – gerne dem, der er på
 tilbud i butikkerne i nærheden.
 
-> **Status: tidlig version.** Virker i testmiljø, men er endnu ikke prøvet i hverdagen.
+<p align="center">
+<img src="docs/img/menu.png" width="210" alt="Ugens retter">
+<img src="docs/img/indkoeb.png" width="210" alt="Indkøbslisten">
+<img src="docs/img/opskrifter.png" width="210" alt="Opskrifter">
+<img src="docs/img/moerk.png" width="210" alt="Mørkt tema">
+</p>
+
+**Virker med** Ollama (gratis, på din egen computer), Google Gemini, OpenAI, Claude, OpenRouter og andre, der giver en
+*AI-opgave* i Home Assistant. Noget er gratis, andet koster pr. brug: se
+[hvad de forskellige koster](docs/guide.md#1-vælg-en-ai--gratis-eller-betalt).
+
+> **Status: tidlig version.** Den bruges i hverdagen, men kun i ganske få hjem indtil nu.
 > Se [Begrænsninger](#begrænsninger).
 
 ## Hvad den kan
@@ -414,7 +427,8 @@ nogen adresse ind.
 4. *Indstillinger → Enheder & tjenester → Tilføj integration → MenuMate*. Der spørges kun om
    den første person, din by eller dit postnummer og hvor langt væk, der skal kigges efter
    tilbud.
-5. Du skal have en **AI-opgave** (*AI Task*) i Home Assistant, fx med Ollama. Findes der kun én,
+5. Du skal have en **AI-opgave** (*AI Task*) i Home Assistant, fx med Ollama, Gemini,
+   OpenAI eller Claude ([sådan gør du](docs/guide.md#1-vælg-en-ai--gratis-eller-betalt)). Findes der kun én,
    bruger MenuMate den selv. Ellers vælger du den under *Konfigurér → AI og basisvarer*.
 6. Tilføj kortet på et dashboard: *Tilføj kort → MenuMate*, og tryk *Lav menu*. Kortet følger
    med integrationen, så der er ingen ressource at tilføje.
@@ -614,6 +628,9 @@ data:
   indkøbslistens varer uden priser (kun ved *Gennemgå med AI*), nogle billige varer fra ugens tilbud og hvilke retter der ikke må foreslås,
   jeres køkkenmaskiner og jeres feedback på retter. **Aldrig** navne eller køn, medmindre I selv skriver
   et navn i en kommentar eller et ønske.
+- **Til AI'en, når du beder om det:** billeder af kvitteringer og kogebøger, og teksten fra en opskriftsside, der
+  ikke har opskriften som data. Med en AI i skyen forlader de dit hjem.
+- **Til opskriftssider:** kun det link, du selv indsætter, bliver hentet.
 - **Til eTilbudsavis:** din by/postnummer (eller Home Assistants koordinater), radius og
   navne på de varer, der søges tilbud på.
 - **Til REMA 1000:** ingenting om jer. Hele sortimentet hentes, og varerne findes lokalt.

@@ -322,3 +322,60 @@ def test_form_lines_are_written_as_in_a_cookbook():
     assert shown[:4] == ["8 æg", "¼ dl mørk rom", "½ l piskefløde", "1,5 kg mel"]
     assert shown[5] == "2½ dl mælk"
     assert [read_line(x) for x in shown] == [read_line(x) for x in lines]
+
+
+@pytest.mark.parametrize(
+    ("line", "amount", "unit", "name"),
+    [
+        ("1.000 g mel", 1000, "g", "mel"), ("1.5 kg mel", 1.5, "kg", "mel"),
+        ("1 cup sukker", 2.4, "dl", "sukker"), ("2 kopper mel", 4.8, "dl", "mel"),
+        ("8 oz cream cheese", 224, "g", "cream cheese"), ("1 lb butter", 454, "g", "butter"),
+        ("et par æg", 2, "stk", "æg"), ("3 smør", 3, "stk", "smør"),
+        ("citron, saften heraf", 1, "knsp", "citron"), ("1 sukker", 1, "stk", "sukker"),
+        ("2 l mælk", 2, "l", "mælk"), ("½ liter fløde", 0.5, "l", "fløde"),
+        ("3 æg:", 3, "stk", "æg"),
+    ],
+)  # fmt: skip
+def test_amounts_that_were_read_wrong(line, amount, unit, name):
+    item = read_line(line)
+    assert (item.amount, item.unit, item.name) == (pytest.approx(amount), unit, name)
+
+
+@pytest.mark.parametrize(
+    ("value", "minutes"),
+    [("P0Y0M0DT1H5M", 65), ("P0Y0M0DT0H30M0.000S", 30), ("PT45M0S", 45), ("P1X2H", None)],
+)
+def test_long_iso_durations(value, minutes):
+    """1 time og 5 minutter blev læst som 5 minutter."""
+    assert duration_minutes(value) == minutes
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["2 æg\n1 dl mælk", "2 æg<br>1 dl mælk", "<li>2 æg</li><li>1 dl mælk</li>"],
+)
+def test_ingredients_in_one_text(value):
+    page = read_page(_html(json.dumps({**RECIPE, "recipeIngredient": value})), "https://x.example")
+    assert [i.name for i in page.draft.ingredients] == ["æg", "mælk"]
+
+
+@pytest.mark.parametrize("line", ["nip olie til stegning", "mælk; kold", "1 nip vanilje:"])
+def test_odd_lines_can_be_saved_unchanged(line):
+    items, _, _ = read_lines([line])
+    assert typed_lines("\n".join(ingredient_lines(items)))[0] == items
+
+
+@pytest.mark.parametrize("bad", [True, 5, {"a": 1}])
+def test_odd_ai_answers(bad):
+    answer = json.dumps({"name": "Kage", "ingredients": bad, "steps": bad, "kind": bad})
+    assert parse_recipe(answer).name == "Kage"
+
+
+def test_spoons_are_shown_as_spoons():
+    """ "2 tsk karry" stod som "karry", så man ikke kunne lave retten efter opskriften."""
+    from engine.ingredients import ingredient_text
+
+    assert ingredient_text("karry", 2, "tsk") == "2 tsk karry"
+    assert ingredient_text("salt", 0.7, "tsk") == "½ tsk salt"
+    assert ingredient_text("olie", 1.5, "spsk") == "1½ spsk olie"
+    assert ingredient_text("oil", 2, "tbsp", "en") == "2 tbsp oil"

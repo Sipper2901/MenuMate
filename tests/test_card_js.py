@@ -1,5 +1,6 @@
 """Kortet er ren JavaScript uden byggetrin. Her kontrolleres kun, at filen er gyldig."""
 
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -110,3 +111,14 @@ def test_card_texts_exist_in_both_languages():
     # Alle tekster, der bruges som t.<navn>, findes
     used = set(re.findall(r"\bt\.(\w+)", text))
     assert used - da - {"diet", "spice"} == set(), "bruges, men findes ikke"
+
+
+def test_no_name_is_both_a_method_and_a_value():
+    """``this._lines`` var både en metode og kvitteringens linjer, så kortet gik i stå."""
+    text = CARD.read_text(encoding="utf-8")
+    for part in re.split(r"^class ", text, flags=re.MULTILINE)[1:]:
+        methods = set(re.findall(r"^  (?:async |get |set )?(_\w+)\(", part, re.MULTILINE))
+        values = set(re.findall(r"this\.(_\w+)\s*=[^=]", part))
+        called = set(re.findall(r"this\.(_\w+)\(", part))
+        assert not methods & values, methods & values
+        assert not called - methods - values, called - methods - values

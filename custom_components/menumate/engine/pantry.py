@@ -136,10 +136,6 @@ class PantryItem:
         amount = float(data["amount"]) if data.get("amount") is not None else None
         unit = data.get("unit")
         name = str(data["name"])
-        if amount is not None and unit == "stk" and package_size(name):
-            # Ældre lagre har "2 stk mælk". Mælk og mel måles i liter og kilo.
-            converted = _without_unit(name, amount)
-            amount, unit = converted.amount, converted.unit
         return cls(
             name=name,
             amount=amount,
@@ -147,7 +143,14 @@ class PantryItem:
             use_first=bool(data.get("use_first", True)),
             expires=date.fromisoformat(expires) if expires else None,
             frozen=bool(data.get("frozen", False)),
-        )
+        ).measured()  # ældre lagre har "2 stk mælk"
+
+    def measured(self) -> PantryItem:
+        """Mælk og mel måles i liter og kilo, også når der står "2 stk mælk"."""
+        if self.amount is None or self.unit != "stk" or not package_size(self.name):
+            return self
+        converted = _without_unit(self.name, self.amount)
+        return replace(self, amount=converted.amount, unit=converted.unit)
 
     def step(self, pack: tuple[float, str] | None = None) -> tuple[float, str]:
         """Hvor meget "+" og "−" lægger til eller trækker fra.

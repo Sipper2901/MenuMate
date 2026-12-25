@@ -1267,6 +1267,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .book h3 { margin: 0; font-size: 1.05rem; }
 .book h4 { margin: 14px 0 6px; font-size: .92rem; }
 .book p { margin: 4px 0 8px; font-size: .84rem; color: var(--secondary-text-color); line-height: 1.4; }
+.bookhead .link { display: inline-flex; align-items: center; gap: 4px; }
 .bookhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .book input:not([type=checkbox]):not([type=file]), .book textarea, .book select { width: 100%; box-sizing: border-box; font: inherit; font-size: 1rem; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--mm-line); background: var(--card-background-color, #fff); color: var(--primary-text-color); }
 .book .field input:not([type=checkbox]):not([type=file]), .book .field textarea, .book .field select { font-weight: 400; }
@@ -1289,8 +1290,8 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .book .field.need input, .book .field.need textarea { border: 2px solid var(--mm-orange); }
 .book .field em { font-style: normal; color: var(--mm-orange); font-size: .78rem; }
 .book .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.box { border: 1px solid var(--mm-line); border-radius: 14px; padding: 12px; margin: 10px 0; background: var(--mm-soft); }
-.box .acts { margin-top: 8px; }
+.panel { border: 1px solid var(--mm-line); border-radius: 14px; padding: 12px; margin: 10px 0; background: var(--mm-soft); }
+.panel .acts { margin-top: 8px; }
 .book ul, .xday ul { margin: 0; padding-left: 18px; font-size: .92rem; line-height: 1.55; } .book ol, .xday ol { margin: 0; padding-left: 22px; font-size: .92rem; line-height: 1.5; } .book ol li, .xday ol li { margin-bottom: 6px; }
 .book li.part, .xday li.part { list-style: none; margin: 8px 0 2px -18px; font-weight: 650; }
 .hero-pic { width: 100%; max-height: 220px; object-fit: cover; border-radius: 14px; margin-bottom: 8px; }
@@ -3135,10 +3136,10 @@ class MenuMateCard extends HTMLElement {
       .join("");
     const file = (icon, text, attrs) => `<label class="btn filebtn ${off}">${this._icon(icon)}${esc(text)}<input type="file" accept="image/*" ${attrs} data-recipe-file ${off}></label>`;
     return `${this._backHead(b.add)}
-        <div class="box"><h4 style="margin-top:0">🔗 ${esc(b.fromLink)}</h4>
+        <div class="panel"><h4 style="margin-top:0">🔗 ${esc(b.fromLink)}</h4>
           <input data-input="rburl" data-enter="rb-fetch" type="url" inputmode="url" autocapitalize="off" autocorrect="off" placeholder="${esc(b.linkHint)}" aria-label="${esc(b.linkHint)}" value="${esc(this._in.rburl || "")}">
           <div class="acts"><button class="btn primary" data-act="rb-fetch" ${off}>${esc(b.fetch)}</button></div></div>
-        <div class="box"><h4 style="margin-top:0">📷 ${esc(b.fromPhoto)}</h4><p>${esc(b.photoHint.replace("{max}", MAX_PAGES))}</p>
+        <div class="panel"><h4 style="margin-top:0">📷 ${esc(b.fromPhoto)}</h4><p>${esc(b.photoHint.replace("{max}", MAX_PAGES))}</p>
           ${pics ? `<div class="bons">${pics}</div>` : ""}
           <div class="acts">${file("camera", b.camera, 'capture="environment"')}${file("image-multiple-outline", b.pick, "multiple")}
           ${pics ? `<button class="btn primary" data-act="rb-read" ${off}>${esc(b.read)}</button>` : ""}</div></div>
@@ -3253,7 +3254,7 @@ class MenuMateCard extends HTMLElement {
     this._render();
   }
 
-  _lines(lines) {
+  _listLines(lines) {
     // Overskrifter tæller ikke med i trinnenes numre.
     let n = 0;
     return lines.map((x) => (/:$/.test(x) ? `<li class="part">${esc(x.slice(0, -1))}</li>` : `<li value="${++n}">${esc(x)}</li>`)).join("");
@@ -3285,8 +3286,8 @@ class MenuMateCard extends HTMLElement {
         <p>${esc([`${this._kindIcon(r.kind)} ${this._kindName(r.kind)}`, this._time(r.minutes), this._forN(r.servings, r.makes), ...r.tags.map((x) => this._tagName(x))].join(" · "))}</p>
         ${r.description ? `<p>${esc(r.description)}</p>` : ""}
         ${this._rb.plan ? this._bookPlan(r, dinners) : actions}
-        <h4>${esc(b.ing)}</h4><ul>${this._lines(this._shownParts(r))}</ul>
-        ${r.steps.length ? `<h4>${esc(b.how)}</h4><ol>${this._lines(r.steps)}</ol>` : ""}
+        <h4>${esc(b.ing)}</h4><ul>${this._listLines(this._shownParts(r))}</ul>
+        ${r.steps.length ? `<h4>${esc(b.how)}</h4><ol>${this._listLines(r.steps)}</ol>` : ""}
         ${r.source ? `<p>${link ? `<a href="${esc(r.source)}" target="_blank" rel="noopener noreferrer">${esc(b.open)}</a>` : esc(r.source)}</p>` : ""}`;
   }
 
@@ -3306,7 +3307,7 @@ class MenuMateCard extends HTMLElement {
         return `<option value="${iso}" ${iso === p.day ? "selected" : ""}>${esc(iso === today ? this.t.today : this._longDay(iso))}${d ? ` · ${esc(d.dish)}` : ""}</option>`;
       })
       .join("");
-    return `<div class="box"><label class="field">${esc(b.planDay)}<select data-select="rb-day">${days}</select></label>
+    return `<div class="panel"><label class="field">${esc(b.planDay)}<select data-select="rb-day">${days}</select></label>
         <label class="field">${esc(b.planPeople)}${r.makes ? ` (${esc(r.makes)})` : ""}<input data-input="rbpeople" data-enter="rb-plan-go" inputmode="decimal" value="${esc(this._in.rbpeople || "")}"><small>${esc(b.planNote.replace("{n}", this._forN(r.servings, r.makes)))}</small></label>
         ${r.kind === "dinner" && on && !on.cooked ? `<label class="mixrow"><input type="checkbox" data-mix="swap" ${p.swap ? "checked" : ""}>${esc(b.planSwap.replace("{dish}", on.dish))}</label>` : ""}
         <div class="acts"><button class="btn primary" data-act="rb-plan-go" ${this._busy ? "disabled" : ""}>${esc(b.planGo)}</button><button class="link" data-act="rb-plan-close">${esc(this.t.cancel)}</button></div></div>`;
@@ -3344,7 +3345,7 @@ class MenuMateCard extends HTMLElement {
         lines
           .map((x, i) => `<label class="mixrow ${/:$/.test(x) ? "part" : ""}"><input type="checkbox" data-mix="${kind}" data-side="${side}" data-i="${i}" ${chosen.has(i) ? "checked" : ""}><span>${esc(x)}</span></label>`)
           .join("");
-      return `<div class="box"><h4 style="margin-top:0">${this._kindIcon(r.kind)} ${esc(r.name)}</h4>
+      return `<div class="panel"><h4 style="margin-top:0">${this._kindIcon(r.kind)} ${esc(r.name)}</h4>
           <label class="field">${esc(b.mixTimes)}<input data-input="rbtimes${side}" inputmode="decimal" value="${esc(this._in[`rbtimes${side}`] ?? "1")}"></label>
           <div class="acts"><button class="btn" data-act="rb-mix-all" data-side="${side}">${esc(b.mixAll)}</button><button class="btn" data-act="rb-mix-none" data-side="${side}">${esc(b.mixNone)}</button></div>
           <h4>${esc(b.ing)}</h4>${rows("ing", r.ingredients, part.ing)}
@@ -3543,7 +3544,7 @@ class MenuMateCard extends HTMLElement {
           ${x.unanswered ? `<div class="acts" style="margin-top:8px"><button class="btn primary" data-act="rb-x-have" data-id="${esc(x.id)}" ${off}>${esc(b.haveAll)}</button></div>` : ""}</div>`
       : "";
     const detail = open
-      ? `<div class="detail"><h4>${esc(b.ing)}</h4><ul>${this._lines(x.ingredients)}</ul>${x.steps.length ? `<h4>${esc(b.how)}</h4><ol>${this._lines(x.steps)}</ol>` : ""}
+      ? `<div class="detail"><h4>${esc(b.ing)}</h4><ul>${this._listLines(x.ingredients)}</ul>${x.steps.length ? `<h4>${esc(b.how)}</h4><ol>${this._listLines(x.steps)}</ol>` : ""}
           <div class="acts" style="margin-top:8px"><button class="btn ${x.done ? "on" : ""}" data-act="rb-x-done" data-id="${esc(x.id)}" data-on="${x.done ? "0" : "1"}" ${off}>${this._icon("pot-steam-outline")}${esc(x.done ? b.unmade : b.made)}</button>
           <button class="btn" data-act="rb-x-off" data-id="${esc(x.id)}" ${off}>${this._icon("calendar-remove-outline")}${esc(b.off)}</button></div></div>`
       : "";

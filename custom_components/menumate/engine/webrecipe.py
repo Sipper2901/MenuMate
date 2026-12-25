@@ -10,7 +10,7 @@ import html
 import json
 import re
 from collections.abc import Iterable, Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from html.parser import HTMLParser
 from typing import Any
 from urllib.parse import urljoin
@@ -77,24 +77,50 @@ def _plain(text: str) -> str:
     return re.sub(r"(?:(\d+)\s+)?\b(\d)\s*[/⁄]\s*(\d)\b", ratio, text)
 
 
+# Udenlandske mål regnes om, så de kan købes og vejes: kop, ounce og pund.
+_FOREIGN = (
+    (re.compile(rf"^({_NUMBER})\s*(?:cups?|kop(?:per)?)\.?\s+(?:of\s+)?", re.I), 2.4, "dl"),
+    (re.compile(rf"^({_NUMBER})\s*fl\.?\s*oz\.?\s+(?:of\s+)?", re.I), 0.3, "dl"),
+    (re.compile(rf"^({_NUMBER})\s*(?:oz|ounces?)\.?\s+(?:of\s+)?", re.I), 28, "g"),
+    (re.compile(rf"^({_NUMBER})\s*(?:lbs?|pounds?)\.?\s+(?:of\s+)?", re.I), 454, "g"),
+)
+_THOUSANDS = re.compile(r"\b([1-9]\d{0,2})\.(\d{3})(?=\s*(?:g|gram|ml)\b)", re.I)
+_WEIGHED = re.compile(rf"^{_NUMBER}\s*(?:kg|kilo|kilogram|l|ltr|liter|litre|liters|litres)\b", re.I)
+
+
 def _num(text: str | None) -> float:
     return float((text or "1").replace(",", "."))
 
 
 def read_line(line: str) -> Ingredient | None:
     """Én ingrediens fra én linje. ``None``, hvis der ikke står en vare."""
-    text = _BULLET.sub("", " ".join(_plain(html.unescape(line)).split()))
+    item = _read(line)
+    if item is None or item.amount <= 0:
+        return None
+    name = clean_name(item.name.split(", ")[0]).strip(" :")
+    return replace(item, name=name) if name else None
+
+
+def _read(line: str) -> Ingredient | None:
+    text = html.unescape(line).replace(";", ",")
+    text = _THOUSANDS.sub(r"\1\2", text)  # "1.000 g" er et kilo, ikke et gram
+    text = re.sub(r"\bet par\b", "2", text, flags=re.I)
+    text = _BULLET.sub("", " ".join(_plain(text).split()))
     text = clean_name(_ABOUT.sub("", re.sub(r"[®™©]", "", text))) if text else ""
     head, comma, tail = text.partition(", ")
     if comma and (NOTE.match(tail) or re.match(rf"{_NUMBER}", head)):
         text = head
-    text = text.strip(" ,.;")
+    text = text.strip(" ,.;:")
     if not re.search(r"[a-zæøå]", text, re.I):
         return None
     text = _JUICE.sub("", text)
     text = _RANGE.sub(lambda m: m.group(2), text)
     if m := _TIMES.match(text):
         text = f"{_num(m.group(1)) * _num(m.group(2)):g} {m.group(3)} {m.group(4)}"
+    for pattern, factor, unit in _FOREIGN:
+        if m := pattern.match(text):
+            text = f"{round(_num(m.group(1)) * factor, 2):g} {unit} {text[m.end() :]}"
+            break
     if m := _LEAF.match(text):
         return Ingredient("husblas", _num(m.group(1)), "stk")
     if m := _VANILLA.match(text):
@@ -107,7 +133,8 @@ def read_line(line: str) -> Ingredient | None:
     for pattern, unit in ((_HANDFUL, "bundt"), (_PACK, "pakke")):
         if m := pattern.match(text):
             name = clean_name(text[m.end() :])
-            return Ingredient(name, _num(m.group(1)), unit) if name else None
+            amount = _num(m.group(1))
+            return Ingredient(name, amount, unit) if name and amount > 0 else None
     try:
         item = parse_pantry_text(text)
     except ValueError:
@@ -119,6 +146,9 @@ def read_line(line: str) -> Ingredient | None:
         return Ingredient(clean_name(re.split(r"\s+(?:til|for)\s+", name)[0]), 1.0, "knsp")
     if item.amount <= 0:
         return None
+    if unit in {"kg", "l"} and not _WEIGHED.match(text) and (m := re.match(_NUMBER, text)):
+        # Lageret gætter på kilo og liter ("1 smør" = 250 g), men i en opskrift skal det stå der.
+        return Ingredient(name, _num(m.group(0)), "stk")
     return Ingredient(name, float(item.amount), unit or "stk")
 
 
@@ -149,7 +179,7 @@ def read_lines(lines: Iterable[str]) -> tuple[list[Ingredient], tuple[str, ...],
 
 def ingredient_line(item: Ingredient) -> str:
     """Som den skrives i formularen. Kan læses igen med ``read_line`` uden at ændre sig."""
-    if item.unit == "knsp" and item.amount == 1 and not re.search(r"\d|,| og ", item.name):
+    if item.unit == "knsp" and item.amount == 1 and typed_lines(item.name)[0] == [item]:
         return item.name
     plain = f"{item.amount:g} {item.unit} {item.name}"
     whole = int(item.amount)
@@ -161,7 +191,7 @@ def ingredient_line(item: Ingredient) -> str:
     unit = "" if item.unit == "stk" else f"{item.unit} "
     pretty = f"{number} {unit}{item.name}"
     # Kun den pæne linje, hvis den læses som præcis det samme igen.
-    return pretty if read_line(pretty) == item else plain
+    return pretty if typed_lines(pretty)[0] == [item] else plain
 
 
 def ingredient_lines(items: Iterable[Ingredient], sections: tuple[str, ...] = ()) -> list[str]:
@@ -247,6 +277,13 @@ def _strings(value: Any) -> list[str]:
     return [t for v in values if v for t in [_text(v)] if t]
 
 
+def _listed(value: Any) -> list[str]:
+    """Ingredienserne. Nogle sider skriver dem i én tekst med linjeskift."""
+    if isinstance(value, str):
+        value = re.split(r"\n|<\s*br[^>]*>|</\s*(?:li|p|div)\s*>", html.unescape(value), flags=re.I)
+    return _strings(value)
+
+
 def duration_minutes(value: Any) -> int | None:
     """ "PT1H20M", "P0DT0H45M", 45 eller "1 time og 20 min." som minutter."""
     if isinstance(value, bool) or value is None:
@@ -255,10 +292,14 @@ def duration_minutes(value: Any) -> int | None:
         return int(value) if 0 < value <= 6000 else None
     text = _text(value).casefold()
     if m := re.fullmatch(
-        r"p(?:(\d+)d)?(?:t(?:(\d+(?:\.\d+)?)h)?(?:(\d+(?:\.\d+)?)m)?(?:\d+(?:\.\d+)?s)?)?", text
+        r"p(?:\d+y)?(?:\d+m)?(?:\d+w)?(?:(\d+)d)?"
+        r"(?:t(?:(\d+(?:\.\d+)?)h)?(?:(\d+(?:\.\d+)?)m)?(?:\d+(?:\.\d+)?s)?)?",
+        text,
     ):
         total = int(m.group(1) or 0) * 1440 + float(m.group(2) or 0) * 60 + float(m.group(3) or 0)
         return round(total) or None
+    if re.match(r"p[\dt]", text):
+        return None  # en tid, der ikke kan læses: hellere tom end forkert
     text = _plain(text)
     hours = re.search(rf"({_NUMBER})\s*(?:t\b|timer?\b|hours?\b|h\b)", text)
     minutes = re.search(r"(\d+)\s*(?:min|m\b)", text)
@@ -406,7 +447,7 @@ def _finish(draft: Draft, hints: Iterable[str] = (), kind: Any = None) -> Draft:
 
 def _from_data(data: dict[str, Any], url: str) -> Draft:
     ingredients, sections, unread = read_lines(
-        _strings(data.get("recipeIngredient") or data.get("ingredients"))
+        _listed(data.get("recipeIngredient") or data.get("ingredients"))
     )
     servings, makes = read_yield(data.get("recipeYield") or data.get("yield") or "")
     parts = [duration_minutes(data.get(k)) for k in ("prepTime", "cookTime")]
@@ -522,7 +563,10 @@ def parse_recipe(answer: str) -> Draft | None:
     if isinstance(inner := _first(data, "recipe", "opskrift"), dict):
         data = inner
     raw = _first(data, "ingredients", "ingredienser") or []
-    lines = raw.splitlines() if isinstance(raw, str) else [_ingredient_text(x) for x in raw]
+    if isinstance(raw, str):
+        lines = raw.splitlines()
+    else:
+        lines = [_ingredient_text(x) for x in raw] if isinstance(raw, list) else []
     ingredients, sections, unread = read_lines(lines)
     steps = _first(data, "steps", "trin", "fremgangsmåde", "instructions") or []
     servings, makes = read_yield(_first(data, "servings", "portioner", "personer") or "")
@@ -534,13 +578,16 @@ def parse_recipe(answer: str) -> Draft | None:
         ingredients=ingredients,
         sections=sections,
         unread=unread,
-        steps=list(_steps(steps if isinstance(steps, str) else [step_text(s) for s in steps])),
+        steps=list(
+            _steps([step_text(s) for s in steps] if isinstance(steps, list) else str(steps))
+        ),
     )
     if not draft.name and not draft.ingredients:
         return None
     if _PEOPLE.match(draft.makes):
         draft.makes = ""
-    return _finish(draft, kind=_first(data, "kind"))
+    kind = _first(data, "kind")
+    return _finish(draft, kind=kind if isinstance(kind, str) else None)
 
 
 def typed_lines(text: str) -> tuple[list[Ingredient], tuple[str, ...], list[str]]:

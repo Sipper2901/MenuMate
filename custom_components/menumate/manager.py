@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import json
 import logging
 import time
 from collections.abc import Awaitable, Callable, Iterable
@@ -1026,7 +1027,9 @@ class MenuMateManager(
             raise PlanError(self.tr("ai_error", err=str(err) or type(err).__name__)) from err
         if not result or "data" not in result:
             raise PlanError(self.tr("ai_empty"))
-        return str(result["data"])
+        answer = result["data"]
+        # De fleste giver tekst. Nogle AI'er giver selv JSON læst som data.
+        return answer if isinstance(answer, str) else json.dumps(answer, ensure_ascii=False)
 
     # --- handlinger ----------------------------------------------------------
 
@@ -1847,7 +1850,7 @@ class MenuMateManager(
             raise ServiceValidationError(self.tr("pantry_amount"))
         item = current
         if amount is not None:
-            item = replace(item, amount=float(amount), unit=unit or item.unit or "stk")
+            item = replace(item, amount=float(amount), unit=unit or item.unit or "stk").measured()
             unit = None  # enheden hører til mængden og er brugt
         elif unit is not None and item.amount is not None and delta is None:
             item = replace(item, unit=unit)
