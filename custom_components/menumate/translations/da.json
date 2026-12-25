@@ -480,6 +480,18 @@
         "pets": "Dyr",
         "other": "Andet"
       }
+    },
+    "recipe_kind": {
+      "options": {
+        "dinner": "Aftensmad",
+        "lunch": "Frokost og madpakke",
+        "breakfast": "Morgenmad",
+        "dessert": "Dessert",
+        "cake": "Kage og småkager",
+        "bread": "Brød og boller",
+        "side": "Tilbehør, salat og sovs",
+        "drink": "Drikke og snacks"
+      }
     }
   },
   "entity": {
@@ -1152,6 +1164,38 @@
         "overwrite": {
           "name": "Overskriv",
           "description": "Erstat en opskrift med samme navn."
+        },
+        "servings": {
+          "name": "Portioner",
+          "description": "Hvor mange opskriften er til. Standard 4."
+        },
+        "makes": {
+          "name": "Giver",
+          "description": "Fx \"stykker\" eller \"boller\". Tom, når portionerne er personer."
+        },
+        "kind": {
+          "name": "Type",
+          "description": "Fx aftensmad, dessert eller kage. Kun aftensmad kan komme på den automatiske madplan."
+        },
+        "tags": {
+          "name": "Mærker",
+          "description": "Fx jul eller kan fryses."
+        },
+        "favorite": {
+          "name": "Favorit",
+          "description": "Vis den øverst."
+        },
+        "source": {
+          "name": "Kilde",
+          "description": "Link eller bogens navn."
+        },
+        "picture": {
+          "name": "Billede",
+          "description": "Link til et billede."
+        },
+        "replaces": {
+          "name": "Retter",
+          "description": "Navnet på den opskrift, der rettes."
         }
       }
     },
@@ -1162,6 +1206,114 @@
         "name": {
           "name": "Navn",
           "description": "Opskriftens navn."
+        }
+      }
+    },
+    "get_recipes": {
+      "name": "Hent opskrifter",
+      "description": "Hele opskriftssamlingen med typer, mærker og et udkast, der venter."
+    },
+    "import_recipe": {
+      "name": "Hent en opskrift",
+      "description": "Læs en opskrift fra et link eller et billede. Den bliver et udkast, som du selv ser igennem og gemmer.",
+      "fields": {
+        "url": {
+          "name": "Link",
+          "description": "Link til en side med en opskrift."
+        },
+        "image": {
+          "name": "Billede",
+          "description": "Et eller flere billeder af den samme opskrift, fx fra en kogebog. Kræver en AI-model, der kan se billeder."
+        }
+      }
+    },
+    "clear_recipe_draft": {
+      "name": "Smid udkastet væk",
+      "description": "Slet den læste opskrift, der venter på at blive gemt."
+    },
+    "mark_recipe": {
+      "name": "Mærk en opskrift",
+      "description": "Skift favorit, type eller mærker på en gemt opskrift.",
+      "fields": {
+        "name": {
+          "name": "Navn",
+          "description": "Opskriftens navn."
+        },
+        "favorite": {
+          "name": "Favorit",
+          "description": "Til eller fra."
+        },
+        "kind": {
+          "name": "Type",
+          "description": "Opskriftens type."
+        },
+        "tags": {
+          "name": "Mærker",
+          "description": "De mærker, den skal have."
+        }
+      }
+    },
+    "plan_recipe": {
+      "name": "Læg en opskrift på en dag",
+      "description": "Sæt en gemt opskrift på en dag til et bestemt antal. Varerne kommer på indkøbslisten.",
+      "fields": {
+        "name": {
+          "name": "Navn",
+          "description": "Opskriftens navn."
+        },
+        "date": {
+          "name": "Dag",
+          "description": "Dagen, den skal laves."
+        },
+        "people": {
+          "name": "Antal",
+          "description": "Hvor mange den skal laves til, i det samme som opskriftens portioner."
+        },
+        "replace_dinner": {
+          "name": "Skift aftensmaden ud",
+          "description": "Fjern den ret, der allerede er på dagen."
+        }
+      }
+    },
+    "unplan_recipe": {
+      "name": "Fjern en opskrift fra dagen",
+      "description": "Tag en planlagt opskrift af dagen, og regn indkøbslisten om.",
+      "fields": {
+        "id": {
+          "name": "Id",
+          "description": "Den planlagte opskrifts id fra sensoren."
+        }
+      }
+    },
+    "planned_recipe_done": {
+      "name": "Planlagt opskrift er lavet",
+      "description": "Træk varerne fra lageret, eller fortryd det.",
+      "fields": {
+        "id": {
+          "name": "Id",
+          "description": "Den planlagte opskrifts id fra sensoren."
+        },
+        "done": {
+          "name": "Lavet",
+          "description": "Slå fra for at fortryde."
+        }
+      }
+    },
+    "planned_recipe_have": {
+      "name": "Har I det hjemme?",
+      "description": "Svar på, om I har en fast vare eller en vare fra lageret. Mangler den, kommer den på indkøbslisten.",
+      "fields": {
+        "id": {
+          "name": "Id",
+          "description": "Den planlagte opskrifts id fra sensoren."
+        },
+        "have": {
+          "name": "Har den",
+          "description": "Slå fra, hvis den mangler."
+        },
+        "item": {
+          "name": "Vare",
+          "description": "Tom gælder alt, der ikke er svaret på."
         }
       }
     },

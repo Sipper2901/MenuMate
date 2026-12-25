@@ -43,6 +43,7 @@ from .const import (
     LEFTOVERS_CHOICES,
     LIGHT_OPTIONS,
     MAX_BUDGET,
+    MAX_RECIPE_IMAGES,
     PERIODS,
     RESET_PARTS,
     SEASONINGS,
@@ -68,6 +69,7 @@ from .const import (
     SERVICE_CHECK_SALLING,
     SERVICE_CHECK_THAW,
     SERVICE_CHEF_NAME,
+    SERVICE_CLEAR_DRAFT,
     SERVICE_CLEAR_SHOPPING,
     SERVICE_COOK_OPTIONS,
     SERVICE_COOKED,
@@ -85,18 +87,24 @@ from .const import (
     SERVICE_GET_HISTORY,
     SERVICE_GET_PURCHASES,
     SERVICE_GET_RECEIPT,
+    SERVICE_GET_RECIPES,
     SERVICE_GUESTS,
     SERVICE_HISTORY_DAYS,
+    SERVICE_IMPORT_RECIPE,
     SERVICE_LEFTOVERS,
+    SERVICE_MARK_RECIPE,
     SERVICE_MENU_DAYS,
     SERVICE_MILK,
     SERVICE_MILK_CHOICE,
     SERVICE_OWN_COUNT,
     SERVICE_OWN_PRICES,
     SERVICE_PLACE,
+    SERVICE_PLAN_RECIPE,
     SERVICE_RATE,
     SERVICE_READ_RECEIPT,
     SERVICE_RECHECK,
+    SERVICE_RECIPE_DONE,
+    SERVICE_RECIPE_HAVE,
     SERVICE_REFRESH,
     SERVICE_REMOVE_AVOID,
     SERVICE_REMOVE_DISH,
@@ -130,6 +138,7 @@ from .const import (
     SERVICE_TIME,
     SERVICE_UNDO_ADJUST,
     SERVICE_UNDO_SWAP,
+    SERVICE_UNPLAN_RECIPE,
     SERVICE_UPDATE_LINE,
     SERVICE_UPDATE_PANTRY,
     SERVICE_UPDATE_RECEIPT,
@@ -138,6 +147,7 @@ from .const import (
     SERVICE_WISHES,
 )
 from .engine.archive import KEEP_CHOICES
+from .engine.cookbook import DINNER, KINDS, MAX_PEOPLE
 from .engine.diet import Diet, Spice
 from .engine.feedback import MAX_COMMENT, TAGS
 from .engine.fridge import SOURCES, valid_source
@@ -276,7 +286,47 @@ RECIPE_SCHEMA = vol.Schema(
         vol.Optional("steps", default=""): cv.string,
         vol.Optional("description", default=""): cv.string,
         vol.Optional("overwrite", default=False): cv.boolean,
+        vol.Optional("servings"): vol.All(vol.Coerce(float), vol.Range(min=0.5, max=MAX_PEOPLE)),
+        vol.Optional("makes", default=""): cv.string,
+        vol.Optional("kind", default=DINNER): vol.In(KINDS),
+        vol.Optional("tags"): vol.All(cv.ensure_list, [cv.string]),
+        vol.Optional("favorite"): cv.boolean,
+        vol.Optional("source", default=""): cv.string,
+        vol.Optional("picture", default=""): cv.string,
+        vol.Optional("replaces", default=""): cv.string,
     }
+)
+IMPORT_RECIPE_SCHEMA = vol.All(
+    vol.Schema(
+        {
+            vol.Exclusive("url", "from"): cv.string,
+            vol.Exclusive("image", "from"): vol.All(
+                cv.ensure_list, vol.Length(min=1, max=MAX_RECIPE_IMAGES), [vol.Any(cv.string, dict)]
+            ),
+        }
+    ),
+    cv.has_at_least_one_key("url", "image"),
+)
+MARK_RECIPE_SCHEMA = vol.Schema(
+    {
+        vol.Required("name"): cv.string,
+        vol.Optional("favorite"): cv.boolean,
+        vol.Optional("kind"): vol.In(KINDS),
+        vol.Optional("tags"): vol.All(cv.ensure_list, [cv.string]),
+    }
+)
+PLAN_RECIPE_SCHEMA = vol.Schema(
+    {
+        vol.Required("name"): cv.string,
+        vol.Required("date"): cv.date,
+        vol.Required("people"): vol.All(vol.Coerce(float), vol.Range(min=0.5, max=MAX_PEOPLE)),
+        vol.Optional("replace_dinner", default=False): cv.boolean,
+    }
+)
+EXTRA_SCHEMA = vol.Schema({vol.Required("id"): cv.string})
+EXTRA_DONE_SCHEMA = EXTRA_SCHEMA.extend({vol.Optional("done", default=True): cv.boolean})
+EXTRA_HAVE_SCHEMA = EXTRA_SCHEMA.extend(
+    {vol.Required("have"): cv.boolean, vol.Optional("item"): cv.string}
 )
 SAVE_RECIPE_SCHEMA = vol.Schema({vol.Required("date"): cv.date})
 OWN_COUNT_SCHEMA = vol.Schema({vol.Required("count"): vol.All(vol.Coerce(int), vol.Range(0, 7))})
@@ -704,7 +754,49 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             call.data["ingredients"],
             call.data["steps"],
             call.data["description"],
-            overwrite=call.data["overwrite"],
+            **{
+                k: v
+                for k, v in call.data.items()
+                if k not in ("name", "minutes", "ingredients", "steps", "description")
+            },
+        )
+
+    async def get_recipes(call: ServiceCall) -> ServiceResponse:
+        return _manager(hass).cookbook()
+
+    async def import_recipe(call: ServiceCall) -> ServiceResponse:
+        images = [
+            str(x.get("media_content_id") or "") if isinstance(x, dict) else x
+            for x in call.data.get("image", [])
+        ]
+        return await _manager(hass).async_import_recipe(
+            url=call.data.get("url", ""), images=images or None
+        )
+
+    async def clear_draft(call: ServiceCall) -> None:
+        await _manager(hass).async_clear_draft()
+
+    async def mark_recipe(call: ServiceCall) -> None:
+        await _manager(hass).async_mark_recipe(**call.data)
+
+    async def plan_recipe(call: ServiceCall) -> ServiceResponse:
+        extra = await _manager(hass).async_plan_recipe(
+            call.data["name"],
+            call.data["date"],
+            call.data["people"],
+            replace_dinner=call.data["replace_dinner"],
+        )
+        return {"id": extra}
+
+    async def unplan_recipe(call: ServiceCall) -> None:
+        await _manager(hass).async_unplan_recipe(call.data["id"])
+
+    async def recipe_done(call: ServiceCall) -> None:
+        await _manager(hass).async_extra_done(call.data["id"], call.data["done"])
+
+    async def recipe_have(call: ServiceCall) -> None:
+        await _manager(hass).async_answer_extra(
+            call.data["id"], call.data["have"], call.data.get("item")
         )
 
     async def remove_recipe(call: ServiceCall) -> None:
@@ -1036,6 +1128,11 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         (SERVICE_SET_PAID, set_paid, PAID_SCHEMA),
         (SERVICE_ADD_RECIPE, add_recipe, RECIPE_SCHEMA),
         (SERVICE_REMOVE_RECIPE, remove_recipe, NAME_SCHEMA),
+        (SERVICE_CLEAR_DRAFT, clear_draft, vol.Schema({})),
+        (SERVICE_MARK_RECIPE, mark_recipe, MARK_RECIPE_SCHEMA),
+        (SERVICE_UNPLAN_RECIPE, unplan_recipe, EXTRA_SCHEMA),
+        (SERVICE_RECIPE_DONE, recipe_done, EXTRA_DONE_SCHEMA),
+        (SERVICE_RECIPE_HAVE, recipe_have, EXTRA_HAVE_SCHEMA),
         (SERVICE_SAVE_RECIPE, save_recipe, SAVE_RECIPE_SCHEMA),
         (SERVICE_OWN_COUNT, own_count, OWN_COUNT_SCHEMA),
         (SERVICE_DINNER_TIME, dinner_time, DINNER_TIME_SCHEMA),
@@ -1128,6 +1225,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     )
     for name, handler, schema, response in (
         (SERVICE_REMOVE_DISH, remove_dish, REMOVE_DISH_SCHEMA, SupportsResponse.OPTIONAL),
+        (SERVICE_GET_RECIPES, get_recipes, vol.Schema({}), SupportsResponse.ONLY),
+        (SERVICE_IMPORT_RECIPE, import_recipe, IMPORT_RECIPE_SCHEMA, SupportsResponse.OPTIONAL),
+        (SERVICE_PLAN_RECIPE, plan_recipe, PLAN_RECIPE_SCHEMA, SupportsResponse.OPTIONAL),
         (SERVICE_STORE_LINE, store_line, REMOVE_LINE_SCHEMA, SupportsResponse.OPTIONAL),
         (SERVICE_CHECK, check_economy, vol.Schema({}), SupportsResponse.ONLY),
         (SERVICE_FIX, fix_economy, FIX_SCHEMA, SupportsResponse.OPTIONAL),
@@ -1149,6 +1249,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: MenuMateConfigEntry) -> 
     manager = MenuMateManager(hass, entry)
     await manager.async_load()
     await manager.async_archive_past()  # dage, der er gået, mens Home Assistant var slukket
+    await manager.async_new_day_extras()
     entry.runtime_data = manager
 
     if entry.options.get(CONF_AUTO, True):
@@ -1313,6 +1414,10 @@ async def _auto_consume(manager: MenuMateManager) -> None:
         await manager.async_archive_past()
     except Exception:
         _LOGGER.exception("Gårsdagens ret kunne ikke lægges i historikken")
+    try:
+        await manager.async_new_day_extras()
+    except Exception:
+        _LOGGER.exception("Gårsdagens opskrifter kunne ikke ryddes af vejen")
 
 
 async def _async_reload(hass: HomeAssistant, entry: MenuMateConfigEntry) -> None:

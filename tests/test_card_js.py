@@ -30,6 +30,16 @@ def test_every_service_the_card_calls_exists():
     services = (CARD.parent.parent / "services.yaml").read_text(encoding="utf-8")
     for name in (
         "generate_plan",
+        "get_recipes",
+        "import_recipe",
+        "clear_recipe_draft",
+        "mark_recipe",
+        "add_recipe",
+        "remove_recipe",
+        "plan_recipe",
+        "unplan_recipe",
+        "planned_recipe_done",
+        "planned_recipe_have",
         "rate_dish",
         "replace_dish",
         "set_day_guests",

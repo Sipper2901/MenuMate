@@ -7,6 +7,7 @@ følge med: ellers står der "2 stk æg" i listen og "Pisk 4 æg" i trinene.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 
 from .ai_output import Dish
 from .ingredients import format_amount, normalise_name, to_base
@@ -58,11 +59,18 @@ def _scaled(amount: float, unit: str, lang: str) -> str:
     return format_amount(base.value, base.unit, lang) if base else f"{amount:g} {unit}"
 
 
-def scaled_steps(dish: Dish, factor: float, lang: str = "da") -> list[str]:
+def scaled_steps(
+    dish: Dish,
+    factor: float,
+    lang: str = "da",
+    exact: Callable[[float, str, str], str] | None = None,
+) -> list[str]:
     """Trinene med mængder ganget med ``factor``.
 
     Kun tal lige foran en af rettens varer (eller vand) ændres, så tid, temperatur, blus,
-    grydens størrelse og "form 12 boller" bliver stående."""
+    grydens størrelse og "form 12 boller" bliver stående.
+
+    ``exact`` viser mængden, når den ikke må rundes, fx til kager."""
     if abs(factor - 1) < 1e-9 or factor <= 0:
         return list(dish.steps)
 
@@ -80,7 +88,9 @@ def scaled_steps(dish: Dish, factor: float, lang: str = "da") -> list[str]:
         elif not any(i.unit in ("stk", "pcs") for i in hit):
             return match[0]
         amount = float(match["n"].replace(",", ".")) * factor
-        if unit:
+        if exact:
+            text = exact(amount, unit or "stk", lang)
+        elif unit:
             text = _scaled(amount, unit, lang)
         else:
             text = format_amount(amount, "stk", lang).rsplit(" ", 1)[0]

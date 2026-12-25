@@ -864,10 +864,154 @@ add_recipe:
       required: false
       selector:
         boolean:
+    servings:
+      required: false
+      selector:
+        number:
+          min: 0.5
+          max: 200
+          step: 0.5
+          mode: box
+    makes:
+      required: false
+      selector:
+        text:
+    kind:
+      required: false
+      selector:
+        select:
+          translation_key: recipe_kind
+          options:
+            - dinner
+            - lunch
+            - breakfast
+            - dessert
+            - cake
+            - bread
+            - side
+            - drink
+    tags:
+      required: false
+      selector:
+        text:
+          multiple: true
+    favorite:
+      required: false
+      selector:
+        boolean:
+    source:
+      required: false
+      selector:
+        text:
+    picture:
+      required: false
+      selector:
+        text:
+    replaces:
+      required: false
+      selector:
+        text:
 remove_recipe:
   fields:
     name:
       required: true
+      selector:
+        text:
+get_recipes: {}
+import_recipe:
+  fields:
+    url:
+      required: false
+      selector:
+        text:
+    image:
+      required: false
+      selector:
+        media:
+          accept:
+            - image/*
+clear_recipe_draft: {}
+mark_recipe:
+  fields:
+    name:
+      required: true
+      selector:
+        text:
+    favorite:
+      required: false
+      selector:
+        boolean:
+    kind:
+      required: false
+      selector:
+        select:
+          translation_key: recipe_kind
+          options:
+            - dinner
+            - lunch
+            - breakfast
+            - dessert
+            - cake
+            - bread
+            - side
+            - drink
+    tags:
+      required: false
+      selector:
+        text:
+          multiple: true
+plan_recipe:
+  fields:
+    name:
+      required: true
+      selector:
+        text:
+    date:
+      required: true
+      selector:
+        date:
+    people:
+      required: true
+      selector:
+        number:
+          min: 0.5
+          max: 200
+          step: 0.5
+          mode: box
+    replace_dinner:
+      required: false
+      default: false
+      selector:
+        boolean:
+unplan_recipe:
+  fields:
+    id:
+      required: true
+      selector:
+        text:
+planned_recipe_done:
+  fields:
+    id:
+      required: true
+      selector:
+        text:
+    done:
+      required: false
+      default: true
+      selector:
+        boolean:
+planned_recipe_have:
+  fields:
+    id:
+      required: true
+      selector:
+        text:
+    have:
+      required: true
+      selector:
+        boolean:
+    item:
+      required: false
       selector:
         text:
 save_as_recipe:

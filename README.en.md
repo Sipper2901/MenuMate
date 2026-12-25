@@ -176,6 +176,15 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
 - **Assist:** ask *Hvad skal vi have i dag?* (what's for dinner) and more. See
   [`docs/assist.md`](docs/assist.md).
 
+- **Recipes:** the *Recipes* tab holds your own: cakes, desserts, bread, sides, drinks and meals. Fetch one
+  from a link, take pictures of a cookbook (needs an AI model that can see pictures), or write it yourself.
+  You always look it through before it is saved, and what could not be read is marked. Search, and filter by
+  kind, tags and favourites. *Combine with another* puts e.g. the base of one cake and the cream of another
+  into a new recipe.
+- **Shopping list for a recipe:** choose a day and write how many it is for. The amounts only change if you
+  write another number than the recipe's. It is shown on the day next to dinner (or instead of it), and the
+  items go on the shopping list. MenuMate asks about the things it assumes you have (staples and pantry):
+  *We have it* or *Missing*, and what is missing goes on the list.
 - **Own recipes:** save your own dishes (name, time, ingredients and method) in the card, or
   save a dish from the menu you liked. Choose how many of them at most go on a new menu
   (default 2); the AI makes the rest. Hits come first, and recently eaten, diets and the avoid
@@ -264,11 +273,10 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
 - **Requests for the next menu:** write e.g. *something with salmon and a soup* on the card (or
   in the text entity). It is used once and cleared when the menu is made. Standing requests
   have their own field.
-- **The pantry keeps itself up to date:** change amounts with **−/+** (one pack as on your latest
-  receipt, e.g. 200 g butter) or tap the amount and type
-  a new one or a change (`+0.25 l`, `-100 g`). An amount is optional: `rye bread` means you have
-  some, so it stays off the list, and − on an item without an amount means it is used up. Milk,
-  cream, oil and the like are kept in litres or ml (`2 milk` = 2 l, − and + move ½ l), flour,
+- **The pantry keeps itself up to date:** tap **−**, **+** or the amount, and write
+  the number it should be (0 removes it), or a change (`+0.25 l`, `-100 g`). An amount is optional: `rye bread` means you have
+  some, so it stays off the list, and × means it is used up. Milk,
+  cream, oil and the like are kept in litres or ml (`2 milk` = 2 l), flour,
   sugar and rice in kilos. Press **Cooked** on a dish, and what it used is subtracted from the pantry (also
   when the recipe counts pieces and the pantry grams). If you forget, MenuMate does it just after
   midnight. **Skipped** means the dish was not made: nothing is subtracted, and it does not count
@@ -445,7 +453,7 @@ write it in YAML. It needs no setup:
 type: custom:menumate-card
 ```
 
-The card has four tabs: **Menu**, **Shopping**, **Pantry** and **Economy** (the number is
+The card has five tabs: **Menu**, **Shopping**, **Pantry**, **Economy** and **Recipes** (the number is
 the item count). *Menu* shows the week's dishes as day cards with cooking time, estimated price and
 offers. Tap a dish for the recipe (every item is marked *on offer*, *regular price* or *in the
 pantry*), **nutrition** per 100 g and per portion (kcal, protein, fat, carbs – estimated from
@@ -457,10 +465,10 @@ shows everything you have with best-before dates (what expires first at the top)
 new things there too. The *Pantry* tile at the top jumps straight to the tab. *Make menu* makes
 a new menu with a status line and a clock while the chef is cooking. Optional: `title`,
 `entity` (the weekly menu sensor), `show_shopping: false`, `show_pantry: false`,
-`show_economy: false`, `show_steps: false`, `show_palette: false` (hide 🎨), `theme`
+`show_economy: false`, `show_recipes: false`, `show_steps: false`, `show_palette: false` (hide 🎨), `theme`
 (`forest`, `sea`, `berry`, `nordic`, `citrus` or `classic`), `color` and `accent` (your own
 colours, e.g. `"#0284c7"`), `text_color`, `title_color` and `title_color_2` (text, *Menu* and
-*Mate*) and `view` (`menu`, `today`, `shopping`, `pantry` or `economy`), which shows a single tab
+*Mate*) and `view` (`menu`, `today`, `shopping`, `pantry`, `economy` or `recipes`), which shows a single tab
 without the tab bar – for example a pantry-only card:
 
 ```yaml
@@ -504,7 +512,15 @@ walkthrough are in [`docs/dashboard.md`](docs/dashboard.md) (Danish).
 | `menumate.add_receipt` / `remove_receipt` | What a trip actually cost: `amount`, optional `date`, `store`, `note`. Delete with `id` (shown in the sensor) |
 | `menumate.easy_evening` | Swap today's dish (or `date`) for something quick and easy, preferably from the pantry |
 | `menumate.set_paid_price` | Write what a menu item (`key`) cost (`price`); without `price` it is forgotten |
-| `menumate.add_recipe` | Save an own recipe: `name`, `minutes`, `ingredients` (one per line), `steps` |
+| `menumate.add_recipe` | Save a recipe: `name`, `minutes`, `ingredients` (one per line, `Cream:` is a heading), `steps`, `servings`, `makes` (e.g. `pieces`), `kind`, `tags`, `favorite`, `source`, `picture`. `replaces` edits an existing one |
+| `menumate.get_recipes` | Returns all recipes |
+| `menumate.import_recipe` | Fetch a recipe from `url` or `image` (up to 6 pictures). It is not saved until you have looked it through |
+| `menumate.clear_recipe_draft` | Discard the fetched recipe |
+| `menumate.mark_recipe` | Change `favorite`, `kind` or `tags` of a recipe (`name`) |
+| `menumate.plan_recipe` | Put a recipe on a day: `name`, `date`, `people` and optionally `replace_dinner` |
+| `menumate.unplan_recipe` | Remove it from the day (`id`) |
+| `menumate.planned_recipe_done` | It is made (`id`): subtract it from the pantry. `done: false` undoes it |
+| `menumate.planned_recipe_have` | Say whether you have the items at home: `id`, `have` and optionally `item` |
 | `menumate.remove_recipe` | Delete an own recipe (`name`) |
 | `menumate.save_as_recipe` | Save the dish on `date` as an own recipe |
 | `menumate.set_own_recipe_count` | At most this many own recipes per menu (`count`, 0-7) |

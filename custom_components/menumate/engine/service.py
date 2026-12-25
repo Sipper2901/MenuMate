@@ -100,6 +100,8 @@ class PlanSettings:
     day_minutes: tuple[tuple[int, int], ...] = ()
     own_recipes: tuple[Dish, ...] = ()  # jeres egne opskrifter, se ``recipes``
     own_count: int = 0  # så mange af dem kommer højst på en ny menu
+    # Opskrifter lagt på en dag ved siden af menuen, med mængderne ganget ud (se ``cookbook``)
+    extras: tuple[Dish, ...] = ()
 
     # Kortere tid på bestemte datoer, fx travle dage fra kalenderen: ((dato, minutter), ...)
     date_minutes: tuple[tuple[date, int], ...] = ()
@@ -310,15 +312,19 @@ def cooking_units(dinners: list[PlannedDinner], portions: HouseholdPortions) -> 
 
 
 def _cooking(
-    dinners: list[PlannedDinner], portions: HouseholdPortions
+    dinners: list[PlannedDinner], portions: HouseholdPortions, settings: PlanSettings
 ) -> tuple[list[Dish], dict[str, float]]:
-    """Retterne, der skal laves (ikke restedage), og portioner for dem, der afviger fra normalen."""
+    """Retterne, der skal laves (ikke restedage), og portioner for dem, der afviger fra normalen.
+
+    Opskrifter ved siden af menuen (fx en dessert) er med; deres mængder er allerede ganget ud."""
     units = cooking_units(dinners, portions)
     cooked = [d for d in dinners if not d.is_leftovers]
     special = {
         d.dish.name: units[d.day] for d in cooked if abs(units[d.day] - portions.total_units) > 1e-9
     }
-    return [d.dish for d in cooked], special
+    extras = [settings.adapt(d) for d in settings.extras]
+    special.update({d.name: 1.0 for d in extras})
+    return [*(d.dish for d in cooked), *extras], special
 
 
 def _wanted(dishes: list[Dish], staples: tuple[str, ...]) -> list[str]:
@@ -1077,7 +1083,16 @@ async def make_plan(
         [*planned, *(PlannedDinner(d, dish) for d, dish in fixed.items())], key=lambda p: p.day
     )
     notes.extend(_slow_notes(settings, planned))
-    cooked, units = _cooking(planned, portions)
+    cooked, units = _cooking(planned, portions, settings)
+    if settings.extras and market.chains:
+        missing = [n for n in _wanted(cooked, settings.staples) if normalise_name(n) not in offers]
+        if missing:
+            try:
+                offers.update(await market.book.lookup(missing))
+            except ProviderError as err:
+                notes.append(msg(settings.language, "offers_failed", err=err))
+            else:
+                await _fill_gaps(market, missing, offers)
     shopping, main, costs = _final_list(
         cooked, portions, pantry, offers, settings, market, units, notes, prices=prices, today=today
     )
@@ -1237,7 +1252,7 @@ async def replace_dishes(
         else:
             planned.append(p)
     notes.extend(_slow_notes(settings, [p for p in planned if p.day in replacements]))
-    all_dishes, units = _cooking([p for p in planned if p.day not in done], portions)
+    all_dishes, units = _cooking([p for p in planned if p.day not in done], portions, settings)
 
     # Tilbud til de beholdte retter, hvis de ikke allerede er slået op.
     if market.chains:
@@ -1319,7 +1334,7 @@ async def refresh_menu(
     mængderne er det ikke, og tilbuddene kan vælges anderledes, når der skal købes mere eller
     mindre. Der købes ikke ind igen til dagene i ``done``: de er gået, eller maden er lavet.
     """
-    if not current:
+    if not current and not settings.extras:
         raise PlanError(msg(settings.language, "no_days"))
     lang = settings.language
     notes: list[str] = []
@@ -1332,7 +1347,7 @@ async def refresh_menu(
         (replace(p, dish=settings.adapt(p.dish)) for p in current),
         key=lambda x: x.day,
     )
-    dishes, units = _cooking([p for p in planned if p.day not in done], portions)
+    dishes, units = _cooking([p for p in planned if p.day not in done], portions, settings)
 
     market = await _open_market(
         provider, location, settings, today, notes, light=True, shelves=shelves

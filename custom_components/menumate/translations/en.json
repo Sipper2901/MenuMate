@@ -480,6 +480,18 @@
         "pets": "Pets",
         "other": "Other"
       }
+    },
+    "recipe_kind": {
+      "options": {
+        "dinner": "Dinner",
+        "lunch": "Lunch",
+        "breakfast": "Breakfast",
+        "dessert": "Dessert",
+        "cake": "Cakes and cookies",
+        "bread": "Bread and buns",
+        "side": "Sides, salads and sauces",
+        "drink": "Drinks and snacks"
+      }
     }
   },
   "entity": {
@@ -1152,6 +1164,38 @@
         "overwrite": {
           "name": "Overwrite",
           "description": "Replace a recipe with the same name."
+        },
+        "servings": {
+          "name": "Servings",
+          "description": "How many the recipe is for. Default 4."
+        },
+        "makes": {
+          "name": "Makes",
+          "description": "E.g. \"pieces\" or \"buns\". Empty when the servings are people."
+        },
+        "kind": {
+          "name": "Kind",
+          "description": "E.g. dinner, dessert or cake. Only dinners can be on the automatic menu."
+        },
+        "tags": {
+          "name": "Tags",
+          "description": "E.g. Christmas or freezer friendly."
+        },
+        "favorite": {
+          "name": "Favourite",
+          "description": "Show it first."
+        },
+        "source": {
+          "name": "Source",
+          "description": "Link or the name of the book."
+        },
+        "picture": {
+          "name": "Picture",
+          "description": "Link to a picture."
+        },
+        "replaces": {
+          "name": "Replaces",
+          "description": "The name of the recipe being edited."
         }
       }
     },
@@ -1162,6 +1206,114 @@
         "name": {
           "name": "Name",
           "description": "The recipe's name."
+        }
+      }
+    },
+    "get_recipes": {
+      "name": "Get recipes",
+      "description": "The whole recipe collection with kinds, tags and a waiting draft."
+    },
+    "import_recipe": {
+      "name": "Fetch a recipe",
+      "description": "Read a recipe from a link or a picture. It becomes a draft that you look through and save.",
+      "fields": {
+        "url": {
+          "name": "Link",
+          "description": "Link to a page with a recipe."
+        },
+        "image": {
+          "name": "Picture",
+          "description": "One or more pictures of the same recipe, e.g. from a cookbook. Needs an AI model that can see pictures."
+        }
+      }
+    },
+    "clear_recipe_draft": {
+      "name": "Discard the draft",
+      "description": "Delete the recipe that is waiting to be saved."
+    },
+    "mark_recipe": {
+      "name": "Mark a recipe",
+      "description": "Change favourite, kind or tags on a saved recipe.",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "The name of the recipe."
+        },
+        "favorite": {
+          "name": "Favourite",
+          "description": "On or off."
+        },
+        "kind": {
+          "name": "Kind",
+          "description": "The kind of recipe."
+        },
+        "tags": {
+          "name": "Tags",
+          "description": "The tags it should have."
+        }
+      }
+    },
+    "plan_recipe": {
+      "name": "Put a recipe on a day",
+      "description": "Put a saved recipe on a day for a number of people. The items go on the shopping list.",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "The name of the recipe."
+        },
+        "date": {
+          "name": "Day",
+          "description": "The day it is made."
+        },
+        "people": {
+          "name": "Number",
+          "description": "How many to make it for, in the same unit as the recipe's servings."
+        },
+        "replace_dinner": {
+          "name": "Replace the dinner",
+          "description": "Remove the dish already on that day."
+        }
+      }
+    },
+    "unplan_recipe": {
+      "name": "Remove a recipe from the day",
+      "description": "Take a planned recipe off the day and recalculate the shopping list.",
+      "fields": {
+        "id": {
+          "name": "Id",
+          "description": "The planned recipe's id from the sensor."
+        }
+      }
+    },
+    "planned_recipe_done": {
+      "name": "Planned recipe is made",
+      "description": "Subtract the items from the pantry, or undo it.",
+      "fields": {
+        "id": {
+          "name": "Id",
+          "description": "The planned recipe's id from the sensor."
+        },
+        "done": {
+          "name": "Made",
+          "description": "Turn off to undo."
+        }
+      }
+    },
+    "planned_recipe_have": {
+      "name": "Do you have it at home?",
+      "description": "Say whether you have a staple or an item from the pantry. If not, it goes on the shopping list.",
+      "fields": {
+        "id": {
+          "name": "Id",
+          "description": "The planned recipe's id from the sensor."
+        },
+        "have": {
+          "name": "Have it",
+          "description": "Turn off if it is missing."
+        },
+        "item": {
+          "name": "Item",
+          "description": "Empty applies to everything not answered."
         }
       }
     },

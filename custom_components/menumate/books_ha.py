@@ -104,10 +104,10 @@ class BooksMixin(_Base):
         når priserne ikke kan hentes; så viser kortet, at listen skal regnes om."""
         if self._lock.locked():
             raise ServiceValidationError(self.tr("busy"))
-        if self.dinners and not self.shopping.items and self.list_stale:
+        if self.has_plan and not self.shopping.items and self.list_stale:
             self.dinners = sorted(dinners, key=lambda d: d.day)
-            self.list_stale = bool(dinners)
-        elif not set(d.day for d in dinners) - self.done_days(dinners):
+            self.list_stale = bool(dinners or self.open_extras())
+        elif not self.open_extras() and not (set(d.day for d in dinners) - self.done_days(dinners)):
             # Der er intet at købe ind til mere.
             self.settle_bought()
             gone = {k for k in self.checked if not k.startswith(OWN)}
@@ -251,7 +251,7 @@ class BooksMixin(_Base):
             self.pantry,
             self.cooked,
             dt_util.now().date(),
-            list_stale=self.list_stale and bool(self.dinners),
+            list_stale=self.list_stale and self.has_plan,
             use_pantry=self.bought_to_pantry,
         )
 

@@ -192,6 +192,15 @@ tilbud i butikkerne i nærheden.
 - **Assist:** spørg *Hvad skal vi have i dag?*, *Hvad mangler vi?* eller sig *Sæt kaffe på
   listen*. Se [`docs/assist.md`](docs/assist.md).
 
+- **Opskrifter:** fanen *Opskrifter* samler jeres egne: kager, desserter, brød, tilbehør, drikke og mad.
+  Hent en opskrift fra et link, tag billeder af en kogebog (kræver en AI-model, der kan se billeder), eller
+  skriv den selv. Man ser den altid igennem, før den gemmes, og det, der ikke kunne læses, er markeret.
+  Søg, og sortér efter type, mærker og favoritter. *Bland med en anden* samler fx bunden fra én kage og
+  cremen fra en anden til en ny opskrift.
+- **Lav indkøbsliste til en opskrift:** vælg dag, og skriv, hvor mange den er til. Mængderne bliver kun regnet
+  om, hvis du skriver et andet tal end opskriftens. Den står på dagen sammen med aftensmaden (eller i stedet
+  for den), og varerne kommer på indkøbslisten. Det, MenuMate regner med, at I har (faste varer og lager),
+  spørger den til: *Har vi* eller *Mangler*, og det, der mangler, kommer på listen.
 - **Egne opskrifter:** gem jeres egne retter (navn, tid, ingredienser og fremgangsmåde) i
   kortet, eller gem en ret fra menuen, I kunne lide. Vælg, hvor mange af dem der højst kommer på
   en ny menu (standard 2); AI'en laver resten. Hits kommer først, og spist-for-nylig, kost og
@@ -279,12 +288,11 @@ tilbud i butikkerne i nærheden.
 - **Ønsker til næste menu:** skriv fx *noget med laks og en suppe* i kortet (eller i
   tekstfeltet *Ønsker til næste menu*). Det bruges én gang og ryddes, når menuen er lavet. Faste
   ønsker, der gælder alle menuer, har sit eget felt.
-- **Lageret holder sig selv opdateret:** ret antallet med **−/+** eller tryk på mængden og skriv
-  en ny (10 æg → 9) eller en ændring (`+0,25 l`, `-100 g`). Antal er valgfrit: `rugbrød` betyder,
-  at I har noget, så det ikke kommer på listen, og − på en ting uden antal betyder brugt op.
-  Mælk, fløde, olie og den slags står i liter eller ml (`2 mælk` = 2 l, − og + flytter ½ l),
-  mel, sukker og ris i kilo. Står varen på en kvittering, flytter − og + den pakke, I købte (200 g
-  smør ad gangen, også når linjen var 6 stk.). Tryk **Lavet** på en ret, så trækkes det, den brugte, fra lageret (fx 4 æg
+- **Lageret holder sig selv opdateret:** tryk på **−**, **+** eller mængden, og skriv
+  det tal, der skal stå (10 æg → 9, 0 fjerner den), eller en ændring (`+0,25 l`, `-100 g`). Antal er valgfrit: `rugbrød` betyder,
+  at I har noget, så det ikke kommer på listen, og × betyder brugt op.
+  Mælk, fløde, olie og den slags står i liter eller ml (`2 mælk` = 2 l),
+  mel, sukker og ris i kilo. Tryk **Lavet** på en ret, så trækkes det, den brugte, fra lageret (fx 4 æg
   og 520 g kartofler, også når opskriften tæller stk og lageret gram). Glemmer du det, gør
   MenuMate det selv lige efter midnat. **Sprunget over** betyder, at retten ikke blev lavet: så
   trækkes intet, og retten tæller ikke som spist. Krydser du en vare fra menuen af på
@@ -459,7 +467,7 @@ eller skrives i YAML. Der er ingen opsætning:
 type: custom:menumate-card
 ```
 
-Kortet har fire faner: **Menu**, **Indkøb**, **Lager** og **Økonomi** (tallet i fanen er antal ting).
+Kortet har fem faner: **Menu**, **Indkøb**, **Lager**, **Økonomi** og **Opskrifter** (tallet i fanen er antal ting).
 *Menu* viser ugens retter som dagskort med tilberedningstid, skønnet pris og tilbud. Tryk på
 en ret for opskrift (hver vare er mærket *tilbud*, *normalpris* eller *på lager*),
 **næringsindhold** pr. 100 g og pr. portion (kcal, protein, fedt, kulhydrat – skønnet ud fra
@@ -470,11 +478,11 @@ fordelt på butikker og indkøbslisterne pr. butik med stykpris (tryk for at kry
 viser alt, I har, med holdbarhed (det, der snart er for gammelt, øverst), og her skriver du
 også nye ting ind. Feltet *Lager* øverst i kortet hopper direkte til fanen. *Lav menu* laver en
 ny menu med en statuslinje og et ur, mens kokken kokkerer. Valgfrit: `title`, `entity` (ugens
-menu-sensor), `show_shopping: false`, `show_pantry: false`, `show_economy: false`,
+menu-sensor), `show_shopping: false`, `show_pantry: false`, `show_economy: false`, `show_recipes: false`,
 `show_steps: false`, `show_palette: false` (skjul 🎨), `theme` (`forest`, `sea`, `berry`,
 `nordic`, `citrus` eller `classic`), `color` og `accent` (egne farver, fx `"#0284c7"`),
 `text_color`, `title_color` og `title_color_2` (tekst, *Menu* og *Mate*) og `view`
-(`menu`, `today`, `shopping`, `pantry` eller `economy`), der viser én fane uden faneblade – fx et rent lagerkort:
+(`menu`, `today`, `shopping`, `pantry`, `economy` eller `recipes`), der viser én fane uden faneblade – fx et rent lagerkort:
 
 ```yaml
 type: custom:menumate-card
@@ -517,7 +525,15 @@ opsætning, entitets-id'er og en testguide.
 | `menumate.add_receipt` / `remove_receipt` | Hvad en tur faktisk kostede: `amount`, valgfrit `date`, `store`, `note`. Slet med `id` (står i sensoren) |
 | `menumate.easy_evening` | Skift dagens ret (eller `date`) ud med noget hurtigt og nemt, helst af lageret |
 | `menumate.set_paid_price` | Skriv, hvad en vare (`key`) fra menuen kostede (`price`); uden `price` glemmes den |
-| `menumate.add_recipe` | Gem en egen opskrift: `name`, `minutes`, `ingredients` (én pr. linje), `steps` |
+| `menumate.add_recipe` | Gem en opskrift: `name`, `minutes`, `ingredients` (én pr. linje, `Creme:` er en overskrift), `steps`, `servings`, `makes` (fx `stykker`), `kind`, `tags`, `favorite`, `source`, `picture`. `replaces` retter en, der findes |
+| `menumate.get_recipes` | Giver alle opskrifter som svar |
+| `menumate.import_recipe` | Hent en opskrift fra `url` eller `image` (op til 6 billeder). Den gemmes ikke, før du har set den igennem |
+| `menumate.clear_recipe_draft` | Smid den hentede opskrift væk |
+| `menumate.mark_recipe` | Ret `favorite`, `kind` eller `tags` på en opskrift (`name`) |
+| `menumate.plan_recipe` | Læg en opskrift på en dag: `name`, `date`, `people` og valgfrit `replace_dinner` |
+| `menumate.unplan_recipe` | Fjern den fra dagen (`id`) |
+| `menumate.planned_recipe_done` | Den er lavet (`id`): træk den fra lageret. `done: false` fortryder |
+| `menumate.planned_recipe_have` | Svar på, om I har varerne hjemme: `id`, `have` og valgfrit `item` |
 | `menumate.remove_recipe` | Slet en egen opskrift (`name`) |
 | `menumate.save_as_recipe` | Gem retten på `date` som egen opskrift |
 | `menumate.set_own_recipe_count` | Højst så mange egne opskrifter pr. menu (`count`, 0-7) |

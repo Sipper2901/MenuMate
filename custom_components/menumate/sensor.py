@@ -47,6 +47,7 @@ class MenuSensor(MenuMateEntity, SensorEntity):
             "progress",
             "started_at",
             "fridge",
+            "extras",
         }
     )
     _attr_icon = "mdi:silverware-fork-knife"
@@ -81,6 +82,7 @@ class MenuSensor(MenuMateEntity, SensorEntity):
             "eating_out": manager.eating_out_state(),
             "removed_dish": manager.dropped_state(),
             "fridge": manager.fridge_state(),
+            "extras": manager.extras_state(),
         }
 
 
@@ -183,7 +185,7 @@ class PantrySensor(MenuMateEntity, SensorEntity):
                 }
                 for item in manager.pantry.items
             ],
-            "list_stale": manager.list_stale and bool(manager.dinners),
+            "list_stale": manager.list_stale and manager.has_plan,
             "staples": manager.staples_state(),
             "staple_store": manager.staple_store(),
             "milk": manager.milk,

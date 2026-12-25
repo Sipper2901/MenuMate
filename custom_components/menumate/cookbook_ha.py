@@ -1,0 +1,700 @@
+"""Opskriftssamlingen i Home Assistant: hent, ret, bland og læg opskrifter på en dag.
+
+``MenuMateManager`` arver fra klassen her. Motoren ligger i ``engine/cookbook.py`` og
+``engine/webrecipe.py``."""
+
+from __future__ import annotations
+
+import asyncio
+import ipaddress
+import logging
+import re
+import socket
+import uuid
+from collections.abc import Iterable
+from dataclasses import replace
+from datetime import date, timedelta
+from typing import TYPE_CHECKING, Any
+from urllib.parse import urljoin, urlsplit
+
+from aiohttp import ClientError, ClientTimeout
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.util import dt as dt_util
+
+from .const import CONF_AUTO_CONSUME, WEEKDAYS
+from .engine.ai_output import BASE_SERVINGS, Dish, Ingredient
+from .engine.cookbook import (
+    DINNER,
+    KINDS,
+    MAX_AHEAD_DAYS,
+    MAX_PEOPLE,
+    TAGS,
+    Extra,
+    RecipeInfo,
+    base_text,
+    clean_tags,
+    exact_amount,
+    exact_text,
+    guess_tags,
+    valid_kind,
+    web_url,
+)
+from .engine.history import same_dish
+from .engine.ingredients import SMALL_UNITS, is_staple, normalise_name, to_base
+from .engine.lists import manual_key
+from .engine.pantry import PantryItem, Use, consume
+from .engine.recipes import MAX_RECIPES, make_recipe, recipe_from_dict, recipe_to_dict
+from .engine.service import PlanError
+from .engine.steps import scaled_steps
+from .engine.webrecipe import (
+    Draft,
+    ingredient_lines,
+    parse_recipe,
+    read_page,
+    recipe_prompt,
+    typed_lines,
+)
+
+if TYPE_CHECKING:
+    from .manager import MenuMateManager as _Base
+else:
+    _Base = object
+
+_LOGGER = logging.getLogger(__name__)
+MAX_PAGE = 5_000_000
+MAX_HOPS = 6
+PAGE_TIMEOUT = ClientTimeout(total=30)
+_WATER = re.compile(r"(?:^|\s)\w*vand$|\bwater$", re.IGNORECASE)
+_REDIRECT = frozenset({301, 302, 303, 307, 308})
+
+
+async def is_public_host(host: str, port: int) -> bool:
+    """Kun rigtige hjemmesider: et link må ikke kunne nå enheder på hjemmenetværket."""
+    try:
+        found = await asyncio.get_running_loop().getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except (OSError, UnicodeError):
+        return False
+    addresses = [ipaddress.ip_address(str(x[4][0]).split("%")[0]) for x in found]
+    return bool(addresses) and all(a.is_global for a in addresses)
+
+
+class CookbookMixin(_Base):
+    def setup_cookbook(self) -> None:
+        self.recipes: list[Dish] = []  # jeres egne opskrifter
+        self.recipe_info: dict[str, RecipeInfo] = {}  # opskriftens navn -> type, mærker, link
+        self.extras: list[Extra] = []  # opskrifter lagt på en dag ved siden af menuen
+        self.extra_rows: dict[str, str] = {}  # vare -> teksten, der står på listen for den
+        self.recipe_draft: Draft | None = None
+        self.recipe_job: dict[str, Any] | None = None
+        # Stiger, når samlingen ændres, så kortet ved, det skal hente igen (også efter en genstart).
+        self.recipe_rev = int(dt_util.utcnow().timestamp())
+        self._recipe_lock = asyncio.Lock()
+        self._extras_changed = False  # ændret, mens en menu blev lavet
+
+    def load_cookbook(self, data: dict[str, Any]) -> None:
+        self.recipes = [
+            r for r in (recipe_from_dict(d) for d in data.get("recipes") or []) if r is not None
+        ]
+        info = data.get("recipe_info") or {}
+        self.recipe_info = {
+            r.name: RecipeInfo.from_dict(info[r.name]) for r in self.recipes if r.name in info
+        }
+        self.extras = []
+        for raw in data.get("extras") or []:
+            try:
+                self.extras.append(Extra.from_dict(raw))
+            except (KeyError, TypeError, ValueError):
+                continue
+        self.extra_rows = {str(k): str(v) for k, v in (data.get("extra_rows") or {}).items()}
+
+    def save_cookbook(self) -> dict[str, Any]:
+        return {
+            "recipes": [recipe_to_dict(r) for r in self.recipes],
+            "recipe_info": {k: v.to_dict() for k, v in self.recipe_info.items()},
+            "extras": [e.to_dict() for e in self.extras],
+            "extra_rows": self.extra_rows,
+        }
+
+    async def _cookbook_changed(self) -> None:
+        self.recipe_rev += 1
+        await self.async_save()
+        self.notify()
+
+    # --- samlingen ------------------------------------------------------------------
+
+    def info_for(self, name: str) -> RecipeInfo:
+        return self.recipe_info.get(name) or RecipeInfo()
+
+    def exact_recipe(self, name: str) -> Dish | None:
+        wanted = " ".join(str(name).split()).casefold()
+        return next((r for r in self.recipes if r.name.casefold() == wanted), None)
+
+    def find_recipe(self, name: str) -> Dish | None:
+        """Opskriften med det navn. Aftensmad findes også, når navnet er skrevet lidt anderledes;
+        "Chokoladekage" og "Chokoladekage med hindbær" er derimod to forskellige kager."""
+        return self.exact_recipe(name) or next(
+            (
+                r
+                for r in self.recipes
+                if self.info_for(r.name).kind == DINNER and same_dish(r.name, name)
+            ),
+            None,
+        )
+
+    def dinner_recipes(self) -> tuple[Dish, ...]:
+        """De opskrifter, den automatiske madplan må bruge: aftensmad med et antal personer."""
+        return tuple(
+            r
+            for r in self.recipes
+            if (info := self.info_for(r.name)).kind == DINNER and not info.makes
+        )
+
+    async def async_add_recipe(
+        self,
+        name: str,
+        minutes: int,
+        ingredients: str,
+        steps: str = "",
+        description: str = "",
+        *,
+        overwrite: bool = False,
+        servings: float | None = None,
+        makes: str = "",
+        kind: str = DINNER,
+        tags: Iterable[str] | None = None,
+        favorite: bool | None = None,
+        source: str = "",
+        picture: str = "",
+        replaces: str = "",
+    ) -> Dish:
+        """Gem en egen opskrift. Ingredienserne skrives én pr. linje, fx "400 g pasta", og en
+        linje som "Creme:" er overskrift for dem, der følger. Med ``replaces`` rettes en, der er."""
+        name = " ".join(str(name).split())
+        if len(name) < 2:
+            raise ServiceValidationError(self.tr("recipe_parse"))
+        found, sections, unread = typed_lines(ingredients)
+        if unread:
+            raise ServiceValidationError(self.tr("recipe_line", line=unread[0]))
+        if not found:
+            raise ServiceValidationError(self.tr("recipe_parse"))
+        recipe = make_recipe(
+            name, minutes, found, steps, description, servings=servings or BASE_SERVINGS
+        )
+        old = self.info_for(replaces or name)
+        kind = valid_kind(kind)
+        info = RecipeInfo(
+            kind=kind,
+            tags=guess_tags(name, [i.name for i in found], kind)
+            if tags is None
+            else clean_tags(tags),
+            favorite=old.favorite if favorite is None else favorite,
+            source=" ".join(source.split())[:500],
+            picture=web_url(picture),
+            makes=" ".join(makes.split())[:30],
+            sections=sections,
+        )
+        await self._store_recipe(recipe, overwrite=overwrite, info=info, replaces=replaces)
+        return recipe
+
+    async def _store_recipe(
+        self,
+        recipe: Dish,
+        *,
+        overwrite: bool,
+        info: RecipeInfo | None = None,
+        replaces: str = "",
+    ) -> None:
+        before = self.exact_recipe(replaces) if replaces else None
+        if replaces and before is None:
+            raise ServiceValidationError(self.tr("recipe_unknown", name=replaces))
+        kind = (info or RecipeInfo()).kind
+        clash = self.find_recipe(recipe.name) if kind == DINNER else self.exact_recipe(recipe.name)
+        if clash is before:
+            clash = None
+        if clash is not None and not overwrite:
+            raise ServiceValidationError(self.tr("recipe_exists", name=clash.name))
+        gone = [r for r in (before, clash) if r is not None]
+        if not gone and len(self.recipes) >= MAX_RECIPES:
+            raise ServiceValidationError(self.tr("recipe_full", n=MAX_RECIPES))
+        if info is None:
+            info = self.info_for(gone[0].name) if gone else RecipeInfo()
+            sections = info.sections
+            info = replace(
+                info,
+                sections=sections if len(sections) == len(recipe.ingredients) else (),
+                tags=info.tags or guess_tags(recipe.name, [i.name for i in recipe.ingredients]),
+            )
+        for old in gone:
+            self.recipe_info.pop(old.name, None)
+        self.recipes = [r for r in self.recipes if not any(r is g for g in gone)] + [recipe]
+        self.recipes.sort(key=lambda r: r.name.casefold())
+        self.recipe_info[recipe.name] = info
+        await self._cookbook_changed()
+
+    async def async_remove_recipe(self, name: str) -> None:
+        recipe = self.find_recipe(name)
+        if recipe is None:
+            raise ServiceValidationError(self.tr("recipe_unknown", name=name))
+        self.recipes = [r for r in self.recipes if r is not recipe]
+        self.recipe_info.pop(recipe.name, None)
+        await self._cookbook_changed()
+
+    async def async_mark_recipe(
+        self,
+        name: str,
+        *,
+        favorite: bool | None = None,
+        kind: str | None = None,
+        tags: Iterable[str] | None = None,
+    ) -> None:
+        recipe = self.exact_recipe(name)
+        if recipe is None:
+            raise ServiceValidationError(self.tr("recipe_unknown", name=name))
+        info = self.info_for(recipe.name)
+        self.recipe_info[recipe.name] = replace(
+            info,
+            favorite=info.favorite if favorite is None else favorite,
+            kind=info.kind if kind is None else valid_kind(kind),
+            tags=info.tags if tags is None else clean_tags(tags),
+        )
+        await self._cookbook_changed()
+
+    async def async_save_as_recipe(self, day: date) -> Dish:
+        """Gem dagens ret fra menuen som egen opskrift, så den kan komme igen."""
+        dinner = next((d for d in self.dinners if d.day == day), None)
+        if dinner is None:
+            known = ", ".join(d.day.isoformat() for d in self.dinners) or "-"
+            raise ServiceValidationError(self.tr("no_such_day", day=day.isoformat(), known=known))
+        recipe = replace(dinner.dish, own=True)
+        await self._store_recipe(recipe, overwrite=True)
+        return recipe
+
+    def recipes_state(self) -> list[dict[str, Any]]:
+        """Kort udgave til sensoren. Kortet henter resten med ``get_recipes``."""
+        return [
+            {"name": r.name, "minutes": r.minutes, "kind": self.info_for(r.name).kind}
+            for r in self.recipes
+        ]
+
+    def cookbook(self) -> dict[str, Any]:
+        """Hele samlingen til kortet."""
+        lang = 0 if self.language == "da" else 1
+        return {
+            "rev": self.recipe_rev,
+            "recipes": [
+                {
+                    **self.info_for(r.name).to_dict(),
+                    "name": r.name,
+                    "minutes": r.minutes,
+                    "servings": r.base_servings,
+                    "description": r.description,
+                    "ingredients": ingredient_lines(r.ingredients, self.info_for(r.name).sections),
+                    "shown": self._shown(r.ingredients, 1.0),
+                    "steps": list(r.steps),
+                    "on_menu": self.info_for(r.name).kind == DINNER
+                    and not self.info_for(r.name).makes,
+                }
+                for r in self.recipes
+            ],
+            "kinds": [{"value": k, "label": v[lang]} for k, v in KINDS.items()],
+            "tags": [{"value": t[0], "label": t[lang]} for t in TAGS],
+            "draft": self.recipe_draft.to_dict() if self.recipe_draft else None,
+        }
+
+    def _shown(self, items: Iterable[Ingredient], factor: float) -> list[str]:
+        return [exact_text(i, factor, self.language) for i in items]
+
+    # --- hent en opskrift ------------------------------------------------------------
+
+    def _recipe_step(self, state: str, text: str) -> None:
+        self.recipe_job = {"state": state, "text": text, "at": dt_util.now().isoformat()}
+        self._push()
+
+    async def async_import_recipe(
+        self, *, url: str = "", images: list[str] | None = None
+    ) -> dict[str, Any]:
+        """Læs en opskrift fra et link eller fra billeder, og læg den klar som udkast.
+
+        Intet gemmes i samlingen, før man selv har set udkastet igennem."""
+        if self._recipe_lock.locked():
+            for image in images or ():
+                await self._remove_media(image)
+            raise ServiceValidationError(self.tr("recipe_busy"))
+        async with self._recipe_lock:
+            try:
+                self._recipe_step("reading", self.tr("recipe_reading"))
+                draft = await self._read_images(images) if images else await self._read_link(url)
+            except HomeAssistantError as err:
+                self._recipe_step("failed", str(err))
+                raise
+            except BaseException:
+                self._recipe_step("failed", self.tr("recipe_stopped"))
+                raise
+            self.recipe_draft = draft
+            self.recipe_rev += 1
+            self._recipe_step("done", self.tr("recipe_ready", name=draft.name or "?"))
+            return draft.to_dict()
+
+    async def async_clear_draft(self) -> None:
+        if self._recipe_lock.locked():
+            raise ServiceValidationError(self.tr("recipe_busy"))
+        self.recipe_draft, self.recipe_job = None, None
+        self.recipe_rev += 1
+        self.notify()
+
+    async def _read_images(self, images: list[str]) -> Draft:
+        attachments = [
+            {
+                "media_content_id": image,
+                "media_content_type": "image/png"
+                if image.lower().endswith(".png")
+                else "image/jpeg",
+            }
+            for image in images
+        ]
+        try:
+            answer = await self.ask_ai(
+                recipe_prompt(self.language, images=len(images)), attachments
+            )
+        except PlanError as err:
+            raise ServiceValidationError(self.tr("recipe_ai_failed", err=err)) from err
+        finally:
+            for image in images:
+                await self._remove_media(image)
+        draft = self._parse_answer(answer)
+        if draft is None:
+            raise ServiceValidationError(self.tr("recipe_unreadable"))
+        return draft
+
+    @staticmethod
+    def _parse_answer(answer: str) -> Draft | None:
+        try:
+            return parse_recipe(answer)
+        except (ValueError, TypeError) as err:
+            _LOGGER.debug("Opskriften kunne ikke læses: %s", err)
+            return None
+
+    async def _read_link(self, url: str) -> Draft:
+        url = str(url or "").strip()
+        if url and "://" not in url:
+            url = f"https://{url}"
+        if not web_url(url):
+            raise ServiceValidationError(self.tr("recipe_bad_link"))
+        source, final = await self._fetch_page(url)
+        page = await self.hass.async_add_executor_job(read_page, source, final)
+        if page.draft is not None:
+            page.draft.source = url
+            return page.draft
+        # Siden har ikke opskriften som data: AI'en læser teksten.
+        draft = None
+        if len(page.text) > 80:
+            self._recipe_step("reading", self.tr("recipe_reading_ai"))
+            try:
+                answer = await self.ask_ai(recipe_prompt(self.language, text=page.text))
+            except PlanError as err:
+                _LOGGER.debug("AI'en kunne ikke læse siden: %s", err)
+            else:
+                draft = self._parse_answer(answer)
+        if draft is None:
+            # Så skriver man selv. Navnet og linket er da på plads.
+            draft = Draft(name=re.split(r"\s+[|–—-]\s+", page.title)[0][:120])
+        draft.source, draft.picture = url, page.picture
+        return draft
+
+    async def _fetch_page(self, url: str) -> tuple[str, str]:
+        """Sidens kilde og den adresse, den endte på."""
+        session = async_get_clientsession(self.hass)
+        try:
+            for _ in range(MAX_HOPS):
+                parts = urlsplit(url)
+                host = parts.hostname or ""
+                port = parts.port or (443 if parts.scheme == "https" else 80)
+                if parts.scheme not in ("http", "https") or not await is_public_host(host, port):
+                    raise ServiceValidationError(self.tr("recipe_bad_link"))
+                async with session.get(
+                    url,
+                    allow_redirects=False,
+                    timeout=PAGE_TIMEOUT,
+                    headers={
+                        "Accept": "text/html,application/xhtml+xml",
+                        "Accept-Language": "da,en;q=0.7",
+                    },
+                ) as response:
+                    if response.status in _REDIRECT and response.headers.get("Location"):
+                        url = urljoin(url, response.headers["Location"])
+                        continue
+                    if response.status != 200:
+                        raise ServiceValidationError(
+                            self.tr("recipe_page_failed", err=f"HTTP {response.status}")
+                        )
+                    body = b""
+                    async for chunk in response.content.iter_chunked(65536):
+                        body += chunk
+                        if len(body) > MAX_PAGE:
+                            raise ServiceValidationError(
+                                self.tr("recipe_page_failed", err="> 5 MB")
+                            )
+                    declared = re.search(rb"charset=[\"']?([\w-]+)", body[:3000])
+                    charset = response.charset or (declared.group(1).decode() if declared else "")
+                    try:
+                        return body.decode(charset or "utf-8", errors="replace"), url
+                    except LookupError:
+                        return body.decode("utf-8", errors="replace"), url
+        except (ClientError, TimeoutError, ValueError) as err:
+            raise ServiceValidationError(
+                self.tr("recipe_page_failed", err=str(err) or type(err).__name__)
+            ) from err
+        raise ServiceValidationError(self.tr("recipe_page_failed", err="redirect"))
+
+    # --- læg en opskrift på en dag -----------------------------------------------------
+
+    def open_extras(self) -> list[Extra]:
+        """Dem, der stadig skal købes ind til."""
+        today = dt_util.now().date()
+        return [e for e in self.extras if e.day >= today and not e.done and not e.shopped]
+
+    @property
+    def has_plan(self) -> bool:
+        return bool(self.dinners or self.open_extras())
+
+    def extra_dinner_dates(self) -> list[date]:
+        """Dage, hvor I selv har valgt aftensmaden. Dem springer en ny menu over."""
+        today = dt_util.now().date()
+        return [e.day for e in self.extras if e.kind == DINNER and e.day >= today]
+
+    def _extra(self, extra_id: str) -> Extra:
+        found = next((e for e in self.extras if e.id == extra_id), None)
+        if found is None:
+            raise ServiceValidationError(self.tr("extra_unknown"))
+        return found
+
+    async def _extras_updated(self) -> None:
+        """Regn listen om. Er en menu ved at blive lavet, sker det, når den er færdig."""
+        self._sync_extra_rows()
+        if self._lock.locked():
+            self._extras_changed = True
+            await self.async_save()
+            self.notify()
+            return
+        await self._recount(self.dinners, quiet=True)
+
+    async def async_plan_recipe(
+        self, name: str, day: date, people: float, *, replace_dinner: bool = False
+    ) -> str:
+        """Læg en opskrift på en dag til ``people``, og sæt varerne på indkøbslisten."""
+        recipe = self.exact_recipe(name)
+        if recipe is None:
+            raise ServiceValidationError(self.tr("recipe_unknown", name=name))
+        today = dt_util.now().date()
+        if not today <= day <= today + timedelta(days=MAX_AHEAD_DAYS):
+            raise ServiceValidationError(self.tr("extra_day", n=MAX_AHEAD_DAYS))
+        if not 0 < people <= MAX_PEOPLE:
+            raise ServiceValidationError(self.tr("extra_people", n=MAX_PEOPLE))
+        replaced = replace_dinner and any(d.day == day for d in self.dinners)
+        if replaced and self._lock.locked():
+            raise ServiceValidationError(self.tr("busy"))
+        info = self.info_for(recipe.name)
+        extra = Extra(uuid.uuid4().hex[:8], day, recipe, float(people), info.kind, info.makes)
+        self.extras.append(extra)
+        self.extras.sort(key=lambda e: e.day)
+        if not self.shopping.items and self.list_stale:
+            # Listen er slettet. Nu beder man om en ny, så den skal laves igen.
+            self.list_stale = False
+        if replaced:
+            await self.async_remove_dish(day)
+        else:
+            await self._extras_updated()
+        return extra.id
+
+    async def async_unplan_recipe(self, extra_id: str) -> None:
+        extra = self._extra(extra_id)
+        self._give_back(extra)
+        self.extras = [e for e in self.extras if e is not extra]
+        await self._extras_updated()
+
+    def _give_back(self, extra: Extra) -> None:
+        for item in extra.taken:
+            self.pantry.add(PantryItem.from_dict(item))
+        extra.taken = []
+
+    def _take(self, extra: Extra) -> None:
+        uses = [
+            Use(i.match_name, i.amount, i.unit)
+            for i in self.settings.adapt(extra.scaled()).ingredients
+            if i.amount > 0
+        ]
+        extra.taken = [i.to_dict() for i in consume(self.pantry, uses)]
+
+    async def async_extra_done(self, extra_id: str, done: bool = True) -> None:
+        """Den er lavet: træk det brugte fra lageret, og køb ikke ind til den mere."""
+        extra = self._extra(extra_id)
+        if extra.done == done:
+            return
+        extra.done = done
+        if done:
+            self._take(extra)
+        else:
+            self._give_back(extra)
+        await self._extras_updated()
+
+    async def async_new_day_extras(self, today: date | None = None) -> int:
+        """Dage, der er gået: træk varerne fra lageret, og fjern opskriften fra dagen."""
+        today = today or dt_util.now().date()
+        past = [e for e in self.extras if e.day < today]
+        if not past:
+            return 0
+        for extra in past:
+            if not extra.done and self.options.get(CONF_AUTO_CONSUME, True):
+                self._take(extra)
+        self.extras = [e for e in self.extras if e.day >= today]
+        self._sync_extra_rows()
+        await self.async_save()
+        self.notify()
+        return len(past)
+
+    def settle_extras(self, rows: Iterable[Any]) -> None:
+        """Før en ny menu: er alt til en opskrift krydset af, skal det ikke købes igen.
+
+        Lægges købte varer på lageret, dækker de selv opskriften, når listen laves."""
+        if self.bought_to_pantry:
+            return
+        listed = [(normalise_name(r.item.name), r.key) for r in rows if r.item is not None]
+        for extra in self.open_extras():
+            names = {
+                normalise_name(i.match_name)
+                for i in self.settings.adapt(extra.scaled()).ingredients
+            }
+            mine = [key in self.checked for name, key in listed if name in names]
+            extra.shopped = bool(mine) and all(mine)
+
+    # --- har I det hjemme? ---------------------------------------------------------------
+
+    def _extra_items(self, extra: Extra) -> list[dict[str, Any]]:
+        """Hver vare til opskriften, og hvor den kommer fra.
+
+        ``buy``: står på listen. ``staple``: en af jeres faste varer. ``pantry``: på lageret."""
+        found: dict[str, dict[str, Any]] = {}
+        listed: dict[str, bool] = {}
+        for item in self.shopping.items:
+            key = normalise_name(item.name)
+            listed[key] = listed.get(key, True) and item.covered_by_pantry
+        for i in self.settings.adapt(extra.scaled()).ingredients:
+            key = normalise_name(i.match_name)
+            if _WATER.search(i.match_name):
+                continue
+            if is_staple(i.match_name, self.settings.staples):
+                status = "staple"
+            elif key in listed:
+                status = "pantry" if listed[key] else "buy"
+            else:
+                status = "pantry" if self.pantry.find(i.match_name) else "buy"
+            row = found.setdefault(
+                key, {"name": i.name, "key": key, "status": status, "amounts": {}, "small": []}
+            )
+            base = None if i.unit in SMALL_UNITS or i.unit == "knsp" else to_base(i.amount, i.unit)
+            if base is not None:
+                row["amounts"][base.unit] = row["amounts"].get(base.unit, 0.0) + base.value
+            elif i.unit != "knsp":
+                row["small"].append(exact_amount(i.amount, i.unit, self.language))
+        return list(found.values())
+
+    def _need_text(self, row: dict[str, Any], *, small: bool = True) -> str:
+        parts = [base_text(amount, unit, self.language) for unit, amount in row["amounts"].items()]
+        if small:
+            parts += row["small"]
+        amount = " + ".join(p.strip() for p in parts if p.strip())
+        return f"{amount} {row['name']}".strip()
+
+    def _answer(self, extra: Extra, key: str) -> bool | None:
+        """Svaret på varen. Er den købt siden, har I den."""
+        have = extra.answers.get(key)
+        if have is False and manual_key(self.extra_rows.get(key, "")) in self.checked:
+            return True
+        return have
+
+    def extra_state(self, extra: Extra) -> dict[str, Any]:
+        rows = self._extra_items(extra)
+        cost = self.dish_costs.get(extra.key)
+        check = [
+            {
+                "key": r["key"],
+                "text": self._need_text(r),
+                "status": r["status"],
+                "have": self._answer(extra, r["key"]),
+            }
+            for r in rows
+            if r["status"] != "buy" or r["key"] in extra.answers
+        ]
+        return {
+            "id": extra.id,
+            "date": extra.day.isoformat(),
+            "weekday": WEEKDAYS[self.language][extra.day.weekday()],
+            "dish": extra.dish.name,
+            "kind": extra.kind,
+            "minutes": extra.dish.minutes,
+            "people": extra.people,
+            "makes": extra.makes,
+            "done": extra.done,
+            "shopped": extra.shopped,
+            "ingredients": self._shown(extra.dish.ingredients, extra.factor),
+            "steps": scaled_steps(extra.dish, extra.factor, self.language, exact_amount),
+            "estimated_cost": cost.estimated if cost else None,
+            "check": [] if extra.done else check,
+            "unanswered": 0 if extra.done else sum(1 for c in check if c["have"] is None),
+        }
+
+    def extras_state(self) -> list[dict[str, Any]]:
+        return [self.extra_state(e) for e in self.extras]
+
+    async def async_answer_extra(self, extra_id: str, have: bool, key: str | None = None) -> None:
+        """Svar på "Har I det hjemme?". Mangler det, kommer det på indkøbslisten.
+
+        Uden ``key`` gælder svaret alt det, der ikke er svaret på."""
+        extra = self._extra(extra_id)
+        keys = [c["key"] for c in self.extra_state(extra)["check"]]
+        if key is not None:
+            if key not in keys:
+                raise ServiceValidationError(self.tr("extra_item", name=key))
+            extra.answers[key] = have
+        else:
+            for k in keys:
+                extra.answers.setdefault(k, have)
+        self._sync_extra_rows()
+        await self.async_save()
+        self.notify()
+
+    def _sync_extra_rows(self) -> None:
+        """Det, der mangler til opskrifterne, står én gang pr. vare med den samlede mængde."""
+        needed: dict[str, dict[str, Any]] = {}
+        for old_key, text in list(self.extra_rows.items()):
+            row = manual_key(text)
+            if row in self.checked:
+                # Købt: så har I det, og rækken bliver stående, til I selv rydder listen.
+                for extra in self.extras:
+                    if extra.answers.get(old_key) is False:
+                        extra.answers[old_key] = True
+                self.extra_rows.pop(old_key)
+            elif not any(manual_key(t) == row for t in self.manual_items):
+                self.extra_rows.pop(old_key)  # slettet på listen
+                for extra in self.extras:
+                    if extra.answers.get(old_key) is False:
+                        extra.answers[old_key] = True
+        for extra in self.extras:
+            if extra.done or False not in extra.answers.values():
+                continue
+            for row in self._extra_items(extra):
+                if extra.answers.get(row["key"]) is not False:
+                    continue
+                total = needed.setdefault(row["key"], {**row, "amounts": {}, "small": []})
+                for unit, amount in row["amounts"].items():
+                    total["amounts"][unit] = total["amounts"].get(unit, 0.0) + amount
+        wanted = {k: self._need_text(r, small=False) for k, r in needed.items()}
+        for key, text in list(self.extra_rows.items()):
+            if wanted.get(key) != text:
+                self.remove_manual(manual_key(text))
+                self.extra_rows.pop(key)
+        for key, text in wanted.items():
+            if key not in self.extra_rows:
+                self.add_manual(text, self.staple_store())
+                self.extra_rows[key] = text

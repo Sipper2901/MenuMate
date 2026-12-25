@@ -130,6 +130,7 @@ LIGHT_OPTIONS = frozenset(
 LEFTOVERS_CHOICES = ("off", "random", *DAY_KEYS)
 # Hvilke dage en ny menu dækker: fra i dag til og med søndag, eller fra næste mandag
 PERIODS = ("rest_of_week", "next_week")
+MAX_RECIPE_IMAGES = 6  # billeder af sider fra den samme opskrift
 
 
 DEFAULT_RADIUS_KM = 5
@@ -216,6 +217,14 @@ SERVICE_EASY_EVENING = "easy_evening"
 SERVICE_SET_PAID = "set_paid_price"
 SERVICE_ADD_RECIPE = "add_recipe"
 SERVICE_REMOVE_RECIPE = "remove_recipe"
+SERVICE_GET_RECIPES = "get_recipes"
+SERVICE_IMPORT_RECIPE = "import_recipe"
+SERVICE_CLEAR_DRAFT = "clear_recipe_draft"
+SERVICE_MARK_RECIPE = "mark_recipe"
+SERVICE_PLAN_RECIPE = "plan_recipe"
+SERVICE_UNPLAN_RECIPE = "unplan_recipe"
+SERVICE_RECIPE_DONE = "planned_recipe_done"
+SERVICE_RECIPE_HAVE = "planned_recipe_have"
 SERVICE_SAVE_RECIPE = "save_as_recipe"
 SERVICE_OWN_COUNT = "set_own_recipe_count"
 SERVICE_DINNER_TIME = "set_dinner_time"
