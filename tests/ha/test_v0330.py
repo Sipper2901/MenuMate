@@ -21,6 +21,11 @@ def _amount(manager, name):
     return next((r.item.amount for r in manager.rows() if r.item and r.item.name == name), None)
 
 
+def _meatballs(manager):
+    """Retten med det hakkede svinekød. Lange retter lægges i weekenden, så dagen skifter."""
+    return next(d for d in manager.dinners if d.dish.name.startswith("Frikadeller"))
+
+
 def _row(manager, name):
     return next(r for r in manager.rows() if (r.item.name if r.item else r.text) == name)
 
@@ -34,7 +39,7 @@ def _kinds(manager):
 
 async def test_only_the_part_of_the_dish_leaves_the_list(hass, menu) -> None:  # noqa: F811
     manager = menu.runtime_data
-    day, dish = manager.dinners[0].day, manager.dinners[0].dish.name
+    day, dish = _meatballs(manager).day, _meatballs(manager).dish.name
     before = _amount(manager, "kartofler")
     assert _amount(manager, "hakket svinekød")
     out = await _ask(hass, "remove_dish", date=day.isoformat())
@@ -45,7 +50,7 @@ async def test_only_the_part_of_the_dish_leaves_the_list(hass, menu) -> None:  #
     assert _attrs(hass)["removed_dish"]["dish"] == dish
 
     await _ask(hass, "remove_dish", date=day.isoformat(), remove=False)
-    assert manager.dinners[0].day == day
+    assert _meatballs(manager).day == day
     assert _amount(manager, "kartofler") == before and _amount(manager, "hakket svinekød")
     assert _attrs(hass)["removed_dish"] is None
     with pytest.raises(ServiceValidationError):
@@ -56,7 +61,7 @@ async def test_what_is_bought_stays_when_the_dish_goes(hass, menu) -> None:  # n
     manager = menu.runtime_data
     await manager.async_set_done([_row(manager, "hakket svinekød").key], True)
     spent = manager.economy()["spent"]
-    await manager.async_remove_dish(manager.dinners[0].day)
+    await manager.async_remove_dish(_meatballs(manager).day)
     assert manager.pantry.get("hakket svinekød") and manager.economy()["spent"] == spent
 
 
@@ -96,7 +101,7 @@ async def test_the_dish_goes_even_without_prices(hass, menu) -> None:  # noqa: F
 async def test_a_deleted_list_does_not_come_back(hass, menu) -> None:  # noqa: F811
     manager = menu.runtime_data
     await manager.async_clear_shopping()
-    await manager.async_remove_dish(manager.dinners[0].day)
+    await manager.async_remove_dish(_meatballs(manager).day)
     assert not manager.rows() and manager.list_stale
     await manager.async_refresh_list()
     assert manager.rows() and _amount(manager, "hakket svinekød") is None
@@ -116,7 +121,7 @@ async def test_removed_dish_survives_a_restart(hass, menu) -> None:  # noqa: F81
 
 async def test_a_skipped_dish_is_not_shopped_for(hass, menu) -> None:  # noqa: F811
     manager = menu.runtime_data
-    day, before = manager.dinners[0].day, _amount(manager, "kartofler")
+    day, before = _meatballs(manager).day, _amount(manager, "kartofler")
     await manager.async_skip(day)
     assert _amount(manager, "hakket svinekød") is None
     assert _amount(manager, "kartofler") == pytest.approx(before * 2 / 3, rel=0.01)
@@ -126,11 +131,12 @@ async def test_a_skipped_dish_is_not_shopped_for(hass, menu) -> None:  # noqa: F
 
 async def test_leftovers_are_cooked_when_the_first_day_is_skipped(hass, menu) -> None:  # noqa: F811
     manager = menu.runtime_data
-    day = manager.dinners[0].day
+    day, dish = manager.dinners[0].day, manager.dinners[0].dish.name
     await manager.async_set_leftovers(day)
     assert manager.dinners[1].leftovers_from == day
     await manager.async_skip(day)
-    assert manager.dinners[1].leftovers_from is None and _amount(manager, "hakket svinekød")
+    assert manager.dinners[1].leftovers_from is None and manager.dinners[1].dish.name == dish
+    assert _amount(manager, "kartofler")
     await manager.async_skip(day, False)
     assert manager.dinners[1].leftovers_from == day
 
@@ -191,9 +197,13 @@ async def test_estimates_can_be_removed_when_everything_else_is_gone(hass, setup
     assert left["ok"] and left["fixed"] == 2 and manager.economy()["spent"] == 0
 
 
-async def test_an_estimate_is_joined_with_its_receipt(hass, setup) -> None:
+async def test_an_estimate_is_joined_with_its_receipt(hass, setup, freezer) -> None:
     manager = setup.runtime_data
+    # En onsdag midt i måneden: kvitteringen skal være fra ugen før, men fra samme måned.
     today = dt_util.now().date()
+    while today.weekday() != 2 or today.day < 8:
+        today += timedelta(days=1)
+    freezer.move_to(f"{today} 11:00:00+00:00")
     manager.add_manual("kokosmel")
     await manager.async_set_paid("manual:kokosmel", 15)
     await manager.async_add_receipt(100, day=today - timedelta(days=6), store="Netto")
