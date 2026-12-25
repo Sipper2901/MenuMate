@@ -73,6 +73,7 @@ from .const import (
     SERVICE_CLEAR_SHOPPING,
     SERVICE_COOK_OPTIONS,
     SERVICE_COOKED,
+    SERVICE_DELETE_BINNED,
     SERVICE_DINNER_TIME,
     SERVICE_EASY_EVENING,
     SERVICE_EAT_OUT,
@@ -118,6 +119,7 @@ from .const import (
     SERVICE_REMOVE_STAPLE,
     SERVICE_REPLACE,
     SERVICE_RESET_MEMORY,
+    SERVICE_RESTORE_RECIPE,
     SERVICE_REVIEW,
     SERVICE_SAVE_RECIPE,
     SERVICE_SEASONING,
@@ -802,6 +804,12 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def remove_recipe(call: ServiceCall) -> None:
         await _manager(hass).async_remove_recipe(call.data["name"])
 
+    async def restore_recipe(call: ServiceCall) -> None:
+        await _manager(hass).async_restore_recipe(call.data["id"])
+
+    async def delete_binned(call: ServiceCall) -> None:
+        await _manager(hass).async_delete_binned(call.data["id"])
+
     async def save_recipe(call: ServiceCall) -> None:
         await _manager(hass).async_save_as_recipe(call.data["date"])
 
@@ -1128,6 +1136,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         (SERVICE_SET_PAID, set_paid, PAID_SCHEMA),
         (SERVICE_ADD_RECIPE, add_recipe, RECIPE_SCHEMA),
         (SERVICE_REMOVE_RECIPE, remove_recipe, NAME_SCHEMA),
+        (SERVICE_RESTORE_RECIPE, restore_recipe, EXTRA_SCHEMA),
+        (SERVICE_DELETE_BINNED, delete_binned, EXTRA_SCHEMA),
         (SERVICE_CLEAR_DRAFT, clear_draft, vol.Schema({})),
         (SERVICE_MARK_RECIPE, mark_recipe, MARK_RECIPE_SCHEMA),
         (SERVICE_UNPLAN_RECIPE, unplan_recipe, EXTRA_SCHEMA),

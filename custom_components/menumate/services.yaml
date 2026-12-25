@@ -917,6 +917,18 @@ remove_recipe:
       required: true
       selector:
         text:
+restore_recipe:
+  fields:
+    id:
+      required: true
+      selector:
+        text:
+delete_binned_recipe:
+  fields:
+    id:
+      required: true
+      selector:
+        text:
 get_recipes: {}
 import_recipe:
   fields:

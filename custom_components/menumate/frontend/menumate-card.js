@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry", "economy" eller "recipes": vis kun den ene fane, fx et rent lagerkort). */
 
-const CARD_VERSION = "0.35.1";
+const CARD_VERSION = "0.36.0";
 const MAX_BON = 8; // billeder ad gangen
 const MAX_PAGES = 6; // billeder af den samme opskrift
 
@@ -27,7 +27,7 @@ const TEXT = {
       name: "Navn", kind: "Type", minutes: "Minutter i alt (også bagning, hævning og frost)", servings: "Opskriften er til", makes: "personer (eller skriv fx stykker)", ingredients: "Ingredienser, én pr. linje. Skriv fx «Creme:» som overskrift til en del", steps: "Fremgangsmåde, ét trin pr. linje", source: "Link eller bogens navn", tags: "Mærker", ownTag: "Eget mærke",
       save: "Gem opskrift", saved: "Opskriften er gemt", fill: "Skriv navn, minutter, antal og ingredienser", people: "personer", person: "person", min: "min", hour: "t",
       offMenu: "Kun aftensmad, der er skrevet til et antal personer, kan komme på den automatiske madplan.",
-      ing: "Ingredienser", how: "Fremgangsmåde", open: "Åbn den rigtige opskrift", edit: "Ret", remove: "Slet", sure: "Tryk igen for at slette", removed: "Opskriften er slettet", mix: "Bland med en anden", fav: "Favorit",
+      ing: "Ingredienser", how: "Fremgangsmåde", open: "Åbn den rigtige opskrift", edit: "Ret", remove: "Slet", sure: "Tryk igen for at slette", removed: "Slettet. Den ligger i skraldespanden i 30 dage", bin: "Skraldespand", binHint: "Slettede opskrifter ligger her i 30 dage. Derefter forsvinder de helt.", binEmpty: "Skraldespanden er tom.", restore: "Gendan", restored: "Opskriften er gendannet", binGone: "Slet helt", binSure: "Tryk igen", binDone: "Opskriften er slettet helt", daysLeft: "{n} dage tilbage", dayLeft: "1 dag tilbage", mix: "Bland med en anden", fav: "Favorit",
       plan: "Lav indkøbsliste", planDay: "Hvilken dag?", planPeople: "Hvor mange skal den være til?", planNote: "Opskriften er til {n}. Mængderne bliver kun regnet om, hvis du skriver et andet tal.", planSwap: "Skift «{dish}» ud den dag", planGo: "Læg på dagen og lav indkøbsliste", planned: "Lagt på {day}. Tjek, om I har det hele hjemme.",
       mixTitle: "Bland to opskrifter", mixHint: "Vælg det, der skal med fra hver, fx bunden fra den ene og cremen fra den anden.", mixPick: "Vælg den anden opskrift", mixTimes: "Lav så meget af den: ×", mixAll: "Alt", mixNone: "Intet", mixGo: "Saml til én opskrift", mixScaled: "Ingredienserne er ganget op eller ned. Tal inde i fremgangsmåden er ikke, så ret dem selv.", mixEmpty: "Vælg mindst én ingrediens fra hver opskrift",
       haveTitle: "Har I det hjemme?", haveHint: "Det regner MenuMate med, at I har, så det er ikke på indkøbslisten.", have: "Har vi", lack: "Mangler", haveAll: "Vi har det hele", onList: "på indkøbslisten", staple: "fast vare", stock: "på lager", buy: "skal købes",
@@ -735,7 +735,7 @@ const TEXT = {
       name: "Name", kind: "Kind", minutes: "Minutes in total (also baking, rising and freezing)", servings: "The recipe is for", makes: "people (or write e.g. pieces)", ingredients: "Ingredients, one per line. Write e.g. “Cream:” as a heading for a part", steps: "Method, one step per line", source: "Link or the name of the book", tags: "Tags", ownTag: "Own tag",
       save: "Save recipe", saved: "The recipe is saved", fill: "Write a name, minutes, number and ingredients", people: "people", person: "person", min: "min", hour: "h",
       offMenu: "Only dinners written for a number of people can be on the automatic menu.",
-      ing: "Ingredients", how: "Method", open: "Open the original recipe", edit: "Edit", remove: "Delete", sure: "Tap again to delete", removed: "The recipe is deleted", mix: "Combine with another", fav: "Favourite",
+      ing: "Ingredients", how: "Method", open: "Open the original recipe", edit: "Edit", remove: "Delete", sure: "Tap again to delete", removed: "Deleted. It stays in the bin for 30 days", bin: "Bin", binHint: "Deleted recipes stay here for 30 days. Then they are gone for good.", binEmpty: "The bin is empty.", restore: "Restore", restored: "The recipe is restored", binGone: "Delete for good", binSure: "Tap again", binDone: "The recipe is deleted for good", daysLeft: "{n} days left", dayLeft: "1 day left", mix: "Combine with another", fav: "Favourite",
       plan: "Make shopping list", planDay: "Which day?", planPeople: "How many should it be for?", planNote: "The recipe is for {n}. The amounts only change if you write another number.", planSwap: "Replace “{dish}” that day", planGo: "Put on the day and make the shopping list", planned: "Put on {day}. Check that you have everything at home.",
       mixTitle: "Combine two recipes", mixHint: "Choose what to take from each, e.g. the base from one and the cream from the other.", mixPick: "Choose the other recipe", mixTimes: "Make this much of it: ×", mixAll: "All", mixNone: "None", mixGo: "Combine into one recipe", mixScaled: "The ingredients are multiplied. Numbers inside the method are not, so correct them yourself.", mixEmpty: "Choose at least one ingredient from each recipe",
       haveTitle: "Do you have it at home?", haveHint: "MenuMate assumes you have these, so they are not on the shopping list.", have: "We have it", lack: "Missing", haveAll: "We have it all", onList: "on the shopping list", staple: "staple", stock: "in the pantry", buy: "to buy",
@@ -1277,6 +1277,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .recs { display: grid; gap: 8px; }
 .rec { display: flex; align-items: center; gap: 10px; border: 1px solid var(--mm-line); border-radius: 14px; background: var(--card-background-color, #fff); overflow: hidden; }
 .rec[hidden] { display: none; }
+.rec.binned { flex-wrap: wrap; padding: 8px; } .rec .binrow { flex: 1 1 100%; min-width: 0; display: flex; align-items: center; gap: 10px; }
 .rec > button:first-child { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; text-align: left; padding: 8px; color: inherit; }
 .rec .thumb { flex: 0 0 52px; width: 52px; height: 52px; border-radius: 10px; background: var(--mm-soft); display: grid; place-items: center; font-size: 1.5rem; overflow: hidden; }
 .rec .thumb img { width: 100%; height: 100%; object-fit: cover; }
@@ -3051,7 +3052,7 @@ class MenuMateCard extends HTMLElement {
     else if (this._book.draft && v !== "form")
       top = `<div class="note">📖 <b>${esc(this._book.draft.name || "?")}</b><br>${esc(b.ready)}<div class="acts" style="margin-top:8px"><button class="btn primary" data-act="rb-look">${esc(b.look)}</button><button class="link" data-act="rb-discard">${esc(b.discard)}</button></div></div>`;
     const open = v === "open" || v === "mix" ? this._recipe(this._rb.name) : null;
-    const body = v === "add" ? this._bookAdd(job) : v === "form" ? this._bookForm() : open && v === "open" ? this._bookOpen(open, dinners) : open ? this._bookMix(open) : this._bookList();
+    const body = v === "add" ? this._bookAdd(job) : v === "bin" ? this._bookBin() : v === "form" ? this._bookForm() : open && v === "open" ? this._bookOpen(open, dinners) : open ? this._bookMix(open) : this._bookList();
     return `<div class="book">${top}${body}</div>`;
   }
 
@@ -3064,7 +3065,9 @@ class MenuMateCard extends HTMLElement {
     const all = this._book.recipes || [];
     const f = this._rb;
     const head = `<div class="bookhead"><h3>${esc(b.title)} · ${all.length}</h3><button class="btn primary" data-act="rb-add">${this._icon("plus")}${esc(b.add)}</button></div>`;
-    if (!all.length) return `${head}<div class="empty">${esc(b.none)}</div>`;
+    const binned = (this._book.bin || []).length;
+    const bin = binned ? `<div class="acts" style="margin-top:12px"><button class="link" data-act="rb-bin">${this._icon("trash-can-outline")}${esc(b.bin)} · ${binned}</button></div>` : "";
+    if (!all.length) return `${head}<div class="empty">${esc(b.none)}</div>${bin}`;
     const kinds = (this._book.kinds || []).filter((k) => all.some((r) => r.kind === k.value));
     const used = [...new Set(all.filter((r) => !f.kind || r.kind === f.kind).flatMap((r) => r.tags))].sort((x, y) => x.localeCompare(y));
     const filters = `<div class="filters">
@@ -3079,7 +3082,23 @@ class MenuMateCard extends HTMLElement {
       .join("");
     const none = all.some((r) => this._bookHit(r));
     return `${head}<input data-booksearch data-input="rbq" type="search" placeholder="${esc(b.search)}" aria-label="${esc(b.search)}" value="${esc(this._in.rbq || "")}">${filters}
-        <div class="recs">${rows}</div><div class="empty" data-nohits ${none ? "hidden" : ""}>${esc(b.noHits)}</div>`;
+        <div class="recs">${rows}</div><div class="empty" data-nohits ${none ? "hidden" : ""}>${esc(b.noHits)}</div>${bin}`;
+  }
+
+  /** Slettede opskrifter, der kan hentes tilbage i 30 dage. */
+  _bookBin() {
+    const b = this.t.bk;
+    const off = this._busy ? "disabled" : "";
+    const rows = (this._book.bin || [])
+      .map((r) => {
+        const sure = this._rb.binSure === r.id;
+        const left = r.days_left === 1 ? b.dayLeft : b.daysLeft.replace("{n}", r.days_left);
+        return `<div class="rec binned"><span class="binrow">${this._thumb(r)}<span class="rt"><b>${esc(r.name)}</b><small>${esc(`${this._kindName(r.kind)} · ${left}`)}</small></span></span>
+          <span class="acts"><button class="btn primary" data-act="rb-restore" data-id="${esc(r.id)}" ${off}>${this._icon("restore")}${esc(b.restore)}</button>
+          <button class="btn ${sure ? "on warn" : ""}" data-act="rb-bin-gone" data-id="${esc(r.id)}" ${off}>${esc(sure ? b.binSure : b.binGone)}</button></span></div>`;
+      })
+      .join("");
+    return `${this._backHead(b.bin)}<p>${esc(b.binHint)}</p>${rows ? `<div class="recs">${rows}</div>` : `<div class="empty">${esc(b.binEmpty)}</div>`}`;
   }
 
   _thumb(r) {
@@ -3416,7 +3435,7 @@ class MenuMateCard extends HTMLElement {
     const b = this.t.bk;
     this._blur();
     const go = (changes) => {
-      this._rb = { ...this._rb, sure: false, ...changes };
+      this._rb = { ...this._rb, sure: false, binSure: "", ...changes };
       this._render();
     };
     const toggle = (set, x) => {
@@ -3469,6 +3488,11 @@ class MenuMateCard extends HTMLElement {
       case "rb-remove":
         if (!this._rb.sure) return go({ sure: true });
         return this._call("menumate", "remove_recipe", { name: this._rb.name }, b.removed).then((ok) => ok && go({ view: "list" }));
+      case "rb-bin": return go({ view: "bin" });
+      case "rb-restore": return this._call("menumate", "restore_recipe", { id }, b.restored);
+      case "rb-bin-gone":
+        if (this._rb.binSure !== id) return go({ binSure: id });
+        return this._call("menumate", "delete_binned_recipe", { id }, b.binDone);
       case "rb-plan": {
         const r = this._recipe(this._rb.name);
         this._in.rbpeople = this._num(r.servings);

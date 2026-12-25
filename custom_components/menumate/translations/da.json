@@ -1201,11 +1201,31 @@
     },
     "remove_recipe": {
       "name": "Slet egen opskrift",
-      "description": "Slet en af jeres egne opskrifter.",
+      "description": "Slet en af jeres egne opskrifter. Den ligger i skraldespanden i 30 dage.",
       "fields": {
         "name": {
           "name": "Navn",
           "description": "Opskriftens navn."
+        }
+      }
+    },
+    "restore_recipe": {
+      "name": "Gendan en opskrift",
+      "description": "Hent en slettet opskrift op af skraldespanden.",
+      "fields": {
+        "id": {
+          "name": "Id",
+          "description": "Opskriftens id fra bin i svaret fra get_recipes."
+        }
+      }
+    },
+    "delete_binned_recipe": {
+      "name": "Slet en opskrift helt",
+      "description": "Fjern en opskrift fra skraldespanden. Det kan ikke fortrydes.",
+      "fields": {
+        "id": {
+          "name": "Id",
+          "description": "Opskriftens id fra bin i svaret fra get_recipes."
         }
       }
     },

@@ -195,7 +195,7 @@ tilbud i butikkerne i nærheden.
 - **Opskrifter:** fanen *Opskrifter* samler jeres egne: kager, desserter, brød, tilbehør, drikke og mad.
   Hent en opskrift fra et link, tag billeder af en kogebog (kræver en AI-model, der kan se billeder), eller
   skriv den selv. Man ser den altid igennem, før den gemmes, og det, der ikke kunne læses, er markeret.
-  Søg, og sortér efter type, mærker og favoritter. *Bland med en anden* samler fx bunden fra én kage og
+  Søg, og sortér efter type, mærker og favoritter. En slettet opskrift ligger i skraldespanden i 30 dage og kan gendannes. *Bland med en anden* samler fx bunden fra én kage og
   cremen fra en anden til en ny opskrift.
 - **Lav indkøbsliste til en opskrift:** vælg dag, og skriv, hvor mange den er til. Mængderne bliver kun regnet
   om, hvis du skriver et andet tal end opskriftens. Den står på dagen sammen med aftensmaden (eller i stedet
@@ -528,6 +528,7 @@ opsætning, entitets-id'er og en testguide.
 | `menumate.add_recipe` | Gem en opskrift: `name`, `minutes`, `ingredients` (én pr. linje, `Creme:` er en overskrift), `steps`, `servings`, `makes` (fx `stykker`), `kind`, `tags`, `favorite`, `source`, `picture`. `replaces` retter en, der findes |
 | `menumate.get_recipes` | Giver alle opskrifter som svar |
 | `menumate.import_recipe` | Hent en opskrift fra `url` eller `image` (op til 6 billeder). Den gemmes ikke, før du har set den igennem |
+| `menumate.restore_recipe` / `menumate.delete_binned_recipe` | Hent en slettet opskrift tilbage, eller slet den helt (`id` fra `bin` i `get_recipes`) |
 | `menumate.clear_recipe_draft` | Smid den hentede opskrift væk |
 | `menumate.mark_recipe` | Ret `favorite`, `kind` eller `tags` på en opskrift (`name`) |
 | `menumate.plan_recipe` | Læg en opskrift på en dag: `name`, `date`, `people` og valgfrit `replace_dinner` |

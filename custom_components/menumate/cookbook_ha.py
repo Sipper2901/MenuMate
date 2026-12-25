@@ -28,8 +28,10 @@ from .engine.cookbook import (
     DINNER,
     KINDS,
     MAX_AHEAD_DAYS,
+    MAX_BINNED,
     MAX_PEOPLE,
     TAGS,
+    Binned,
     Extra,
     RecipeInfo,
     base_text,
@@ -83,6 +85,7 @@ class CookbookMixin(_Base):
     def setup_cookbook(self) -> None:
         self.recipes: list[Dish] = []  # jeres egne opskrifter
         self.recipe_info: dict[str, RecipeInfo] = {}  # opskriftens navn -> type, mærker, link
+        self.recipe_bin: list[Binned] = []  # slettede opskrifter, den nyeste først
         self.extras: list[Extra] = []  # opskrifter lagt på en dag ved siden af menuen
         self.extra_rows: dict[str, str] = {}  # vare -> teksten, der står på listen for den
         self.recipe_draft: Draft | None = None
@@ -100,6 +103,17 @@ class CookbookMixin(_Base):
         self.recipe_info = {
             r.name: RecipeInfo.from_dict(info[r.name]) for r in self.recipes if r.name in info
         }
+        self.recipe_bin = []
+        for raw in data.get("recipe_bin") or []:
+            try:
+                recipe = recipe_from_dict(raw["recipe"])
+                if recipe is not None:
+                    deleted = date.fromisoformat(raw["deleted"])
+                    info_ = RecipeInfo.from_dict(raw.get("info"))
+                    self.recipe_bin.append(Binned(str(raw["id"]), recipe, info_, deleted))
+            except (KeyError, TypeError, ValueError):
+                continue
+        self._tidy_bin(dt_util.now().date())
         self.extras = []
         for raw in data.get("extras") or []:
             try:
@@ -112,6 +126,15 @@ class CookbookMixin(_Base):
         return {
             "recipes": [recipe_to_dict(r) for r in self.recipes],
             "recipe_info": {k: v.to_dict() for k, v in self.recipe_info.items()},
+            "recipe_bin": [
+                {
+                    "id": b.id,
+                    "recipe": recipe_to_dict(b.recipe),
+                    "info": b.info.to_dict(),
+                    "deleted": b.deleted.isoformat(),
+                }
+                for b in self.recipe_bin
+            ],
             "extras": [e.to_dict() for e in self.extras],
             "extra_rows": self.extra_rows,
         }
@@ -225,6 +248,8 @@ class CookbookMixin(_Base):
                 sections=sections if len(sections) == len(recipe.ingredients) else (),
                 tags=info.tags or guess_tags(recipe.name, [i.name for i in recipe.ingredients]),
             )
+        if clash is not None:  # en anden opskrift bliver skrevet over: den kan hentes tilbage
+            self._to_bin(clash)
         for old in gone:
             self.recipe_info.pop(old.name, None)
         self.recipes = [r for r in self.recipes if not any(r is g for g in gone)] + [recipe]
@@ -236,8 +261,53 @@ class CookbookMixin(_Base):
         recipe = self.find_recipe(name)
         if recipe is None:
             raise ServiceValidationError(self.tr("recipe_unknown", name=name))
+        self._to_bin(recipe)
         self.recipes = [r for r in self.recipes if r is not recipe]
         self.recipe_info.pop(recipe.name, None)
+        await self._cookbook_changed()
+
+    # --- skraldespanden --------------------------------------------------------------
+
+    def _to_bin(self, recipe: Dish) -> None:
+        today = dt_util.now().date()
+        self._tidy_bin(today)
+        item = Binned(uuid.uuid4().hex[:12], recipe, self.info_for(recipe.name), today)
+        self.recipe_bin = [item, *self.recipe_bin][:MAX_BINNED]
+
+    def _tidy_bin(self, today: date) -> bool:
+        """Fjern dem, der har ligget der længe nok."""
+        kept = [b for b in self.recipe_bin if b.days_left(today) > 0]
+        changed = len(kept) != len(self.recipe_bin)
+        self.recipe_bin = kept
+        return changed
+
+    def _binned(self, recipe_id: str) -> Binned:
+        self._tidy_bin(dt_util.now().date())
+        found = next((b for b in self.recipe_bin if b.id == recipe_id), None)
+        if found is None:
+            raise ServiceValidationError(self.tr("recipe_not_binned"))
+        return found
+
+    async def async_restore_recipe(self, recipe_id: str) -> str:
+        """Hent en slettet opskrift tilbage. Er navnet taget i mellemtiden, får den et nyt."""
+        item = self._binned(recipe_id)
+        if len(self.recipes) >= MAX_RECIPES:
+            raise ServiceValidationError(self.tr("recipe_full", n=MAX_RECIPES))
+        name, n = item.recipe.name, 1
+        while self.exact_recipe(name) is not None:
+            word = self.tr("recipe_restored")
+            name = f"{item.recipe.name} ({word}{f' {n}' if n > 1 else ''})"
+            n += 1
+        self.recipes = [*self.recipes, replace(item.recipe, name=name)]
+        self.recipes.sort(key=lambda r: r.name.casefold())
+        self.recipe_info[name] = item.info
+        self.recipe_bin = [b for b in self.recipe_bin if b is not item]
+        await self._cookbook_changed()
+        return name
+
+    async def async_delete_binned(self, recipe_id: str) -> None:
+        item = self._binned(recipe_id)
+        self.recipe_bin = [b for b in self.recipe_bin if b is not item]
         await self._cookbook_changed()
 
     async def async_mark_recipe(
@@ -296,6 +366,18 @@ class CookbookMixin(_Base):
                     and not self.info_for(r.name).makes,
                 }
                 for r in self.recipes
+            ],
+            "bin": [
+                {
+                    "id": b.id,
+                    "name": b.recipe.name,
+                    "kind": b.info.kind,
+                    "picture": b.info.picture,
+                    "deleted": b.deleted.isoformat(),
+                    "days_left": left,
+                }
+                for b in self.recipe_bin
+                if (left := b.days_left(dt_util.now().date())) > 0
             ],
             "kinds": [{"value": k, "label": v[lang]} for k, v in KINDS.items()],
             "tags": [{"value": t[0], "label": t[lang]} for t in TAGS],
@@ -541,6 +623,8 @@ class CookbookMixin(_Base):
     async def async_new_day_extras(self, today: date | None = None) -> int:
         """Dage, der er gået: træk varerne fra lageret, og fjern opskriften fra dagen."""
         today = today or dt_util.now().date()
+        if self._tidy_bin(today):
+            await self._cookbook_changed()
         past = [e for e in self.extras if e.day < today]
         if not past:
             return 0

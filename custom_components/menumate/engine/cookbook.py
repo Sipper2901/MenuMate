@@ -51,6 +51,8 @@ MAX_TAGS = 12
 MAX_TAG = 30
 MAX_PEOPLE = 200
 MAX_AHEAD_DAYS = 90
+BIN_DAYS = 30  # så længe ligger en slettet opskrift i skraldespanden
+MAX_BINNED = 200
 EXTRA_PREFIX = "extra:"  # foran id'et i priser og portioner, så navnet aldrig rammer en ret
 
 # Første type, hvis ord findes i navnet, vinder. Så prøves sidens egne kategorier.
@@ -176,6 +178,19 @@ class RecipeInfo:
             makes=str(data.get("makes") or "")[:30],
             sections=tuple(str(s) for s in data.get("sections") or ()),
         )
+
+
+@dataclass(frozen=True)
+class Binned:
+    """En slettet opskrift. Den kan hentes tilbage, til den har ligget der i ``BIN_DAYS``."""
+
+    id: str
+    recipe: Dish
+    info: RecipeInfo
+    deleted: date
+
+    def days_left(self, today: date) -> int:
+        return min(BIN_DAYS, BIN_DAYS - (today - self.deleted).days)
 
 
 def web_url(value: Any) -> str:
