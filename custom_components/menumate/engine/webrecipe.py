@@ -84,7 +84,7 @@ def _num(text: str | None) -> float:
 def read_line(line: str) -> Ingredient | None:
     """Én ingrediens fra én linje. ``None``, hvis der ikke står en vare."""
     text = _BULLET.sub("", " ".join(_plain(html.unescape(line)).split()))
-    text = clean_name(_ABOUT.sub("", text)) if text else ""
+    text = clean_name(_ABOUT.sub("", re.sub(r"[®™©]", "", text))) if text else ""
     head, comma, tail = text.partition(", ")
     if comma and (NOTE.match(tail) or re.match(rf"{_NUMBER}", head)):
         text = head
@@ -151,7 +151,17 @@ def ingredient_line(item: Ingredient) -> str:
     """Som den skrives i formularen. Kan læses igen med ``read_line`` uden at ændre sig."""
     if item.unit == "knsp" and item.amount == 1 and not re.search(r"\d|,| og ", item.name):
         return item.name
-    return f"{item.amount:g} {item.unit} {item.name}"
+    plain = f"{item.amount:g} {item.unit} {item.name}"
+    whole = int(item.amount)
+    part = {0.25: "¼", 0.5: "½", 0.75: "¾"}.get(item.amount - whole)
+    if part and item.unit not in {"g", "kg", "ml"}:
+        number = f"{whole or ''}{part}"
+    else:
+        number = f"{item.amount:g}".replace(".", ",")
+    unit = "" if item.unit == "stk" else f"{item.unit} "
+    pretty = f"{number} {unit}{item.name}"
+    # Kun den pæne linje, hvis den læses som præcis det samme igen.
+    return pretty if read_line(pretty) == item else plain
 
 
 def ingredient_lines(items: Iterable[Ingredient], sections: tuple[str, ...] = ()) -> list[str]:

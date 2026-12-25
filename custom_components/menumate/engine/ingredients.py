@@ -158,8 +158,12 @@ def clean_name(name: str) -> str:
     AI'en skriver tit butik eller en note i navnet, fx "rugbrød (brug allerede hjemme)" eller
     "kartofler (REMA 1000)". Så passer navnet ikke til lageret, og butikken står to gange på
     listen. Er der kun parentes, beholdes navnet, som det er."""
-    text = re.sub(r"\s*\([^)]*\)", " ", str(name))
+    text, before = str(name), ""
+    while text != before:  # indefra og ud: nogle sider skriver "((2 pakker))"
+        before, text = text, re.sub(r"\s*\([^()]*\)", " ", text)
     text = re.sub(r"\s*\([^)]*$", " ", text)  # en parentes, der aldrig blev lukket
+    if "(" not in text:
+        text = text.replace(")", " ")
     text = " ".join(text.split()).strip(" ,.-")
     return text or " ".join(str(name).split())
 

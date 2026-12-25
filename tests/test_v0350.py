@@ -294,3 +294,31 @@ def test_amounts_in_lines_and_steps():
     items = (Ingredient("mel", 250, "g"), Ingredient("æg", 3, "stk"))
     dish = Dish("Kage", 30, "", items, ("Rør 250 g mel og 3 æg i 10 min.",), base_servings=4)
     assert scaled_steps(dish, 0.5, "da", exact_amount) == ["Rør 125 g mel og 1½ æg i 10 min."]
+
+
+def test_nested_brackets_and_trademarks():
+    """En rigtig side skrev "8 Toms Kæmpe Skildpadder® ((2 pakker))" og gav "Skildpadder® )"."""
+    for end in (
+        " ((2 pakker))",
+        ", ((2 pakker))",
+        ", (2 pakker)",
+        " (2 pakker) )",
+        " (5 (hakket) + 3",
+    ):
+        item = read_line(f"8 Toms Kæmpe Skildpadder®{end}")
+        assert item == Ingredient("Toms Kæmpe Skildpadder", 8, "stk"), end
+
+
+def test_form_lines_are_written_as_in_a_cookbook():
+    lines = [
+        "8 æg",
+        "¼ dl mørk rom",
+        "½ liter piskefløde",
+        "1.5 kg mel",
+        "1/3 dl olie",
+        "2½ dl mælk",
+    ]
+    shown = ingredient_lines(read_lines(lines)[0])
+    assert shown[:4] == ["8 æg", "¼ dl mørk rom", "½ l piskefløde", "1,5 kg mel"]
+    assert shown[5] == "2½ dl mælk"
+    assert [read_line(x) for x in shown] == [read_line(x) for x in lines]

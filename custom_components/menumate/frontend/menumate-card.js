@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry", "economy" eller "recipes": vis kun den ene fane, fx et rent lagerkort). */
 
-const CARD_VERSION = "0.35.0";
+const CARD_VERSION = "0.35.1";
 const MAX_BON = 8; // billeder ad gangen
 const MAX_PAGES = 6; // billeder af den samme opskrift
 
@@ -24,8 +24,8 @@ const TEXT = {
       fromLink: "Fra et link", linkHint: "Indsæt linket til opskriften", fetch: "Hent", fromPhoto: "Fra billeder", photoHint: "Tag et billede af siden i kogebogen, eller vælg et skærmbillede. Op til {max} billeder af den samme opskrift. Det kræver en AI-model, der kan se billeder.", camera: "Tag billede", pick: "Vælg billeder", read: "Læs opskriften", write: "Skriv den selv",
       sent: "Læser opskriften. Du kan lukke kortet imens.", ready: "En opskrift er klar. Se den igennem, før den gemmes.", look: "Se den igennem", discard: "Smid væk", dismiss: "Luk",
       checkForm: "Se det igennem, og ret det, der ikke passer. Intet er gemt endnu.", missing: "Skal udfyldes", unread: "Kunne ikke læses. Skriv dem selv ind, hvis de skal med:",
-      name: "Navn", kind: "Type", minutes: "Minutter i alt", servings: "Opskriften er til", makes: "personer (eller skriv fx stykker)", ingredients: "Ingredienser, én pr. linje. Skriv fx «Creme:» som overskrift til en del", steps: "Fremgangsmåde, ét trin pr. linje", source: "Link eller bogens navn", tags: "Mærker", ownTag: "Eget mærke",
-      save: "Gem opskrift", saved: "Opskriften er gemt", fill: "Skriv navn, minutter, antal og ingredienser", people: "personer", person: "person", min: "min",
+      name: "Navn", kind: "Type", minutes: "Minutter i alt (også bagning, hævning og frost)", servings: "Opskriften er til", makes: "personer (eller skriv fx stykker)", ingredients: "Ingredienser, én pr. linje. Skriv fx «Creme:» som overskrift til en del", steps: "Fremgangsmåde, ét trin pr. linje", source: "Link eller bogens navn", tags: "Mærker", ownTag: "Eget mærke",
+      save: "Gem opskrift", saved: "Opskriften er gemt", fill: "Skriv navn, minutter, antal og ingredienser", people: "personer", person: "person", min: "min", hour: "t",
       offMenu: "Kun aftensmad, der er skrevet til et antal personer, kan komme på den automatiske madplan.",
       ing: "Ingredienser", how: "Fremgangsmåde", open: "Åbn den rigtige opskrift", edit: "Ret", remove: "Slet", sure: "Tryk igen for at slette", removed: "Opskriften er slettet", mix: "Bland med en anden", fav: "Favorit",
       plan: "Lav indkøbsliste", planDay: "Hvilken dag?", planPeople: "Hvor mange skal den være til?", planNote: "Opskriften er til {n}. Mængderne bliver kun regnet om, hvis du skriver et andet tal.", planSwap: "Skift «{dish}» ud den dag", planGo: "Læg på dagen og lav indkøbsliste", planned: "Lagt på {day}. Tjek, om I har det hele hjemme.",
@@ -732,8 +732,8 @@ const TEXT = {
       fromLink: "From a link", linkHint: "Paste the link to the recipe", fetch: "Fetch", fromPhoto: "From pictures", photoHint: "Take a picture of the page in the cookbook, or choose a screenshot. Up to {max} pictures of the same recipe. It needs an AI model that can see pictures.", camera: "Take a picture", pick: "Choose pictures", read: "Read the recipe", write: "Write it yourself",
       sent: "Reading the recipe. You can close the card meanwhile.", ready: "A recipe is ready. Look it through before it is saved.", look: "Look it through", discard: "Discard", dismiss: "Close",
       checkForm: "Look it through and correct what is wrong. Nothing is saved yet.", missing: "Must be filled in", unread: "Could not be read. Write them yourself if they are needed:",
-      name: "Name", kind: "Kind", minutes: "Minutes in total", servings: "The recipe is for", makes: "people (or write e.g. pieces)", ingredients: "Ingredients, one per line. Write e.g. “Cream:” as a heading for a part", steps: "Method, one step per line", source: "Link or the name of the book", tags: "Tags", ownTag: "Own tag",
-      save: "Save recipe", saved: "The recipe is saved", fill: "Write a name, minutes, number and ingredients", people: "people", person: "person", min: "min",
+      name: "Name", kind: "Kind", minutes: "Minutes in total (also baking, rising and freezing)", servings: "The recipe is for", makes: "people (or write e.g. pieces)", ingredients: "Ingredients, one per line. Write e.g. “Cream:” as a heading for a part", steps: "Method, one step per line", source: "Link or the name of the book", tags: "Tags", ownTag: "Own tag",
+      save: "Save recipe", saved: "The recipe is saved", fill: "Write a name, minutes, number and ingredients", people: "people", person: "person", min: "min", hour: "h",
       offMenu: "Only dinners written for a number of people can be on the automatic menu.",
       ing: "Ingredients", how: "Method", open: "Open the original recipe", edit: "Edit", remove: "Delete", sure: "Tap again to delete", removed: "The recipe is deleted", mix: "Combine with another", fav: "Favourite",
       plan: "Make shopping list", planDay: "Which day?", planPeople: "How many should it be for?", planNote: "The recipe is for {n}. The amounts only change if you write another number.", planSwap: "Replace “{dish}” that day", planGo: "Put on the day and make the shopping list", planned: "Put on {day}. Check that you have everything at home.",
@@ -1269,7 +1269,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .book p { margin: 4px 0 8px; font-size: .84rem; color: var(--secondary-text-color); line-height: 1.4; }
 .bookhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .book input:not([type=checkbox]):not([type=file]), .book textarea, .book select { width: 100%; box-sizing: border-box; font: inherit; font-size: 1rem; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--mm-line); background: var(--card-background-color, #fff); color: var(--primary-text-color); }
-.book .field input, .book .field textarea, .book .field select { font-weight: 400; }
+.book .field input:not([type=checkbox]):not([type=file]), .book .field textarea, .book .field select { font-weight: 400; }
 .book textarea { resize: vertical; line-height: 1.45; }
 .book .filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
 .book .filters button { padding: 7px 12px; border-radius: 999px; border: 1px solid var(--mm-line); font-size: .82rem; color: var(--primary-text-color); }
@@ -3026,6 +3026,14 @@ class MenuMateCard extends HTMLElement {
     return `${this._num(n)} ${makes || (Number(n) === 1 ? b.person : b.people)}`;
   }
 
+  /** 375 -> "6 t 15 min": lang tid er tit frost eller hævning. */
+  _time(minutes) {
+    const b = this.t.bk;
+    const m = Number(minutes) || 0;
+    if (m < 120) return `${m} ${b.min}`;
+    return `${Math.floor(m / 60)} ${b.hour}${m % 60 ? ` ${m % 60} ${b.min}` : ""}`;
+  }
+
   _recipe(name) {
     return ((this._book || {}).recipes || []).find((r) => r.name === name);
   }
@@ -3066,7 +3074,7 @@ class MenuMateCard extends HTMLElement {
         ${used.length ? `<div class="filters">${used.map((x) => `<button class="${f.tags.has(x) ? "on" : ""}" data-act="rb-tag" data-tag="${esc(x)}">${esc(this._tagName(x))}</button>`).join("")}</div>` : ""}`;
     const rows = [...all]
       .sort((x, y) => Number(y.favorite) - Number(x.favorite) || x.name.localeCompare(y.name))
-      .map((r) => `<div class="rec" data-rec="${esc(r.name)}" ${this._bookHit(r) ? "" : "hidden"}><button data-act="rb-open" data-name="${esc(r.name)}">${this._thumb(r)}<span class="rt"><b>${esc(r.name)}</b><small>${esc([this._kindName(r.kind), `${r.minutes} ${b.min}`, this._forN(r.servings, r.makes)].join(" · "))}</small></span></button>
+      .map((r) => `<div class="rec" data-rec="${esc(r.name)}" ${this._bookHit(r) ? "" : "hidden"}><button data-act="rb-open" data-name="${esc(r.name)}">${this._thumb(r)}<span class="rt"><b>${esc(r.name)}</b><small>${esc([this._kindName(r.kind), this._time(r.minutes), this._forN(r.servings, r.makes)].join(" · "))}</small></span></button>
           <button class="star ${r.favorite ? "on" : ""}" data-act="rb-star" data-name="${esc(r.name)}" aria-pressed="${!!r.favorite}" aria-label="${esc(b.fav)}: ${esc(r.name)}">${r.favorite ? "★" : "☆"}</button></div>`)
       .join("");
     const none = all.some((r) => this._bookHit(r));
@@ -3255,7 +3263,7 @@ class MenuMateCard extends HTMLElement {
         <button class="btn ${this._rb.sure ? "on warn" : ""}" data-act="rb-remove" ${off}>${this._icon("trash-can-outline")}${esc(this._rb.sure ? b.sure : b.remove)}</button></div>`;
     return `${this._backHead(r.name)}
         ${r.picture ? `<img class="hero-pic" src="${esc(r.picture)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}
-        <p>${esc([`${this._kindIcon(r.kind)} ${this._kindName(r.kind)}`, `${r.minutes} ${b.min}`, this._forN(r.servings, r.makes), ...r.tags.map((x) => this._tagName(x))].join(" · "))}</p>
+        <p>${esc([`${this._kindIcon(r.kind)} ${this._kindName(r.kind)}`, this._time(r.minutes), this._forN(r.servings, r.makes), ...r.tags.map((x) => this._tagName(x))].join(" · "))}</p>
         ${r.description ? `<p>${esc(r.description)}</p>` : ""}
         ${this._rb.plan ? this._bookPlan(r, dinners) : actions}
         <h4>${esc(b.ing)}</h4><ul>${this._lines(this._shownParts(r))}</ul>
@@ -3370,7 +3378,11 @@ class MenuMateCard extends HTMLElement {
       };
       const title = `${r.name.replace(/[\d½¼¾⅓⅔⅛:]/g, "").replace(/\s+/g, " ").trim().slice(0, 55) || (n ? "B" : "A")}:`;
       const label = (lines) => (lines.length && !/:$/.test(lines[0]) ? [title, ...lines] : lines);
-      const scale = (x) => x.replace(/^(\d+(?:\.\d+)?)(?= )/, (q) => String(Math.round(Number(q) * times * 1000) / 1000));
+      const frac = { "¼": 0.25, "½": 0.5, "¾": 0.75 };
+      const scale = (x) =>
+        times === 1
+          ? x
+          : x.replace(/^(\d+(?:[.,]\d+)?)?([¼½¾])?(?= )/, (q, n, f) => (q ? this._num((Number((n || "0").replace(",", ".")) + (frac[f] || 0)) * times) : q));
       return { r, times, ing: label(pick(r.ingredients, part.ing)).map(scale), steps: label(pick(r.steps, part.steps)) };
     });
     if (parts.some((p) => !p.ing.length)) return this._say(b.mixEmpty, true);
