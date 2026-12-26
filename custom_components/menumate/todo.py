@@ -243,6 +243,7 @@ class PantryTodo(MenuMateEntity, TodoListEntity):
                         name=new.name,
                         amount=new.amount,
                         unit=new.unit,
+                        more=new.more,
                         frozen=current.frozen or new.frozen,
                     )
                 )

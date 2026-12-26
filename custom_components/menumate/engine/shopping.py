@@ -409,11 +409,12 @@ def _take(
     """Hvad der mangler af ``need``, når ``item`` er brugt. ``left`` er, hvad der er tilbage."""
     if item is None:
         return need, need, ""
+    item = item.in_part(need.unit)  # "200 g + 1 pose": den mængde, der passer til opskriften
     have = item.base_amount()
     if need.amount is None or need.unit is None or have is None:
         # Lageret siger kun, at man har noget; vi tror på det.
         return need, None, msg(language, "on_hand")
-    key = normalise_name(item.name)
+    key = f"{normalise_name(item.name)}|{have.unit}"
     stock = left.get(key, have.value)
     usable = in_unit(need.name, stock, have.unit, need.unit)
     if usable is None:

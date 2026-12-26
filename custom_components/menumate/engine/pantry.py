@@ -49,6 +49,7 @@ _ABOUT = re.compile(r"^(?:ca\.?|cirka|omkring|about|approx\.?)\s+(?=\d)", re.IGN
 _RANGE = re.compile(rf"^({_NUMBER})\s*(?:-|–)\s*{_NUMBER}(?=\s*[{_LETTER}])")
 # "2 x 400 g hakket oksekød": to bakker. "2 x mælk": to af det, man plejer at købe.
 _TIMES = re.compile(r"^(\d{1,2})\s*(?:[x×*]\s+|[x×*](?=\d))(\S.*)$", re.IGNORECASE)
+_ONLY_AMOUNT = re.compile(rf"^(?P<n>{_NUMBER})\s*(?P<u>{_UNITS})\.?$", re.IGNORECASE)
 # Et komma mellem to tal er et decimaltal ("1,5 l"); alle andre deler teksten op.
 _SPLIT = re.compile(r"(?<!\d),|,(?!\d)|[;\n]")
 
@@ -93,6 +94,18 @@ def parse_pantry_text(text: str) -> PantryItem:
     thawless = _FROZEN.sub("", raw).strip(" ,.-")
     if thawless != raw and re.search(rf"[{_LETTER}]", thawless):
         return replace(parse_pantry_text(thawless), frozen=True)
+    # "200 g + 1 pose ærter", som den står på lageret
+    amount, plus, rest = raw.partition(" + ")
+    if plus and (first := _ONLY_AMOUNT.match(amount)):
+        other = parse_pantry_text(rest)
+        if other.amount is None or not other.unit:
+            raise ValueError("no amount")
+        parts = [
+            replace(other, amount=float(first["n"].replace(",", ".")), unit=first["u"].casefold())
+        ]
+        for new in other.parts():
+            _add_part(parts, replace(new, more=()))
+        return replace(other, more=()).with_parts(parts) or other
     if times := _TIMES.match(raw):
         count, rest = int(times.group(1)), times.group(2)
         inner = parse_pantry_text(rest)
@@ -126,8 +139,47 @@ class PantryItem:
     expires: date | None = None
     frozen: bool = False  # ligger i fryseren og skal tages op dagen før
 
+    # Samme vare i en enhed, der ikke kan regnes om: "200 g + 1 pose ærter" -> ((1, "pose"),)
+    more: tuple[tuple[float, str], ...] = ()
+
+    def parts(self) -> list[PantryItem]:
+        """Hver mængde for sig. Den første er tingens egen."""
+        return [
+            replace(self, more=()),
+            *(replace(self, amount=a, unit=u, more=()) for a, u in self.more),
+        ]
+
+    def with_parts(self, parts: Iterable[PantryItem]) -> PantryItem | None:
+        """Tingen med netop de mængder. None, når der ikke er flere."""
+        kept = list(parts)
+        if not kept:
+            return None
+        more = tuple((p.amount, p.unit) for p in kept[1:] if p.amount is not None and p.unit)
+        return replace(self, amount=kept[0].amount, unit=kept[0].unit, more=more)
+
+    def part_for(self, unit: str | None, name: str = "") -> int | None:
+        """Den mængde, der kan regnes om til ``unit`` (kg, l eller stk). Samme enhed først."""
+        bases = [p.base_amount() for p in self.parts()]
+        if unit is None:
+            return None
+        for i, base in enumerate(bases):
+            if base is not None and base.unit == unit:
+                return i
+        for i, base in enumerate(bases):
+            if base and in_unit(name or self.name, base.value, base.unit, unit) is not None:
+                return i
+        return None
+
+    def in_part(self, unit: str | None) -> PantryItem:
+        """Tingen med kun den mængde, der passer til ``unit``, ellers dens egen."""
+        base = to_base(1.0, unit) if unit else None
+        return self.parts()[(self.part_for(base.unit) if base else None) or 0]
+
     def amount_text(self, language: str = "da") -> str:
-        """Mængden som tekst, fx "2 kg". Tom, hvis mængden ikke er kendt."""
+        """Mængden som tekst, fx "2 kg" eller "200 g + 1 pose". Tom, når den ikke er kendt."""
+        return " + ".join(t for p in self.parts() if (t := p._one_text(language)))
+
+    def _one_text(self, language: str) -> str:
         base = self.base_amount()
         if base is not None and self.unit and self.amount is not None:
             plain = self.unit.casefold().rstrip(".") in {"stk", "stykke", "stykker", "pcs", "pc"}
@@ -158,6 +210,7 @@ class PantryItem:
             "use_first": self.use_first,
             "expires": self.expires.isoformat() if self.expires else None,
             "frozen": self.frozen,
+            **({"more": [list(m) for m in self.more]} if self.more else {}),
         }
 
     @classmethod
@@ -173,6 +226,7 @@ class PantryItem:
             use_first=bool(data.get("use_first", True)),
             expires=date.fromisoformat(expires) if expires else None,
             frozen=bool(data.get("frozen", False)),
+            more=tuple((float(a), str(u)) for a, u in data.get("more") or ()),
         ).measured()  # ældre lagre har "2 stk mælk"
 
     def measured(self) -> PantryItem:
@@ -205,12 +259,31 @@ class PantryItem:
         return (size[0], size[1]) if size else (1.0, "stk")
 
 
+def _add_part(parts: list[PantryItem], new: PantryItem) -> None:
+    """Læg ``new`` til den mængde, den kan regnes om til, eller som en ny mængde."""
+    more = new.base_amount()
+    if more is None:
+        return
+    for i, part in enumerate(parts):
+        base = part.base_amount()
+        value = in_unit(new.name, more.value, more.unit, base.unit) if base else None
+        if base is not None and value is not None:
+            # To dåser mere er stadig dåser, ikke stk.
+            keep = base.unit == "stk" and part.amount == base.value
+            parts[i] = replace(
+                part, amount=base.value + value, unit=part.unit if keep else base.unit
+            )
+            return
+    parts.append(new)
+
+
 @dataclass(slots=True)
 class Pantry:
     items: list[PantryItem] = field(default_factory=list)
 
     def add(self, item: PantryItem) -> None:
-        """Læg til lageret. Findes varen allerede, lægges mængden sammen."""
+        """Læg til lageret. Findes varen allerede, lægges mængden sammen. Kan de to enheder ikke
+        regnes om til hinanden, står begge mængder der."""
         key = normalise_name(item.name)
         for i, existing in enumerate(self.items):
             if normalise_name(existing.name) != key:
@@ -221,13 +294,12 @@ class Pantry:
             frozen = existing.frozen or item.frozen
             dates = [existing.expires] if frozen else [existing.expires, item.expires]
             expires = min((d for d in dates if d), default=None)
-            more = in_unit(item.name, b.value, b.unit, a.unit) if a and b else None
-            if a is not None and more is not None:
-                total = a.value + more
+            if a is not None and b is not None:
+                parts = existing.parts()
+                for new in item.parts():
+                    _add_part(parts, new)
                 merged = replace(
-                    existing,
-                    amount=total,
-                    unit=a.unit,
+                    existing.with_parts(parts) or existing,
                     use_first=existing.use_first or item.use_first,
                     expires=expires,
                     frozen=frozen,
@@ -427,15 +499,19 @@ def consume(pantry: Pantry, uses: Iterable[Use]) -> list[PantryItem]:
         item = pantry.find(use.name)
         if need is None or item is None:
             continue
-        have = item.base_amount()
-        if have is None:
+        index = item.part_for(need.unit, use.name)
+        if index is None:
             continue
-        wanted = in_unit(use.name, need.value, need.unit, have.unit)
-        if wanted is None:
+        parts = item.parts()
+        have = parts[index].base_amount()
+        wanted = in_unit(use.name, need.value, need.unit, have.unit) if have else None
+        if have is None or wanted is None:
             continue
         used = min(wanted, have.value)
         if used <= 0:
             continue
-        pantry.set_item(item.name, scale_item(item, have.value - used))
-        taken.append(replace(item, amount=round(used, 4), unit=have.unit))
+        rest = scale_item(parts[index], have.value - used)
+        taken.append(replace(parts[index], amount=round(used, 4), unit=have.unit))
+        parts[index : index + 1] = [rest] if rest is not None else []
+        pantry.set_item(item.name, item.with_parts(parts))
     return taken

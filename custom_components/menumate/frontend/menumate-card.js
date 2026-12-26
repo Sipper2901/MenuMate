@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry", "economy" eller "recipes": vis kun den ene fane, fx et rent lagerkort). */
 
-const CARD_VERSION = "0.38.0";
+const CARD_VERSION = "0.38.1";
 const MAX_BON = 8; // billeder ad gangen
 const MAX_PAGES = 6; // billeder af den samme opskrift
 
@@ -4500,7 +4500,7 @@ class MenuMateCard extends HTMLElement {
             const cls = i.expires && i.expires <= soon ? "soon" : "";
             const editing = this._edit === i.name;
             const label = editing
-              ? `<span class="editing"><b>${esc(i.name)}</b><span><input class="edit" inputmode="decimal" autocomplete="off" data-input="edit" data-enter="edit-save" data-name="${esc(i.name)}" aria-label="${esc(t.editAmount)}: ${esc(i.name)}" placeholder="${esc(t.editAmount)}" value="${esc(this._in.edit ?? (i.amount != null ? this._num(i.amount) : ""))}">
+              ? `<span class="editing"><b>${esc((i.more || []).length ? i.text : i.name)}</b><span><input class="edit" inputmode="decimal" autocomplete="off" data-input="edit" data-enter="edit-save" data-name="${esc(i.name)}" aria-label="${esc(t.editAmount)}: ${esc(i.name)}" placeholder="${esc(t.editAmount)}" value="${esc(this._in.edit ?? (i.amount != null ? this._num(i.amount) : ""))}">
                   <select data-input="editunit" aria-label="${esc(t.unit)}">${this._unitOptions(this._in.editunit ?? (i.unit || "stk"))}</select>
                   <button class="btn primary ok" data-act="edit-save" data-name="${esc(i.name)}">OK</button><button class="link" data-act="edit-cancel">${esc(t.cancel)}</button></span></span>`
               : `<span class="pn"><span class="tap" data-act="edit" data-name="${esc(i.name)}" title="${esc(t.editAmount)}">${esc(i.text || i.name)}</span>${info.length ? `<small class="${cls}">${esc(info.join(" · "))}</small>` : ""}</span>`;

@@ -308,6 +308,8 @@ tilbud i butikkerne i nærheden.
 - **Ønsker til næste menu:** skriv fx *noget med laks og en suppe* i kortet (eller i
   tekstfeltet *Ønsker til næste menu*). Det bruges én gang og ryddes, når menuen er lavet. Faste
   ønsker, der gælder alle menuer, har sit eget felt.
+- **To mængder af samme vare:** har I både `200 g` og `1 pose` ærter, står begge på lageret, og retterne bruger den, der
+  passer til opskriften. Ret én af dem ved at skrive tallet med den enhed.
 - **Lageret holder sig selv opdateret:** tryk på **−**, **+** eller mængden, og skriv
   det tal, der skal stå (10 æg → 9, 0 fjerner den), eller en ændring (`+0,25 l`, `-100 g`). Antal er valgfrit: `rugbrød` betyder,
   at I har noget, så det ikke kommer på listen, og × betyder brugt op.

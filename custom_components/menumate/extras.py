@@ -60,7 +60,8 @@ class ExtrasMixin(_Base):
             item = self.pantry.find(use.name)
             if item is None or not needs_thaw(item):
                 continue
-            need, have = to_base(use.amount, use.unit), item.base_amount()
+            need = to_base(use.amount, use.unit)
+            have = item.in_part(use.unit).base_amount()
             text = item.name
             if need is not None and (have is None or have.unit == need.unit):
                 amount = min(need.value, have.value) if have else need.value

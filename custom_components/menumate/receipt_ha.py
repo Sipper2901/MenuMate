@@ -269,7 +269,7 @@ class ReceiptMixin(_Base):
         if item is None:
             raise ServiceValidationError(self.tr("line_not_food"))
         have = self.pantry.find(item.name)
-        base = have.base_amount() if have else None
+        base = have.in_part(item.unit).base_amount() if have else None
         there = convert_amount(item.name, base.value, base.unit, item.unit or "") if base else None
         if there and item.amount and (line.stored or line.used or line.claimed):
             if there >= item.amount * 0.999:
@@ -294,7 +294,7 @@ class ReceiptMixin(_Base):
         """Tag en linje af lageret igen. False, hvis der er brugt af varen, eller den er rettet."""
         item = line.pantry_item()
         have = self.pantry.get(item.name) if line.stored and item else None
-        base = have.base_amount() if have else None
+        base = have.in_part(item.unit).base_amount() if have and item else None
         if item is None or have is None or base is None or not item.amount or not item.unit:
             return False
         left = convert_amount(item.name, base.value, base.unit, item.unit)
@@ -302,9 +302,12 @@ class ReceiptMixin(_Base):
             return False
         rest = base.value * (1 - item.amount / left)
         if rest < 0.001 * base.value:
-            self.pantry.remove(have.name)
-        else:
-            self.pantry.set_item(have.name, scale_item(have, rest))
+            rest = 0.0
+        parts = have.parts()
+        index = have.part_for(base.unit) or 0
+        kept = scale_item(parts[index], rest)
+        parts[index : index + 1] = [kept] if kept is not None else []
+        self.pantry.set_item(have.name, have.with_parts(parts))
         return True
 
     def _take_rest(self, line: Bought) -> bool:

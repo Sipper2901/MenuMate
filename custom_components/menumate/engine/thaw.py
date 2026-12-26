@@ -55,7 +55,7 @@ def thaw_hours(item: PantryItem) -> int:
         return HOURS_BREAD
     if not _BIG.search(item.name) or _NOT_BIG.search(item.name):
         return HOURS_DAY
-    base = item.base_amount()
+    base = item.in_part("kg").base_amount()
     if base is not None and base.unit == "kg":
         weight = base.value
     else:

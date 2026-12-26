@@ -248,6 +248,8 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
 - **Rate the dish afterwards:** *Hit*, *Fine* or *Dislike* – and who disliked it. Disliked dishes
   stay away for a period (or forever).
 - **Repeats:** choose how many weeks must pass before a dish may come back.
+- **Two amounts of the same item:** if you have both `200 g` and `1 bag` of peas, the pantry keeps both, and the dishes
+  use the one that fits the recipe. Change one of them by writing the number with that unit.
 - **A pantry that is used first:** write what you have at home, e.g. `2 kg potatoes, 6 eggs,
   milk` (in the card, on a to-do list or with an action). The AI gets the pantry **at the top
   of the request**, before the offers, with amounts and expiry dates, and the dishes are built

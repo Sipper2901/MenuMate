@@ -125,6 +125,7 @@ from .engine.ingredients import (
     format_amount,
     ingredient_text,
     normalise_name,
+    to_base,
 )
 from .engine.lists import (
     Row,
@@ -1846,7 +1847,17 @@ class MenuMateManager(
             and not clear_expires
         ):
             raise ServiceValidationError(self.tr("pantry_amount"))
-        item = current
+        # Har tingen to mængder ("200 g + 1 pose"), rettes den, enheden passer til. En helt ny
+        # enhed erstatter dem begge, som når man retter en ting med én mængde.
+        parts, index = current.parts(), 0
+        base = to_base(1.0, unit) if unit and (amount is not None or delta is not None) else None
+        if len(parts) > 1 and base is not None:
+            found = current.part_for(base.unit)
+            if found is not None:
+                index = found
+            elif amount is not None:
+                parts = parts[:1]
+        item = parts[index]
         if amount is not None:
             item = replace(item, amount=float(amount), unit=unit or item.unit or "stk").measured()
             unit = None  # enheden hører til mængden og er brugt
@@ -1866,11 +1877,13 @@ class MenuMateManager(
             item = replace(item, frozen=frozen, expires=None if frozen else item.expires)
         if expires is not None or clear_expires:
             item = replace(item, expires=expires)
-        result: PantryItem | None = item
         left = item.base_amount() if delta is not None and delta < 0 else None
         # Et halvt gram fra en afrunding er ikke en rest.
         if (item.amount is not None and item.amount <= 1e-9) or (left and left.value < 0.0005):
-            result = None
+            parts.pop(index)
+        else:
+            parts[index] = item
+        result = item.with_parts(parts)
         self.pantry.set_item(current.name, result)
         self._pantry_changed()
         await self.async_save()
