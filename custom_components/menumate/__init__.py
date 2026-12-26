@@ -47,6 +47,7 @@ from .const import (
     LIGHT_OPTIONS,
     MAX_BUDGET,
     MAX_RECIPE_IMAGES,
+    MAX_RECIPES_FILE,
     PERIODS,
     RECIPES_URL,
     RESET_PARTS,
@@ -153,6 +154,7 @@ from .const import (
     SERVICE_WEEKLY,
     SERVICE_WISHES,
 )
+from .cookbook_ha import PICTURE_DIR
 from .engine.archive import KEEP_CHOICES
 from .engine.cookbook import DINNER, KINDS, MAX_PEOPLE
 from .engine.diet import Diet, Spice
@@ -162,6 +164,7 @@ from .engine.i18n import msg
 from .engine.milk import MILK_CHOICES
 from .engine.models import Verdict
 from .engine.pantry import PantryItem
+from .engine.pictures import MAX_PICTURE, PICTURES_URL, TYPES, is_picture_name
 from .engine.purchases import CATEGORIES
 from .engine.service import PlanError
 from .engine.stores import MAX_FAVORITES
@@ -285,6 +288,8 @@ PAID_SCHEMA = vol.Schema(
         vol.Optional("price"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0))),
     }
 )
+# En opskrift kan have flere typer. Én type som tekst virker også, som før.
+KINDS_SCHEMA = vol.All(cv.ensure_list, vol.Length(min=1), [vol.In(KINDS)])
 RECIPE_SCHEMA = vol.Schema(
     {
         vol.Required("name"): cv.string,
@@ -295,11 +300,11 @@ RECIPE_SCHEMA = vol.Schema(
         vol.Optional("overwrite", default=False): cv.boolean,
         vol.Optional("servings"): vol.All(vol.Coerce(float), vol.Range(min=0.5, max=MAX_PEOPLE)),
         vol.Optional("makes", default=""): cv.string,
-        vol.Optional("kind", default=DINNER): vol.In(KINDS),
+        vol.Optional("kind", default=DINNER): KINDS_SCHEMA,
         vol.Optional("tags"): vol.All(cv.ensure_list, [cv.string]),
         vol.Optional("favorite"): cv.boolean,
         vol.Optional("source", default=""): cv.string,
-        vol.Optional("picture", default=""): cv.string,
+        vol.Optional("picture"): cv.string,
         vol.Optional("replaces", default=""): cv.string,
     }
 )
@@ -318,7 +323,7 @@ MARK_RECIPE_SCHEMA = vol.Schema(
     {
         vol.Required("name"): cv.string,
         vol.Optional("favorite"): cv.boolean,
-        vol.Optional("kind"): vol.In(KINDS),
+        vol.Optional("kind"): KINDS_SCHEMA,
         vol.Optional("tags"): vol.All(cv.ensure_list, [cv.string]),
     }
 )
@@ -328,6 +333,7 @@ PLAN_RECIPE_SCHEMA = vol.Schema(
         vol.Required("date"): cv.date,
         vol.Required("people"): vol.All(vol.Coerce(float), vol.Range(min=0.5, max=MAX_PEOPLE)),
         vol.Optional("replace_dinner", default=False): cv.boolean,
+        vol.Optional("kind"): vol.In(KINDS),
     }
 )
 EXTRA_SCHEMA = vol.Schema({vol.Required("id"): cv.string})
@@ -566,15 +572,76 @@ class RecipesView(HomeAssistantView):
             return self.json_message("MenuMate", HTTPStatus.SERVICE_UNAVAILABLE)
         name = f"menumate-opskrifter-{dt_util.now().date().isoformat()}.json"
         return web.Response(
-            body=manager.recipes_file().encode(),
+            body=(await manager.async_recipes_file()).encode(),
             content_type="application/json",
             headers={"Content-Disposition": f'attachment; filename="{name}"'},
+        )
+
+    async def post(self, request: web.Request) -> web.Response:
+        """Hent opskrifter fra filen. Med billeder er den for stor til en handling."""
+        try:
+            data = await _body(request, MAX_RECIPES_FILE)
+            text = data.decode("utf-8-sig", errors="replace")
+            return self.json(await _manager(request.app[KEY_HASS]).async_load_recipes(text))
+        except HomeAssistantError as err:
+            return self.json_message(str(err), HTTPStatus.BAD_REQUEST)
+
+
+async def _body(request: web.Request, limit: int) -> bytes:
+    """Det, der er sendt, læst lidt ad gangen, så noget for stort bliver stoppet undervejs."""
+    data = bytearray()
+    async for chunk in request.content.iter_chunked(65536):
+        data += chunk
+        if len(data) > limit:
+            manager = _manager(request.app[KEY_HASS])
+            raise ServiceValidationError(manager.tr("upload_big", mb=limit // 1_000_000))
+    return bytes(data)
+
+
+class PictureUploadView(HomeAssistantView):
+    """Kortet lægger et billede til en opskrift op her og får adressen."""
+
+    url = PICTURES_URL
+    name = "api:menumate:pictures"
+
+    async def post(self, request: web.Request) -> web.Response:
+        try:
+            manager = _manager(request.app[KEY_HASS])
+            data = await _body(request, MAX_PICTURE)
+            return self.json({"picture": await manager.async_add_picture(data)})
+        except HomeAssistantError as err:
+            return self.json_message(str(err), HTTPStatus.BAD_REQUEST)
+
+
+class PictureView(HomeAssistantView):
+    """Et billede. Browseren kan ikke sende et login med til et billede, så adressen er
+    tilfældig og umulig at gætte, ligesom for Home Assistants egne uploadede billeder."""
+
+    url = PICTURES_URL + "/{name}"
+    name = "api:menumate:picture"
+    requires_auth = False
+
+    async def get(self, request: web.Request, name: str) -> web.StreamResponse:
+        hass = request.app[KEY_HASS]
+        if not is_picture_name(name):
+            return web.Response(status=HTTPStatus.NOT_FOUND)
+        path = Path(hass.config.path(*PICTURE_DIR, name))
+        if not await hass.async_add_executor_job(path.is_file):
+            return web.Response(status=HTTPStatus.NOT_FOUND)
+        return web.FileResponse(
+            path,
+            headers={
+                "Content-Type": TYPES[name.rpartition(".")[2]],
+                "Cache-Control": "private, max-age=2678400, immutable",
+                "X-Content-Type-Options": "nosniff",
+            },
         )
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     if getattr(hass, "http", None) is not None:
-        hass.http.register_view(RecipesView())
+        for view in (RecipesView(), PictureUploadView(), PictureView()):
+            hass.http.register_view(view)
 
     async def generate(call: ServiceCall) -> None:
         await _manager(hass).async_generate(
@@ -815,6 +882,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             call.data["date"],
             call.data["people"],
             replace_dinner=call.data["replace_dinner"],
+            kind=call.data.get("kind"),
         )
         return {"id": extra}
 

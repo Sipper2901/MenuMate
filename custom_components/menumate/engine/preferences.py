@@ -19,6 +19,7 @@ from dataclasses import dataclass, replace
 from .ai_output import Dish
 from .i18n import msg
 from .ingredients import normalise_name
+from .pantry import split_commas
 
 MAX_PREFERENCES = 40
 _SPLIT = re.compile(r"\s*(?:=|->|→)\s*")
@@ -49,7 +50,7 @@ def parse_preferences(text: str | None) -> tuple[Preference, ...]:
         parts = _SPLIT.split(raw.strip(), maxsplit=1)
         if len(parts) != 2:
             continue
-        generic = tuple(g.strip() for g in parts[0].split(",") if g.strip())
+        generic = tuple(split_commas(parts[0]))
         preferred = " ".join(parts[1].split())
         if not generic or not preferred:
             continue
@@ -84,6 +85,8 @@ def remove_preference(text: str | None, generic: str) -> tuple[str, bool]:
     for p in before:
         if normalise_name(p.preferred) == key:
             continue  # man kan også fjerne den ved at skrive det, man køber
+        if normalise_name(", ".join(p.generic)) == key:
+            continue  # kortet viser og fjerner hele linjen
         kept = tuple(g for g in p.generic if normalise_name(g) != key)
         if kept:
             after.append(replace(p, generic=kept))

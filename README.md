@@ -212,6 +212,11 @@ tilbud i butikkerne i nærheden.
   Opskrifterne kan gemmes i en fil og hentes ind igen, og der står en advarsel, hvis en opskrift indeholder noget,
   I har skrevet under *Undgå*. *Bland med en anden* samler fx bunden fra én kage og
   cremen fra en anden til en ny opskrift.
+  En opskrift kan have flere typer på én gang, fx både aftensmad og dessert, og I kan give den jeres eget billede
+  (valgfrit), også hvis den er hentet fra et link. Kalorier, protein, fedt og kulhydrat regnes ud som på
+  madplanen, og der står, hvilke varer der ikke er regnet med.
+- **Flyt fanerne:** tryk på 🎨, og flyt *Menu*, *Indkøb*, *Lager* osv. med pilene. Den første fane åbner, når kortet
+  vises. Det gælder den skærm, du står ved. Skal det gælde alle, så skriv fx `tabs: [shopping, menu]` på kortet.
 - **Lav indkøbsliste til en opskrift:** vælg dag, og skriv, hvor mange den er til. Mængderne bliver kun regnet
   om, hvis du skriver et andet tal end opskriftens. Den står på dagen sammen med aftensmaden (eller i stedet
   for den), og varerne kommer på indkøbslisten. Det, MenuMate regner med, at I har (faste varer og lager),
@@ -494,7 +499,7 @@ fordelt på butikker og indkøbslisterne pr. butik med stykpris (tryk for at kry
 viser alt, I har, med holdbarhed (det, der snart er for gammelt, øverst), og her skriver du
 også nye ting ind. Feltet *Lager* øverst i kortet hopper direkte til fanen. *Lav menu* laver en
 ny menu med en statuslinje og et ur, mens kokken kokkerer. Valgfrit: `title`, `entity` (ugens
-menu-sensor), `show_shopping: false`, `show_pantry: false`, `show_economy: false`, `show_recipes: false`,
+menu-sensor), `show_shopping: false`, `show_pantry: false`, `show_economy: false`, `show_recipes: false`, `tabs` (fanernes rækkefølge, fx `[shopping, menu, pantry]`),
 `show_steps: false`, `show_palette: false` (skjul 🎨), `theme` (`forest`, `sea`, `berry`,
 `nordic`, `citrus` eller `classic`), `color` og `accent` (egne farver, fx `"#0284c7"`),
 `text_color`, `title_color` og `title_color_2` (tekst, *Menu* og *Mate*) og `view`
@@ -547,8 +552,8 @@ opsætning, entitets-id'er og en testguide.
 | `menumate.restore_recipe` / `menumate.delete_binned_recipe` | Hent en slettet opskrift tilbage, eller slet den helt (`id` fra `bin` i `get_recipes`) |
 | `menumate.load_recipes` | Hent opskrifter fra en fil, der er gemt fra kortet (`text` = filens indhold) |
 | `menumate.clear_recipe_draft` | Smid den hentede opskrift væk |
-| `menumate.mark_recipe` | Ret `favorite`, `kind` eller `tags` på en opskrift (`name`) |
-| `menumate.plan_recipe` | Læg en opskrift på en dag: `name`, `date`, `people` og valgfrit `replace_dinner` |
+| `menumate.mark_recipe` | Ret `favorite`, `kind` (en eller flere) eller `tags` på en opskrift (`name`) |
+| `menumate.plan_recipe` | Læg en opskrift på en dag: `name`, `date`, `people` og valgfrit `replace_dinner` og `kind` (hvad den er den dag, når den har flere typer) |
 | `menumate.unplan_recipe` | Fjern den fra dagen (`id`) |
 | `menumate.planned_recipe_done` | Den er lavet (`id`): træk den fra lageret. `done: false` fortryder |
 | `menumate.planned_recipe_have` | Svar på, om I har varerne hjemme: `id`, `have` og valgfrit `item` |
@@ -633,6 +638,8 @@ data:
   et navn i en kommentar eller et ønske.
 - **Til AI'en, når du beder om det:** billeder af kvitteringer og kogebøger, og teksten fra en opskriftsside, der
   ikke har opskriften som data. Med en AI i skyen forlader de dit hjem.
+- **Billeder, I selv lægger på opskrifter,** bliver i Home Assistant (mappen `menumate/pictures`) og er med i
+  sikkerhedskopien. Adressen er tilfældig og kan ikke gættes, men den, der får den, kan se billedet uden login.
 - **Til opskriftssider:** kun det link, du selv indsætter, bliver hentet.
 - **Til eTilbudsavis:** din by/postnummer (eller Home Assistants koordinater), radius og
   navne på de varer, der søges tilbud på.

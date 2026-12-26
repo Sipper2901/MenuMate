@@ -40,6 +40,15 @@ _FROZEN = re.compile(
     r"|\b(?:på frost|i fryseren|fra fryseren|in the freezer|from the freezer))\s*$",
     re.IGNORECASE,
 )
+_NUMBER_WORDS = {
+    "en halv": "0,5", "et halvt": "0,5", "en": "1", "et": "1", "to": "2", "tre": "3",
+    "fire": "4", "fem": "5", "seks": "6", "syv": "7", "otte": "8", "ni": "9", "ti": "10",
+}  # fmt: skip
+_WORDY = re.compile(rf"^({'|'.join(_NUMBER_WORDS)})\s+(?=\S)", re.IGNORECASE)
+_ABOUT = re.compile(r"^(?:ca\.?|cirka|omkring|about|approx\.?)\s+(?=\d)", re.IGNORECASE)
+_RANGE = re.compile(rf"^({_NUMBER})\s*(?:-|–)\s*{_NUMBER}(?=\s*[{_LETTER}])")
+# "2 x 400 g hakket oksekød": to bakker. "2 x mælk": to af det, man plejer at købe.
+_TIMES = re.compile(r"^(\d{1,2})\s*(?:[x×*]\s+|[x×*](?=\d))(\S.*)$", re.IGNORECASE)
 # Et komma mellem to tal er et decimaltal ("1,5 l"); alle andre deler teksten op.
 _SPLIT = re.compile(r"(?<!\d),|,(?!\d)|[;\n]")
 
@@ -55,9 +64,22 @@ def _without_unit(name: str, amount: float) -> PantryItem:
     return PantryItem(name=name, amount=round(amount * per_package, 4), unit=unit)
 
 
+def split_commas(text: str) -> list[str]:
+    """Navne delt ved komma. "Mælk 1,5%" er ét navn."""
+    return [part.strip() for part in re.split(r"(?<!\d),|,(?!\d)", text) if part.strip()]
+
+
 def split_pantry_text(text: str) -> list[str]:
     """Del en tekst med flere ting op: "2 kg kartofler, 6 æg" bliver til to."""
     return [part.strip() for part in _SPLIT.split(text) if part.strip()]
+
+
+def tidy_amount(text: str) -> str:
+    """ "et halvt kilo mel" -> "0,5 kg mel", så resten kan læses som en almindelig mængde."""
+    text = " ".join(text.split())
+    text = _WORDY.sub(lambda m: f"{_NUMBER_WORDS[m.group(1).casefold()]} ", text)
+    text = re.sub(r"(?<![^\W\d_])(?:kilo|kilogram)\b", "kg", text, flags=re.IGNORECASE)
+    return re.sub(r"^antal\s+(?=\d)", "", text, flags=re.IGNORECASE)
 
 
 def parse_pantry_text(text: str) -> PantryItem:
@@ -66,9 +88,17 @@ def parse_pantry_text(text: str) -> PantryItem:
     Eksempler: "2 kg kartofler", "6 æg" (stk), "1,5 l mælk", "kartofler 2 kg", "hakket oksekød".
     """
     raw = plain_fractions(" ".join(text.split()))
+    raw = tidy_amount(_ABOUT.sub("", raw))
+    raw = _RANGE.sub(r"\1", raw)  # "3-4 gulerødder": regn ikke med mere, end der er
     thawless = _FROZEN.sub("", raw).strip(" ,.-")
     if thawless != raw and re.search(rf"[{_LETTER}]", thawless):
         return replace(parse_pantry_text(thawless), frozen=True)
+    if times := _TIMES.match(raw):
+        count, rest = int(times.group(1)), times.group(2)
+        inner = parse_pantry_text(rest)
+        if inner.amount is None:
+            return parse_pantry_text(f"{count} {rest}")
+        return replace(inner, amount=round(inner.amount * count, 4))
     for pattern in (_LEADING, _TRAILING):
         match = pattern.match(raw)
         if match is None:

@@ -109,6 +109,8 @@ Er der en ret, I ikke vil have, så åbn den, og tryk **Byt ret**.
 3. **Har I det hjemme?** Tryk *Har vi* eller *Mangler*. Det, der mangler, kommer på listen.
 4. **Bland med en anden** samler fx bunden fra én kage og cremen fra en anden.
 
+Under *Ret* kan en opskrift få flere typer og jeres eget billede (valgfrit). Fanerne flytter du under 🎨.
+
 En slettet opskrift ligger i skraldespanden nederst på fanen i 30 dage. Dér kan I også gemme alle opskrifter i en fil og
 hente dem ind igen, fx i en ny Home Assistant.
 

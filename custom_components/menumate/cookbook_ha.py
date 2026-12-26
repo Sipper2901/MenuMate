@@ -17,6 +17,8 @@ import uuid
 from collections.abc import Iterable
 from dataclasses import replace
 from datetime import date, timedelta
+from pathlib import Path
+from time import monotonic
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urljoin, urlsplit
 
@@ -39,17 +41,26 @@ from .engine.cookbook import (
     Extra,
     RecipeInfo,
     base_text,
+    clean_kinds,
     clean_tags,
     exact_amount,
     exact_text,
     guess_tags,
-    valid_kind,
-    web_url,
 )
 from .engine.history import same_dish
 from .engine.ingredients import SMALL_UNITS, is_staple, normalise_name, to_base
 from .engine.lists import manual_key
+from .engine.nutrition import dish_nutrition, not_counted
 from .engine.pantry import PantryItem, Use, consume
+from .engine.pictures import (
+    clean_picture,
+    own_picture,
+    pack,
+    picture_type,
+    picture_url,
+    unpack,
+    web_url,
+)
 from .engine.recipes import MAX_RECIPES, make_recipe, recipe_from_dict, recipe_to_dict
 from .engine.service import PlanError
 from .engine.steps import scaled_steps
@@ -72,6 +83,8 @@ MAX_PAGE = 5_000_000
 KEEP_USED_DAYS = 21  # som for ugens retter, se KEEP_COOKED_DAYS
 FILE_KEY = "menumate_recipes"
 MAX_HOPS = 6
+KEEP_NEW_PICTURE = 3600  # sekunder: lagt op, men aldrig gemt på en opskrift
+PICTURE_DIR = ("menumate", "pictures")  # under Home Assistants config, så det er med i backup
 PAGE_TIMEOUT = ClientTimeout(total=30)
 _WATER = re.compile(r"(?:^|\s)\w*vand$|\bwater$", re.IGNORECASE)
 _REDIRECT = frozenset({301, 302, 303, 307, 308})
@@ -101,6 +114,9 @@ class CookbookMixin(_Base):
         # Stiger, når samlingen ændres, så kortet ved, det skal hente igen (også efter en genstart).
         self.recipe_rev = int(dt_util.utcnow().timestamp())
         self._recipe_lock = asyncio.Lock()
+        self._pictures: set[str] = set()  # billedfilerne, samlingen brugte sidst
+        # Lagt op, men ikke gemt på en opskrift endnu -> hvornår
+        self._new_pictures: dict[str, float] = {}
         self._extras_changed = False  # ændret, mens en menu blev lavet
 
     def load_cookbook(self, data: dict[str, Any]) -> None:
@@ -121,6 +137,7 @@ class CookbookMixin(_Base):
                     self.recipe_bin.append(Binned(str(raw["id"]), recipe, info_, deleted))
             except (KeyError, TypeError, ValueError):
                 continue
+        self._pictures = self._used_pictures()
         self._tidy_bin(dt_util.now().date())
         self.extras = []
         for raw in data.get("extras") or []:
@@ -156,6 +173,66 @@ class CookbookMixin(_Base):
         self.recipe_rev += 1
         await self.async_save()
         self.notify()
+        await self._drop_pictures()
+
+    # --- jeres egne billeder ----------------------------------------------------------
+
+    def picture_path(self, name: str) -> Path:
+        return Path(self.hass.config.path(*PICTURE_DIR, name))
+
+    def _used_pictures(self) -> set[str]:
+        infos = [*self.recipe_info.values(), *(b.info for b in self.recipe_bin)]
+        return {name for i in infos if (name := own_picture(i.picture))}
+
+    async def _drop_pictures(self) -> None:
+        """Slet de filer, som ingen opskrift bruger mere, heller ikke i skraldespanden.
+
+        Kun filer, samlingen selv har brugt, bliver slettet: kunne samlingen ikke læses ved
+        starten, må billederne ikke forsvinde."""
+        used = self._used_pictures()
+        gone, self._pictures = self._pictures - used, used
+        old = {n for n, at in self._new_pictures.items() if monotonic() - at > KEEP_NEW_PICTURE}
+        self._new_pictures = {n: at for n, at in self._new_pictures.items() if n not in used | old}
+        await self._delete_pictures(gone | old - used)
+
+    async def _delete_pictures(self, names: Iterable[str]) -> None:
+        paths = [self.picture_path(n) for n in names]
+
+        def delete() -> None:
+            for path in paths:
+                try:
+                    path.unlink(missing_ok=True)
+                except OSError as err:
+                    _LOGGER.warning("Billedet %s kunne ikke slettes: %s", path.name, err)
+
+        if paths:
+            await self.hass.async_add_executor_job(delete)
+
+    async def async_add_picture(self, data: bytes) -> str:
+        """Gem et billede, og giv adressen. Det hører først til en opskrift, når den gemmes."""
+        kind = picture_type(data)
+        if not kind:
+            raise ServiceValidationError(self.tr("picture_bad"))
+        name = f"{uuid.uuid4().hex}.{kind}"
+        path = self.picture_path(name)
+
+        def write() -> None:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+
+        try:
+            await self.hass.async_add_executor_job(write)
+        except OSError as err:
+            raise HomeAssistantError(self.tr("picture_failed", err=err)) from err
+        self._new_pictures[name] = monotonic()
+        return picture_url(name)
+
+    def _known_picture(self, value: str) -> str:
+        """Billedet, medmindre det er en af jeres egne filer, der er slettet i mellemtiden."""
+        name = own_picture(value)
+        if name and name not in self._used_pictures() | self._new_pictures.keys():
+            return ""
+        return clean_picture(value)
 
     # --- samlingen ------------------------------------------------------------------
 
@@ -173,7 +250,7 @@ class CookbookMixin(_Base):
             (
                 r
                 for r in self.recipes
-                if self.info_for(r.name).kind == DINNER and same_dish(r.name, name)
+                if self.info_for(r.name).is_dinner and same_dish(r.name, name)
             ),
             None,
         )
@@ -181,9 +258,7 @@ class CookbookMixin(_Base):
     def dinner_recipes(self) -> tuple[Dish, ...]:
         """De opskrifter, den automatiske madplan må bruge: aftensmad med et antal personer."""
         return tuple(
-            r
-            for r in self.recipes
-            if (info := self.info_for(r.name)).kind == DINNER and not info.makes
+            r for r in self.recipes if (info := self.info_for(r.name)).is_dinner and not info.makes
         )
 
     async def async_add_recipe(
@@ -197,15 +272,16 @@ class CookbookMixin(_Base):
         overwrite: bool = False,
         servings: float | None = None,
         makes: str = "",
-        kind: str = DINNER,
+        kind: str | Iterable[str] = DINNER,
         tags: Iterable[str] | None = None,
         favorite: bool | None = None,
         source: str = "",
-        picture: str = "",
+        picture: str | None = None,
         replaces: str = "",
     ) -> Dish:
         """Gem en egen opskrift. Ingredienserne skrives én pr. linje, fx "400 g pasta", og en
-        linje som "Creme:" er overskrift for dem, der følger. Med ``replaces`` rettes en, der er."""
+        linje som "Creme:" er overskrift for dem, der følger. Med ``replaces`` rettes en, der er.
+        Uden ``picture`` beholder den det billede, den har; en tom tekst fjerner det."""
         name = " ".join(str(name).split())
         if len(name) < 2:
             raise ServiceValidationError(self.tr("recipe_parse"))
@@ -218,15 +294,15 @@ class CookbookMixin(_Base):
             name, minutes, found, steps, description, servings=servings or BASE_SERVINGS
         )
         old = self.info_for(replaces or name)
-        kind = valid_kind(kind)
+        kinds = clean_kinds(kind)
         info = RecipeInfo(
-            kind=kind,
-            tags=guess_tags(name, [i.name for i in found], kind)
+            kinds=kinds,
+            tags=guess_tags(name, [i.name for i in found], kinds)
             if tags is None
             else clean_tags(tags),
             favorite=old.favorite if favorite is None else favorite,
             source=" ".join(source.split())[:500],
-            picture=web_url(picture),
+            picture=old.picture if picture is None else self._known_picture(picture),
             makes=" ".join(makes.split())[:30],
             sections=sections,
         )
@@ -244,8 +320,8 @@ class CookbookMixin(_Base):
         before = self.exact_recipe(replaces) if replaces else None
         if replaces and before is None:
             raise ServiceValidationError(self.tr("recipe_unknown", name=replaces))
-        kind = (info or RecipeInfo()).kind
-        clash = self.find_recipe(recipe.name) if kind == DINNER else self.exact_recipe(recipe.name)
+        dinner = (info or RecipeInfo()).is_dinner
+        clash = self.find_recipe(recipe.name) if dinner else self.exact_recipe(recipe.name)
         if clash is before:
             clash = None
         if clash is not None and not overwrite:
@@ -329,14 +405,33 @@ class CookbookMixin(_Base):
 
     # --- gem i en fil, og hent igen ----------------------------------------------------
 
-    def recipes_file(self) -> str:
+    async def async_recipes_file(self) -> str:
+        """Alle opskrifter med jeres egne billeder som tekst til en fil."""
+        paths = {n: self.picture_path(n) for n in self._used_pictures()}
+
+        def read() -> dict[str, str]:
+            found = {}
+            for name, path in paths.items():
+                with contextlib.suppress(OSError):  # væk: opskriften gemmes uden billedet
+                    found[name] = pack(path.read_bytes())
+            return found
+
+        return self.recipes_file(await self.hass.async_add_executor_job(read))
+
+    def recipes_file(self, images: dict[str, str] | None = None) -> str:
         """Alle opskrifter som tekst til en fil. Kan læses igen med ``async_load_recipes``."""
+        images = images or {}
+
+        def image(recipe: Dish) -> dict[str, str]:
+            data = images.get(own_picture(self.info_for(recipe.name).picture))
+            return {"image": data} if data else {}
+
         return json.dumps(
             {
                 FILE_KEY: 1,
                 "saved": dt_util.now().date().isoformat(),
                 "recipes": [
-                    {**recipe_to_dict(r), "info": self.info_for(r.name).to_dict()}
+                    {**recipe_to_dict(r), "info": self.info_for(r.name).to_dict(), **image(r)}
                     for r in self.recipes
                 ],
             },
@@ -394,6 +489,14 @@ class CookbookMixin(_Base):
             elif len(self.recipes) >= MAX_RECIPES:
                 count["failed"] += 1
             else:
+                image = unpack(raw.get("image"))
+                picture = self._known_picture(info.picture)
+                if image and not picture:  # filen er fra en anden Home Assistant
+                    try:
+                        picture = await self.async_add_picture(image)
+                    except HomeAssistantError as err:
+                        _LOGGER.warning("Billedet til %s blev ikke gemt: %s", recipe.name, err)
+                info = replace(info, picture=picture)
                 name = self._free_name(recipe.name, self.tr("recipe_from_file"))
                 self.recipes.append(replace(recipe, name=name))
                 self.recipe_info[name] = info
@@ -412,7 +515,7 @@ class CookbookMixin(_Base):
         name: str,
         *,
         favorite: bool | None = None,
-        kind: str | None = None,
+        kind: str | Iterable[str] | None = None,
         tags: Iterable[str] | None = None,
     ) -> None:
         recipe = self.exact_recipe(name)
@@ -422,7 +525,7 @@ class CookbookMixin(_Base):
         self.recipe_info[recipe.name] = replace(
             info,
             favorite=info.favorite if favorite is None else favorite,
-            kind=info.kind if kind is None else valid_kind(kind),
+            kinds=info.kinds if kind is None else clean_kinds(kind),
             tags=info.tags if tags is None else clean_tags(tags),
         )
         await self._cookbook_changed()
@@ -440,7 +543,12 @@ class CookbookMixin(_Base):
     def recipes_state(self) -> list[dict[str, Any]]:
         """Kort udgave til sensoren. Kortet henter resten med ``get_recipes``."""
         return [
-            {"name": r.name, "minutes": r.minutes, "kind": self.info_for(r.name).kind}
+            {
+                "name": r.name,
+                "minutes": r.minutes,
+                "kind": self.info_for(r.name).kind,
+                "kinds": list(self.info_for(r.name).kinds),
+            }
             for r in self.recipes
         ]
 
@@ -460,8 +568,9 @@ class CookbookMixin(_Base):
                     "shown": self._shown(r.ingredients, 1.0),
                     "steps": list(r.steps),
                     "avoid": self.avoided(r),
-                    "on_menu": self.info_for(r.name).kind == DINNER
-                    and not self.info_for(r.name).makes,
+                    "nutrition": dish_nutrition(r),
+                    "not_counted": not_counted(r),
+                    "on_menu": self.info_for(r.name).is_dinner and not self.info_for(r.name).makes,
                 }
                 for r in self.recipes
             ],
@@ -470,6 +579,7 @@ class CookbookMixin(_Base):
                     "id": b.id,
                     "name": b.recipe.name,
                     "kind": b.info.kind,
+                    "kinds": list(b.info.kinds),
                     "picture": b.info.picture,
                     "deleted": b.deleted.isoformat(),
                     "days_left": left,
@@ -660,9 +770,18 @@ class CookbookMixin(_Base):
         await self._recount(self.dinners, quiet=True)
 
     async def async_plan_recipe(
-        self, name: str, day: date, people: float, *, replace_dinner: bool = False
+        self,
+        name: str,
+        day: date,
+        people: float,
+        *,
+        replace_dinner: bool = False,
+        kind: str | None = None,
     ) -> str:
-        """Læg en opskrift på en dag til ``people``, og sæt varerne på indkøbslisten."""
+        """Læg en opskrift på en dag til ``people``, og sæt varerne på indkøbslisten.
+
+        Har opskriften flere typer, siger ``kind``, hvad den er den dag. Er den aftensmaden,
+        springer en ny menu dagen over."""
         recipe = self.exact_recipe(name)
         if recipe is None:
             raise ServiceValidationError(self.tr("recipe_unknown", name=name))
@@ -675,7 +794,8 @@ class CookbookMixin(_Base):
         if replaced and self._lock.locked():
             raise ServiceValidationError(self.tr("busy"))
         info = self.info_for(recipe.name)
-        extra = Extra(uuid.uuid4().hex[:8], day, recipe, float(people), info.kind, info.makes)
+        as_kind = kind if kind in info.kinds else info.kind
+        extra = Extra(uuid.uuid4().hex[:8], day, recipe, float(people), as_kind, info.makes)
         self.extras.append(extra)
         self.extras.sort(key=lambda e: e.day)
         if not self.shopping.items and self.list_stale:
@@ -843,12 +963,14 @@ class CookbookMixin(_Base):
             "kind": extra.kind,
             "minutes": extra.dish.minutes,
             "people": extra.people,
+            "servings": extra.dish.base_servings,
             "makes": extra.makes,
             "done": extra.done,
             "shopped": extra.shopped,
             "ingredients": self._shown(extra.dish.ingredients, extra.factor),
             "steps": scaled_steps(extra.dish, extra.factor, self.language, exact_amount),
             "avoid": self.avoided(extra.dish),
+            "nutrition": dish_nutrition(extra.dish),
             "estimated_cost": cost.estimated if cost else None,
             "check": [] if extra.done else check,
             "unanswered": 0 if extra.done else sum(1 for c in check if c["have"] is None),

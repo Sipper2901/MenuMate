@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry", "economy" eller "recipes": vis kun den ene fane, fx et rent lagerkort). */
 
-const CARD_VERSION = "0.37.1";
+const CARD_VERSION = "0.38.0";
 const MAX_BON = 8; // billeder ad gangen
 const MAX_PAGES = 6; // billeder af den samme opskrift
 
@@ -18,13 +18,18 @@ const TEXT = {
     tabPantry: "Lager",
     tabMoney: "Økonomi",
     tabBook: "Opskrifter",
+    tabOrder: "Rækkefølge på fanerne",
+    tabOrderHint: "Flyt en fane med pilene. Den første åbner, når kortet vises. Gælder på denne skærm.",
+    tabLeft: "Flyt {tab} mod venstre",
+    tabRight: "Flyt {tab} mod højre",
+    tabReset: "Nulstil rækkefølgen",
     bk: {
       title: "Opskrifter", add: "Ny opskrift", none: "Ingen opskrifter endnu. Hent en fra et link, tag et billede af en kogebog, eller skriv den selv.", noHits: "Ingen opskrifter passer til det, du har valgt.",
       search: "Søg på navn eller ingrediens", all: "Alle", favs: "Favoritter", back: "Tilbage", perMenu: "På den automatiske madplan",
       fromLink: "Fra et link", linkHint: "Indsæt linket til opskriften", fetch: "Hent", fromPhoto: "Fra billeder", photoHint: "Tag et billede af siden i kogebogen, eller vælg et skærmbillede. Op til {max} billeder af den samme opskrift. Det kræver en AI-model, der kan se billeder.", camera: "Tag billede", pick: "Vælg billeder", read: "Læs opskriften", write: "Skriv den selv",
       sent: "Læser opskriften. Du kan lukke kortet imens.", ready: "En opskrift er klar. Se den igennem, før den gemmes.", look: "Se den igennem", discard: "Smid væk", dismiss: "Luk",
       checkForm: "Se det igennem, og ret det, der ikke passer. Intet er gemt endnu.", missing: "Skal udfyldes", unread: "Kunne ikke læses. Skriv dem selv ind, hvis de skal med:",
-      name: "Navn", kind: "Type", minutes: "Minutter i alt (også bagning, hævning og frost)", servings: "Opskriften er til", makes: "personer (eller skriv fx stykker)", ingredients: "Ingredienser, én pr. linje. Skriv fx «Creme:» som overskrift til en del", steps: "Fremgangsmåde, ét trin pr. linje", source: "Link eller bogens navn", tags: "Mærker", ownTag: "Eget mærke",
+      name: "Navn", kind: "Type (vælg gerne flere)", picture: "Billede (valgfrit)", pictureHint: "Billedet gemmes kun i jeres egen Home Assistant.", pictureNew: "Vælg billede", pictureOther: "Vælg et andet", pictureGone: "Fjern billedet", planAs: "Hvad skal den være den dag?", noNutrition: "For få af varerne er kendt til at regne kalorier ud.", notCounted: "Ikke regnet med: {items}", ofMakes: "1 af {n}", minutes: "Minutter i alt (også bagning, hævning og frost)", servings: "Opskriften er til", makes: "personer (eller skriv fx stykker)", ingredients: "Ingredienser, én pr. linje. Skriv fx «Creme:» som overskrift til en del", steps: "Fremgangsmåde, ét trin pr. linje", source: "Link eller bogens navn", tags: "Mærker", ownTag: "Eget mærke",
       save: "Gem opskrift", saved: "Opskriften er gemt", fill: "Skriv navn, minutter, antal og ingredienser", people: "personer", person: "person", min: "min", hour: "t",
       offMenu: "Kun aftensmad, der er skrevet til et antal personer, kan komme på den automatiske madplan.",
       ing: "Ingredienser", how: "Fremgangsmåde", open: "Åbn den rigtige opskrift", edit: "Ret", remove: "Slet", sure: "Tryk igen for at slette", removed: "Slettet. Den ligger i skraldespanden i 30 dage", avoid: "Indeholder noget, I har skrevet under Undgå: {items}", save_file: "Gem alle i en fil", load_file: "Hent fra fil", fileDone: "{added} hentet, {same} var her i forvejen", fileFailed: "{n} kunne ikke læses", bin: "Skraldespand", binHint: "Slettede opskrifter ligger her i 30 dage. Derefter forsvinder de helt.", binEmpty: "Skraldespanden er tom.", restore: "Gendan", restored: "Opskriften er gendannet", binGone: "Slet helt", binSure: "Tryk igen", binDone: "Opskriften er slettet helt", daysLeft: "{n} dage tilbage", dayLeft: "1 dag tilbage", mix: "Bland med en anden", fav: "Favorit",
@@ -727,13 +732,18 @@ const TEXT = {
     tabPantry: "Pantry",
     tabMoney: "Economy",
     tabBook: "Recipes",
+    tabOrder: "Order of the tabs",
+    tabOrderHint: "Move a tab with the arrows. The first one opens when the card is shown. Applies to this screen.",
+    tabLeft: "Move {tab} left",
+    tabRight: "Move {tab} right",
+    tabReset: "Reset the order",
     bk: {
       title: "Recipes", add: "New recipe", none: "No recipes yet. Fetch one from a link, take a picture of a cookbook, or write it yourself.", noHits: "No recipes match what you chose.",
       search: "Search by name or ingredient", all: "All", favs: "Favourites", back: "Back", perMenu: "On the automatic menu",
       fromLink: "From a link", linkHint: "Paste the link to the recipe", fetch: "Fetch", fromPhoto: "From pictures", photoHint: "Take a picture of the page in the cookbook, or choose a screenshot. Up to {max} pictures of the same recipe. It needs an AI model that can see pictures.", camera: "Take a picture", pick: "Choose pictures", read: "Read the recipe", write: "Write it yourself",
       sent: "Reading the recipe. You can close the card meanwhile.", ready: "A recipe is ready. Look it through before it is saved.", look: "Look it through", discard: "Discard", dismiss: "Close",
       checkForm: "Look it through and correct what is wrong. Nothing is saved yet.", missing: "Must be filled in", unread: "Could not be read. Write them yourself if they are needed:",
-      name: "Name", kind: "Kind", minutes: "Minutes in total (also baking, rising and freezing)", servings: "The recipe is for", makes: "people (or write e.g. pieces)", ingredients: "Ingredients, one per line. Write e.g. “Cream:” as a heading for a part", steps: "Method, one step per line", source: "Link or the name of the book", tags: "Tags", ownTag: "Own tag",
+      name: "Name", kind: "Kind (choose several if you like)", picture: "Picture (optional)", pictureHint: "The picture is only kept in your own Home Assistant.", pictureNew: "Choose picture", pictureOther: "Choose another", pictureGone: "Remove the picture", planAs: "What is it that day?", noNutrition: "Too few of the ingredients are known to calculate calories.", notCounted: "Not included: {items}", ofMakes: "1 of {n}", minutes: "Minutes in total (also baking, rising and freezing)", servings: "The recipe is for", makes: "people (or write e.g. pieces)", ingredients: "Ingredients, one per line. Write e.g. “Cream:” as a heading for a part", steps: "Method, one step per line", source: "Link or the name of the book", tags: "Tags", ownTag: "Own tag",
       save: "Save recipe", saved: "The recipe is saved", fill: "Write a name, minutes, number and ingredients", people: "people", person: "person", min: "min", hour: "h",
       offMenu: "Only dinners written for a number of people can be on the automatic menu.",
       ing: "Ingredients", how: "Method", open: "Open the original recipe", edit: "Edit", remove: "Delete", sure: "Tap again to delete", removed: "Deleted. It stays in the bin for 30 days", avoid: "Contains something from your Avoid list: {items}", save_file: "Save all to a file", load_file: "Load from file", fileDone: "{added} loaded, {same} were already here", fileFailed: "{n} could not be read", bin: "Bin", binHint: "Deleted recipes stay here for 30 days. Then they are gone for good.", binEmpty: "The bin is empty.", restore: "Restore", restored: "The recipe is restored", binGone: "Delete for good", binSure: "Tap again", binDone: "The recipe is deleted for good", daysLeft: "{n} days left", dayLeft: "1 day left", mix: "Combine with another", fav: "Favourite",
@@ -1282,8 +1292,8 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .rec[hidden] { display: none; }
 .rec.binned { flex-wrap: wrap; padding: 8px; } .rec .binrow { flex: 1 1 100%; min-width: 0; display: flex; align-items: center; gap: 10px; }
 .rec > button:first-child { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; text-align: left; padding: 8px; color: inherit; }
-.rec .thumb { flex: 0 0 52px; width: 52px; height: 52px; border-radius: 10px; background: var(--mm-soft); display: grid; place-items: center; font-size: 1.5rem; overflow: hidden; }
-.rec .thumb img { width: 100%; height: 100%; object-fit: cover; }
+.rec .thumb { position: relative; flex: 0 0 52px; width: 52px; height: 52px; border-radius: 10px; background: var(--mm-soft); display: grid; place-items: center; font-size: 1.5rem; overflow: hidden; }
+.rec .thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .rec .rt { min-width: 0; } .rec .rt b { display: block; font-size: .95rem; overflow-wrap: anywhere; }
 .rec .rt small { display: block; font-size: .78rem; color: var(--secondary-text-color); margin-top: 2px; }
 .star { flex: 0 0 44px; height: 44px; font-size: 1.3rem; color: var(--secondary-text-color); } .star.on { color: #e6a100; }
@@ -1296,6 +1306,11 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .panel .acts { margin-top: 8px; }
 .book ul, .xday ul { margin: 0; padding-left: 18px; font-size: .92rem; line-height: 1.55; } .book ol, .xday ol { margin: 0; padding-left: 22px; font-size: .92rem; line-height: 1.5; } .book ol li, .xday ol li { margin-bottom: 6px; }
 .book li.part, .xday li.part { list-style: none; margin: 8px 0 2px -18px; font-weight: 650; }
+.formpic { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; } .formpic img { flex: 0 0 96px; width: 96px; height: 96px; object-fit: cover; border-radius: 12px; background: var(--mm-soft); } .formpic .acts { flex: 1 1 180px; margin: 0; } .formpic small { flex: 1 1 100%; color: var(--secondary-text-color); }
+.taborder { display: grid; gap: 6px; margin-top: 10px; padding: 10px; border-radius: 12px; background: var(--card-background-color, #fff); color: var(--primary-text-color); font-size: .88rem; } .taborder p { margin: 0; font-size: .8rem; color: var(--secondary-text-color); }
+.taborder .row { display: flex; align-items: center; gap: 8px; } .taborder .row > span { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
+.taborder .row button { width: 44px; height: 40px; border: 1px solid var(--mm-line); border-radius: 10px; background: var(--mm-soft); color: inherit; font-size: 1.1rem; cursor: pointer; } .taborder .row button:disabled { opacity: .35; cursor: default; }
+.taborder .reset { justify-self: start; border: 0; background: none; color: inherit; text-decoration: underline; font: inherit; padding: 8px 0; cursor: pointer; }
 .hero-pic { width: 100%; max-height: 220px; object-fit: cover; border-radius: 14px; margin-bottom: 8px; }
 .mixrow { display: flex; align-items: flex-start; gap: 10px; padding: 6px 2px; font-size: .9rem; line-height: 1.35; cursor: pointer; } .mixrow input { flex: 0 0 20px; width: 20px; height: 20px; margin: 0; accent-color: var(--mm-green); } .mixrow.part { font-weight: 650; }
 .xday { border-left: 4px solid var(--mm-orange); }
@@ -1672,12 +1687,22 @@ function roundDur(seconds, da) {
   return `${Math.max(5, Math.round(seconds / 10) * 10)} ${da ? "sek" : "sec"}`;
 }
 
+const TAB_ICONS = { menu: "silverware-fork-knife", shopping: "cart-outline", pantry: "fridge-outline", economy: "cash-register", recipes: "book-open-variant" };
+const TAB_KEYS = Object.keys(TAB_ICONS);
+const ORDER_KEY = "menumate-tabs";
+/** Kendte faner én gang hver; dem, der mangler, står til sidst. */
+function tabList(value) {
+  const known = Array.isArray(value) ? value.filter((x) => TAB_KEYS.includes(x)) : [];
+  return [...new Set([...known, ...TAB_KEYS])];
+}
+
 class MenuMateCard extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
     this._open = new Set();
-    this._tab = "menu";
+    this._tab = ""; // tom: den første fane, til man selv vælger en
+    this._order = this._loadOrder(); // fanernes rækkefølge på denne skærm
     this._selecting = false;
     this._picked = new Set();
     this._whoFor = null;
@@ -2107,22 +2132,20 @@ class MenuMateCard extends HTMLElement {
     const economyState = ids.economy && this._hass.states[ids.economy];
     const moneyOn = this._config.show_economy !== false && !!economyState;
     const fixed = ["menu", "today", "shopping", "pantry", "economy", "recipes"].includes(this._config.view) ? this._config.view : null;
-    let tab = fixed || this._tab;
-    if ((tab === "shopping" && !shopOn) || (tab === "pantry" && !pantryOn) || (tab === "economy" && !moneyOn)) tab = "menu";
+    const bookOn = this._config.show_recipes !== false;
+    const shown = { menu: true, shopping: shopOn, pantry: pantryOn, economy: moneyOn, recipes: bookOn };
+    const order = this._tabOrder().filter((key) => shown[key]);
+    let tab = fixed || this._tab || order[0];
+    if (shown[tab] === false && !(fixed && tab === "recipes")) tab = "menu";
     const openItems = todo ? Number(todo.state) : NaN;
     const tabBtn = (key, icon, label, count) =>
       `<button class="${tab === key ? "on" : ""}" data-act="tab" data-tab="${key}">${this._icon(icon)}${esc(label)}${
         count !== null && !Number.isNaN(count) ? `<span class="count">${count}</span>` : ""}</button>`;
-    const bookOn = this._config.show_recipes !== false;
-    if (tab === "recipes" && !bookOn && !fixed) tab = "menu";
     const extras = a.extras || [];
-    const tabs = fixed || (!shopOn && !pantryOn && !moneyOn && !bookOn)
+    const counts = { menu: dinners.length, shopping: openItems, pantry: pantryCount, economy: null, recipes: null };
+    const tabs = fixed || order.length < 2
       ? ""
-      : `<div class="tabs ${[shopOn, pantryOn, moneyOn, bookOn].filter(Boolean).length > 3 ? "many" : ""}">${tabBtn("menu", "silverware-fork-knife", t.tabMenu, dinners.length)}${
-          shopOn ? tabBtn("shopping", "cart-outline", t.tabShop, openItems) : ""}${
-          pantryOn ? tabBtn("pantry", "fridge-outline", t.tabPantry, pantryCount) : ""}${
-          moneyOn ? tabBtn("economy", "cash-register", t.tabMoney, null) : ""}${
-          bookOn ? tabBtn("recipes", "book-open-variant", t.tabBook, null) : ""}</div>`;
+      : `<div class="tabs ${order.length > 4 ? "many" : ""}">${order.map((key) => tabBtn(key, TAB_ICONS[key], this._tabLabel(key), counts[key])).join("")}</div>`;
     const shopping = (price && price.attributes.lists) || [];
     const shop = tab === "shopping" && (dinners.length || extras.length || total || shopping.length) ? this._shop(price, todo, pantryState) : tab === "shopping" ? `<div class="shop">${this._quickAdd()}${this._storePrefs()}</div>` : "";
     const pantry = tab === "pantry" ? this._pantry(pantryState) : "";
@@ -2142,7 +2165,7 @@ class MenuMateCard extends HTMLElement {
     const toast = this._toast ? `<div class="toast ${this._toast.bad ? "bad" : ""}">${esc(this._toast.text)}</div>` : "";
 
     const theme = this._colors();
-    const palette = this._paletteOpen ? this._palette() : "";
+    const palette = this._paletteOpen ? this._palette() + (fixed || order.length < 2 ? "" : this._orderPanel(order)) : "";
     this.shadowRoot.innerHTML = `<style>${STYLE}</style>
       <ha-card style="--mm-a:${theme.a};--mm-b:${theme.b};--mm-on:${theme.text};--mm-title:${theme.title};--mm-title-2:${theme.title2};--mm-on-a:${theme.onA};--mm-on-b:${theme.onB}">
         <div class="hero ${theme.mono ? "mono" : ""}">
@@ -2284,6 +2307,65 @@ class MenuMateCard extends HTMLElement {
       /* ødelagt eller utilgængelig: brug standardfarverne */
     }
     return null;
+  }
+
+  // Fanernes rækkefølge: valgt på skærmen, ellers kortets egen (tabs: [shopping, menu]).
+  _loadOrder() {
+    try {
+      const data = JSON.parse((window.localStorage && window.localStorage.getItem(ORDER_KEY)) || "null");
+      return Array.isArray(data) ? tabList(data) : null;
+    } catch (err) {
+      return null; // ødelagt eller utilgængelig: brug den almindelige rækkefølge
+    }
+  }
+
+  _saveOrder(order) {
+    this._order = order;
+    try {
+      if (!window.localStorage) return;
+      if (order) window.localStorage.setItem(ORDER_KEY, JSON.stringify(order));
+      else window.localStorage.removeItem(ORDER_KEY);
+    } catch (err) {
+      /* fx privat vindue: rækkefølgen gælder så kun, til siden genindlæses */
+    }
+  }
+
+  _tabOrder() {
+    return this._order || tabList(this._config && this._config.tabs);
+  }
+
+  _tabLabel(key) {
+    const t = this.t;
+    return { menu: t.tabMenu, shopping: t.tabShop, pantry: t.tabPantry, economy: t.tabMoney, recipes: t.tabBook }[key];
+  }
+
+  /** Byt fanen med den synlige nabo. Skjulte faner bliver, hvor de er. */
+  _moveTab(key, step) {
+    const visible = [...this.shadowRoot.querySelectorAll("[data-order]")].map((x) => x.dataset.order);
+    const other = visible[visible.indexOf(key) + step];
+    if (!other) return;
+    if (!this._tab) this._tab = visible[0]; // bliv på den fane, man ser nu
+    const order = [...this._tabOrder()];
+    const [a, b] = [order.indexOf(key), order.indexOf(other)];
+    [order[a], order[b]] = [order[b], order[a]];
+    this._saveOrder(order);
+    this._render();
+    // Så man kan trykke flere gange, også med tastaturet.
+    const row = this.shadowRoot.querySelector(`[data-order="${key}"]`);
+    const next = row && (row.querySelector(`button[data-step="${step}"]:not([disabled])`) || row.querySelector("button:not([disabled])"));
+    if (next) next.focus();
+  }
+
+  _orderPanel(order) {
+    const t = this.t;
+    const rows = order
+      .map((key, i) => {
+        const label = this._tabLabel(key);
+        const btn = (step, arrow, text, off) => `<button data-act="tab-move" data-tab="${key}" data-step="${step}" aria-label="${esc(text.replace("{tab}", label))}" title="${esc(text.replace("{tab}", label))}" ${off ? "disabled" : ""}>${arrow}</button>`;
+        return `<div class="row" data-order="${key}"><span>${this._icon(TAB_ICONS[key])}${esc(label)}</span>${btn(-1, "←", t.tabLeft, i === 0)}${btn(1, "→", t.tabRight, i === order.length - 1)}</div>`;
+      })
+      .join("");
+    return `<div class="taborder"><b>${esc(t.tabOrder)}</b><p>${esc(t.tabOrderHint)}</p>${rows}${this._order ? `<button class="reset" data-act="tab-reset">${esc(t.tabReset)}</button>` : ""}</div>`;
   }
 
   _saveTheme(theme) {
@@ -2976,7 +3058,7 @@ class MenuMateCard extends HTMLElement {
   _recipesLine(prefs) {
     const t = this.t;
     const count = Number(prefs.own_count ?? 2);
-    const own = (prefs.recipes || []).filter((r) => r.kind === "dinner").length;
+    const own = (prefs.recipes || []).filter((r) => this._kinds(r).includes("dinner")).length;
     return `<div class="line"><span>📖 ${esc(t.ownRecipes)}</span>
         <select data-select="own-count" ${this._busy ? "disabled" : ""}>${[0, 1, 2, 3, 4, 5, 6, 7].map((v) => `<option value="${v}" ${v === count ? "selected" : ""}>${esc(t.ownPerMenu.replace("{n}", v))}</option>`).join("")}</select>
         ${this._config.show_recipes === false ? "" : `<button class="link" data-act="tab" data-tab="recipes">${esc(t.tabBook)} · ${own}</button>`}</div>`;
@@ -3055,6 +3137,19 @@ class MenuMateCard extends HTMLElement {
     return `${Math.floor(m / 60)} ${b.hour}${m % 60 ? ` ${m % 60} ${b.min}` : ""}`;
   }
 
+  // Kort og Home Assistant kan kortvarigt være hver sin version, så én type læses også.
+  _kinds(r) {
+    return r.kinds && r.kinds.length ? r.kinds : [r.kind || "dinner"];
+  }
+
+  _kindNames(r) {
+    return this._kinds(r).map((k) => this._kindName(k)).join(", ");
+  }
+
+  _pic(url) {
+    return url.startsWith("/") && this._hass.hassUrl ? this._hass.hassUrl(url) : url;
+  }
+
   _recipe(name) {
     return ((this._book || {}).recipes || []).find((r) => r.name === name);
   }
@@ -3091,8 +3186,8 @@ class MenuMateCard extends HTMLElement {
         ${all.length ? `<button class="link" data-act="rb-save-file" ${off}>${this._icon("download")}${esc(b.save_file)}</button>` : ""}
         <label class="link filebtn ${off}">${this._icon("upload")}${esc(b.load_file)}<input type="file" accept=".json,application/json" data-load-recipes ${off}></label></div>`;
     if (!all.length) return `${head}<div class="empty">${esc(b.none)}</div>${bin}`;
-    const kinds = (this._book.kinds || []).filter((k) => all.some((r) => r.kind === k.value));
-    const used = [...new Set(all.filter((r) => !f.kind || r.kind === f.kind).flatMap((r) => r.tags))].sort((x, y) => x.localeCompare(y));
+    const kinds = (this._book.kinds || []).filter((k) => all.some((r) => this._kinds(r).includes(k.value)));
+    const used = [...new Set(all.filter((r) => !f.kind || this._kinds(r).includes(f.kind)).flatMap((r) => r.tags))].sort((x, y) => x.localeCompare(y));
     const filters = `<div class="filters">
         <button class="${!f.kind && !f.fav ? "on" : ""}" data-act="rb-kind" data-kind="">${esc(b.all)}</button>
         ${all.some((r) => r.favorite) ? `<button class="${f.fav ? "on" : ""}" data-act="rb-favs">★ ${esc(b.favs)}</button>` : ""}
@@ -3100,7 +3195,7 @@ class MenuMateCard extends HTMLElement {
         ${used.length ? `<div class="filters">${used.map((x) => `<button class="${f.tags.has(x) ? "on" : ""}" data-act="rb-tag" data-tag="${esc(x)}">${esc(this._tagName(x))}</button>`).join("")}</div>` : ""}`;
     const rows = [...all]
       .sort((x, y) => Number(y.favorite) - Number(x.favorite) || x.name.localeCompare(y.name))
-      .map((r) => `<div class="rec" data-rec="${esc(r.name)}" ${this._bookHit(r) ? "" : "hidden"}><button data-act="rb-open" data-name="${esc(r.name)}">${this._thumb(r)}<span class="rt"><b>${esc(r.name)}</b><small>${esc([this._kindName(r.kind), this._time(r.minutes), this._forN(r.servings, r.makes)].join(" · "))}</small></span></button>
+      .map((r) => `<div class="rec" data-rec="${esc(r.name)}" ${this._bookHit(r) ? "" : "hidden"}><button data-act="rb-open" data-name="${esc(r.name)}">${this._thumb(r)}<span class="rt"><b>${esc(r.name)}</b><small>${esc([this._kindNames(r), this._time(r.minutes), this._forN(r.servings, r.makes)].join(" · "))}</small></span></button>
           <button class="star ${r.favorite ? "on" : ""}" data-act="rb-star" data-name="${esc(r.name)}" aria-pressed="${!!r.favorite}" aria-label="${esc(b.fav)}: ${esc(r.name)}">${r.favorite ? "★" : "☆"}</button></div>`)
       .join("");
     const none = all.some((r) => this._bookHit(r));
@@ -3116,7 +3211,7 @@ class MenuMateCard extends HTMLElement {
       .map((r) => {
         const sure = this._rb.binSure === r.id;
         const left = r.days_left === 1 ? b.dayLeft : b.daysLeft.replace("{n}", r.days_left);
-        return `<div class="rec binned"><span class="binrow">${this._thumb(r)}<span class="rt"><b>${esc(r.name)}</b><small>${esc(`${this._kindName(r.kind)} · ${left}`)}</small></span></span>
+        return `<div class="rec binned"><span class="binrow">${this._thumb(r)}<span class="rt"><b>${esc(r.name)}</b><small>${esc(`${this._kindNames(r)} · ${left}`)}</small></span></span>
           <span class="acts"><button class="btn primary" data-act="rb-restore" data-id="${esc(r.id)}" ${off}>${this._icon("restore")}${esc(b.restore)}</button>
           <button class="btn ${sure ? "on warn" : ""}" data-act="rb-bin-gone" data-id="${esc(r.id)}" ${off}>${esc(sure ? b.binSure : b.binGone)}</button></span></div>`;
       })
@@ -3125,13 +3220,13 @@ class MenuMateCard extends HTMLElement {
   }
 
   _thumb(r) {
-    return `<span class="thumb">${r.picture ? `<img src="${esc(r.picture)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : this._kindIcon(r.kind)}</span>`;
+    return `<span class="thumb">${this._kindIcon(r.kind)}${r.picture ? `<img src="${esc(this._pic(r.picture))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}</span>`;
   }
 
   _bookHit(r) {
     const f = this._rb;
     if (f.fav && !r.favorite) return false;
-    if (f.kind && r.kind !== f.kind) return false;
+    if (f.kind && !this._kinds(r).includes(f.kind)) return false;
     if ([...f.tags].some((x) => !r.tags.includes(x))) return false;
     const words = (this._in.rbq || "").toLowerCase().split(/\s+/).filter(Boolean);
     const text = [r.name, ...r.shown, ...r.tags].join(" ").toLowerCase();
@@ -3208,6 +3303,7 @@ class MenuMateCard extends HTMLElement {
 
   /** Åbn formularen med en opskrift: tom, et udkast, en der skal rettes, eller to blandet. */
   _fillForm(r, replaces = "", back = "rb-list") {
+    this._photoDrop();
     Object.assign(this._in, {
       rbname: r.name || "",
       rbmin: r.minutes ? String(r.minutes) : "",
@@ -3221,7 +3317,7 @@ class MenuMateCard extends HTMLElement {
     this._rb = {
       ...this._rb,
       view: "form",
-      form: { kind: r.kind || "dinner", tags: new Set(r.tags || []), picture: r.picture || "", description: r.description || "", missing: r.missing || [], unread: r.unread || [], warn: !!r.warn, replaces, back, draft: !!r.missing },
+      form: { kinds: new Set(this._kinds(r)), photo: null, tags: new Set(r.tags || []), picture: r.picture || "", description: r.description || "", missing: r.missing || [], unread: r.unread || [], warn: !!r.warn, replaces, back, draft: !!r.missing },
     };
     this._render();
   }
@@ -3241,7 +3337,8 @@ class MenuMateCard extends HTMLElement {
         ${f.warn ? `<div class="error">${esc(b.mixScaled)}</div>` : ""}
         ${f.unread.length ? `<div class="error">${esc(b.unread)}<br>${f.unread.map((x) => `• ${esc(x)}`).join("<br>")}</div>` : ""}
         ${field("name", b.name, `<input data-input="rbname" maxlength="120" value="${esc(v("rbname"))}">`)}
-        <label class="field">${esc(b.kind)}</label><div class="filters" style="margin-top:-6px">${(this._book.kinds || []).map((k) => `<button class="${f.kind === k.value ? "on" : ""}" data-act="rb-formkind" data-kind="${k.value}" aria-pressed="${f.kind === k.value}">${this._kindIcon(k.value)} ${esc(k.label)}</button>`).join("")}</div>
+        <label class="field">${esc(b.kind)}</label><div class="filters" style="margin-top:-6px">${(this._book.kinds || []).map((k) => `<button class="${f.kinds.has(k.value) ? "on" : ""}" data-act="rb-formkind" data-kind="${k.value}" aria-pressed="${f.kinds.has(k.value)}">${this._kindIcon(k.value)} ${esc(k.label)}</button>`).join("")}</div>
+        ${this._formPicture(f)}
         <div class="two">${field("servings", b.servings, `<input data-input="rbserv" inputmode="decimal" value="${esc(v("rbserv"))}">`)}
           ${field("makes", b.makes, `<input data-input="rbmakes" maxlength="30" value="${esc(v("rbmakes"))}">`)}</div>
         ${field("minutes", b.minutes, `<input data-input="rbmin" inputmode="numeric" value="${esc(v("rbmin"))}">`)}
@@ -3252,6 +3349,70 @@ class MenuMateCard extends HTMLElement {
         <div class="two"><input data-input="rbowntag" data-enter="rb-owntag" maxlength="30" placeholder="${esc(b.ownTag)}" aria-label="${esc(b.ownTag)}" value="${esc(v("rbowntag"))}"><button class="btn" data-act="rb-owntag" style="justify-content:center">${this._icon("plus")}${esc(b.ownTag)}</button></div>
         <p>${esc(b.offMenu)}</p>
         <div class="acts"><button class="btn primary" data-act="rb-save" ${this._busy ? "disabled" : ""}>${esc(b.save)}</button><button class="link" data-act="${f.back}">${esc(this.t.cancel)}</button></div>`;
+  }
+
+  /** Billedet er valgfrit. Et nyt lægges først op, når opskriften gemmes. */
+  _formPicture(f) {
+    const b = this.t.bk;
+    const off = this._busy ? "disabled" : "";
+    const src = f.photo ? f.photo.url : f.picture ? this._pic(f.picture) : "";
+    const file = (icon, text, attrs) => `<label class="btn filebtn ${off}">${this._icon(icon)}${esc(text)}<input type="file" accept="image/*" ${attrs} data-recipe-picture ${off}></label>`;
+    return `<label class="field">${esc(b.picture)}</label><div class="formpic" style="margin-top:-6px">${src ? `<img src="${esc(src)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}
+        <div class="acts">${file("camera", b.camera, 'capture="environment"')}${file("image-outline", src ? b.pictureOther : b.pictureNew, "")}
+        ${src ? `<button class="link" data-act="rb-photo-drop" ${off}>${esc(b.pictureGone)}</button>` : ""}</div><small>${esc(b.pictureHint)}</small></div>`;
+  }
+
+  _photoDrop() {
+    const f = this._rb.form;
+    if (!f || !f.photo) return false;
+    URL.revokeObjectURL(f.photo.url);
+    f.photo = null;
+    return true;
+  }
+
+  async _photoPick(file) {
+    const f = this._rb.form;
+    if (!f) return;
+    try {
+      const blob = await this._smallPicture(file);
+      if (this._rb.form !== f) return; // formularen er lukket imens
+      this._photoDrop();
+      f.photo = { blob, url: URL.createObjectURL(blob) };
+    } catch (err) {
+      this._say(this.t.receiptBadImage, true);
+    }
+    this._render();
+  }
+
+  // Et foto fylder let 5 MB. 1200 punkter er rigeligt her, og stedet, det er taget, kommer ikke med.
+  async _smallPicture(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      const k = Math.min(1, 1200 / Math.max(img.naturalWidth, img.naturalHeight));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * k));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * k));
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#fff"; // en gennemsigtig baggrund bliver ellers sort
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise((done) => canvas.toBlob(done, "image/jpeg", 0.85));
+      if (!blob || !blob.size) throw new Error("toBlob");
+      return blob;
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  /** Send en fil til MenuMate, og få svaret. */
+  async _post(path, body) {
+    const res = await this._hass.fetchWithAuth(path, { method: "POST", body });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.message || `HTTP ${res.status}`);
+    return data;
   }
 
   async _saveRecipe() {
@@ -3267,7 +3428,22 @@ class MenuMateCard extends HTMLElement {
       this._render();
       return;
     }
-    const data = { name: v("rbname"), minutes, servings: number("rbserv"), makes: v("rbmakes"), ingredients: v("rbing"), steps: v("rbsteps"), kind: f.kind, tags: [...f.tags], source: v("rbsource"), picture: f.picture, description: f.description };
+    if (this._busy) return;
+    if (f.photo) {
+      this._busy = true;
+      this._render();
+      try {
+        f.picture = (await this._post("/api/menumate/pictures", f.photo.blob)).picture;
+        this._photoDrop(); // lagt op: skal ikke sendes igen, hvis navnet fx er brugt
+      } catch (err) {
+        this._busy = false;
+        this._say(`${this.t.failed}: ${(err && err.message) || err}`, true);
+        this._render();
+        return;
+      }
+      this._busy = false;
+    }
+    const data = { name: v("rbname"), minutes, servings: number("rbserv"), makes: v("rbmakes"), ingredients: v("rbing"), steps: v("rbsteps"), kind: [...f.kinds], tags: [...f.tags], source: v("rbsource"), picture: f.picture, description: f.description };
     if (f.replaces) data.replaces = f.replaces;
     const ok = await this._call("menumate", "add_recipe", data, b.saved);
     if (!ok) return; // fx et navn, der er brugt: det skrevne bliver stående
@@ -3304,14 +3480,24 @@ class MenuMateCard extends HTMLElement {
         ${this._book.recipes.length > 1 ? `<button class="btn" data-act="rb-mix" ${off}>${this._icon("blender-outline")}${esc(b.mix)}</button>` : ""}
         <button class="btn ${this._rb.sure ? "on warn" : ""}" data-act="rb-remove" ${off}>${this._icon("trash-can-outline")}${esc(this._rb.sure ? b.sure : b.remove)}</button></div>`;
     return `${this._backHead(r.name)}
-        ${r.picture ? `<img class="hero-pic" src="${esc(r.picture)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}
-        <p>${esc([`${this._kindIcon(r.kind)} ${this._kindName(r.kind)}`, this._time(r.minutes), this._forN(r.servings, r.makes), ...r.tags.map((x) => this._tagName(x))].join(" · "))}</p>
+        ${r.picture ? `<img class="hero-pic" src="${esc(this._pic(r.picture))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}
+        <p>${esc([`${this._kindIcon(r.kind)} ${this._kindNames(r)}`, this._time(r.minutes), this._forN(r.servings, r.makes), ...r.tags.map((x) => this._tagName(x))].join(" · "))}</p>
         ${this._avoidNote(r)}
         ${r.description ? `<p>${esc(r.description)}</p>` : ""}
         ${this._rb.plan ? this._bookPlan(r, dinners) : actions}
         <h4>${esc(b.ing)}</h4><ul>${this._listLines(this._shownParts(r))}</ul>
         ${r.steps.length ? `<h4>${esc(b.how)}</h4><ol>${this._listLines(r.steps)}</ol>` : ""}
+        ${this._bookNutrition(r)}
         ${r.source ? `<p>${link ? `<a href="${esc(r.source)}" target="_blank" rel="noopener noreferrer">${esc(b.open)}</a>` : esc(r.source)}</p>` : ""}`;
+  }
+
+  /** Kalorier som på madplanen, og hvad der ikke er regnet med. */
+  _bookNutrition(r) {
+    const b = this.t.bk;
+    const items = r.not_counted || [];
+    const left = items.length ? `<div class="nutri-sub">${esc(b.notCounted.replace("{items}", items.join(", ")))}</div>` : "";
+    if (r.nutrition) return `${this._nutrition(r)}${left}`;
+    return r.nutrition === null ? `<h4>${esc(this.t.nutrition)}</h4><div class="nutri-sub">${esc(b.noNutrition)}</div>${left}` : "";
   }
 
   _avoidNote(r) {
@@ -3341,7 +3527,7 @@ class MenuMateCard extends HTMLElement {
     this._busy = true;
     this._render();
     try {
-      const got = await this._service("load_recipes", { text: await file.text() });
+      const got = await this._post("/api/menumate/recipes", file);
       const text = b.fileDone.replace("{added}", got.added).replace("{same}", got.same);
       this._say(got.failed ? `${text}. ${b.fileFailed.replace("{n}", got.failed)}` : text, !!got.failed);
     } catch (err) {
@@ -3362,6 +3548,8 @@ class MenuMateCard extends HTMLElement {
     const p = this._rb.plan;
     const today = this._todayIso();
     const on = dinners.find((d) => d.date === p.day);
+    const kinds = this._kinds(r);
+    const as = kinds.includes(p.as) ? p.as : kinds[0];
     const days = Array.from({ length: 28 }, (_, i) => this._shiftDays(today, i))
       .map((iso) => {
         const d = dinners.find((x) => x.date === iso);
@@ -3370,7 +3558,8 @@ class MenuMateCard extends HTMLElement {
       .join("");
     return `<div class="panel"><label class="field">${esc(b.planDay)}<select data-select="rb-day">${days}</select></label>
         <label class="field">${esc(b.planPeople)}${r.makes ? ` (${esc(r.makes)})` : ""}<input data-input="rbpeople" data-enter="rb-plan-go" inputmode="decimal" value="${esc(this._in.rbpeople || "")}"><small>${esc(b.planNote.replace("{n}", this._forN(r.servings, r.makes)))}</small></label>
-        ${r.kind === "dinner" && on && !on.cooked ? `<label class="mixrow"><input type="checkbox" data-mix="swap" ${p.swap ? "checked" : ""}>${esc(b.planSwap.replace("{dish}", on.dish))}</label>` : ""}
+        ${kinds.length > 1 ? `<label class="field">${esc(b.planAs)}<select data-select="rb-as">${kinds.map((k) => `<option value="${k}" ${k === as ? "selected" : ""}>${esc(this._kindName(k))}</option>`).join("")}</select></label>` : ""}
+        ${as === "dinner" && on && !on.cooked ? `<label class="mixrow"><input type="checkbox" data-mix="swap" ${p.swap ? "checked" : ""}>${esc(b.planSwap.replace("{dish}", on.dish))}</label>` : ""}
         <div class="acts"><button class="btn primary" data-act="rb-plan-go" ${this._busy ? "disabled" : ""}>${esc(b.planGo)}</button><button class="link" data-act="rb-plan-close">${esc(this.t.cancel)}</button></div></div>`;
   }
 
@@ -3381,6 +3570,7 @@ class MenuMateCard extends HTMLElement {
     const people = Number((this._in.rbpeople || "").trim().replace(",", "."));
     if (!r || !(people > 0)) return this._say(b.planPeople, true);
     const data = { name: r.name, date: p.day, people };
+    if (this._kinds(r).length > 1) data.kind = p.as || this._kinds(r)[0];
     if (p.swap) data.replace_dinner = true;
     const ok = await this._call("menumate", "plan_recipe", data, b.planned.replace("{day}", this._longDay(p.day)));
     if (!ok) return;
@@ -3473,7 +3663,7 @@ class MenuMateCard extends HTMLElement {
       minutes: x.r.minutes + y.r.minutes,
       servings: x.r.servings,
       makes: x.r.makes,
-      kind: x.r.kind,
+      kinds: this._kinds(x.r),
       tags: [...new Set([...x.r.tags, ...y.r.tags])],
       picture: x.r.picture,
       ingredients: [...x.ing, ...y.ing],
@@ -3483,7 +3673,8 @@ class MenuMateCard extends HTMLElement {
   }
 
   _bookSelect(sel) {
-    if (sel.dataset.select === "rb-day") this._rb.plan = { day: sel.value, swap: false };
+    if (sel.dataset.select === "rb-day") this._rb.plan = { ...this._rb.plan, day: sel.value, swap: false };
+    else if (sel.dataset.select === "rb-as") this._rb.plan = { ...this._rb.plan, as: sel.value, swap: false };
     else {
       const r = this._recipe(sel.value);
       this._rb.mix.second = r ? this._mixPart(r) : null;
@@ -3497,6 +3688,7 @@ class MenuMateCard extends HTMLElement {
     const b = this.t.bk;
     this._blur();
     const go = (changes) => {
+      if (changes.form === null) this._photoDrop();
       this._rb = { ...this._rb, sure: false, binSure: "", ...changes };
       this._render();
     };
@@ -3536,7 +3728,12 @@ class MenuMateCard extends HTMLElement {
         return r && this._fillForm(r, r.name, "rb-reopen");
       }
       case "rb-formkind":
-        this._rb.form.kind = kind;
+        // Der skal altid være mindst én type.
+        if (!(this._rb.form.kinds.size === 1 && this._rb.form.kinds.has(kind))) this._rb.form.kinds = toggle(this._rb.form.kinds, kind);
+        return this._render();
+      case "rb-photo-drop":
+        // Et nyt billede fortrydes først. Var der et i forvejen, kommer det tilbage.
+        if (!this._photoDrop()) this._rb.form.picture = "";
         return this._render();
       case "rb-formtag":
         this._rb.form.tags = toggle(this._rb.form.tags, tag);
@@ -3606,7 +3803,7 @@ class MenuMateCard extends HTMLElement {
           ${x.unanswered ? `<div class="acts" style="margin-top:8px"><button class="btn primary" data-act="rb-x-have" data-id="${esc(x.id)}" ${off}>${esc(b.haveAll)}</button></div>` : ""}</div>`
       : "";
     const detail = open
-      ? `<div class="detail"><h4>${esc(b.ing)}</h4><ul>${this._listLines(x.ingredients)}</ul>${x.steps.length ? `<h4>${esc(b.how)}</h4><ol>${this._listLines(x.steps)}</ol>` : ""}
+      ? `<div class="detail"><h4>${esc(b.ing)}</h4><ul>${this._listLines(x.ingredients)}</ul>${x.steps.length ? `<h4>${esc(b.how)}</h4><ol>${this._listLines(x.steps)}</ol>` : ""}${this._nutrition(x)}
           <div class="acts" style="margin-top:8px"><button class="btn ${x.done ? "on" : ""}" data-act="rb-x-done" data-id="${esc(x.id)}" data-on="${x.done ? "0" : "1"}" ${off}>${this._icon("pot-steam-outline")}${esc(x.done ? b.unmade : b.made)}</button>
           <button class="btn" data-act="rb-x-off" data-id="${esc(x.id)}" ${off}>${this._icon("calendar-remove-outline")}${esc(b.off)}</button></div></div>`
       : "";
@@ -4210,7 +4407,7 @@ class MenuMateCard extends HTMLElement {
         <div><b>${num(v.fat)} g</b><span>${esc(t.fat)}</span></div>
         <div><b>${num(v.carbs)} g</b><span>${esc(t.carbs)}</span></div>
       </div>
-      <div class="nutri-sub">${esc(t.perPortion)}: ${num(p.kcal)} ${esc(t.kcal)} · ${num(p.protein)} g ${esc(t.protein.toLowerCase())} · ${num(p.fat)} g ${esc(t.fat.toLowerCase())} · ${num(p.carbs)} g ${esc(t.carbs.toLowerCase())}${n.portion_g ? ` (ca. ${n.portion_g} g)` : ""} · ${esc(t.nutritionNote)}</div>`;
+      <div class="nutri-sub">${esc(d.makes ? t.bk.ofMakes.replace("{n}", this._forN(d.servings, d.makes)) : t.perPortion)}: ${num(p.kcal)} ${esc(t.kcal)} · ${num(p.protein)} g ${esc(t.protein.toLowerCase())} · ${num(p.fat)} g ${esc(t.fat.toLowerCase())} · ${num(p.carbs)} g ${esc(t.carbs.toLowerCase())}${n.portion_g ? ` (ca. ${n.portion_g} g)` : ""} · ${esc(t.nutritionNote)}</div>`;
   }
 
   _eatPanel(d) {
@@ -4727,6 +4924,13 @@ class MenuMateCard extends HTMLElement {
         if (files.length) this._pageAdd(files);
       })
     );
+    root.querySelectorAll("[data-recipe-picture]").forEach((input) =>
+      input.addEventListener("change", () => {
+        const file = (input.files || [])[0];
+        input.value = "";
+        if (file) this._photoPick(file);
+      })
+    );
     root.querySelectorAll("[data-load-recipes]").forEach((input) =>
       input.addEventListener("change", () => {
         const file = (input.files || [])[0];
@@ -4781,7 +4985,7 @@ class MenuMateCard extends HTMLElement {
     root.querySelectorAll("[data-select]").forEach((sel) =>
       sel.addEventListener("change", () => {
         sel.blur(); // valget er truffet; kortet må gerne tegnes om igen
-        if (sel.dataset.select === "rb-day" || sel.dataset.select === "rb-other") {
+        if (["rb-day", "rb-as", "rb-other"].includes(sel.dataset.select)) {
           this._bookSelect(sel);
           return;
         }
@@ -4902,6 +5106,13 @@ class MenuMateCard extends HTMLElement {
         this._bookFailed = null; // prøv igen, hvis opskrifterne ikke kunne hentes
         this._armClear = false;
         this._armReset = false;
+        this._render();
+        break;
+      case "tab-move":
+        this._moveTab(el.dataset.tab, Number(el.dataset.step));
+        break;
+      case "tab-reset":
+        this._saveOrder(null);
         this._render();
         break;
       case "text-auto": {

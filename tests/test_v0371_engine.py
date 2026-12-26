@@ -107,7 +107,7 @@ def test_department_is_open_when_unsure() -> None:
         ("ristede løg", "løg"),
         ("hakket gris", None),
         ("melon", None),
-        ("frost jordbær", None),
+        ("frost jordbær", "bær"),  # ikke ost
         ("grødris", "ris"),
         ("skiveost", "ost"),
     ],

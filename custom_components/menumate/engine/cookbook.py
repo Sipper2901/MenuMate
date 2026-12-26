@@ -15,6 +15,7 @@ from typing import Any
 
 from .ai_output import Dish, Ingredient
 from .ingredients import normalise_name
+from .pictures import clean_picture
 
 DINNER = "dinner"
 # Rækkefølgen er den, kortet viser.
@@ -104,7 +105,14 @@ _ANY_MEAT = re.compile(
 
 
 def valid_kind(value: Any) -> str:
-    return value if value in KINDS else DINNER
+    return value if isinstance(value, str) and value in KINDS else DINNER
+
+
+def clean_kinds(value: Any) -> tuple[str, ...]:
+    """Typerne i den rækkefølge, kortet viser dem. En opskrift har altid mindst én."""
+    given = [value] if isinstance(value, str) else value or ()
+    chosen = {k for k in given if isinstance(k, str)} if isinstance(given, Iterable) else set()
+    return tuple(k for k in KINDS if k in chosen) or (DINNER,)
 
 
 def clean_tags(tags: Iterable[Any]) -> tuple[str, ...]:
@@ -131,11 +139,13 @@ def guess_kind(name: str, hints: Iterable[str] = ()) -> str:
     return DINNER
 
 
-def guess_tags(name: str, ingredients: Iterable[str], kind: str = DINNER) -> tuple[str, ...]:
+def guess_tags(
+    name: str, ingredients: Iterable[str], kinds: str | Iterable[str] = DINNER
+) -> tuple[str, ...]:
     """Mærker, der kan ses direkte af opskriften. Resten vælger I selv."""
     items = [str(i) for i in ingredients]
     tags = [tag for tag, words in _TAG_WORDS if re.search(words, name, re.IGNORECASE)]
-    if kind in (DINNER, "lunch") and items:
+    if {DINNER, "lunch"} & set(clean_kinds(kinds)) and items:
         text = " | ".join([name, *items])
         meat = [tag for tag, words in _MEAT if re.search(words, text, re.IGNORECASE)]
         tags += meat
@@ -148,7 +158,7 @@ def guess_tags(name: str, ingredients: Iterable[str], kind: str = DINNER) -> tup
 class RecipeInfo:
     """Det om en opskrift, der ikke hører til selve retten."""
 
-    kind: str = DINNER
+    kinds: tuple[str, ...] = (DINNER,)  # fx både aftensmad og dessert
     tags: tuple[str, ...] = ()
     favorite: bool = False
     source: str = ""  # linket eller fx "Kogebog: ... side 42"
@@ -157,9 +167,19 @@ class RecipeInfo:
     # Overskriften over hver ingrediens ("Bund", "Creme"), i samme rækkefølge. Tom = ingen dele.
     sections: tuple[str, ...] = ()
 
+    @property
+    def kind(self) -> str:
+        """Den første type: den, der giver ikonet, når der ikke er et billede."""
+        return self.kinds[0]
+
+    @property
+    def is_dinner(self) -> bool:
+        return DINNER in self.kinds
+
     def to_dict(self) -> dict[str, Any]:
         return {
-            "kind": self.kind,
+            "kind": self.kind,  # læses af kort og versioner fra før 0.38
+            "kinds": list(self.kinds),
             "tags": list(self.tags),
             "favorite": self.favorite,
             "source": self.source,
@@ -173,11 +193,11 @@ class RecipeInfo:
         if not isinstance(data, dict):
             return cls()
         return cls(
-            kind=valid_kind(data.get("kind")),
+            kinds=clean_kinds(data.get("kinds") or data.get("kind")),
             tags=clean_tags(data.get("tags") or ()),
             favorite=bool(data.get("favorite")),
             source=str(data.get("source") or ""),
-            picture=web_url(data.get("picture")),
+            picture=clean_picture(data.get("picture")),
             makes=str(data.get("makes") or "")[:30],
             sections=tuple(str(s) for s in data.get("sections") or ()),
         )
@@ -194,12 +214,6 @@ class Binned:
 
     def days_left(self, today: date) -> int:
         return min(BIN_DAYS, BIN_DAYS - (today - self.deleted).days)
-
-
-def web_url(value: Any) -> str:
-    """Linket, hvis det er et almindeligt link til en hjemmeside. Ellers tom tekst."""
-    text = str(value or "").strip()
-    return text if re.match(r"https?://[^\s/]+", text, re.IGNORECASE) and len(text) < 2000 else ""
 
 
 _WHITES = frozenset({"æggehvide", "æggehvider", "egg white", "egg whites"})

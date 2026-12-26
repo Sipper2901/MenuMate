@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Any
 
 from .ai_output import Dish
@@ -151,6 +152,46 @@ TABLE: dict[str, tuple[float, float, float, float]] = {
     "feta": (260, 16, 21, 1),
     "flødeost": (250, 6, 24, 3),
     "kokosmælk": (180, 1.5, 18, 3),
+    # til bagværk og dessert
+    "chokolade": (540, 6, 33, 53),
+    "kakao": (350, 20, 21, 14),
+    "flormelis": (400, 0, 0, 100),
+    "farin": (390, 0, 0, 97),
+    "sirup": (310, 0, 0, 77),
+    "marcipan": (490, 11, 27, 50),
+    "nougat": (560, 7, 35, 54),
+    "mandler": (610, 21, 53, 7),
+    "mandelflager": (610, 21, 53, 7),
+    "mandelmel": (610, 21, 53, 7),
+    "kokosmel": (660, 7, 65, 6),
+    "kartoffelmel": (330, 0.1, 0.1, 82),
+    "majsstivelse": (350, 0.3, 0.1, 86),
+    "maizena": (350, 0.3, 0.1, 86),
+    "majsmel": (360, 8, 2.5, 74),
+    "havregryn": (370, 13, 7, 59),
+    "æggeblomme": (340, 16, 30, 0.5),
+    "æggeblommer": (340, 16, 30, 0.5),
+    "æggehvide": (48, 11, 0, 0.7),
+    "æggehvider": (48, 11, 0, 0.7),
+    "rosiner": (300, 3, 0.5, 68),
+    "dadler": (285, 2.5, 0.4, 65),
+    "kiks": (470, 7, 21, 63),
+    "marmelade": (240, 0.4, 0.1, 58),
+    "syltetøj": (240, 0.4, 0.1, 58),
+    "banan": (90, 1.1, 0.3, 20),
+    "bananer": (90, 1.1, 0.3, 20),
+    "pære": (55, 0.3, 0.2, 12),
+    "pærer": (55, 0.3, 0.2, 12),
+    "appelsin": (47, 0.9, 0.1, 9),
+    "appelsiner": (47, 0.9, 0.1, 9),
+    "rabarber": (15, 0.8, 0.2, 1.5),
+    "kirsebær": (55, 1, 0.3, 12),
+    "bær": (45, 1, 0.4, 8),
+    "mascarpone": (410, 5, 42, 4),
+    "ricotta": (160, 9, 12, 3),
+    "gær": (105, 13, 2, 9),
+    "bagepulver": (100, 0, 0, 25),
+    "natron": (0, 0, 0, 0),
     # det sidste
     "soyasauce": (60, 8, 0, 6),
     "sojasauce": (60, 8, 0, 6),
@@ -174,6 +215,16 @@ TABLE: dict[str, tuple[float, float, float, float]] = {
 PIECE_G: dict[str, float] = {
     "æg": 55,
     "skrabeæg": 55,
+    "æggeblomme": 18,
+    "æggeblommer": 18,
+    "æggehvide": 35,
+    "æggehvider": 35,
+    "banan": 120,
+    "bananer": 120,
+    "pære": 150,
+    "pærer": 150,
+    "appelsin": 150,
+    "appelsiner": 150,
     "kyllingebryst": 150,
     "kyllingefilet": 150,
     "kyllingelår": 200,
@@ -225,6 +276,7 @@ def _part_of(key: str, word: str) -> bool:
     return word.startswith(key) and key not in _ONLY_LAST
 
 
+@lru_cache(maxsize=4096)
 def lookup(name: str) -> str | None:
     """Tabellens navn for en vare: "MADVÆRKET Hakket oksekød" -> "hakket oksekød"."""
     text = normalise_name(name)
@@ -291,6 +343,17 @@ class Nutrition:
 
 
 MIN_COVERAGE = 0.5  # under det er tallene for usikre til at vise
+
+
+def not_counted(dish: Dish) -> list[str]:
+    """De varer, næringsindholdet ikke har med. Et drys krydderi er ikke værd at nævne."""
+    found: dict[str, None] = {}
+    for item in dish.ingredients:
+        key = lookup(item.match_name)
+        weight = grams(item.match_name, item.amount, item.unit, key)
+        if item.unit != "knsp" and (weight is None or (key is None and weight > 10)):
+            found.setdefault(item.name)
+    return list(found)
 
 
 def dish_nutrition(dish: Dish) -> dict[str, Any] | None:

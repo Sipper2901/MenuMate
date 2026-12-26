@@ -219,6 +219,7 @@ SERVICE_ADD_RECIPE = "add_recipe"
 SERVICE_REMOVE_RECIPE = "remove_recipe"
 SERVICE_LOAD_RECIPES = "load_recipes"
 RECIPES_URL = "/api/menumate/recipes"
+MAX_RECIPES_FILE = 100_000_000  # med billeder af alle opskrifter
 SERVICE_RESTORE_RECIPE = "restore_recipe"
 SERVICE_DELETE_BINNED = "delete_binned_recipe"
 SERVICE_GET_RECIPES = "get_recipes"

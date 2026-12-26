@@ -268,7 +268,7 @@ def test_extra_is_only_scaled_by_the_number_you_write():
 def test_info_ignores_bad_data():
     info = RecipeInfo.from_dict({"kind": "x", "picture": "javascript:alert(1)", "tags": None})
     assert info == RecipeInfo() and RecipeInfo.from_dict("x") == RecipeInfo()
-    assert RecipeInfo.from_dict(RecipeInfo("cake", ("jul",), True, "bog").to_dict()).favorite
+    assert RecipeInfo.from_dict(RecipeInfo(("cake",), ("jul",), True, "bog").to_dict()).favorite
 
 
 @pytest.mark.parametrize(

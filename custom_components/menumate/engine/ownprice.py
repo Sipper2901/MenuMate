@@ -20,7 +20,7 @@ from .i18n import msg
 from .ingredients import normalise_name, package_size
 from .matcher import asks_organic, is_organic, sold_as_drink
 from .models import PricedOffer
-from .pantry import Pantry, parse_pantry_text
+from .pantry import Pantry, parse_pantry_text, tidy_amount
 from .pricebook import PriceBook, piece_weight
 from .providers.base import OfferProvider, ProviderError, Shelf
 from .shopping import (
@@ -57,29 +57,18 @@ class Wanted:
     packs: int = 1
 
 
-_TIMES_FIRST = re.compile(r"^(?:antal\s+)?(\d+)\s*[*x×]\s*(.+)$", re.IGNORECASE)
+_TIMES_FIRST = re.compile(
+    r"^(?:antal\s+)?(\d+)\s*(?:[*x×]\s+|[*x×](?=\d)|[*×])(.+)$", re.IGNORECASE
+)
 _TIMES_LAST = re.compile(r"^(.+?)\s*(?:\s[x×]|\*)\s*(\d+)(?:\s*stk\.?)?$", re.IGNORECASE)
 _COUNT = re.compile(r"^(?:antal\s+)?(\d{1,2})(?:\s*stk\.?)?\s+(.+)$", re.IGNORECASE)
 _COUNT_LAST = re.compile(r"^(.+?)\s+(\d{1,2})(?:\s*stk\.?)?$", re.IGNORECASE)
-_NUMBER_WORDS = {
-    "en halv": "0,5", "et halvt": "0,5", "en": "1", "et": "1", "to": "2", "tre": "3",
-    "fire": "4", "fem": "5", "seks": "6", "syv": "7", "otte": "8", "ni": "9", "ti": "10",
-}  # fmt: skip
-_WORDY = re.compile(rf"^({'|'.join(_NUMBER_WORDS)})\s+(?=\S)", re.IGNORECASE)
 MAX_PACKS = 50
-
-
-def _tidy(text: str) -> str:
-    """ "et halvt kilo mel" -> "0,5 kg mel", så resten kan læses som en almindelig mængde."""
-    text = " ".join(text.split())
-    text = _WORDY.sub(lambda m: f"{_NUMBER_WORDS[m.group(1).casefold()]} ", text)
-    text = re.sub(r"(?<![^\W\d_])(?:kilo|kilogram)\b", "kg", text, flags=re.IGNORECASE)
-    return re.sub(r"^antal\s+(?=\d)", "", text, flags=re.IGNORECASE)
 
 
 def read(text: str) -> Wanted | None:
     """Varen og hvor meget: "5 appelsiner", "500 g løg", "mel 1 kilo", "2 x 1,5 l cola"."""
-    text = _tidy(text)
+    text = tidy_amount(text)
     times = None
     if packs := _PACKS.match(text) or _TIMES_FIRST.match(text):
         times, rest = packs.group(1), packs.group(2)

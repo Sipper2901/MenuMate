@@ -881,6 +881,7 @@ add_recipe:
       selector:
         select:
           translation_key: recipe_kind
+          multiple: true
           options:
             - dinner
             - lunch
@@ -965,6 +966,7 @@ mark_recipe:
       selector:
         select:
           translation_key: recipe_kind
+          multiple: true
           options:
             - dinner
             - lunch
@@ -997,6 +999,20 @@ plan_recipe:
           max: 200
           step: 0.5
           mode: box
+    kind:
+      required: false
+      selector:
+        select:
+          translation_key: recipe_kind
+          options:
+            - dinner
+            - lunch
+            - breakfast
+            - dessert
+            - cake
+            - bread
+            - side
+            - drink
     replace_dinner:
       required: false
       default: false

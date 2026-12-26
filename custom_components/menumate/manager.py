@@ -154,6 +154,7 @@ from .engine.pantry import (
     Use,
     consume,
     parse_pantry_text,
+    split_commas,
     split_pantry_text,
     step_pantry_item,
 )
@@ -557,7 +558,7 @@ class MenuMateManager(
         raw = str(self.options.get(CONF_STAPLES) or "")
         if raw.strip() == NO_STAPLES:
             return ()
-        return tuple(s.strip() for s in raw.split(",") if s.strip()) or DEFAULT_STAPLES
+        return tuple(split_commas(raw)) or DEFAULT_STAPLES
 
     def _wishes(self) -> str:
         """De faste ønsker og jeres foretrukne varer, som tekst til AI'en."""
@@ -1901,7 +1902,10 @@ class MenuMateManager(
                 raise ServiceValidationError(self.tr("no_such_day", day=key, known=known))
             if key in self.cooked:
                 return []
-            self.skipped.discard(key)
+            if key in self.skipped:
+                # Alligevel lavet: den tæller som spist igen, og dagen efter er rester igen.
+                await self.async_skip(day, False)
+                dinner = next(d for d in self.dinners if d.day == day)
             taken = consume(self.pantry, self._uses(dinner))
             self.cooked[key] = taken
             self._record_meal(dinner)

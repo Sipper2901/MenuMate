@@ -1175,7 +1175,7 @@
         },
         "kind": {
           "name": "Kind",
-          "description": "E.g. dinner, dessert or cake. Only dinners can be on the automatic menu."
+          "description": "E.g. dinner, dessert or cake. You can choose several. Only dinners can be on the automatic menu."
         },
         "tags": {
           "name": "Tags",
@@ -1191,7 +1191,7 @@
         },
         "picture": {
           "name": "Picture",
-          "description": "Link to a picture."
+          "description": "Link to a picture. An empty field removes the picture. Your own pictures are chosen on the card."
         },
         "replaces": {
           "name": "Replaces",
@@ -1275,7 +1275,7 @@
         },
         "kind": {
           "name": "Kind",
-          "description": "The kind of recipe."
+          "description": "The kind of recipe. You can choose several."
         },
         "tags": {
           "name": "Tags",
@@ -1302,6 +1302,10 @@
         "replace_dinner": {
           "name": "Replace the dinner",
           "description": "Remove the dish already on that day."
+        },
+        "kind": {
+          "name": "Kind",
+          "description": "If the recipe has several kinds: what it is that day. If it is dinner, a new menu makes no dish for the day."
         }
       }
     },

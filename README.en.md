@@ -196,6 +196,11 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
   The recipes can be saved to a file and loaded again, and there is a warning if a recipe contains something from
   your *Avoid* list. *Combine with another* puts e.g. the base of one cake and the cream of another
   into a new recipe.
+  A recipe can have several kinds at once, e.g. both dinner and dessert, and you can give it your own picture
+  (optional), also when it was fetched from a link. Calories, protein, fat and carbs are calculated as on the
+  menu, and it says which ingredients are not included.
+- **Move the tabs:** tap 🎨 and move *Menu*, *Shopping*, *Pantry* etc. with the arrows. The first tab opens when the
+  card is shown. It applies to the screen you are using. For all screens, write e.g. `tabs: [shopping, menu]` on the card.
 - **Shopping list for a recipe:** choose a day and write how many it is for. The amounts only change if you
   write another number than the recipe's. It is shown on the day next to dinner (or instead of it), and the
   items go on the shopping list. MenuMate asks about the things it assumes you have (staples and pantry):
@@ -481,7 +486,7 @@ shows everything you have with best-before dates (what expires first at the top)
 new things there too. The *Pantry* tile at the top jumps straight to the tab. *Make menu* makes
 a new menu with a status line and a clock while the chef is cooking. Optional: `title`,
 `entity` (the weekly menu sensor), `show_shopping: false`, `show_pantry: false`,
-`show_economy: false`, `show_recipes: false`, `show_steps: false`, `show_palette: false` (hide 🎨), `theme`
+`show_economy: false`, `show_recipes: false`, `tabs` (the order of the tabs, e.g. `[shopping, menu, pantry]`), `show_steps: false`, `show_palette: false` (hide 🎨), `theme`
 (`forest`, `sea`, `berry`, `nordic`, `citrus` or `classic`), `color` and `accent` (your own
 colours, e.g. `"#0284c7"`), `text_color`, `title_color` and `title_color_2` (text, *Menu* and
 *Mate*) and `view` (`menu`, `today`, `shopping`, `pantry`, `economy` or `recipes`), which shows a single tab
@@ -534,8 +539,8 @@ walkthrough are in [`docs/dashboard.md`](docs/dashboard.md) (Danish).
 | `menumate.restore_recipe` / `menumate.delete_binned_recipe` | Bring a deleted recipe back, or delete it for good (`id` from `bin` in `get_recipes`) |
 | `menumate.load_recipes` | Load recipes from a file saved from the card (`text` = the content of the file) |
 | `menumate.clear_recipe_draft` | Discard the fetched recipe |
-| `menumate.mark_recipe` | Change `favorite`, `kind` or `tags` of a recipe (`name`) |
-| `menumate.plan_recipe` | Put a recipe on a day: `name`, `date`, `people` and optionally `replace_dinner` |
+| `menumate.mark_recipe` | Change `favorite`, `kind` (one or several) or `tags` of a recipe (`name`) |
+| `menumate.plan_recipe` | Put a recipe on a day: `name`, `date`, `people` and optionally `replace_dinner` and `kind` (what it is that day, if it has several kinds) |
 | `menumate.unplan_recipe` | Remove it from the day (`id`) |
 | `menumate.planned_recipe_done` | It is made (`id`): subtract it from the pantry. `done: false` undoes it |
 | `menumate.planned_recipe_have` | Say whether you have the items at home: `id`, `have` and optionally `item` |
@@ -602,6 +607,8 @@ data:
   suggested. **Never** names or sex.
 - **To the AI, when you ask for it:** pictures of receipts and cookbooks, and the text of a recipe page that does not
   have the recipe as data. With an AI in the cloud they leave your home.
+- **Pictures you add to recipes** stay in Home Assistant (the folder `menumate/pictures`) and are part of the
+  backup. The address is random and cannot be guessed, but anyone who gets it can see the picture without logging in.
 - **To recipe sites:** only the link you paste yourself is fetched.
 - **To eTilbudsavis:** your town or postcode (or Home Assistant's coordinates), the radius and
   the names of the ingredients being searched.

@@ -1175,7 +1175,7 @@
         },
         "kind": {
           "name": "Type",
-          "description": "Fx aftensmad, dessert eller kage. Kun aftensmad kan komme på den automatiske madplan."
+          "description": "Fx aftensmad, dessert eller kage. Der må gerne vælges flere. Kun aftensmad kan komme på den automatiske madplan."
         },
         "tags": {
           "name": "Mærker",
@@ -1191,7 +1191,7 @@
         },
         "picture": {
           "name": "Billede",
-          "description": "Link til et billede."
+          "description": "Link til et billede. Tomt felt fjerner billedet. Jeres egne billeder vælges på kortet."
         },
         "replaces": {
           "name": "Retter",
@@ -1275,7 +1275,7 @@
         },
         "kind": {
           "name": "Type",
-          "description": "Opskriftens type."
+          "description": "Opskriftens type. Der må gerne vælges flere."
         },
         "tags": {
           "name": "Mærker",
@@ -1302,6 +1302,10 @@
         "replace_dinner": {
           "name": "Skift aftensmaden ud",
           "description": "Fjern den ret, der allerede er på dagen."
+        },
+        "kind": {
+          "name": "Type",
+          "description": "Har opskriften flere typer: det, den skal være den dag. Er den aftensmad, laver en ny menu ikke en ret til dagen."
         }
       }
     },

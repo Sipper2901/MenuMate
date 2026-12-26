@@ -90,7 +90,7 @@ def parse_avoid(text: str | Iterable[str] | None) -> tuple[str, ...]:
     """Listen som tekst (komma eller linjer) eller som liste. Dubletter fjernes."""
     if text is None:
         return ()
-    parts = re.split(r"[,;\n]", text) if isinstance(text, str) else list(text)
+    parts = re.split(r"(?<!\d),|,(?!\d)|[;\n]", text) if isinstance(text, str) else list(text)
     found: list[str] = []
     for part in parts:
         clean = " ".join(str(part).split()).strip(" .")

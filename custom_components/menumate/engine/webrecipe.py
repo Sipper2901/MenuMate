@@ -16,9 +16,10 @@ from typing import Any
 from urllib.parse import urljoin
 
 from .ai_output import Ingredient, extract_json, step_text
-from .cookbook import RecipeInfo, clean_tags, guess_kind, guess_tags, valid_kind, web_url
+from .cookbook import RecipeInfo, clean_tags, guess_kind, guess_tags, valid_kind
 from .ingredients import clean_name
 from .pantry import parse_pantry_text, split_pantry_text
+from .pictures import web_url
 
 MAX_TEXT = 14000  # så meget af siden får AI'en højst
 MAX_INGREDIENTS = 80
@@ -48,7 +49,7 @@ _FRACTIONS = {"½": ".5", "¼": ".25", "¾": ".75", "⅓": ".333", "⅔": ".667"
 _HEADING = re.compile(r"^[^\d½¼¾⅓⅔⅛]{2,60}:$")
 # Det efter et komma, der bare siger, hvordan varen skal være: "smør, blødt".
 NOTE = re.compile(
-    r"^\s*(?:(?:fin|grov|let|frisk|gerne|helst|evt|eventuelt|eller|til|i|på|uden|med|ca|cirka|som|"
+    r"^\s*(?:(?:(?:(?:fint)?reven|(?:fint)?revet|den)\s+)?(?:saft(?:en)?|skal(?:len)?|zest)\b|(?:fin|grov|let|frisk|gerne|helst|evt|eventuelt|eller|til|i|på|uden|med|ca|cirka|som|"
     r"der|plus|ved|og|samt|delt|optional|or|for|at|in|to|and|finely|roughly)\b|"
     r"(?:fint?|groft?|let|frisk)?\s*(?:blødt?|bløde|smeltet|smeltede|hakket|hakkede|finthakket|"
     r"grofthakket|revet|revne|skåret|skrællet|skrællede|snittet|presset|pressede|knust|knuste|"
@@ -239,7 +240,7 @@ class Draft:
 
     def info(self) -> RecipeInfo:
         return RecipeInfo(
-            kind=self.kind,
+            kinds=(self.kind,),
             tags=self.tags,
             source=self.source,
             picture=self.picture,
