@@ -215,6 +215,7 @@ from .rema_app import RemaAppMixin
 from .retry_ha import RetryMixin
 from .review_ha import ReviewMixin
 from .salling_ha import SallingMixin
+from .spare_ha import SpareMixin
 from .targets import notify_targets
 
 MAX_FAVORITE_ITEMS = 30
@@ -260,6 +261,7 @@ class MenuMateManager(
     AiLogMixin,
     CookbookMixin,
     RetryMixin,
+    SpareMixin,
 ):
     """Ejer personer, lager, historik, ugens menu og indkøbsliste."""
 
@@ -290,6 +292,7 @@ class MenuMateManager(
         self.setup_ai_log()
         self.setup_rema_app()
         self.setup_retry()
+        self.setup_spare()
 
         self.pantry = Pantry()
         self.history = History()
@@ -303,6 +306,7 @@ class MenuMateManager(
         self.external_done: set[str] = set()  # dem af dem, der er krydset af
         # Varer, MenuMate selv har skrevet på den anden liste: nøgle -> id, tekst og status
         self.mirror: dict[str, Mirrored] = {}
+        self._unclaimed: list[Wanted] = []  # skrevet, men listen kunne ikke læses bagefter
         self.mirror_entity: str | None = None  # den liste, varerne i self.mirror står på
         self._sync_lock = asyncio.Lock()
         self._sync_task: asyncio.Task[None] | None = None
@@ -980,14 +984,15 @@ class MenuMateManager(
         if not entity:
             # Ingen valgt: findes der kun én AI-opgave, bruger vi den. Ellers overlader vi det
             # til Home Assistants foretrukne AI-opgave.
-            candidates = self.hass.states.async_entity_ids("ai_task")
+            spare = self._spare_entity()
+            candidates = [e for e in self.hass.states.async_entity_ids("ai_task") if e != spare]
             if len(candidates) == 1:
                 entity = candidates[0]
         return entity or None
 
-    def _ai_source(self) -> str:
+    def _ai_source(self, entity: str | None = None) -> str:
         """AI'en og dens model, fx Ollamas, som står på enheden. Bruges til at se et skift."""
-        entity = self._ai_entity()
+        entity = entity or self._ai_entity()
         entry = er.async_get(self.hass).async_get(entity) if entity else None
         device = (
             dr.async_get(self.hass).async_get(entry.device_id)
@@ -1001,11 +1006,23 @@ class MenuMateManager(
         """Send en opgave til Home Assistants AI-opgave og returnér svaret som tekst.
 
         ``attachments`` er billeder (media-source-id'er), fx en kvittering."""
+        entity = await self.async_pick_ai()
+        try:
+            return await self._ask_one(entity, prompt, attachments)
+        except PlanError:
+            spare = self._spare_entity()
+            if spare is None or spare == entity:
+                raise
+            self._use_spare(spare)
+            return await self._ask_one(spare, prompt, attachments)
+
+    async def _ask_one(
+        self, entity: str | None, prompt: str, attachments: list[dict[str, str]] | None
+    ) -> str:
         self._ai_calls += 1
         data: dict[str, Any] = {"task_name": "MenuMate", "instructions": prompt}
         if attachments:
             data["attachments"] = attachments
-        entity = self._ai_entity()
         if entity:
             data["entity_id"] = entity
         call, began = self.log_ask(prompt, len(attachments or ())), time.monotonic()
@@ -1056,6 +1073,7 @@ class MenuMateManager(
             self.log_event(self.tr("log_start"))
             self._show_progress()
             self._ai_calls = 0
+            self.spare_active = False
             self._cancel_requested = False
             self.started_at = dt_util.now()
             began = time.monotonic()
@@ -1248,6 +1266,7 @@ class MenuMateManager(
             if overrides:
                 settings = replace(settings, **overrides)
 
+            await self.async_pick_ai()  # svarer AI'en ikke, siges det nu og ikke om en halv time
             today = dt_util.now().date()
             begin = start or default_start(today)
             waste = await self.async_waste_hints(begin)
@@ -1269,6 +1288,8 @@ class MenuMateManager(
             )
             if used_theme:
                 outcome.notes.insert(0, self.tr("next_theme_note", theme=used_theme))
+            if self.spare_active:
+                outcome.notes.append(self.tr("ai_spare_note"))
             return outcome
 
         used_wishes = self.next_wishes.strip() if wishes is None else ""
@@ -2945,7 +2966,7 @@ class MenuMateManager(
                 await self.async_save()
                 self.notify()
                 return
-            history = list(self.history.entries)
+            history, saved = list(self.history.entries), rows
             # Er dagen efter ændret eller lavet i mellemtiden, beholdes den, som den er nu.
             now = {d.day: d for d in self.dinners}
             rows = [
@@ -2966,7 +2987,7 @@ class MenuMateManager(
                 await self._recount(dinners)
             except Exception:
                 # Listen kunne ikke regnes om: dagen er stadig «vi spiser ude».
-                self.eating_out[key] = rows
+                self.eating_out[key] = saved
                 self.history.entries = history
                 raise
             return
@@ -2975,6 +2996,11 @@ class MenuMateManager(
         if day < today:
             raise ServiceValidationError(self.tr("swap_done", day=key))
         dinner = next((d for d in self.dinners if d.day == day), None)
+        if dinner is not None and (key in self.cooked or self._lock.locked()):
+            # Først tjekket, så ugedagen ikke bliver slået fra, når dagen ikke kan ændres.
+            raise ServiceValidationError(
+                self.tr("busy") if self._lock.locked() else self.tr("swap_done", day=key)
+            )
         if every_week:
             await self._set_weekday(day.weekday(), False)
         if dinner is None:
@@ -2983,8 +3009,6 @@ class MenuMateManager(
             await self.async_save()
             self.notify()
             return
-        if key in self.cooked:
-            raise ServiceValidationError(self.tr("swap_done", day=key))
         dinners, affected = self._without(day)
         self.eating_out[key] = affected
         history, milk = list(self.history.entries), self.milk_ok.get(key)
@@ -3250,7 +3274,7 @@ class MenuMateManager(
             if not (e.verdict is None and e.served_on == day and same_dish(e.dish, old.name))
         ]
         self.history.record_served(spare.dish.name, day)
-        self.milk_ok.pop(day.isoformat(), None)
+        milk = self.milk_ok.pop(day.isoformat(), None)
         # Var dagen sprunget over, skal der købes ind til den nye ret.
         skipped = day.isoformat() in self.skipped
         self.skipped.discard(day.isoformat())
@@ -3261,6 +3285,8 @@ class MenuMateManager(
             self.history.entries = before_history
             if skipped:
                 self.skipped.add(day.isoformat())
+            if milk:
+                self.milk_ok[day.isoformat()] = milk
             raise
 
     # --- indkøbslister -------------------------------------------------------
@@ -3617,6 +3643,10 @@ class MenuMateManager(
 
     async def _mirror_to(self, entity: str, items: list[ListItem]) -> None:
         self.mirror_entity = entity
+        if self._unclaimed:
+            pending, self._unclaimed = self._unclaimed, []
+            taken = {m.uid for m in self.mirror.values()}
+            self.mirror.update(claim_new_items(pending, items, taken))
         orphans = self._orphans(items)
         if orphans and await self._remove_external(entity, [i.uid for i in orphans]):
             gone = {i.uid for i in orphans}
@@ -3662,7 +3692,14 @@ class MenuMateManager(
             if await self._call_external("add_item", {"entity_id": entity, "item": want.text}):
                 added.append(want)
         if added:
-            fresh = await self._read_external(entity) or []
+            fresh = await self._read_external(entity)
+            if fresh is None:
+                # Listen kunne ikke læses igen. Den er ikke tom, så jeres egne varer og flueben
+                # skal ikke ryddes; de nye varer findes ved næste synkronisering.
+                self._unclaimed = added
+                await self.async_save()
+                self._push()
+                return
             taken = {m.uid for k, m in self.mirror.items() if k not in {w.key for w in added}}
             claimed = claim_new_items(added, fresh, taken)
             for want in added:

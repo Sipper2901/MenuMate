@@ -1467,7 +1467,7 @@ async def _phone(manager: MenuMateManager, action: str) -> None:
         await manager.async_notification_action(action)
     except (ServiceValidationError, PlanError) as err:
         _LOGGER.warning("Knappen på beskeden kunne ikke udføres: %s", err)
-        await manager.async_send_notification(manager.tr("notify_failed_title"), str(err))
+        await manager.async_send_notification(manager.tr("phone_action_failed"), str(err))
     except Exception:
         _LOGGER.exception("Uventet fejl ved knappen på beskeden")
 

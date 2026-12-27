@@ -196,10 +196,12 @@
             "description": "Leave the AI task empty to use the one chosen as default in Home Assistant. Staples are things you always have at home that never go on the shopping list.",
             "data": {
               "ai_task_entity": "AI task",
+              "ai_spare_entity": "Backup AI (optional)",
               "staples": "Pantry staples (comma separated)",
               "ai_review": "Review the shopping list with AI after the automatic menu"
             },
             "data_description": {
+              "ai_spare_entity": "Can be left empty: MenuMate works without it. Recommended if your usual AI runs on your own computer, because the menu is then also made when it is off or crashes. Choose another AI task, e.g. Google Gemini. It is only used when the usual one does not answer or fails. If it is online, what MenuMate asks about is sent there (wishes, pantry, your ages and pictures of receipts), and it may cost money.",
               "ai_review": "The AI looks for wrong products, duplicates and cheaper choices, and the suggestions are ready in the card. Nothing is changed until you say yes. It takes longer on a local model."
             }
           },

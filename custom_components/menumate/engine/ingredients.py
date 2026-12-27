@@ -271,7 +271,7 @@ def _decimal(value: float, lang: str = "da") -> str:
 
 
 def format_amount(value: float, unit: str, lang: str = "da") -> str:
-    """Pæn visning af en mængde, fx 0,4 kg -> "400 g" og 0,25 l -> "3 dl"."""
+    """Pæn visning af en mængde, fx 0,4 kg -> "400 g" og 0,25 l -> "2,5 dl"."""
     if unit == "kg":
         if value >= 1:
             return f"{_decimal(value, lang)} kg"
@@ -282,6 +282,9 @@ def format_amount(value: float, unit: str, lang: str = "da") -> str:
             return f"{_decimal(value, lang)} l"
         if value < 0.1:
             return f"{_half_up(value * 1000)} ml"
+        half = _half_up(value * 20) / 2
+        if half % 1 and abs(value * 10 - half) < 0.03:  # en kvart liter er 2,5 dl, ikke 3
+            return f"{_decimal(half, lang)} dl"
         return f"{_half_up(value * 10)} dl"
     word = "pcs" if lang == "en" else "stk"
     if 0 < value < 0.875:

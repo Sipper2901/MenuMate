@@ -640,7 +640,10 @@ class ReceiptMixin(_Base):
             return
         entity = self.external_entity
         if self.writes_external and entity:
-            current = {i.uid for i in await self._read_external(entity) or []}
+            listed = await self._read_external(entity)
+            if listed is None:  # ellers så det ud, som om varerne allerede var væk
+                raise ServiceValidationError(self.tr("clear_failed"))
+            current = {i.uid for i in listed}
             there = [uid for uid in uids if uid in current]
             if there and not await self._remove_external(entity, there):
                 raise ServiceValidationError(self.tr("clear_failed"))

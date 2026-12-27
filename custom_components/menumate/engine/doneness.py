@@ -129,6 +129,7 @@ def core_temps(dish: Dish) -> list[CoreTemp]:
 
 _CORE_STEP = re.compile(
     r"((?:kernetemperatur\w*|(?:core|internal) temperature)\D{0,30}?)(\d{2})"
+    r"(?:\s*(?:-|–|til|to)\s*(\d{2}))?"  # "65-70 °C": begge tal skal være høje nok
     r"(?=\s*(?:°|grader|degrees))",
     re.IGNORECASE,
 )
@@ -144,7 +145,9 @@ def safe_temps(dish: Dish) -> Dish:
         return dish
 
     def fix(match: re.Match[str]) -> str:
-        return match[1] + str(max(int(match[2]), _FULLY_COOKED))
+        low = max(int(match[2]), _FULLY_COOKED)
+        high = max(int(match[3] or 0), low)
+        return f"{match[1]}{low}" + (f"-{high}" if high > low else "")
 
     steps = tuple(_CORE_STEP.sub(fix, s) for s in dish.steps)
     return dish if steps == dish.steps else replace(dish, steps=steps)

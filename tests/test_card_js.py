@@ -122,3 +122,13 @@ def test_no_name_is_both_a_method_and_a_value():
         called = set(re.findall(r"this\.(_\w+)\(", part))
         assert not methods & values, methods & values
         assert not called - methods - values, called - methods - values
+
+
+def test_the_card_follows_its_own_width():
+    """Mobil, iPad og computer: kortets egen bredde bestemmer, ikke skærmens."""
+    text = CARD.read_text(encoding="utf-8")
+    assert "@media (max-width" not in text
+    assert "@container (min-width: 700px)" in text and "@container (min-width: 1050px)" in text
+    assert "@media (pointer: coarse)" in text
+    for box in ("days", "stores", "notes"):
+        assert f'<div class="{box}">' in text

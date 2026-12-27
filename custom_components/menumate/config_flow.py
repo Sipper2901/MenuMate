@@ -21,6 +21,7 @@ from homeassistant.util import dt as dt_util
 from .const import (
     CONF_AI_ENTITY,
     CONF_AI_REVIEW,
+    CONF_AI_SPARE,
     CONF_APPROVE_FIRST,
     CONF_AUTO,
     CONF_AUTO_CONSUME,
@@ -515,6 +516,7 @@ class MenuMateOptionsFlow(OptionsFlow):
                 CONF_DISLIKE_FOREVER: bool(rules.get(CONF_DISLIKE_FOREVER, False)),
                 CONF_HISTORY_DAYS: valid_keep_days(rules.get(CONF_HISTORY_DAYS)),
                 CONF_AI_ENTITY: ai.get(CONF_AI_ENTITY) or "",
+                CONF_AI_SPARE: ai.get(CONF_AI_SPARE) or "",
                 CONF_AI_REVIEW: bool(ai.get(CONF_AI_REVIEW, False)),
                 CONF_STAPLES: str(ai.get(CONF_STAPLES) or "").strip(),
                 CONF_AUTO: bool(schedule.get(CONF_AUTO, True)),
@@ -853,6 +855,10 @@ class MenuMateOptionsFlow(OptionsFlow):
             vol.Optional(
                 CONF_AI_ENTITY,
                 description={"suggested_value": val("ai", CONF_AI_ENTITY, "") or None},
+            ): selector.EntitySelector(selector.EntitySelectorConfig(domain="ai_task")),
+            vol.Optional(
+                CONF_AI_SPARE,
+                description={"suggested_value": val("ai", CONF_AI_SPARE, "") or None},
             ): selector.EntitySelector(selector.EntitySelectorConfig(domain="ai_task")),
             vol.Required(
                 CONF_AI_REVIEW, default=val("ai", CONF_AI_REVIEW, False)

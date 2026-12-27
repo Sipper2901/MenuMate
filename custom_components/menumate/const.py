@@ -43,6 +43,7 @@ CONF_DISLIKE_WEEKS = "dislike_block_weeks"
 CONF_DISLIKE_FOREVER = "dislike_forever"
 CONF_WISHES = "wishes"
 CONF_AI_ENTITY = "ai_task_entity"
+CONF_AI_SPARE = "ai_spare_entity"  # valgfri: tager over, når den almindelige AI ikke svarer
 CONF_STAPLES = "staples"
 CONF_AUTO = "auto_generate"
 CONF_AUTO_WEEKDAY = "auto_weekday"

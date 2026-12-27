@@ -108,18 +108,19 @@ class RetryMixin(_Base):
         if today > start and start.weekday() == 0:
             # Ugen er begyndt imens: lav resten af den, så næste uge ikke bliver ødelagt.
             when = {"period": "rest_of_week"}
-        busy = self.generating
         try:
             await self.async_generate(automatic=True, **when)
         except (ServiceValidationError, PlanError) as err:
             if self._closed or self.retry is not state:
                 return False  # Home Assistant lukker (fortsætter bagefter), eller I har stoppet
-            _LOGGER.warning("Den automatiske menu kunne ikke laves: %s", err)
+            busy = self.generating  # kokken var optaget af noget andet
+            if not busy:
+                _LOGGER.warning("Den automatiske menu kunne ikke laves: %s", err)
             await self._auto_failed(state, str(err), busy=busy)
             return False
         except Exception as err:
             _LOGGER.exception("Uventet fejl, da den automatiske menu skulle laves")
-            await self._auto_failed(state, str(err) or type(err).__name__, busy=busy)
+            await self._auto_failed(state, str(err) or type(err).__name__, busy=False)
             return False
         if self.retry is state:
             await self.async_drop_retry()

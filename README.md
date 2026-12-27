@@ -442,6 +442,9 @@ nogen adresse ind.
 5. Du skal have en **AI-opgave** (*AI Task*) i Home Assistant, fx med Ollama, Gemini,
    OpenAI eller Claude ([sådan gør du](docs/guide.md#1-vælg-en-ai--gratis-eller-betalt)). Findes der kun én,
    bruger MenuMate den selv. Ellers vælger du den under *Konfigurér → AI og basisvarer*.
+   **Anbefaling, ikke et krav:** kører din AI på din egen computer, så vælg samme sted også en
+   *Reserve-AI*. Den tager over, når den almindelige ikke svarer. Uden den får du en besked, og den
+   automatiske menu prøver igen senere.
 6. Tilføj kortet på et dashboard: *Tilføj kort → MenuMate*, og tryk *Lav menu*. Kortet følger
    med integrationen, så der er ingen ressource at tilføje.
 
@@ -462,6 +465,14 @@ integrationen, i afsnit, og det gemmes, når du trykker *Send*: personer, kost o
 butikker, faste butikker, radius, rækkefølgen i butikken, din almindelige indkøbsliste,
 gentagelser, AI og ugentlig tid. Lageret skriver du i kortet, på lager-listen eller med
 handlingerne herunder. Skriver du ingen by, bruges Home Assistants hjemmeposition.
+
+**Mobil, iPad og computer:** kortet retter sig selv efter sin bredde: én kolonne på en mobil, to på en
+iPad og tre på en bred skærm. Er det smalt på din iPad, så giv sektionen mere bredde, eller brug
+visningen *Panel (ét kort)*.
+
+**Fejlrapport:** driller noget, så åbn *Indstillinger → Enheder & tjenester → MenuMate → ⋮ → Download
+diagnostik*. Filen har versioner, valg og den seneste fejl, men ingen navne, adgangskoder eller
+nøgler. Læg den ved, når du skriver på GitHub.
 
 Ændrer du sproget, gælder det fra næste menu. Navnene på entiteter og handlinger følger
 Home Assistants eget sprog.

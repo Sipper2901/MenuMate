@@ -428,6 +428,9 @@ address.
 5. You need an **AI Task** in Home Assistant, for example with Ollama, Gemini, OpenAI or
    Claude ([how to](docs/guide.en.md#1-choose-an-ai-free-or-paid)). If there is only one,
    MenuMate uses it by itself. Otherwise choose it under *Configure → AI and staples*.
+   **A recommendation, not a requirement:** if your AI runs on your own computer, also choose a
+   *Backup AI* there. It takes over when the usual one does not answer. Without it you get a
+   message, and the automatic menu tries again later.
 6. Add the card to a dashboard: *Add card → MenuMate*, and press *Make menu*. The card comes
    with the integration, so there is no resource to add.
 
@@ -435,6 +438,14 @@ address.
 `https://github.com/Sipper2901/MenuMate`, choose the type *Integration* and press *Add*. The
 rest is as above. On a Home Assistant older than 2026.11 the button opens
 [HACS](https://hacs.xyz/) instead (if you have it), which can do the same.
+
+**Phone, tablet and computer:** the card follows its own width: one column on a phone, two on a
+tablet and three on a wide screen. If it is narrow on your tablet, give the section more width, or
+use the *Panel (single card)* view.
+
+**Error report:** if something misbehaves, open *Settings → Devices & services → MenuMate → ⋮ →
+Download diagnostics*. The file has versions, choices and the latest error, but no names, passwords
+or keys. Attach it when you write on GitHub.
 
 **Updating:** the Marketplace checks for new versions of MenuMate by itself (for a repository
 added from a link about every 48 hours, and only with the GitHub connection). An update then

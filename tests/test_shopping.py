@@ -31,7 +31,7 @@ def test_to_base_and_format():
     assert to_base(1, "terning") is None
     assert format_amount(0.8, "kg") == "800 g"
     assert format_amount(1.5, "kg") == "1,5 kg"
-    assert format_amount(0.25, "l") == "3 dl"
+    assert format_amount(0.25, "l") == "2,5 dl"
     assert format_amount(0.05, "l") == "50 ml"
     assert format_amount(0.04, "kg") == "40 g"
     assert format_amount(2, "l") == "2 l"

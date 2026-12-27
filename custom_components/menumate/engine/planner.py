@@ -115,6 +115,7 @@ class GenerationResult:
     attempts: int = 0
     complete: bool = False
     last_error: str | None = None
+    cut_short: bool = False  # AI'en gik ned undervejs, men der var retter nok til en menu
 
 
 def build_prompt(
@@ -254,6 +255,7 @@ async def generate_dishes(
     batch_size: int | None = None,
     recent: list[str] | None = None,
     enough: int | None = None,
+    rescue: tuple[int, type[Exception]] | None = None,
 ) -> GenerationResult:
     """Få nok gode retter ud af AI'en. Prøver igen, indtil der er nok, eller forsøgene er brugt.
 
@@ -261,6 +263,8 @@ async def generate_dishes(
     hurtigere og er mere pålidelige på en lokal model, når der skal bruges mange retter.
     ``enough``: så mange er nok til at stoppe. I sparemodus er puljen i forvejen større end menuen,
     så der bedes ikke om ekstra, og én afvist ret udløser ikke et nyt, langsomt kald.
+    ``rescue``: (antal, fejl). Går AI'en ned med den fejl, bruges de retter, den nåede, hvis der
+    er mindst så mange. Ellers var en halv times arbejde tabt på det sidste kald.
     """
     result = GenerationResult()
     cap = request.dinners if request.must else protein_cap(request.dinners)
@@ -293,7 +297,13 @@ async def generate_dishes(
             recent=lately if request.stock else None,
         )
         report("ask", asked=asked, have=len(result.dishes), want=request.dinners, attempt=attempt)
-        answer = await ask(prompt)
+        try:
+            answer = await ask(prompt)
+        except Exception as err:
+            if rescue and isinstance(err, rescue[1]) and len(result.dishes) >= rescue[0]:
+                result.cut_short = True
+                break
+            raise
         parsed = parse_dishes(answer, max_minutes=request.max_minutes, language=request.language)
         before, refused = len(result.dishes), len(result.rejected)
         result.last_error = parsed.error
@@ -362,7 +372,7 @@ async def generate_dishes(
     if not result.dishes and not result.last_error and result.rejected:
         name, why = result.rejected[-1]
         result.last_error = f"{name}: {why}"
-    result.complete = len(result.dishes) >= enough
+    result.complete = len(result.dishes) >= enough or result.cut_short
     return result
 
 

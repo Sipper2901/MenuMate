@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry", "economy" eller "recipes": vis kun den ene fane, fx et rent lagerkort). */
 
-const CARD_VERSION = "0.39.0";
+const CARD_VERSION = "0.40.0";
 const MAX_BON = 8; // billeder ad gangen
 const MAX_PAGES = 6; // billeder af den samme opskrift
 
@@ -1226,7 +1226,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .ver { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; white-space: nowrap; border-radius: 999px; font-size: .66rem; font-weight: 700; letter-spacing: .4px; font-variant-numeric: tabular-nums; color: var(--mm-on, inherit); background: linear-gradient(120deg, rgba(255,255,255,.34), rgba(255,255,255,.12)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.35); }
 .ver i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: verpulse 2.8s ease-in-out infinite; }
 .ver.old { border: 0; cursor: pointer; font-family: inherit; color: #3b2300; background: #ffd27a; }
-@media (max-width: 480px) {
+@container (max-width: 480px) {
   .top { gap: 7px; }
   .top > svg { width: 36px; height: 36px; flex: none; }
   .top .paint { width: 30px; height: 30px; }
@@ -1661,6 +1661,38 @@ ol.steps.tick li.done > span:last-child { text-decoration: line-through; color: 
 .fridge .got > b { font-size: 1.05rem; }
 .cookline { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 6px 0; font-size: .86rem; }
 .cookline select { padding: 6px 10px; border-radius: 999px; border: 1px solid var(--mm-line); background: var(--card-background-color, #fff); color: var(--primary-text-color); font: inherit; font-size: .84rem; max-width: 100%; }
+/* Kortet retter sig efter sin egen bredde, ikke skærmens: én kolonne på en mobil, to på en iPad på
+   højkant og tre, når der er plads. En åben ret får hele bredden. */
+@container (min-width: 700px) {
+  .body { padding: 16px 18px 18px; }
+  .hero { padding: 20px 22px 18px; }
+  .days, .recs, .plist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; }
+  .days { margin-bottom: 10px; }
+  .notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 8px; margin-bottom: 10px; }
+  .notes .note { margin-bottom: 0; }
+  .days > .day { margin-bottom: 0; }
+  .days > .day.open, .days > .xday { grid-column: 1 / -1; }
+  .stores { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 24px; align-items: start; }
+  .money { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .tabs.many button { flex-direction: row; gap: 7px; font-size: .88rem; padding: 10px 8px; }
+  .tabs.many .count { position: static; min-width: 20px; padding: 0 6px; font-size: .75rem; line-height: 20px; }
+}
+@container (min-width: 1050px) {
+  .days, .recs, .plist { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .money { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+/* Fingre skal bruge større knapper end en mus */
+@media (pointer: coarse) {
+  .prow button, .prow .amt button, .rrow button:not(.link):not(.line), .pref button { min-width: 38px; min-height: 38px; }
+  .prefs .dayb { min-width: 38px; min-height: 38px; }
+  .staple button { min-height: 34px; } .staple .x { min-width: 34px; }
+  .seg button, .book .filters button { min-height: 40px; }
+  .chili button, .btn, .link { min-height: 38px; }
+  .li { min-height: 44px; }
+  .tabs button { min-height: 44px; }
+  .top .paint { width: 38px; height: 38px; flex: none; }
+  .eat .round { width: 42px; height: 42px; }
+}
 .prow button.cold { opacity: .45; filter: grayscale(1); }
 .prow button.cold.on { opacity: 1; filter: none; background: color-mix(in srgb, #3b82f6 16%, transparent); }
 `;
@@ -1768,7 +1800,7 @@ class MenuMateCard extends HTMLElement {
   }
 
   getGridOptions() {
-    return { columns: 12, min_columns: 6, rows: "auto" };
+    return { columns: "full", min_columns: 6, rows: "auto" };
   }
 
   set hass(hass) {
@@ -1960,6 +1992,15 @@ class MenuMateCard extends HTMLElement {
       this._busy = false;
       this._render();
     }
+  }
+
+  /** Som ``_call``, men gik det galt (fx uden forbindelse i butikken), kommer det skrevne tilbage. */
+  _callKeep(service, data, okText, kept) {
+    this._call("menumate", service, data, okText).then((ok) => {
+      if (ok) return;
+      for (const [key, text] of Object.entries(kept)) if (!this._in[key]) this._in[key] = text;
+      this._render();
+    });
   }
 
   _prefs() {
@@ -2161,7 +2202,7 @@ class MenuMateCard extends HTMLElement {
       .join("")}</div>`;
     const menuPart = tab === "today"
       ? `${error}${this._approveBar(a)}${this._todayView(dinners, today)}${extras.filter((x) => x.date === today).map((x) => this._extraTile(x)).join("")}`
-      : tab === "menu" && this._historyOpen ? this._historyView() : tab === "menu" ? `${chips.length ? `<div class="chips">${chips.join("")}</div>` : ""}${chili}${seasoning}${this._prefsPanel(prefs)}${error}${this._approveBar(a)}${notes}${empty}${tools}${fridge}${days}${bar}${dinners.length ? this._tellBox() : ""}` : "";
+      : tab === "menu" && this._historyOpen ? this._historyView() : tab === "menu" ? `${chips.length ? `<div class="chips">${chips.join("")}</div>` : ""}${chili}${seasoning}${this._prefsPanel(prefs)}${error}${this._approveBar(a)}${notes ? `<div class="notes">${notes}</div>` : ""}${empty}${tools}${fridge}<div class="days">${days}</div>${bar}${dinners.length ? this._tellBox() : ""}` : "";
     const toast = this._toast ? `<div class="toast ${this._toast.bad ? "bad" : ""}">${esc(this._toast.text)}</div>` : "";
 
     const theme = this._colors();
@@ -2249,7 +2290,7 @@ class MenuMateCard extends HTMLElement {
     if (!data || this._histLoading === monday) body = `<div class="empty">${esc(t.loading)}…</div>`;
     else if (data.error) body = `<div class="error">${esc(data.error)}</div>`;
     else if (!data.days.length) body = `<div class="empty">${esc(t.historyEmpty)}</div>`;
-    else body = data.days.map((d) => this._historyDay(d)).join("");
+    else body = `<div class="days">${data.days.map((d) => this._historyDay(d)).join("")}</div>`;
     const spent = data && !data.error
       ? data.days.reduce((sum, d) => sum + (d.meal_cost != null ? Number(d.meal_cost) : d.estimated_cost != null ? Number(d.estimated_cost) : 0), 0)
       : 0;
@@ -4544,7 +4585,11 @@ class MenuMateCard extends HTMLElement {
     const text = (this._pantryText || "").trim();
     if (!text) return;
     this._pantryText = "";
-    this._call("menumate", "add_pantry_item", { name: text }, this.t.pantryAdded);
+    this._call("menumate", "add_pantry_item", { name: text }, this.t.pantryAdded).then((ok) => {
+      if (ok || this._pantryText) return;
+      this._pantryText = text;
+      this._render();
+    });
   }
 
   // Den første dag fra i dag, som «Nem aften» kan skifte (ikke lavet og ikke rester).
@@ -4587,7 +4632,7 @@ class MenuMateCard extends HTMLElement {
         ${this._reviewBox((price && price.attributes.review) || {})}
         ${this._quickAdd()}
         ${waiting}
-        ${lists}
+        <div class="stores">${lists}</div>
         ${this._remaBox()}
         ${this._tellBox()}
         ${this._wasteBox((price && price.attributes.food_waste) || [])}
@@ -4861,7 +4906,7 @@ class MenuMateCard extends HTMLElement {
       const source = el.closest(".day");
       clear();
       source.classList.add("lifted");
-      source.style.transform = `translateY(${ev.clientY - drag.y}px)`;
+      source.style.transform = `translate(${ev.clientX - drag.x}px, ${ev.clientY - drag.y}px)`;
       const target = this._dropTarget(ev.clientX, ev.clientY, source);
       drag.over = target && target !== source ? target.dataset.day : null;
       if (drag.over) target.classList.add("over");
@@ -5177,11 +5222,12 @@ class MenuMateCard extends HTMLElement {
         }
         const picked = this._receiptStore || "";
         const store = (picked === "__other" ? this._in["receipt-store"] || "" : picked).trim();
+        const typed = this._in.receipt;
         delete this._in.receipt;
         delete this._in["receipt-store"];
         if (picked === "__other") this._receiptStore = store; // næste kvittering: samme butik
         if (this.shadowRoot.activeElement) this.shadowRoot.activeElement.blur();
-        this._call("menumate", "add_receipt", store ? { amount, store } : { amount }, this.t.receiptSaved);
+        this._callKeep("add_receipt", store ? { amount, store } : { amount }, this.t.receiptSaved, { receipt: typed });
         break;
       }
       case "receipt-remove":
@@ -5432,7 +5478,7 @@ class MenuMateCard extends HTMLElement {
       case "fav-add": {
         const text = this._take("fav");
         if (this.shadowRoot.activeElement) this.shadowRoot.activeElement.blur();
-        if (text) this._call("menumate", "add_favorite_item", { name: text, always: this._favAlways }, this.t.favoriteAdded);
+        if (text) this._callKeep("add_favorite_item", { name: text, always: this._favAlways }, this.t.favoriteAdded, { fav: text });
         break;
       }
       case "fav-toggle":
@@ -5669,7 +5715,7 @@ class MenuMateCard extends HTMLElement {
         const text = (this._in.wishes ?? this._prefs().next_wishes ?? "").trim();
         delete this._in.wishes;
         if (this.shadowRoot.activeElement) this.shadowRoot.activeElement.blur();
-        this._call("menumate", "set_wishes", { next_menu: text }, this.t.wishesSaved);
+        this._callKeep("set_wishes", { next_menu: text }, this.t.wishesSaved, { wishes: text });
         break;
       }
       case "cooked": {
@@ -5768,7 +5814,7 @@ class MenuMateCard extends HTMLElement {
       case "weekly-add": {
         const text = this._take("weekly");
         if (this.shadowRoot.activeElement) this.shadowRoot.activeElement.blur();
-        if (text) this._call("menumate", "set_weekly_dish", { name: text, times: 1 }, this.t.weeklySaved);
+        if (text) this._callKeep("set_weekly_dish", { name: text, times: 1 }, this.t.weeklySaved, { weekly: text });
         break;
       }
       case "weekly-remove":
@@ -5777,7 +5823,7 @@ class MenuMateCard extends HTMLElement {
       case "kitchen-add": {
         const text = this._take("kitchen");
         if (this.shadowRoot.activeElement) this.shadowRoot.activeElement.blur();
-        if (text) this._call("menumate", "add_kitchen_item", { name: text }, this.t.kitchenSaved);
+        if (text) this._callKeep("add_kitchen_item", { name: text }, this.t.kitchenSaved, { kitchen: text });
         break;
       }
       case "kitchen-remove":
@@ -5848,7 +5894,7 @@ class MenuMateCard extends HTMLElement {
         break;
       case "staple-add": {
         const text = this._take("staple");
-        if (text) this._call("menumate", "add_staple", { name: text }, this.t.stapleAdded);
+        if (text) this._callKeep("add_staple", { name: text }, this.t.stapleAdded, { staple: text });
         break;
       }
       case "staple-toggle":
@@ -5863,13 +5909,13 @@ class MenuMateCard extends HTMLElement {
         if (!item || !buy) break;
         delete this._in.prefItem;
         delete this._in.prefBuy;
-        this._call("menumate", "set_preferred_product", { item, preferred: buy }, this.t.preferredSaved);
+        this._callKeep("set_preferred_product", { item, preferred: buy }, this.t.preferredSaved, { prefItem: item, prefBuy: buy });
         break;
       }
       case "avoid-add": {
         const text = this._take("avoid");
         if (this.shadowRoot.activeElement) this.shadowRoot.activeElement.blur();
-        if (text) this._call("menumate", "add_avoid_item", { name: text }, this.t.avoidAdded);
+        if (text) this._callKeep("add_avoid_item", { name: text }, this.t.avoidAdded, { avoid: text });
         break;
       }
       case "eat-out":
@@ -5917,7 +5963,7 @@ class MenuMateCard extends HTMLElement {
       case "shop-add": {
         const store = el.dataset.store;
         const text = this._take(`add:${store}`);
-        if (text) this._call("menumate", "add_shopping_item", { item: text, store }, this.t.itemAdded);
+        if (text) this._callKeep("add_shopping_item", { item: text, store }, this.t.itemAdded, { [`add:${store}`]: text });
         break;
       }
       case "list":
@@ -5996,7 +6042,11 @@ class MenuMateCard extends HTMLElement {
     this._picked.clear();
     dates.forEach((d) => delete this._wish[d]);
     delete this._wish.__many;
-    this._call("menumate", "replace_dish", data, this.t.swapped);
+    this._call("menumate", "replace_dish", data, this.t.swapped).then((ok) => {
+      if (ok || !data.wishes || dates.length !== 1 || this._wish[dates[0]]) return;
+      this._wish[dates[0]] = data.wishes; // gik det galt, skal man ikke skrive det igen
+      this._render();
+    });
   }
 }
 

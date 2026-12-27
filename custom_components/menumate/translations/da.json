@@ -196,10 +196,12 @@
             "description": "Lad AI-opgaven stå tom for at bruge den, der er valgt som standard i Home Assistant. Basisvarer er ting, du altid har hjemme, og som aldrig kommer på indkøbslisten.",
             "data": {
               "ai_task_entity": "AI-opgave",
+              "ai_spare_entity": "Reserve-AI (valgfri)",
               "staples": "Basisvarer (adskilt med komma)",
               "ai_review": "Gennemgå indkøbslisten med AI efter den automatiske menu"
             },
             "data_description": {
+              "ai_spare_entity": "Kan godt stå tom: MenuMate virker uden. Anbefales, hvis jeres almindelige AI kører på jeres egen computer, for så kommer menuen også, når den er slukket eller går ned. Vælg en anden AI-opgave, fx Google Gemini. Den bruges kun, når den almindelige ikke svarer eller fejler. Er den på nettet, sendes det, MenuMate spørger om, dertil (ønsker, lager, alder på jer og billeder af kvitteringer), og den kan koste penge.",
               "ai_review": "AI'en leder efter forkerte varer, dubletter og billigere valg, og forslagene ligger klar i kortet. Intet ændres, før I siger ja. Det tager længere tid på en lokal model."
             }
           },

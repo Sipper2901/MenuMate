@@ -163,7 +163,7 @@ NOT_A_KIND_OF: dict[str, tuple[str, ...]] = {
         *("kokosmælk", "kærnemælk", "havremælk", "sojamælk", "mandelmælk", "rismælk"),
         "mælkechokolade",
     ),
-    "fløde": ("madlavningsfløde", "flødeost", "flødeboller", "flødeis", "kaffefløde"),
+    "fløde": ("madlavningsfløde", "madfløde", "flødeost", "flødeboller", "flødeis", "kaffefløde"),
     "ost": ("flødeost", "smøreost", "smelteost", "hytteost", "leverpost"),
     "salat": (
         *("kartoffelsalat", "pastasalat", "tunsalat", "rejesalat", "skinkesalat", "hønsesalat"),

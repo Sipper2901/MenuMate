@@ -432,6 +432,16 @@ _HINTS: tuple[tuple[str, tuple[str, ...]], ...] = (
 
 # Ord, der ellers ville blive taget for noget andet: rucola er ikke cola, og kødboller ikke brød.
 _FIRST: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("household", ("vaskepulver", "opvaskepulver")),
+    ("frozen", ("vaniljeis", "flødeis", "islagkage", "isterning")),
+    ("pantry", ("eddike", "krydderi", "syltetøj", "citronsaft", "limesaft", "hvidløgspulver")),
+    ("pantry", ("løgpulver", "fiskefond", "chilimayo", "oliven", "kapers", "tahin", "gnocchi")),
+    ("pantry", ("panko", "rispapir", "ramen", "sriracha", "tacoskal", "sesamfrø", "vandkastanj")),
+    ("pantry", ("smørbønne", "hvide bønner", "kidneybønne", "sorte bønner", "brune bønner")),
+    ("bakery", ("burgerbolle", "ciabatta")),
+    ("meat_fish", ("hamburgerryg", "hønsebryst", "hønsekød", "andebryst", "andelår", "lammek")),
+    ("meat_fish", ("svinenakke", "revelsben", "spareribs", "chorizo", "salami", "pepperoni")),
+    ("meat_fish", ("pancetta", "prosciutto")),
     ("produce", ("rucola", "vandmelon", "hakket persille", "hakket løg", "hakket hvidløg")),
     ("meat_fish", ("kødboller", "fiskekage", "hakkebøf", "bøffer", "oksebøf", "musling")),
     ("pantry", ("tun i vand", "tun i olie", "tun i tomat", "kikærter", "chilisauce")),
@@ -442,8 +452,8 @@ _FIRST: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("pantry", ("chiliflager", "chilipulver", "chiliolie", "stegeolie", "vineddike")),
     ("pantry", ("ristede løg", "soltørrede", "syltede", "kakaopulver", "chokolade", "chocolate")),
     ("dairy", ("stegemargarine",)),
-    ("dairy", ("kaffefløde", "fraîche")),
-    ("drinks", ("hvidvin", "rødvin")),
+    ("dairy", ("kaffefløde", "fraîche", "koldskål")),
+    ("drinks", ("æblemost", "hvidvin", "rødvin")),
 )
 
 

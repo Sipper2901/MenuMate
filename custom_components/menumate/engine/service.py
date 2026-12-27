@@ -595,7 +595,10 @@ async def _select_dishes(
         batch_size=batch,
         recent=recent,
         enough=max(count, pool - 1) if saving else None,
+        rescue=(count, PlanError),
     )
+    if generation.cut_short:
+        notes.append(msg(lang, "ai_cut_short", n=len(generation.dishes)))
     dishes = [settings.adapt(d) for d in generation.dishes]
     if not dishes and not own:
         detail = generation.last_error or msg(lang, "no_usable_dishes")
