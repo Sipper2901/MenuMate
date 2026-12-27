@@ -38,6 +38,8 @@ def test_every_service_the_card_calls_exists():
         "ask_for_votes",
         "find_barcode",
         "add_scanned_item",
+        "answer_stock_check",
+        "set_check_date",
         "get_recipes",
         "import_recipe",
         "clear_recipe_draft",

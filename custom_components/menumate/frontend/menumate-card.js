@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry", "economy", "recipes" eller "wall": vis kun den ene fane, fx et rent lagerkort eller en vægskærm). */
 
-const CARD_VERSION = "0.41.0";
+const CARD_VERSION = "0.42.0";
 const MAX_BON = 8; // billeder ad gangen
 const MAX_PAGES = 6; // billeder af den samme opskrift
 
@@ -606,6 +606,26 @@ const TEXT = {
     voteClosed: "Menuen er godkendt, så stemmerne er låst",
     voteAsk: "Bed dem stemme",
     voteAsked: "Beskeden er sendt",
+    stockTitle: "Har I stadig det?",
+    stockYes: "Ja",
+    stockGone: "Brugt",
+    stockLater: "Om en uge",
+    stockAll: "Ja til det hele",
+    stockMore: "… og {n} mere",
+    checkWhen: "Spørg, om den stadig er der, d.",
+    checkAuto: "(valgt automatisk)",
+    checkOn: "tjekkes",
+    checkReset: "Automatisk",
+    checkSaved: "Datoen er gemt",
+    firstTitle: "Kom godt i gang",
+    firstCard: "Kortet er sat på dit dashboard",
+    firstAi: "Sæt en AI op",
+    firstAiText: "Den finder på retterne. Indstillinger → Enheder & tjenester → Tilføj integration, og vælg fx Ollama eller Google Gemini. Tilføj derefter en AI-opgave på den.",
+    firstPantry: "Skriv, hvad I har hjemme",
+    firstPantryText: "Så bruges det først, og I køber det ikke igen. Kan springes over.",
+    firstPantryGo: "Gå til Lager",
+    firstMenu: "Lav den første menu",
+    firstMenuText: "Det kan tage nogle minutter. Du kan godt lukke appen imens.",
     votePick: "Vælg navn",
     voteToday: "På menuen",
     scan: "Scan stregkode",
@@ -1238,6 +1258,26 @@ const TEXT = {
     voteClosed: "The menu is approved, so the votes are locked",
     voteAsk: "Ask them to vote",
     voteAsked: "The message is sent",
+    stockTitle: "Do you still have it?",
+    stockYes: "Yes",
+    stockGone: "Used",
+    stockLater: "In a week",
+    stockAll: "Yes to all",
+    stockMore: "… and {n} more",
+    checkWhen: "Ask whether it is still there on",
+    checkAuto: "(chosen automatically)",
+    checkOn: "check",
+    checkReset: "Automatic",
+    checkSaved: "The date is saved",
+    firstTitle: "Getting started",
+    firstCard: "The card is on your dashboard",
+    firstAi: "Set up an AI",
+    firstAiText: "It comes up with the dishes. Settings → Devices & services → Add integration, and pick for example Ollama or Google Gemini. Then add an AI task to it.",
+    firstPantry: "Write what you have at home",
+    firstPantryText: "Then it is used first, and you do not buy it again. Can be skipped.",
+    firstPantryGo: "Go to Pantry",
+    firstMenu: "Make the first menu",
+    firstMenuText: "It can take some minutes. You can close the app meanwhile.",
     votePick: "Choose name",
     voteToday: "On the menu",
     scan: "Scan barcode",
@@ -1619,6 +1659,19 @@ ol.steps.tick li.done > span:last-child { text-decoration: line-through; color: 
 .ends { display: block; font-size: .72rem; color: var(--mm-orange-text); font-weight: 600; }
 .ends.soon { color: #c62828; }
 .price.guess { color: var(--secondary-text-color); font-style: italic; }
+.stockbox { border-radius: 14px; padding: 11px 12px; margin-bottom: 10px; background: color-mix(in srgb, var(--mm-a) 9%, transparent); border: 1px solid color-mix(in srgb, var(--mm-a) 30%, transparent); }
+.stockbox h3 { margin: 0 0 6px; }
+.stockrow { display: flex; align-items: center; justify-content: space-between; gap: 6px 10px; flex-wrap: wrap; padding: 7px 0; border-top: 1px solid var(--mm-line); font-size: .9rem; }
+.stockrow b { flex: 1 1 130px; min-width: 0; overflow-wrap: anywhere; }
+.stockrow span { display: flex; gap: 6px; flex-wrap: wrap; }
+.stockrow .btn { padding: 8px 12px; font-size: .82rem; }
+.prow .editing input.chk { font: inherit; padding: 7px 8px; border-radius: 10px; border: 1px solid var(--mm-line); background: var(--card-background-color, #fff); color: inherit; }
+.first { padding: 4px 2px 10px; }
+.first ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.first li { display: flex; gap: 10px; }
+.first li > i { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--mm-line); display: grid; place-items: center; font-style: normal; font-size: .8rem; box-sizing: border-box; }
+.first li.ok > i { background: var(--mm-green); border-color: var(--mm-green); color: var(--mm-on-a, #fff); }
+.first li p { margin: 2px 0 8px; font-size: .85rem; color: var(--secondary-text-color); }
 .expiring { border-radius: 12px; padding: 9px 12px; margin-bottom: 10px; background: color-mix(in srgb, #e53935 9%, transparent); border: 1px solid color-mix(in srgb, #e53935 28%, transparent); font-size: .85rem; }
 .expiring b { display: block; margin-bottom: 4px; }
 .mealcost { font-size: .82rem; color: var(--secondary-text-color); margin: 6px 0 0; }
@@ -2299,7 +2352,9 @@ class MenuMateCard extends HTMLElement {
       .sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0))
       .map((x) => x.html)
       .join("");
-    const empty = dinners.length || (a.extras || []).length || generating ? "" : `<div class="empty">${esc(t.empty)}</div>`;
+    const empty = dinners.length || (a.extras || []).length || generating ? ""
+      : prefs.new_here ? this._firstSteps(prefs, (ids.pantry && this._hass.states[ids.pantry] && this._hass.states[ids.pantry].attributes.items || []).length)
+      : `<div class="empty">${esc(t.empty)}</div>`;
     const moveBar = this._confirmMove
       ? ""
       : this._moveFrom
@@ -2364,7 +2419,7 @@ class MenuMateCard extends HTMLElement {
       .join("")}</div>`;
     const menuPart = tab === "today"
       ? `${error}${this._approveBar(a)}${this._todayView(dinners, today)}${extras.filter((x) => x.date === today).map((x) => this._extraTile(x)).join("")}`
-      : tab === "menu" && this._historyOpen ? this._historyView() : tab === "menu" ? `${chips.length ? `<div class="chips">${chips.join("")}</div>` : ""}${chili}${seasoning}${this._prefsPanel(prefs)}${error}${this._approveBar(a)}${notes ? `<div class="notes">${notes}</div>` : ""}${empty}${tools}${fridge}<div class="days">${days}</div>${bar}${dinners.length ? this._tellBox() : ""}` : "";
+      : tab === "menu" && this._historyOpen ? this._historyView() : tab === "menu" ? `${prefs.new_here ? empty : ""}${chips.length ? `<div class="chips">${chips.join("")}</div>` : ""}${chili}${seasoning}${this._prefsPanel(prefs)}${error}${this._approveBar(a)}${notes ? `<div class="notes">${notes}</div>` : ""}${prefs.new_here ? "" : empty}${tools}${fridge}<div class="days">${days}</div>${bar}${dinners.length ? this._tellBox() : ""}` : "";
     const toast = this._toast ? `<div class="toast ${this._toast.bad ? "bad" : ""}">${esc(this._toast.text)}</div>` : "";
 
     const theme = this._colors();
@@ -4951,12 +5006,18 @@ class MenuMateCard extends HTMLElement {
             if (i.thaw_hours) info.push(t.thawPantry.replace("{time}", this._thawTime(i.thaw_hours)).replace("{day}", this._dayName(this._readyOn(i.thaw_hours))));
             if (i.use_first) info.push(t.useFirst);
             if (i.pack) info.push(`± ${i.pack}`);
+            if (i.check_own && i.check) {
+              const d = this._fmtDate(i.check);
+              info.push(`🔔 ${t.checkOn} ${d.day}. ${d.month}`);
+            }
             const cls = i.expires && i.expires <= soon ? "soon" : "";
             const editing = this._edit === i.name;
             const label = editing
               ? `<span class="editing"><b>${esc((i.more || []).length ? i.text : i.name)}</b><span><input class="edit" inputmode="decimal" autocomplete="off" data-input="edit" data-enter="edit-save" data-name="${esc(i.name)}" aria-label="${esc(t.editAmount)}: ${esc(i.name)}" placeholder="${esc(t.editAmount)}" value="${esc(this._in.edit ?? (i.amount != null ? this._num(i.amount) : ""))}">
                   <select data-input="editunit" aria-label="${esc(t.unit)}">${this._unitOptions(this._in.editunit ?? (i.unit || "stk"))}</select>
-                  <button class="btn primary ok" data-act="edit-save" data-name="${esc(i.name)}">OK</button><button class="link" data-act="edit-cancel">${esc(t.cancel)}</button></span></span>`
+                  <button class="btn primary ok" data-act="edit-save" data-name="${esc(i.name)}">OK</button><button class="link" data-act="edit-cancel">${esc(t.cancel)}</button></span>
+                  <small>🔔 ${esc(t.checkWhen)}${i.check_own ? "" : ` ${esc(t.checkAuto)}`}</small><span><input type="date" class="chk" min="${today}" data-input="editcheck" data-enter="check-date" data-name="${esc(i.name)}" aria-label="${esc(t.checkWhen)}: ${esc(i.name)}" value="${esc(this._in.editcheck ?? (i.check || ""))}">
+                  <button class="btn" data-act="check-date" data-name="${esc(i.name)}" ${this._busy ? "disabled" : ""}>${esc(t.dateSave)}</button>${i.check_own ? `<button class="link" data-act="check-date" data-clear="1" data-name="${esc(i.name)}">${esc(t.checkReset)}</button>` : ""}</span></span>`
               : `<span class="pn"><span class="tap" data-act="edit" data-name="${esc(i.name)}" title="${esc(t.editAmount)}">${esc(i.text || i.name)}</span>${info.length ? `<small class="${cls}">${esc(info.join(" · "))}</small>` : ""}</span>`;
             // − og + åbner feltet, hvor man skriver det tal, der skal stå.
             const steps = !editing
@@ -4982,6 +5043,7 @@ class MenuMateCard extends HTMLElement {
       })
       .join("");
     return `<div class="pantry">
+        ${this._stockBox(state.attributes.stock_due || [])}
         ${expiring ? `<div class="expiring"><b>⏰ ${esc(t.expiringTitle)}</b>${expiring}</div>` : ""}
         <h3><span>${esc(t.pantry)} · ${items.length}</span></h3>
         <p>${esc(t.pantryHint)}</p>
@@ -4993,6 +5055,32 @@ class MenuMateCard extends HTMLElement {
         ${this._staples(state)}
         ${this._preferred(state)}
       </div>`;
+  }
+
+  // «Har I stadig det her?»: ét tryk pr. vare, eller det hele på én gang.
+  _stockBox(due) {
+    if (!due.length) return "";
+    const t = this.t;
+    const off = this._busy ? "disabled" : "";
+    const btn = (answer, name, label, cls = "") => `<button class="btn ${cls}" data-act="stock" data-answer="${answer}" data-name="${esc(name)}" aria-label="${esc(`${label}: ${name}`)}" ${off}>${esc(label)}</button>`;
+    const rows = due.slice(0, 12)
+      .map((x) => `<div class="stockrow"><b>${esc(x.text || x.name)}</b><span>${btn("yes", x.name, t.stockYes, "primary")}${btn("gone", x.name, t.stockGone)}${btn("later", x.name, t.stockLater)}</span></div>`)
+      .join("");
+    const more = due.length > 12 ? `<p>${esc(t.stockMore.replace("{n}", due.length - 12))}</p>` : "";
+    return `<div class="stockbox"><h3><span>🔔 ${esc(t.stockTitle)}</span>${due.length > 1 ? `<button class="link" data-act="stock-all" ${off}>${esc(t.stockAll)}</button>` : ""}</h3>${rows}${more}</div>`;
+  }
+
+  // De første trin, til den første menu er lavet.
+  _firstSteps(prefs, pantryCount) {
+    const t = this.t;
+    const step = (ok, title, text, action) => `<li class="${ok ? "ok" : ""}"><i>${ok ? "✓" : ""}</i><div><b>${esc(title)}</b>${ok ? "" : `<p>${esc(text)}</p>${action || ""}`}</div></li>`;
+    const pantryOn = this._config.show_pantry !== false && !this._config.view;
+    return `<div class="first"><h3><span>👋 ${esc(t.firstTitle)}</span></h3><ol>
+      ${step(true, t.firstCard, "", "")}
+      ${step(!!prefs.ai_ready, t.firstAi, t.firstAiText, "")}
+      ${step(pantryCount > 0, t.firstPantry, t.firstPantryText, pantryOn ? `<button class="btn" data-act="tab" data-tab="pantry">${esc(t.firstPantryGo)}</button>` : "")}
+      ${step(false, t.firstMenu, t.firstMenuText, prefs.ai_ready ? `<button class="btn primary" data-act="make">${esc(t.makeMenu)}</button>` : "")}
+    </ol></div>`;
   }
 
   _pantryAdd() {
@@ -6202,9 +6290,28 @@ class MenuMateCard extends HTMLElement {
       case "edit":
         this._edit = name;
         delete this._in.edit;
+        delete this._in.editcheck;
         delete this._in.editunit;
         this._focusEdit = true;
         this._render();
+        break;
+      case "check-date": {
+        const box = this.shadowRoot.querySelector('input[data-input="editcheck"]');
+        const day = el.dataset.clear ? "" : (box && box.value) || "";
+        if (!day && !el.dataset.clear) break;
+        delete this._in.editcheck;
+        delete this._in.edit;
+        delete this._in.editunit;
+        this._edit = null;
+        this._blur();
+        this._call("menumate", "set_check_date", day ? { name, date: day } : { name }, this.t.checkSaved);
+        break;
+      }
+      case "stock":
+        this._call("menumate", "answer_stock_check", { answer: el.dataset.answer, names: [name] }, null);
+        break;
+      case "stock-all":
+        this._call("menumate", "answer_stock_check", { answer: "yes" }, null);
         break;
       case "edit-cancel":
         this._edit = null;

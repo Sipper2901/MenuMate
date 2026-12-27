@@ -2,21 +2,96 @@
   "config": {
     "step": {
       "user": {
-        "title": "Set up MenuMate",
-        "description": "Add the first person in the household and where to look for offers. You can add more people and change everything later under Configure.",
+        "title": "Welcome back to MenuMate",
+        "description": "There are settings from last time for {persons} (saved {date}). Do you want to use them again? The pantry, menus and economy come along. REMA passwords and the Salling key must be entered again.",
+        "menu_options": {
+          "restore": "Get my settings back",
+          "people": "Start over"
+        }
+      },
+      "people": {
+        "title": "Step 1 of 6: Who is eating?",
+        "description": "Add one at a time. Age and sex are used to work out the portions.\n\nAdded so far: {persons}",
         "data": {
           "name": "Name",
+          "kind": "Adult or child",
           "sex": "Sex (used only to estimate portion size)",
           "age": "Age",
+          "add_more": "Add another person afterwards"
+        }
+      },
+      "shop": {
+        "title": "Step 2 of 6: Where do you shop?",
+        "description": "MenuMate finds this week's offers nearby. You do not need to pick favourite stores: MenuMate then picks the cheapest.",
+        "data": {
           "town": "Town or postcode (leave empty to use your Home Assistant home location)",
           "radius_km": "Search radius for stores",
-          "kind": "Adult or child"
+          "favorite_stores": "Favourite stores (1-2)",
+          "max_stores": "Shop in at most",
+          "monthly_budget": "Food budget per month"
+        },
+        "data_description": {
+          "favorite_stores": "Leave it empty if you have no favourite store.",
+          "monthly_budget": "0 = no budget."
+        }
+      },
+      "food": {
+        "title": "Step 3 of 6: What do you like?",
+        "description": "Everything here can be skipped. MenuMate is not a safeguard against allergies: always read the recipe and the products yourself.",
+        "data": {
+          "avoid_items": "We do not want this in the food",
+          "diets": "What should the food be?",
+          "spice": "How hot (chilli) may the food be?",
+          "organic": "Organic",
+          "milk": "The milk you usually use"
+        },
+        "data_description": {
+          "avoid_items": "Separated by commas, e.g. mushrooms, coriander, raisins. The AI is told, and MenuMate itself rejects dishes with it (svampe also covers champignon etc.). Can also be changed on the card."
+        }
+      },
+      "menu": {
+        "title": "Step 4 of 6: When do you cook?",
+        "description": "Pick the days, and whether MenuMate should make a new menu by itself every week.",
+        "data": {
+          "menu_days": "Days with dinner",
+          "max_minutes": "Longest cooking time",
+          "auto_generate": "Make the menu automatically",
+          "auto_weekday": "Weekday",
+          "auto_hour": "Time (whole hour)"
+        }
+      },
+      "phone": {
+        "title": "Step 5 of 6: Messages and lists",
+        "description": "Everything here can be skipped.",
+        "data": {
+          "notify_target": "Send messages to",
+          "stock_check": "Ask whether the items in the pantry are still there",
+          "external_list": "Your regular shopping list"
+        },
+        "data_description": {
+          "notify_target": "Pick your phones with the Home Assistant app. If you pick none, the messages are shown under Notifications in Home Assistant.",
+          "stock_check": "For example after 3 days for fresh meat and 90 days for pasta and frozen food. The times can be changed later.",
+          "external_list": "Pick your usual shopping list, and MenuMate writes the menu's items on it. Empty = only MenuMate's own list."
+        }
+      },
+      "ai": {
+        "title": "Step 6 of 6: AI and staples",
+        "description": "The AI comes up with the dishes.\n\n{status}",
+        "data": {
+          "ai_task_entity": "AI task",
+          "staples": "Pantry staples (comma separated)"
         }
       }
     },
     "error": {
       "name_required": "Enter a name",
-      "name_exists": "Someone with that name is already in the household"
+      "name_exists": "Someone with that name is already in the household",
+      "too_many_favorites": "Pick at most two favourite stores",
+      "max_below_favorites": "You picked more favourite stores than the limit allows. Raise the limit or remove a favourite"
+    },
+    "create_entry": {
+      "default": "MenuMate is ready. Three more things, and you have your first meal plan:\n\n1. **Put the card on your dashboard:** the pencil → Add card → MenuMate. If you cannot find it, close the app completely and open it again.\n2. **Write what you have at home** in the Pantry tab.\n3. **Press Make menu.**\n\nThe card shows the same steps until the first menu is made. Everything can be changed under Configure.",
+      "restored": "Your settings, pantry, menus and economy are back. If you used REMA accounts or a Salling key, enter them again under Configure."
     }
   },
   "options": {
@@ -89,7 +164,7 @@
               "easy_minutes": "When you tap “Easy evening” on a dish, it is swapped for something quick, preferably using what is in the pantry.",
               "busy_calendars": "Pick one or more calendars. If you have an event around dinner time (from 2 hours before to 2 hours after, or 4–8 pm if no dinner time is set), that day gets a dish that takes at most the «Easy evening» time. All-day events do not count.",
               "cold_max": "E.g. open sandwiches or a cold salad. 0 = only hot dinners.",
-              "skip_dates": "Dates when MenuMate makes no dinner, separated by commas. «24.12» applies every year, «24.12.2026» only that day. Leave it empty to get dinner on every chosen day.",
+              "skip_dates": "Dates without dinner, e.g. «21.12.2026, 22.12.2026». The space after the comma does not matter. Write a period as «21.12.2026-27.12.2026». Without a year («24.12») it applies every year. Empty = dinner on every chosen day.",
               "cooks": "Turn on to choose a person for each day in the card, also as a weekly habit. Messages about starting and thawing go to that person's phone, if you have chosen one.",
               "kitchen": "One per line: just the type (pizza oven, air fryer) or the model (Ooni Koda 16). If the AI knows the model, the recipe can be more precise. Dishes that need a machine you do not have are rejected.",
               "fixed_days_on": "Off: the chef decides every day. The text below is remembered.",
@@ -179,6 +254,24 @@
               "stock_repeat": "A dish you had recently may come back if it uses fresh pantry items or something with an expiry date. Dishes someone dislikes are still blocked."
             }
           },
+          "stock": {
+            "name": "Do you still have it?",
+            "description": "MenuMate asks whether an item is still in the pantry after this many days. 0 = never ask. The times do not say how long the food keeps. A date for one item is set on the card under Pantry.",
+            "data": {
+              "stock_check": "Ask whether the items in the pantry are still there",
+              "days_meat_fish": "Fresh meat, fish and cold cuts",
+              "days_bakery": "Bread",
+              "days_produce": "Fruit and vegetables",
+              "days_dairy": "Milk and other chilled food",
+              "days_sturdy": "Vegetables and chilled food that keep longer",
+              "days_pantry": "Dry goods, tins and the rest",
+              "days_frozen": "Frozen food"
+            },
+            "data_description": {
+              "days_sturdy": "Potatoes, onions, carrots, cabbage, apples, eggs, butter and cheese.",
+              "stock_check": "The message comes at the same time as the best-before reminder. The same item is mentioned at most once a week."
+            }
+          },
           "rules": {
             "name": "Repeats",
             "data": {
@@ -259,7 +352,8 @@
       "rema_fields": "Enter name, e-mail and password for the REMA account",
       "rema_login": "REMA 1000 rejected the e-mail or password",
       "rema_unreachable": "REMA 1000's login did not answer as expected. Try again later, or leave the fields empty",
-      "rema_too_many": "There can be at most 6 REMA accounts"
+      "rema_too_many": "There can be at most 6 REMA accounts",
+      "bad_dates": "One of the dates under \"Days without dinner\" cannot be read. Write for example 24.12.2026, 31.12.2026 or a period such as 21.12-27.12"
     }
   },
   "selector": {
@@ -518,6 +612,13 @@
         "up": "For",
         "down": "Against",
         "none": "No vote"
+      }
+    },
+    "stock_answer": {
+      "options": {
+        "yes": "Yes, still here",
+        "gone": "No, it is used",
+        "later": "Ask again in a week"
       }
     }
   },
@@ -2081,6 +2182,38 @@
     "check_bargains": {
       "name": "Check the price watch now",
       "description": "Checks if anything you often buy is unusually cheap."
+    },
+    "check_stock": {
+      "name": "Ask about the pantry now",
+      "description": "Sends the message \"Do you still have this?\" with the items to check now."
+    },
+    "answer_stock_check": {
+      "name": "Answer the pantry check",
+      "description": "Confirm that the items are there, remove them, or ask again in a week.",
+      "fields": {
+        "answer": {
+          "name": "Answer",
+          "description": "Are the items still there?"
+        },
+        "names": {
+          "name": "Items",
+          "description": "The names in the pantry. Empty = everything to check now."
+        }
+      }
+    },
+    "set_check_date": {
+      "name": "Set the date for a pantry check",
+      "description": "MenuMate asks about the item on that day.",
+      "fields": {
+        "name": {
+          "name": "Item",
+          "description": "The name in the pantry."
+        },
+        "date": {
+          "name": "Date",
+          "description": "Empty = use the usual times again."
+        }
+      }
     }
   }
 }

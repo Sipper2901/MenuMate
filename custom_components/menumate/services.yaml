@@ -1504,3 +1504,31 @@ add_scanned_item:
         boolean:
 check_bargains:
   fields: {}
+check_stock:
+  fields: {}
+answer_stock_check:
+  fields:
+    answer:
+      required: true
+      selector:
+        select:
+          translation_key: stock_answer
+          options:
+            - "yes"
+            - gone
+            - later
+    names:
+      required: false
+      selector:
+        text:
+          multiple: true
+set_check_date:
+  fields:
+    name:
+      required: true
+      selector:
+        text:
+    date:
+      required: false
+      selector:
+        date:

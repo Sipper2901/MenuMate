@@ -52,13 +52,14 @@ svare på er dækket af tests, men de er ikke prøvet med rigtige konti.
 1. Tryk på knappen, og bekræft i Marketplace. Første gang skal du forbinde en gratis GitHub-konto.
 2. Tryk **Download**, og **genstart Home Assistant**.
 3. *Indstillinger → Enheder & tjenester → Tilføj integration → MenuMate*.
-4. Skriv den første person, by eller postnummer, og hvor langt væk der må handles.
+4. Følg guiden: hvem spiser med, butikker, mad, dage, beskeder og AI. Alt undtagen den første person kan
+   springes over og ændres senere.
 
 Virker knappen ikke, så se [Installation](../README.md#installation).
 
-## 3. Fortæl, hvem I er
+## 3. Ret noget senere
 
-*Indstillinger → Enheder & tjenester → MenuMate → Konfigurér*:
+Alt fra guiden og en del mere står under *Indstillinger → Enheder & tjenester → MenuMate → Konfigurér*:
 
 - **Personer:** alle, der spiser med. Alder og køn bruges til portionerne.
 - **Kost, *Undgå* og basisvarer:** det, I altid har hjemme, fx salt, mel og olie.

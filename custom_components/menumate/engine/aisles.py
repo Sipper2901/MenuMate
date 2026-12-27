@@ -432,6 +432,7 @@ _HINTS: tuple[tuple[str, tuple[str, ...]], ...] = (
 
 # Ord, der ellers ville blive taget for noget andet: rucola er ikke cola, og kødboller ikke brød.
 _FIRST: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("produce", ("æbler",)),  # ellers ligner det "bleer"
     ("household", ("vaskepulver", "opvaskepulver")),
     ("frozen", ("vaniljeis", "flødeis", "islagkage", "isterning")),
     ("pantry", ("eddike", "krydderi", "syltetøj", "citronsaft", "limesaft", "hvidløgspulver")),

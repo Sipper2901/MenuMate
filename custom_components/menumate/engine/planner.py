@@ -437,16 +437,81 @@ def rest_of_week(today: date, dinners: int, weekdays: tuple[int, ...] = ()) -> l
     return [today + timedelta(days=d - today.weekday()) for d in left]
 
 
+_DAY_TEXT = r"(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[./]\d{1,2}(?:[./](?:\d{4}|\d{2}))?\.?)"
+_SPAN = re.compile(rf"({_DAY_TEXT})\s*(?:-|–|til|to)\s*({_DAY_TEXT})(?![\d-])", re.IGNORECASE)
+MAX_SPAN = 92  # dage i én periode
+
+
+def bad_skip_dates(text: object) -> list[str]:
+    """Det i feltet, der ikke kan læses som en dato eller en periode."""
+
+    def usable(part: str) -> bool:
+        return any(parse_skip_dates(part, date(y, 1, 1), 366) for y in _years(part))
+
+    bad = []
+
+    def span(match: re.Match[str]) -> str:
+        if not (usable(match[1]) and usable(match[2])) or not _span_days(match[1], match[2]):
+            bad.append(match[0])
+        return " "
+
+    rest = _SPAN.sub(span, str(text or ""))
+    return bad + [p for p in re.split(r"[,;\s]+", rest) if p.strip(".") and not usable(p)]
+
+
+def _years(part: str) -> tuple[int, ...]:
+    if match := re.match(r"(\d{4})-", part):
+        return (int(match[1]),)
+    if match := re.match(r"\d{1,2}[./]\d{1,2}[./](\d{2,4})", part):
+        return (int(match[1]) if int(match[1]) > 99 else 2000 + int(match[1]),)
+    return (2027, 2028)  # hvert år; 29.02 findes kun i skudår
+
+
+def _span_days(first: str, last: str) -> tuple[tuple[date, date], ...]:
+    """Perioden "21.12-3.1" som datoer. Uden årstal gælder den hvert år."""
+
+    def read(part: str, year: int) -> date | None:
+        found = parse_skip_dates(part, date(year, 1, 1), 366)
+        return next((d for d in found if d.year == year), None)
+
+    with_year = [len(re.findall(r"\d+", p)) == 3 for p in (first, last)]
+    if with_year[1] and not with_year[0]:  # "21.-" uden år før "27.12.2026"
+        end = read(last, _years(last)[0])
+        start = read(first, end.year) if end else None
+        if start and end and start > end:
+            start = read(first, end.year - 1)
+        pairs = [(start, end)]
+    else:
+        pairs = []
+        for year in _years(first) if with_year[0] else range(2020, 2100):
+            start = read(first, year)
+            end = read(last, _years(last)[0] if with_year[1] else year)
+            if start and end and end < start and not with_year[1]:
+                end = read(last, year + 1)
+            pairs.append((start, end))
+    return tuple((a, b) for a, b in pairs if a and b and 0 <= (b - a).days < MAX_SPAN)
+
+
 DEFAULT_SKIP_DATES = ""  # ingen: der laves mad på alle de dage, der er valgt
 
 
 def parse_skip_dates(text: object, start: date, span_days: int = 70) -> tuple[date, ...]:
     """Dage uden aftensmad fra ``start`` og ``span_days`` frem.
 
-    "24.12" gælder hvert år, "24.12.2026" og "2026-12-24" kun den dag. Ugyldigt springes over."""
+    "24.12" gælder hvert år, "24.12.2026" og "2026-12-24" kun den dag. "21.12-27.12" er alle
+    dagene imellem. Ugyldigt springes over."""
     found: set[date] = set()
     end = start + timedelta(days=span_days)
-    for part in re.split(r"[,;\s]+", str(text or "")):
+
+    def span(match: re.Match[str]) -> str:
+        for first, last in _span_days(match[1], match[2]):
+            day = max(first, start)
+            while day <= min(last, end):
+                found.add(day)
+                day += timedelta(days=1)
+        return " "
+
+    for part in re.split(r"[,;\s]+", _SPAN.sub(span, str(text or ""))):
         part = part.strip().rstrip(".")
         if not part:
             continue

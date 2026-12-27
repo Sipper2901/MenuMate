@@ -13,7 +13,7 @@ from homeassistant.config_entries import (
     ConfigFlowResult,
     OptionsFlow,
 )
-from homeassistant.core import callback
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.data_entry_flow import section
 from homeassistant.helpers import selector
 from homeassistant.util import dt as dt_util
@@ -78,6 +78,8 @@ from .const import (
     CONF_SKIP_DATES,
     CONF_SPICE,
     CONF_STAPLES,
+    CONF_STOCK_CHECK,
+    CONF_STOCK_DAYS,
     CONF_STOCK_REPEAT,
     CONF_STORE_KM,
     CONF_STORE_MINUTES,
@@ -120,7 +122,8 @@ from .engine.kitchen import parse_kitchen
 from .engine.milk import MILK_CHOICES, valid_milk
 from .engine.models import Kind, Person, Sex
 from .engine.packs import MEAT_PACKS_KG, format_packs, parse_packs
-from .engine.planner import DEFAULT_SKIP_DATES
+from .engine.planner import DEFAULT_SKIP_DATES, bad_skip_dates
+from .engine.stockcheck import DEFAULT_DAYS, MAX_DAYS, valid_days
 from .engine.stores import MAX_FAVORITES, clean_favorites, store_choices
 from .engine.themes import (
     clean_themes,
@@ -138,6 +141,7 @@ from .rema_app import (
     clean_accounts,
     make_account,
 )
+from .saved import FROM, async_saved
 from .targets import notify_options, notify_targets
 
 SEX_SELECTOR = selector.SelectSelector(
@@ -222,6 +226,21 @@ RADIUS_SELECTOR = selector.NumberSelector(
     )
 )
 
+MILK_SELECTOR = selector.SelectSelector(
+    selector.SelectSelectorConfig(
+        options=list(MILK_CHOICES),
+        translation_key="milk",
+        mode=selector.SelectSelectorMode.DROPDOWN,
+    )
+)
+WEEKDAY_SELECTOR = selector.SelectSelector(
+    selector.SelectSelectorConfig(
+        options=[str(i) for i in range(7)],
+        translation_key="weekday",
+        mode=selector.SelectSelectorMode.DROPDOWN,
+    )
+)
+
 
 def _person_fields(defaults: dict[str, Any] | None = None) -> dict[Any, Any]:
     defaults = defaults or {}
@@ -256,37 +275,272 @@ def _validate_person(user_input: dict[str, Any], existing: list[dict[str, Any]])
 
 
 class MenuMateConfigFlow(ConfigFlow, domain=DOMAIN):
+    """Guiden: ét emne ad gangen. Alt kan ændres bagefter under Konfigurér."""
+
     VERSION = 1
+
+    def __init__(self) -> None:
+        self._options: dict[str, Any] = {CONF_PERSONS: []}
+        self._saved: dict[str, Any] | None = None
 
     @staticmethod
     @callback
     def async_get_options_flow(config_entry: ConfigEntry) -> MenuMateOptionsFlow:
         return MenuMateOptionsFlow()
 
+    @property
+    def _da(self) -> bool:
+        return self.hass.config.language.startswith("da")
+
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        self._saved = await async_saved(self.hass)
+        if self._saved is not None:
+            names = [str(p.get("name") or "") for p in self._saved["options"][CONF_PERSONS]]
+            return self.async_show_menu(
+                step_id="user",
+                menu_options=["restore", "people"],
+                description_placeholders={
+                    "persons": ", ".join(names),
+                    "date": str(self._saved.get("saved_at") or ""),
+                },
+            )
+        return await self.async_step_people()
+
+    async def async_step_restore(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Brug indstillingerne og lageret fra før, integrationen blev slettet."""
+        if self._saved is None:
+            return await self.async_step_people()
+        return self.async_create_entry(
+            title="MenuMate",
+            data={FROM: str(self._saved.get("entry_id") or "")},
+            options=dict(self._saved["options"]),
+            description="restored",
+        )
+
+    async def async_step_people(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        persons = self._options[CONF_PERSONS]
         errors: dict[str, str] = {}
         if user_input is not None:
-            errors = _validate_person(user_input, [])
+            errors = _validate_person(user_input, persons)
             if not errors:
-                options = {
-                    CONF_PERSONS: [_make_person(user_input)],
-                    CONF_TOWN: str(user_input.get(CONF_TOWN, "")).strip(),
-                    CONF_RADIUS: float(user_input[CONF_RADIUS]),
-                }
-                return self.async_create_entry(title="MenuMate", data={}, options=options)
-
+                persons.append(_make_person(user_input))
+                if not user_input.get("add_more"):
+                    return await self.async_step_shop()
+                user_input = None
         schema = vol.Schema(
             {
                 **_person_fields(user_input),
-                vol.Optional(
-                    CONF_TOWN, default=(user_input or {}).get(CONF_TOWN, "")
-                ): selector.TextSelector(),
-                vol.Required(
-                    CONF_RADIUS, default=(user_input or {}).get(CONF_RADIUS, DEFAULT_RADIUS_KM)
-                ): RADIUS_SELECTOR,
+                vol.Optional("add_more", default=False): selector.BooleanSelector(),
             }
         )
-        return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
+        none = "ingen endnu" if self._da else "nobody yet"
+        return self.async_show_form(
+            step_id="people",
+            data_schema=schema,
+            errors=errors,
+            last_step=False,
+            description_placeholders={"persons": ", ".join(p["name"] for p in persons) or none},
+        )
+
+    async def async_step_shop(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        given = user_input or {}
+        if user_input is not None:
+            favorites = clean_favorites(given.get(CONF_FAVORITE_STORES))
+            most = int(given.get(CONF_MAX_STORES) or 0)
+            if error := _store_error(favorites, most):
+                errors["base"] = error
+            else:
+                self._options.update(
+                    {
+                        CONF_TOWN: str(given.get(CONF_TOWN) or "").strip(),
+                        CONF_RADIUS: float(given.get(CONF_RADIUS, DEFAULT_RADIUS_KM)),
+                        CONF_FAVORITE_STORES: list(favorites),
+                        CONF_MAX_STORES: most,
+                        CONF_BUDGET: int(float(given.get(CONF_BUDGET) or 0)),
+                    }
+                )
+                return await self.async_step_food()
+        schema = vol.Schema(
+            {
+                vol.Optional(
+                    CONF_TOWN, description={"suggested_value": given.get(CONF_TOWN, "")}
+                ): selector.TextSelector(),
+                vol.Required(
+                    CONF_RADIUS, default=given.get(CONF_RADIUS, DEFAULT_RADIUS_KM)
+                ): RADIUS_SELECTOR,
+                vol.Optional(
+                    CONF_FAVORITE_STORES,
+                    description={"suggested_value": given.get(CONF_FAVORITE_STORES, [])},
+                ): _store_selector([]),
+                vol.Required(
+                    CONF_MAX_STORES, default=given.get(CONF_MAX_STORES, "0")
+                ): MAX_STORES_SELECTOR,
+                vol.Required(CONF_BUDGET, default=given.get(CONF_BUDGET, 0)): _number(
+                    0, MAX_BUDGET, "kr.", step=50
+                ),
+            }
+        )
+        return self.async_show_form(
+            step_id="shop", data_schema=schema, errors=errors, last_step=False
+        )
+
+    async def async_step_food(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if user_input is not None:
+            self._options.update(
+                {
+                    CONF_DIETS: list(valid_diets(user_input.get(CONF_DIETS) or [])),
+                    CONF_SPICE: valid_spice(user_input.get(CONF_SPICE)),
+                    CONF_ORGANIC: str(user_input.get(CONF_ORGANIC) or "off"),
+                    CONF_MILK: valid_milk(user_input.get(CONF_MILK)),
+                    CONF_AVOID: format_avoid(parse_avoid(user_input.get(CONF_AVOID))),
+                }
+            )
+            return await self.async_step_menu()
+        schema = vol.Schema(
+            {
+                vol.Optional(CONF_AVOID): selector.TextSelector(),
+                vol.Optional(CONF_DIETS): DIET_SELECTOR,
+                vol.Required(CONF_SPICE, default=Spice.NONE.value): SPICE_SELECTOR,
+                vol.Required(CONF_ORGANIC, default="off"): ORGANIC_SELECTOR,
+                vol.Required(CONF_MILK, default="none"): MILK_SELECTOR,
+            }
+        )
+        return self.async_show_form(step_id="food", data_schema=schema, last_step=False)
+
+    async def async_step_menu(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        all_days = [str(d) for d in range(7)]
+        if user_input is not None:
+            days = sorted({str(d) for d in user_input.get(CONF_MENU_DAYS) or all_days})
+            self._options.update(
+                {
+                    CONF_MENU_DAYS: days,
+                    CONF_DINNERS: len(days),
+                    CONF_MAX_MINUTES: int(user_input[CONF_MAX_MINUTES]),
+                    CONF_AUTO: bool(user_input[CONF_AUTO]),
+                    CONF_AUTO_WEEKDAY: int(user_input[CONF_AUTO_WEEKDAY]),
+                    CONF_AUTO_HOUR: int(user_input[CONF_AUTO_HOUR]),
+                }
+            )
+            return await self.async_step_phone()
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_MENU_DAYS, default=all_days): selector.SelectSelector(
+                    selector.SelectSelectorConfig(
+                        options=all_days,
+                        translation_key="weekday",
+                        multiple=True,
+                        mode=selector.SelectSelectorMode.LIST,
+                    )
+                ),
+                vol.Required(CONF_MAX_MINUTES, default=DEFAULT_MAX_MINUTES): _number(
+                    5, 240, "min", step=5
+                ),
+                vol.Required(CONF_AUTO, default=True): selector.BooleanSelector(),
+                vol.Required(
+                    CONF_AUTO_WEEKDAY, default=str(DEFAULT_AUTO_WEEKDAY)
+                ): WEEKDAY_SELECTOR,
+                vol.Required(CONF_AUTO_HOUR, default=DEFAULT_AUTO_HOUR): _number(
+                    0, 23, "kl." if self._da else "h"
+                ),
+            }
+        )
+        return self.async_show_form(step_id="menu", data_schema=schema, last_step=False)
+
+    async def async_step_phone(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if user_input is not None:
+            phones = notify_targets(user_input.get(CONF_NOTIFY_TARGET))
+            self._options.update(
+                {
+                    CONF_NOTIFY_TARGET: phones,
+                    CONF_FAIL_TARGET: phones,
+                    CONF_STOCK_CHECK: bool(user_input[CONF_STOCK_CHECK]),
+                    CONF_EXTERNAL_LIST: user_input.get(CONF_EXTERNAL_LIST) or "",
+                    CONF_EXTERNAL_WRITE: bool(user_input.get(CONF_EXTERNAL_LIST)),
+                }
+            )
+            return await self.async_step_ai()
+        schema = vol.Schema(
+            {
+                vol.Optional(CONF_NOTIFY_TARGET): _notify_selector(self.hass, []),
+                vol.Required(CONF_STOCK_CHECK, default=True): selector.BooleanSelector(),
+                vol.Optional(CONF_EXTERNAL_LIST): selector.EntitySelector(
+                    selector.EntitySelectorConfig(domain="todo")
+                ),
+            }
+        )
+        return self.async_show_form(step_id="phone", data_schema=schema, last_step=False)
+
+    async def async_step_ai(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if user_input is not None:
+            self._options.update(
+                {
+                    CONF_AI_ENTITY: user_input.get(CONF_AI_ENTITY) or "",
+                    CONF_STAPLES: str(user_input.get(CONF_STAPLES) or "").strip(),
+                }
+            )
+            return self.async_create_entry(title="MenuMate", data={}, options=self._options)
+        found = self.hass.states.async_entity_ids("ai_task")
+        if found:
+            status = "✅ " + ", ".join(self.hass.states.get(e).name for e in found)
+        elif self._da:
+            status = (
+                "⚠️ Der er ingen AI-opgave i Home Assistant endnu. Du kan gøre MenuMate færdig nu "
+                "og tilføje fx Ollama eller Google Gemini bagefter. Uden den kan der ikke laves "
+                "en menu."
+            )
+        else:
+            status = (
+                "⚠️ There is no AI task in Home Assistant yet. You can finish MenuMate now and add "
+                "for example Ollama or Google Gemini afterwards. Without it no menu can be made."
+            )
+        schema = vol.Schema(
+            {
+                vol.Optional(
+                    CONF_AI_ENTITY,
+                    description={"suggested_value": found[0] if len(found) == 1 else None},
+                ): selector.EntitySelector(selector.EntitySelectorConfig(domain="ai_task")),
+                vol.Optional(
+                    CONF_STAPLES, description={"suggested_value": ", ".join(DEFAULT_STAPLES)}
+                ): selector.TextSelector(selector.TextSelectorConfig(multiline=True)),
+            }
+        )
+        return self.async_show_form(
+            step_id="ai",
+            data_schema=schema,
+            last_step=True,
+            description_placeholders={"status": status},
+        )
+
+
+def _store_error(favorites: tuple[str, ...], most: int) -> str:
+    if len(favorites) > MAX_FAVORITES:
+        return "too_many_favorites"
+    return "max_below_favorites" if 0 < most < len(favorites) else ""
+
+
+def _store_selector(known: list[str]) -> selector.SelectSelector:
+    return selector.SelectSelector(
+        selector.SelectSelectorConfig(
+            options=store_choices(known),
+            multiple=True,
+            custom_value=True,
+            mode=selector.SelectSelectorMode.DROPDOWN,
+        )
+    )
+
+
+def _notify_selector(hass: HomeAssistant, chosen: list[str]) -> selector.SelectSelector:
+    return selector.SelectSelector(
+        selector.SelectSelectorConfig(
+            options=notify_options(hass, chosen),
+            multiple=True,
+            custom_value=True,
+            mode=selector.SelectSelectorMode.DROPDOWN,
+        )
+    )
 
 
 _UNITS = {
@@ -297,6 +551,7 @@ _UNITS = {
         "dishes": "retter",
         "weeks": "uger",
         "hour": "kl.",
+        "days": "dage",
     },
     "en": {
         "adult": "adult",
@@ -305,6 +560,7 @@ _UNITS = {
         "dishes": "dishes",
         "weeks": "weeks",
         "hour": "h",
+        "days": "days",
     },
 }
 
@@ -447,16 +703,17 @@ class MenuMateOptionsFlow(OptionsFlow):
         shop = ui.get("shop", {})
         favorites = clean_favorites(shop.get(CONF_FAVORITE_STORES))
         max_stores = int(shop.get(CONF_MAX_STORES) or 0)
-        if len(favorites) > MAX_FAVORITES:
-            return options, {"base": "too_many_favorites"}
-        if 0 < max_stores < len(favorites):
-            return options, {"base": "max_below_favorites"}
+        if error := _store_error(favorites, max_stores):
+            return options, {"base": error}
+        if bad_skip_dates(menu.get(CONF_SKIP_DATES)):
+            return options, {"base": "bad_dates"}
         lists = ui.get("lists", {})
         pantry = ui.get("pantry", {})
         rules = ui.get("rules", {})
         ai = ui.get("ai", {})
         schedule = ui.get("schedule", {})
-        smart = ui.get("smart") or {}
+        smart = ui.get("smart")
+        stock = ui.get("stock")
         options.update(
             {
                 CONF_DIETS: list(valid_diets(food.get(CONF_DIETS) or [])),
@@ -532,12 +789,23 @@ class MenuMateOptionsFlow(OptionsFlow):
                 CONF_STORE_SKIP_ZONES: [str(z) for z in schedule.get(CONF_STORE_SKIP_ZONES) or []],
                 CONF_NOTIFY_TARGET: notify_targets(schedule.get(CONF_NOTIFY_TARGET)),
                 CONF_FAIL_TARGET: notify_targets(schedule.get(CONF_FAIL_TARGET)),
-                CONF_TIMER_LIGHTS: [str(x) for x in smart.get(CONF_TIMER_LIGHTS) or []],
-                CONF_PRICE_WATCH: bool(smart.get(CONF_PRICE_WATCH, False)),
-                CONF_WEEK_REPORT: bool(smart.get(CONF_WEEK_REPORT, False)),
-                CONF_BARCODE_LOOKUP: bool(smart.get(CONF_BARCODE_LOOKUP, True)),
             }
         )
+        # De to sektioner er foldet sammen. Er de ikke sendt med, beholdes det gemte.
+        if smart is not None:
+            options.update(
+                {
+                    CONF_TIMER_LIGHTS: [str(x) for x in smart.get(CONF_TIMER_LIGHTS) or []],
+                    CONF_PRICE_WATCH: bool(smart.get(CONF_PRICE_WATCH, False)),
+                    CONF_WEEK_REPORT: bool(smart.get(CONF_WEEK_REPORT, False)),
+                    CONF_BARCODE_LOOKUP: bool(smart.get(CONF_BARCODE_LOOKUP, True)),
+                }
+            )
+        if stock is not None:
+            options[CONF_STOCK_CHECK] = bool(stock.get(CONF_STOCK_CHECK, True))
+            options[CONF_STOCK_DAYS] = valid_days(
+                {k: stock.get(f"days_{k}", d) for k, d in DEFAULT_DAYS.items()}
+            )
         return options, {}
 
     # --- siden ---------------------------------------------------------------
@@ -596,13 +864,7 @@ class MenuMateOptionsFlow(OptionsFlow):
                 CONF_AVOID, description={"suggested_value": val("food", CONF_AVOID, "")}
             ): selector.TextSelector(),
             vol.Required(CONF_MILK, default=valid_milk(val("food", CONF_MILK, "none"))): (
-                selector.SelectSelector(
-                    selector.SelectSelectorConfig(
-                        options=list(MILK_CHOICES),
-                        translation_key="milk",
-                        mode=selector.SelectSelectorMode.DROPDOWN,
-                    )
-                )
+                MILK_SELECTOR
             ),
             vol.Optional(
                 CONF_PREFERRED, description={"suggested_value": val("food", CONF_PREFERRED, "")}
@@ -727,14 +989,7 @@ class MenuMateOptionsFlow(OptionsFlow):
             ): MAX_STORES_SELECTOR,
             vol.Optional(
                 CONF_FAVORITE_STORES, default=list(val("shop", CONF_FAVORITE_STORES, []))
-            ): selector.SelectSelector(
-                selector.SelectSelectorConfig(
-                    options=store_choices(self._known_chains()),
-                    multiple=True,
-                    custom_value=True,
-                    mode=selector.SelectSelectorMode.DROPDOWN,
-                )
-            ),
+            ): _store_selector(self._known_chains()),
             vol.Optional(
                 CONF_TOWN, description={"suggested_value": val("shop", CONF_TOWN, "")}
             ): selector.TextSelector(),
@@ -883,13 +1138,7 @@ class MenuMateOptionsFlow(OptionsFlow):
             vol.Required(
                 CONF_AUTO_WEEKDAY,
                 default=str(val("schedule", CONF_AUTO_WEEKDAY, DEFAULT_AUTO_WEEKDAY)),
-            ): selector.SelectSelector(
-                selector.SelectSelectorConfig(
-                    options=[str(i) for i in range(7)],
-                    translation_key="weekday",
-                    mode=selector.SelectSelectorMode.DROPDOWN,
-                )
-            ),
+            ): WEEKDAY_SELECTOR,
             vol.Required(
                 CONF_AUTO_HOUR, default=val("schedule", CONF_AUTO_HOUR, DEFAULT_AUTO_HOUR)
             ): _number(0, 23, words["hour"]),
@@ -920,31 +1169,13 @@ class MenuMateOptionsFlow(OptionsFlow):
                 description={
                     "suggested_value": notify_targets(val("schedule", CONF_NOTIFY_TARGET, []))
                 },
-            ): selector.SelectSelector(
-                selector.SelectSelectorConfig(
-                    options=notify_options(
-                        self.hass, notify_targets(val("schedule", CONF_NOTIFY_TARGET, []))
-                    ),
-                    multiple=True,
-                    custom_value=True,
-                    mode=selector.SelectSelectorMode.DROPDOWN,
-                )
-            ),
+            ): _notify_selector(self.hass, notify_targets(val("schedule", CONF_NOTIFY_TARGET, []))),
             vol.Optional(
                 CONF_FAIL_TARGET,
                 description={
                     "suggested_value": notify_targets(val("schedule", CONF_FAIL_TARGET, []))
                 },
-            ): selector.SelectSelector(
-                selector.SelectSelectorConfig(
-                    options=notify_options(
-                        self.hass, notify_targets(val("schedule", CONF_FAIL_TARGET, []))
-                    ),
-                    multiple=True,
-                    custom_value=True,
-                    mode=selector.SelectSelectorMode.DROPDOWN,
-                )
-            ),
+            ): _notify_selector(self.hass, notify_targets(val("schedule", CONF_FAIL_TARGET, []))),
         }
 
         smart_fields: dict[Any, Any] = {
@@ -965,6 +1196,21 @@ class MenuMateOptionsFlow(OptionsFlow):
             ): selector.BooleanSelector(),
         }
 
+        days_now = valid_days(o.get(CONF_STOCK_DAYS))
+        stock_fields: dict[Any, Any] = {
+            vol.Required(
+                CONF_STOCK_CHECK, default=val("stock", CONF_STOCK_CHECK, True)
+            ): selector.BooleanSelector(),
+            **{
+                vol.Required(
+                    f"days_{key}", default=entered.get("stock", {}).get(f"days_{key}", days)
+                ): _number(0, MAX_DAYS, words["days"])
+                for key, days in days_now.items()
+            },
+        }
+
+        # Aldrig ``default={}`` på en sektion: så sender Home Assistants side den tom, og dens
+        # egne felter tæller som ikke udfyldt. Det spærrede for at gemme i 0.41.0.
         schema = vol.Schema(
             {
                 vol.Required("people"): section(vol.Schema(people_fields), {"collapsed": False}),
@@ -973,16 +1219,13 @@ class MenuMateOptionsFlow(OptionsFlow):
                 vol.Required("menu"): section(vol.Schema(menu_fields), {"collapsed": False}),
                 vol.Required("shop"): section(vol.Schema(shop_fields), {"collapsed": False}),
                 vol.Required("lists"): section(vol.Schema(lists_fields), {"collapsed": False}),
-                vol.Optional("rema_app", default={}): section(
-                    vol.Schema(rema_fields), {"collapsed": True}
-                ),
+                vol.Optional("rema_app"): section(vol.Schema(rema_fields), {"collapsed": True}),
                 vol.Required("pantry"): section(vol.Schema(pantry_fields), {"collapsed": True}),
+                vol.Optional("stock"): section(vol.Schema(stock_fields), {"collapsed": True}),
                 vol.Required("rules"): section(vol.Schema(rules_fields), {"collapsed": True}),
                 vol.Required("ai"): section(vol.Schema(ai_fields), {"collapsed": True}),
                 vol.Required("schedule"): section(vol.Schema(schedule_fields), {"collapsed": True}),
-                vol.Optional("smart", default={}): section(
-                    vol.Schema(smart_fields), {"collapsed": True}
-                ),
+                vol.Optional("smart"): section(vol.Schema(smart_fields), {"collapsed": True}),
             }
         )
         return self.async_show_form(

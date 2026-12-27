@@ -13,31 +13,10 @@ from custom_components.menumate.const import DOMAIN
 from custom_components.menumate.manager import default_start
 
 
-async def test_user_flow_creates_entry(hass: HomeAssistant) -> None:
-    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
-    assert result["type"] is FlowResultType.FORM
-
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"],
-        {"name": " Simon ", "sex": "male", "age": 35, "town": "5000 Odense C", "radius_km": 7},
-    )
-    assert result["type"] is FlowResultType.CREATE_ENTRY
-    options = result["options"]
-    assert options["town"] == "5000 Odense C"
-    assert options["radius_km"] == 7.0
-    [person] = options["persons"]
-    assert person["name"] == "Simon"
-    assert person["sex"] == "male"
-    # Typen følger alderen, når den ikke er valgt
-    assert "kind" not in person
-    assert person["age"] == 35
-    assert person["age_as_of"] == dt_util.now().date().isoformat()
-
-
 async def test_user_flow_requires_name(hass: HomeAssistant) -> None:
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {"name": "  ", "sex": "other", "age": 30, "town": "", "radius_km": 5}
+        result["flow_id"], {"name": "  ", "kind": "auto", "sex": "other", "age": 30}
     )
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"name": "name_required"}
@@ -58,6 +37,7 @@ SECTIONS = (
     "lists",
     "rema_app",
     "pantry",
+    "stock",
     "rules",
     "ai",
     "schedule",

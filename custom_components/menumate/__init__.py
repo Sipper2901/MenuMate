@@ -31,6 +31,9 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     ACTION_APPROVE,
+    ACTION_STOCK_GONE,
+    ACTION_STOCK_LATER,
+    ACTION_STOCK_YES,
     ACTION_SWAP_PRICIEST,
     CONF_AUTO,
     CONF_AUTO_HOUR,
@@ -67,6 +70,7 @@ from .const import (
     SERVICE_AI_LOG,
     SERVICE_ANSWER,
     SERVICE_ANSWER_MISSING,
+    SERVICE_ANSWER_STOCK,
     SERVICE_APPROVE,
     SERVICE_ASK_VOTES,
     SERVICE_BUDGET,
@@ -76,6 +80,7 @@ from .const import (
     SERVICE_CHECK_EXPIRY,
     SERVICE_CHECK_REMA,
     SERVICE_CHECK_SALLING,
+    SERVICE_CHECK_STOCK,
     SERVICE_CHECK_THAW,
     SERVICE_CHEF_NAME,
     SERVICE_CLEAR_DRAFT,
@@ -143,6 +148,7 @@ from .const import (
     SERVICE_SPICE,
     SERVICE_STAPLE_MISSING,
     SERVICE_START_TIMER,
+    SERVICE_STOCK_DATE,
     SERVICE_STOP_TIMER,
     SERVICE_STORE_LINE,
     SERVICE_STORE_NOTICE,
@@ -177,6 +183,7 @@ from .engine.purchases import CATEGORIES
 from .engine.service import PlanError
 from .engine.stores import MAX_FAVORITES
 from .manager import MenuMateManager, default_start
+from .saved import async_remember, async_restore_data
 from .smart_ha import REPORT_HOUR, WATCH_HOUR
 
 _LOGGER = logging.getLogger(__name__)
@@ -466,6 +473,15 @@ ADD_PANTRY_SCHEMA = vol.Schema(
         vol.Optional("expires"): cv.date,
         vol.Optional("frozen", default=False): cv.boolean,
     }
+)
+ANSWER_STOCK_SCHEMA = vol.Schema(
+    {
+        vol.Required("answer"): vol.In(["yes", "gone", "later"]),
+        vol.Optional("names"): vol.All(cv.ensure_list, [cv.string]),
+    }
+)
+STOCK_DATE_SCHEMA = vol.Schema(
+    {vol.Required("name"): cv.string, vol.Optional("date"): vol.Any(None, cv.date)}
 )
 REMOVE_PANTRY_SCHEMA = vol.Schema({vol.Required("name"): cv.string})
 SPICE_SCHEMA = vol.Schema({vol.Required("spice"): vol.In([s.value for s in Spice])})
@@ -1039,6 +1055,17 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def ask_votes(call: ServiceCall) -> None:
         await _manager(hass).async_ask_votes(call.data["phones"], call.data["path"])
 
+    async def check_stock(call: ServiceCall) -> None:
+        await _manager(hass).async_check_stock(force=True)
+
+    async def answer_stock(call: ServiceCall) -> None:
+        manager = _manager(hass)
+        names = call.data.get("names") or [i.name for i in manager.stock_due()]
+        await manager.async_answer_stock(call.data["answer"], names)
+
+    async def stock_date(call: ServiceCall) -> None:
+        await _manager(hass).async_set_check_date(call.data["name"], call.data.get("date"))
+
     async def find_barcode(call: ServiceCall) -> ServiceResponse:
         return await _manager(hass).async_find_barcode(call.data["code"])
 
@@ -1317,6 +1344,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         (SERVICE_UPDATE_RECEIPT, update_receipt, UPDATE_RECEIPT_SCHEMA),
         (SERVICE_RESET_MEMORY, reset_memory, RESET_SCHEMA),
         (SERVICE_CHECK_EXPIRY, check_expiring, vol.Schema({})),
+        (SERVICE_CHECK_STOCK, check_stock, vol.Schema({})),
+        (SERVICE_ANSWER_STOCK, answer_stock, ANSWER_STOCK_SCHEMA),
+        (SERVICE_STOCK_DATE, stock_date, STOCK_DATE_SCHEMA),
         (SERVICE_HISTORY_DAYS, set_history_days, HISTORY_DAYS_SCHEMA),
     ):
         hass.services.async_register(DOMAIN, name, handler, schema=schema)
@@ -1437,6 +1467,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: MenuMateConfigEntry) -> bool:
+    await async_restore_data(hass, entry)
     manager = MenuMateManager(hass, entry)
     await manager.async_load()
     await manager.async_archive_past()  # dage, der er gået, mens Home Assistant var slukket
@@ -1538,7 +1569,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: MenuMateConfigEntry) -> 
     def _phone_action(event: Event) -> None:
         # Knapperne på telefonbeskeden (Godkend / Byt dyreste ret).
         action = str(event.data.get("action") or "")
-        if action in (ACTION_APPROVE, ACTION_SWAP_PRICIEST):
+        if action in (
+            ACTION_APPROVE,
+            ACTION_SWAP_PRICIEST,
+            ACTION_STOCK_YES,
+            ACTION_STOCK_GONE,
+            ACTION_STOCK_LATER,
+        ):
             hass.async_create_task(_phone(manager, action), name="menumate phone action")
 
     entry.async_on_unload(hass.bus.async_listen("mobile_app_notification_action", _phone_action))
@@ -1558,6 +1595,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: MenuMateConfigEntry) -> 
     manager.watch_stores()
     manager.schedule_sync(force=True)
     return True
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Integrationen slettes: husk valgene, så de kan hentes igen, hvis man fortryder."""
+    await async_remember(hass, entry)
 
 
 async def _phone(manager: MenuMateManager, action: str) -> None:
@@ -1585,6 +1627,7 @@ async def _check_start(manager: MenuMateManager) -> None:
 async def _check_expiring(manager: MenuMateManager) -> None:
     try:
         await manager.async_check_expiring()
+        await manager.async_check_stock()
     except Exception:
         _LOGGER.exception("Påmindelsen om lager, der udløber, kunne ikke sendes")
 

@@ -2,21 +2,96 @@
   "config": {
     "step": {
       "user": {
-        "title": "Opsæt MenuMate",
-        "description": "Tilføj den første person i husstanden og hvor der skal kigges efter tilbud. Du kan tilføje flere personer og ændre alt senere under Konfigurér.",
+        "title": "Velkommen tilbage til MenuMate",
+        "description": "Der ligger indstillinger fra sidst for {persons} (gemt {date}). Vil du bruge dem igen? Lager, menuer og økonomi kommer med. Adgangskoder til REMA og nøglen til Salling skal skrives igen.",
+        "menu_options": {
+          "restore": "Hent mine indstillinger",
+          "people": "Start forfra"
+        }
+      },
+      "people": {
+        "title": "Trin 1 af 6: Hvem spiser med?",
+        "description": "Tilføj én ad gangen. Alder og køn bruges til at regne portionerne ud.\n\nTilføjet indtil nu: {persons}",
         "data": {
           "name": "Navn",
+          "kind": "Voksen eller barn",
           "sex": "Køn (bruges kun til at regne portionsstørrelse)",
           "age": "Alder",
+          "add_more": "Tilføj en person mere bagefter"
+        }
+      },
+      "shop": {
+        "title": "Trin 2 af 6: Hvor handler I?",
+        "description": "MenuMate finder ugens tilbud i nærheden. Du behøver ikke vælge faste butikker: så vælger MenuMate de billigste.",
+        "data": {
           "town": "By eller postnummer (tom = Home Assistants hjemmeplacering)",
           "radius_km": "Hvor langt væk må butikkerne ligge",
-          "kind": "Voksen eller barn"
+          "favorite_stores": "Faste butikker (1-2)",
+          "max_stores": "Handl i højst",
+          "monthly_budget": "Madbudget pr. måned"
+        },
+        "data_description": {
+          "favorite_stores": "Lad feltet stå tomt, hvis I ikke har en fast butik.",
+          "monthly_budget": "0 = intet budget."
+        }
+      },
+      "food": {
+        "title": "Trin 3 af 6: Hvad kan I lide?",
+        "description": "Alt her kan springes over. MenuMate er ikke en sikkerhed ved allergi: læs altid opskrift og varer igennem selv.",
+        "data": {
+          "avoid_items": "Det vil vi ikke have i maden",
+          "diets": "Hvad skal maden være?",
+          "spice": "Hvor stærk (chili) må maden være?",
+          "organic": "Økologi",
+          "milk": "Den mælk, I plejer at bruge"
+        },
+        "data_description": {
+          "avoid_items": "Adskilt med komma, fx svampe, koriander, rosiner. AI'en får det at vide, og MenuMate afviser selv retter med det (svampe dækker også champignon osv.). Kan også rettes i kortet."
+        }
+      },
+      "menu": {
+        "title": "Trin 4 af 6: Hvornår skal der laves mad?",
+        "description": "Vælg dagene, og om MenuMate selv skal lave en ny menu hver uge.",
+        "data": {
+          "menu_days": "Dage med aftensmad",
+          "max_minutes": "Længste tilberedningstid",
+          "auto_generate": "Lav menuen automatisk",
+          "auto_weekday": "Ugedag",
+          "auto_hour": "Klokkeslæt (hel time)"
+        }
+      },
+      "phone": {
+        "title": "Trin 5 af 6: Beskeder og lister",
+        "description": "Alt her kan springes over.",
+        "data": {
+          "notify_target": "Send beskeder til",
+          "stock_check": "Spørg, om varerne på lageret stadig er der",
+          "external_list": "Din almindelige indkøbsliste"
+        },
+        "data_description": {
+          "notify_target": "Vælg jeres telefoner med Home Assistant-appen. Vælger du ingen, står beskederne under Notifikationer i Home Assistant.",
+          "stock_check": "Fx efter 3 dage for fersk kød og 90 dage for pasta og frost. Tiderne kan ændres senere.",
+          "external_list": "Vælg jeres almindelige indkøbsliste, så skriver MenuMate menuens varer på den. Tom = kun MenuMates egen liste."
+        }
+      },
+      "ai": {
+        "title": "Trin 6 af 6: AI og basisvarer",
+        "description": "AI’en finder på retterne.\n\n{status}",
+        "data": {
+          "ai_task_entity": "AI-opgave",
+          "staples": "Basisvarer (adskilt med komma)"
         }
       }
     },
     "error": {
       "name_required": "Skriv et navn",
-      "name_exists": "Der er allerede en med det navn i husstanden"
+      "name_exists": "Der er allerede en med det navn i husstanden",
+      "too_many_favorites": "Vælg højst to faste butikker",
+      "max_below_favorites": "Du har valgt flere faste butikker, end der må handles i. Hæv grænsen, eller fjern en fast butik"
+    },
+    "create_entry": {
+      "default": "MenuMate er klar. Tre ting mere, så har du den første madplan:\n\n1. **Sæt kortet på dit dashboard:** blyanten → Tilføj kort → MenuMate. Kan du ikke finde det, så luk appen helt, og åbn den igen.\n2. **Skriv, hvad I har hjemme,** under fanen Lager.\n3. **Tryk Lav menu.**\n\nKortet viser de samme trin, til den første menu er lavet. Alt kan ændres under Konfigurér.",
+      "restored": "Dine indstillinger, lager, menuer og økonomi er hentet igen. Har du brugt REMA-konti eller en Salling-nøgle, skal de skrives igen under Konfigurér."
     }
   },
   "options": {
@@ -89,7 +164,7 @@
               "easy_minutes": "Når du trykker «Nem aften» på en ret, skiftes den til noget hurtigt, helst af det, der er på lageret.",
               "busy_calendars": "Vælg en eller flere kalendere. Har I en aftale omkring spisetid (fra 2 timer før til 2 timer efter, eller fra kl. 16-20, hvis der ikke er valgt en spisetid), får den dag en ret, der højst tager «Nem aften»-tiden. Heldagsaftaler tæller ikke.",
               "cold_max": "Fx smørrebrød, rugbrød med pålæg eller en kold salat. 0 = kun varm aftensmad.",
-              "skip_dates": "Datoer, hvor MenuMate ikke laver aftensmad, adskilt af komma. «24.12» gælder hvert år, «24.12.2026» kun den dag. Står feltet tomt, laves der mad på alle de valgte dage.",
+              "skip_dates": "Datoer uden aftensmad, fx «21.12.2026, 22.12.2026». Mellemrum efter kommaet er lige meget. En periode skrives «21.12.2026-27.12.2026». Uden årstal («24.12») gælder det hvert år. Tomt felt = mad på alle de valgte dage.",
               "cooks": "Slå til, så kan I vælge en person for hver dag i kortet, også fast hver uge. Beskeder om at gå i gang og tø op går til den persons telefon, hvis I har valgt en.",
               "kitchen": "Én pr. linje: enten bare typen (pizzaovn, airfryer) eller modellen (Ooni Koda 16). Kender AI'en modellen, kan opskriften blive mere præcis. Retter, der kræver en maskine, I ikke har, bliver afvist.",
               "fixed_days_on": "Fra: kokken bestemmer selv alle dage. Teksten herunder bliver husket.",
@@ -179,6 +254,24 @@
               "stock_repeat": "En ret, I har fået for nylig, må komme igen, hvis den bruger friske varer fra lageret eller noget med en udløbsdato. Retter, nogen ikke kan lide, er stadig spærret."
             }
           },
+          "stock": {
+            "name": "Har I stadig det?",
+            "description": "MenuMate spørger, om en vare stadig er på lageret, når der er gået så mange dage. 0 = spørg aldrig. Tiderne siger ikke, hvor længe maden kan holde sig. En dato for én bestemt vare vælges på kortet under Lager.",
+            "data": {
+              "stock_check": "Spørg, om varerne på lageret stadig er der",
+              "days_meat_fish": "Fersk kød, fisk og pålæg",
+              "days_bakery": "Brød",
+              "days_produce": "Frugt og grønt",
+              "days_dairy": "Mælk og andet på køl",
+              "days_sturdy": "Grønt og køl, der holder længe",
+              "days_pantry": "Tørvarer, dåser og resten",
+              "days_frozen": "Frostvarer"
+            },
+            "data_description": {
+              "days_sturdy": "Kartofler, løg, gulerødder, kål, æbler, æg, smør og ost.",
+              "stock_check": "Beskeden kommer på samme tidspunkt som påmindelsen om holdbarhed. Den samme vare nævnes højst én gang om ugen."
+            }
+          },
           "rules": {
             "name": "Gentagelser",
             "data": {
@@ -259,7 +352,8 @@
       "rema_fields": "Skriv både navn, e-mail og adgangskode til REMA-kontoen",
       "rema_login": "REMA 1000 afviste e-mail eller adgangskode",
       "rema_unreachable": "REMA 1000's login svarede ikke som ventet. Prøv igen senere, eller lad felterne være tomme",
-      "rema_too_many": "Der kan højst være 6 REMA-konti"
+      "rema_too_many": "Der kan højst være 6 REMA-konti",
+      "bad_dates": "En af datoerne under \"Dage uden aftensmad\" kan ikke læses. Skriv fx 24.12.2026, 31.12.2026 eller en periode som 21.12-27.12"
     }
   },
   "selector": {
@@ -518,6 +612,13 @@
         "up": "For",
         "down": "Imod",
         "none": "Ingen stemme"
+      }
+    },
+    "stock_answer": {
+      "options": {
+        "yes": "Ja, den er der",
+        "gone": "Nej, den er brugt",
+        "later": "Spørg igen om en uge"
       }
     }
   },
@@ -2081,6 +2182,38 @@
     "check_bargains": {
       "name": "Tjek prisvagten nu",
       "description": "Ser, om noget af det, I tit køber, er usædvanligt billigt."
+    },
+    "check_stock": {
+      "name": "Spørg om lageret nu",
+      "description": "Sender beskeden \"Har I stadig det her?\" med det, der skal tjekkes nu."
+    },
+    "answer_stock_check": {
+      "name": "Svar på lagertjek",
+      "description": "Bekræft, at varerne er der, fjern dem, eller spørg igen om en uge.",
+      "fields": {
+        "answer": {
+          "name": "Svar",
+          "description": "Er varerne der stadig?"
+        },
+        "names": {
+          "name": "Varer",
+          "description": "Navnene på lageret. Tom = alt det, der skal tjekkes nu."
+        }
+      }
+    },
+    "set_check_date": {
+      "name": "Vælg dato for lagertjek",
+      "description": "MenuMate spørger om varen den dag.",
+      "fields": {
+        "name": {
+          "name": "Vare",
+          "description": "Navnet på lageret."
+        },
+        "date": {
+          "name": "Dato",
+          "description": "Tom = brug de almindelige tider igen."
+        }
+      }
     }
   }
 }

@@ -36,6 +36,14 @@ tilbud i butikkerne i nærheden.
   rettet navnet på, huskes til næste gang.
 - **Prisvagt** (slå til): besked, når noget, I tit køber, er mindst 30 % under normalprisen.
 - **Vægskærm:** `view: wall` viser aftenens ret i stort format og tæller ned til, I skal i gang.
+- **Har I stadig det?** MenuMate spørger, om en vare stadig er på lageret: efter 3 dage for fersk kød,
+  5 for brød, 7 for grønt, 10 for mælk, 21 for kartofler, løg, æg og ost og 90 for tørvarer og frost.
+  Svar på telefonen eller kortet. Tiderne kan ændres, og hver vare kan få sin egen dato (tryk på den
+  under *Lager*). De siger ikke, hvor længe maden kan holde sig.
+- **Guide ved opsætningen:** seks korte trin, og bagefter viser kortet, hvad der mangler til den
+  første menu.
+- **Slettet ved en fejl?** Sættes MenuMate op igen, kan den hente de gamle indstillinger, lager og
+  økonomi. Adgangskoder og nøgler gemmes ikke. En opdatering ændrer aldrig jeres indstillinger.
 - **Ugens opgørelse:** hvad I brugte, sparede på tilbud og reddede fra skraldespanden. Står under
   *Økonomi* og kan sendes søndag kl. 19.
 - **Priskontrol:** koden sammenligner ugens avis med butikkens egne priser. Hver vare får et
@@ -549,6 +557,7 @@ opsætning, entitets-id'er og en testguide.
 | `menumate.start_timer` / `stop_timer` | Start et køkkenur: `minutes` og valgfrit `name`. Stop det med `id` (fra attributten `timers` på *Ugens menu*). Når det ringer, sendes hændelsen `menumate_timer_finished` |
 | `menumate.vote` / `ask_for_votes` | Stem på en ret: `date`, `dish`, `person` og `vote` (`up`, `down`, `none`). Eller send en besked til `phones` og bed dem stemme |
 | `menumate.find_barcode` / `add_scanned_item` | Slå en stregkode op (`code`), og læg varen på lageret (`code`, `name`, `amount`) |
+| `menumate.check_stock` / `answer_stock_check` / `set_check_date` | Spørg om lageret nu. Svar med `answer` (`yes`, `gone`, `later`) og evt. `names`. Vælg en dato for én vare med `name` og `date` (tom = automatisk) |
 | `menumate.check_bargains` | Se nu, om noget, I tit køber, er usædvanlig billigt |
 | `menumate.generate_plan` | Lav en ny menu. Valgfrit, kun for denne gang: `dinners`, `max_minutes`, `wishes`, `start_date` eller `period` (`rest_of_week`, `next_week`), `diets` (liste), `spice`, `saving` (sparemodus til/fra), `max_stores` (0 = ingen grænse), `favorite_stores` (højst to navne) |
 | `menumate.replace_dish` | Skift retter på menuen. `dishes` (navne) og/eller `dates`, valgfrit `wishes` til de nye retter |

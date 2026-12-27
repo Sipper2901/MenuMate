@@ -38,6 +38,14 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
 - **Price watch** (turn it on): a message when something you often buy is at least 30 % below the
   normal price.
 - **Wall screen:** `view: wall` shows tonight's dish in large type and counts down to when to start.
+- **Do you still have it?** MenuMate asks whether an item is still in the pantry: after 3 days for fresh
+  meat, 5 for bread, 7 for vegetables, 10 for milk, 21 for potatoes, onions, eggs and cheese and 90 for
+  dry goods and frozen food. Answer on the phone or the card. The times can be changed, and each item
+  can have its own date (tap it under *Pantry*). They do not say how long the food keeps.
+- **A guide when you set it up:** six short steps, and then the card shows what is missing before the
+  first menu.
+- **Deleted by mistake?** When MenuMate is set up again, it can bring back the old settings, pantry and
+  economy. Passwords and keys are not kept. An update never changes your settings.
 - **The week in numbers:** what you spent, saved on offers and rescued from the bin. It is under
   *Economy* and can be sent on Sundays at 19:00.
 - **Price checks:** the code compares the week's leaflet with the store's own prices. Each item gets
@@ -538,6 +546,7 @@ walkthrough are in [`docs/dashboard.md`](docs/dashboard.md) (Danish).
 | `menumate.start_timer` / `stop_timer` | Start a kitchen timer: `minutes` and optionally `name`. Stop it with `id` (from the `timers` attribute of the weekly menu). When it rings, the event `menumate_timer_finished` is fired |
 | `menumate.vote` / `ask_for_votes` | Vote on a dish: `date`, `dish`, `person` and `vote` (`up`, `down`, `none`). Or send a message to `phones` asking them to vote |
 | `menumate.find_barcode` / `add_scanned_item` | Look up a barcode (`code`), and add the item to the pantry (`code`, `name`, `amount`) |
+| `menumate.check_stock` / `answer_stock_check` / `set_check_date` | Ask about the pantry now. Answer with `answer` (`yes`, `gone`, `later`) and optionally `names`. Set a date for one item with `name` and `date` (empty = automatic) |
 | `menumate.check_bargains` | See now whether something you often buy is unusually cheap |
 | `menumate.generate_plan` | Make a new menu. Optional, for this time only: `dinners`, `max_minutes`, `wishes`, `start_date` or `period` (`rest_of_week`, `next_week`), `diets` (list), `spice`, `saving` (saving mode on/off), `max_stores` (0 = no limit), `favorite_stores` (at most two names) |
 | `menumate.replace_dish` | Swap dishes on the menu. `dishes` (names) and/or `dates`, optional `wishes` for the new dishes |

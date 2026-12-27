@@ -51,13 +51,14 @@ of answering are covered by tests, but they have not been tried with real accoun
 1. Press the button and confirm in Marketplace. The first time, you connect a free GitHub account.
 2. Press **Download**, and **restart Home Assistant**.
 3. *Settings → Devices & services → Add integration → MenuMate*.
-4. Write the first person, town or postcode, and how far away you will shop.
+4. Follow the guide: who is eating, stores, food, days, messages and AI. Everything except the first
+   person can be skipped and changed later.
 
 If the button does not work, see [Installation](../README.en.md#installation).
 
-## 3. Say who you are
+## 3. Change something later
 
-*Settings → Devices & services → MenuMate → Configure*:
+Everything from the guide and more is under *Settings → Devices & services → MenuMate → Configure*:
 
 - **People:** everyone who eats. Age and sex are used for the portions.
 - **Diet, *Avoid* and staples:** what you always have at home, e.g. salt, flour and oil.

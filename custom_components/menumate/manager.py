@@ -217,6 +217,7 @@ from .review_ha import ReviewMixin
 from .salling_ha import SallingMixin
 from .smart_ha import SmartMixin
 from .spare_ha import SpareMixin
+from .stock_ha import StockMixin
 from .targets import notify_targets
 
 MAX_FAVORITE_ITEMS = 30
@@ -264,6 +265,7 @@ class MenuMateManager(
     RetryMixin,
     SpareMixin,
     SmartMixin,
+    StockMixin,
 ):
     """Ejer personer, lager, historik, ugens menu og indkøbsliste."""
 
@@ -296,6 +298,7 @@ class MenuMateManager(
         self.setup_retry()
         self.setup_spare()
         self.setup_smart()
+        self.setup_stock()
 
         self.pantry = Pantry()
         self.history = History()
@@ -804,6 +807,7 @@ class MenuMateManager(
         self.fridge = FridgeDish.from_dict(data.get("fridge"))
         self.load_review(data.get("review") or {})
         self.load_smart(data)
+        self.load_stock(data)
         self.thaw_told = [str(x) for x in data.get("thaw_told") or []]
         approved = data.get("approved_at")
         self.approved_at = dt_util.parse_datetime(approved) if approved else None
@@ -872,6 +876,7 @@ class MenuMateManager(
                 ),
                 "retry": self.retry,
                 **self.save_smart(),
+                **self.save_stock(),
                 "milk_ok": self.milk_ok,
                 "consume_from": self.consume_from.isoformat() if self.consume_from else None,
                 "prices": self.prices.to_dict(),
@@ -1439,7 +1444,7 @@ class MenuMateManager(
                 _LOGGER.warning("Beskeden kunne ikke vises i Home Assistant: %s", err)
             return
         for target in targets:
-            await self._send_to(target, title, message, actions)
+            await self._send_to(target, title, message, actions, tag=notification_id)
 
     async def _send_to(
         self,
@@ -1448,6 +1453,7 @@ class MenuMateManager(
         message: str,
         actions: list[dict[str, str]] | None = None,
         url: str = "",
+        tag: str = DOMAIN,
     ) -> None:
         """Send til én modtager. En fejl hos én stopper ikke de andre."""
         name = target.removeprefix("notify.")
@@ -1456,7 +1462,7 @@ class MenuMateManager(
                 # En klassisk notify-tjeneste, fx notify.mobile_app_simons_iphone
                 data: dict[str, Any] = {"title": title, "message": message}
                 if actions and name.startswith("mobile_app"):
-                    data["data"] = {"actions": actions, "tag": DOMAIN}
+                    data["data"] = {"actions": actions, "tag": tag}
                 elif url and name.startswith("mobile_app"):
                     data["data"] = {"url": url, "clickAction": url}  # iPhone og Android
                 await self.hass.services.async_call("notify", name, data, blocking=True)
@@ -1928,6 +1934,9 @@ class MenuMateManager(
             parts[index] = item
         result = item.with_parts(parts)
         self.pantry.set_item(current.name, result)
+        if amount is not None or delta is not None:
+            # Man har lige set efter, så der spørges ikke igen foreløbig.
+            self.stock.confirm(current.name, dt_util.now().date())
         self._pantry_changed()
         await self.async_save()
         self.notify()
@@ -3209,7 +3218,7 @@ class MenuMateManager(
         if action == ACTION_SWAP_PRICIEST:
             await self.async_swap_priciest(reply=True)
             return True
-        return False
+        return await self.async_stock_action(action)
 
     # --- andre forslag (uden AI) -------------------------------------------------
 
@@ -3777,11 +3786,25 @@ class MenuMateManager(
         except IntegrationNotLoaded:
             return ""
 
+    @property
+    def new_here(self) -> bool:
+        """Er der endnu aldrig lavet en menu? Så viser kortet de første trin."""
+        return not self.generated_at and not self.history.entries
+
+    @property
+    def ai_ready(self) -> bool:
+        chosen = str(self.options.get(CONF_AI_ENTITY) or "")
+        if chosen:
+            return self.hass.states.get(chosen) is not None
+        return bool(self.hass.states.async_entity_ids("ai_task"))
+
     def preferences(self) -> dict[str, Any]:
         """Kort overblik over valg, der påvirker menuen. Bruges af kortet."""
         settings = self.settings
         return {
             "version": self.version,
+            "new_here": self.new_here,
+            "ai_ready": self.ai_ready,
             "dinners": settings.count,
             "weekdays": list(settings.weekdays) or list(range(7)),
             "leftovers_day": settings.leftovers,

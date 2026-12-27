@@ -92,6 +92,9 @@ CONF_PRICE_WATCH = "price_watch"  # besked, når noget, I tit køber, er usædva
 CONF_WEEK_REPORT = "week_report"  # ugens opgørelse som besked søndag aften
 CONF_BARCODE_LOOKUP = "barcode_lookup"  # slå ukendte stregkoder op hos Open Food Facts
 
+CONF_STOCK_CHECK = "stock_check"  # spørg, om det på lageret stadig er der
+CONF_STOCK_DAYS = "stock_check_days"  # {"produce": 7, ...}: dage før der spørges; 0 = aldrig
+
 DAY_KEYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")  # i handlinger: 0 = mandag
 
 # Indstillinger, der kan ændres, uden at MenuMate skal genstartes (fx fra kortet). Alt andet
@@ -137,6 +140,8 @@ LIGHT_OPTIONS = frozenset(
         CONF_PRICE_WATCH,
         CONF_WEEK_REPORT,
         CONF_BARCODE_LOOKUP,
+        CONF_STOCK_CHECK,
+        CONF_STOCK_DAYS,
     }
 )
 LEFTOVERS_CHOICES = ("off", "random", *DAY_KEYS)
@@ -276,9 +281,16 @@ SERVICE_ASK_VOTES = "ask_for_votes"
 SERVICE_FIND_BARCODE = "find_barcode"
 SERVICE_ADD_SCANNED = "add_scanned_item"
 SERVICE_CHECK_BARGAINS = "check_bargains"
+SERVICE_CHECK_STOCK = "check_stock"
+SERVICE_ANSWER_STOCK = "answer_stock_check"
+SERVICE_STOCK_DATE = "set_check_date"
 # Knapper på telefonbeskeden, når menuen er klar (mobile_app_notification_action).
 ACTION_APPROVE = "MENUMATE_APPROVE"
 ACTION_SWAP_PRICIEST = "MENUMATE_SWAP_PRICIEST"
+
+ACTION_STOCK_YES = "MENUMATE_STOCK_YES"
+ACTION_STOCK_GONE = "MENUMATE_STOCK_GONE"
+ACTION_STOCK_LATER = "MENUMATE_STOCK_LATER"
 
 EVENT_PLAN_READY = "menumate_plan_ready"
 EVENT_PLAN_FAILED = "menumate_plan_failed"

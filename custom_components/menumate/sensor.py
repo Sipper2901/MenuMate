@@ -187,6 +187,8 @@ class PantrySensor(MenuMateEntity, SensorEntity):
                     else None,
                     "use_first": any(item is i for i in first),
                     "thaw_hours": thaw_hours(item) if needs_thaw(item) else None,
+                    "check": day.isoformat() if (day := manager.check_date(item)) else None,
+                    "check_own": manager.own_check(item),
                 }
                 for item in manager.pantry.items
             ],
@@ -198,6 +200,7 @@ class PantrySensor(MenuMateEntity, SensorEntity):
                 {"item": ", ".join(p.generic), "preferred": p.preferred} for p in manager.preferred
             ],
             "expiry_days": manager.expiry_days,
+            "stock_due": [{"name": i.name, "text": i.text(language)} for i in manager.stock_due()],
             "expiring": [
                 {
                     "name": item.name,
