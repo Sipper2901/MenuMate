@@ -95,6 +95,14 @@ def read(text: str) -> Wanted | None:
     return Wanted(item.name, item.amount, item.unit if item.amount else None)
 
 
+_JUST_BEEF = re.compile(r"^((?:øko\w*\.?|dansk)\s+)?(oksekød(?:\s+\d.*%.*)?)$", re.IGNORECASE)
+
+
+def usual(name: str) -> str:
+    """Det, man mener, når man kun skriver "oksekød" på en indkøbsliste: hakket oksekød."""
+    return _JUST_BEEF.sub(lambda m: f"{m[1] or ''}hakket {m[2].lower()}", name)
+
+
 def _of_store(offers: list[PricedOffer], store: str) -> list[PricedOffer]:
     return [o for o in offers if not store or same_store(o.offer.business_name, store)]
 
@@ -417,7 +425,7 @@ async def price_own(
             continue
         fixed = spelled.get(want.name, want.name)
         written[key] = want.name
-        wants[key] = replace(want, name=fixed)
+        wants[key] = replace(want, name=usual(fixed))
     names = {key: want.name for key, want in wants.items()}
     offers: dict[str, list[PricedOffer]] = {}
     # Her ved vi, hvilken butik varen købes i, så grænsen for antal butikker er ligegyldig.

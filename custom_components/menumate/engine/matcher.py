@@ -96,6 +96,11 @@ DEFAULT_EXCLUDES = (
     "flåede tomater",
     "soltørrede",
     "sweet chili",
+    # "Cupnudler oksekød" er nudler, ikke oksekød.
+    "nudler",
+    "nudel",
+    "noodles",
+    "ramen",
 )
 
 
@@ -174,6 +179,7 @@ _PRODUCT_ENDINGS = tuple(
     for w in (
         *("mel", "sauce", "sovs", "suppe", "bouillon", "fond", "krydderi", "pulver", "puré"),
         *("pure", "ketchup", "juice", "saft", "marmelade", "dressing", "postej", "pålæg", "kiks"),
+        "smag",  # "oksekødssmag"
     )
 )
 
@@ -228,6 +234,9 @@ def _word_has_root(token: str, flat: str) -> bool:
     return False
 
 
+_MIXED = re.compile(r"\d gron(?:t|tsager)(?!\w)")  # som ``collapse`` skriver det
+
+
 def _cuts(text: str) -> set[str]:
     flat = collapse(text).replace(" ", "")
     return {c for c in CUT_WORDS if collapse(c) in flat}
@@ -260,6 +269,10 @@ def name_matches(
         in_ingredient = re.search(pattern, ingredient_flat)
         if in_candidate and not in_ingredient:
             return False
+
+    # "Hk. oksekød, 35% grønt" er en blanding og ikke rent hakket oksekød.
+    if _MIXED.search(flat) and not _MIXED.search(ingredient_flat):
+        return False
 
     wanted = _cuts(ingredient)
     return not wanted or bool(wanted & _cuts(candidate))

@@ -30,7 +30,6 @@ from homeassistant.util import dt as dt_util
 from .const import (
     ACTION_APPROVE,
     ACTION_SWAP_PRICIEST,
-    CONF_AI_REVIEW,
     CONF_AUTO,
     CONF_AUTO_HOUR,
     CONF_AUTO_WEEKDAY,
@@ -168,7 +167,7 @@ from .engine.pictures import MAX_PICTURE, PICTURES_URL, TYPES, is_picture_name
 from .engine.purchases import CATEGORIES
 from .engine.service import PlanError
 from .engine.stores import MAX_FAVORITES
-from .manager import MenuMateManager
+from .manager import MenuMateManager, default_start
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -1367,6 +1366,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: MenuMateConfigEntry) -> 
     await manager.async_new_day_extras(recount=False)
     entry.runtime_data = manager
 
+    entry.async_on_unload(manager.async_stop_retry)
+    await manager.async_resume_retry()
     if entry.options.get(CONF_AUTO, True):
         weekday = int(entry.options.get(CONF_AUTO_WEEKDAY, DEFAULT_AUTO_WEEKDAY))
         hour = int(entry.options.get(CONF_AUTO_HOUR, DEFAULT_AUTO_HOUR))
@@ -1375,7 +1376,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: MenuMateConfigEntry) -> 
         def _scheduled(now: datetime) -> None:
             if now.weekday() != weekday:
                 return
-            hass.async_create_task(_auto_generate(manager), name="menumate auto generate")
+            hass.async_create_background_task(
+                _auto_generate(manager), name="menumate auto generate"
+            )
 
         entry.async_on_unload(
             async_track_time_change(hass, _scheduled, hour=hour, minute=0, second=0)
@@ -1470,26 +1473,8 @@ async def _phone(manager: MenuMateManager, action: str) -> None:
 
 
 async def _auto_generate(manager: MenuMateManager) -> None:
-    try:
-        await manager.async_generate(automatic=True)
-    except (ServiceValidationError, PlanError) as err:
-        _LOGGER.warning("Den automatiske menu kunne ikke laves: %s", err)
-    except Exception:
-        _LOGGER.exception("Uventet fejl, da den automatiske menu skulle laves")
-    else:
-        await _auto_review(manager)
-
-
-async def _auto_review(manager: MenuMateManager) -> None:
-    """Menuen er færdig. Gennemgangen er et tillæg og må ikke give en fejl for menuen."""
-    if not manager.options.get(CONF_AI_REVIEW, False):
-        return
-    try:
-        await manager.async_review_list()
-    except (ServiceValidationError, PlanError) as err:
-        _LOGGER.warning("Listen kunne ikke gennemgås med AI: %s", err)
-    except Exception:
-        _LOGGER.exception("Uventet fejl, da listen skulle gennemgås med AI")
+    if await manager.async_auto_menu(default_start(dt_util.now().date())):
+        await manager.async_auto_review()
 
 
 async def _check_start(manager: MenuMateManager) -> None:

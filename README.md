@@ -397,6 +397,9 @@ tilbud i butikkerne i nærheden.
 - **Hver søndag** laves en ny menu automatisk (tid og ugedag kan ændres eller slås fra). Når
   den er klar – eller hvis den fejlede – får du besked: som notifikation i Home Assistant, eller
   på telefonen, hvis du skriver fx `notify.mobile_app_din_telefon` under *Automatisk menu*.
+  Fejler den, fx fordi en lokal AI er gået ned, prøver MenuMate selv igen efter 15 og 30 minutter
+  og derefter hver time, til menuen er lavet, også efter en genstart. Under *Send besked om fejl
+  til* kan I vælge den mobil, der skal have det at vide. *Stop* afbryder forsøgene.
   Søndagens egen ret bliver stående, til den er spist, selv om den nye menu begynder mandag.
 - **Rester:** tryk *Lav nok til i morgen* på en ret, så laves der dobbelt, og dagen efter står
   der *Rester*. Der købes ind til begge dage, og retten, der stod der før, udgår. AI'en bruges

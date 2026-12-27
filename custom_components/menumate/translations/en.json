@@ -211,6 +211,7 @@
               "auto_hour": "Time (whole hour)",
               "notify": "Notify when the automatic menu is ready or failed",
               "notify_target": "Send messages to (choose one or more)",
+              "fail_target": "Send messages about failures to",
               "change_notice": "Show changes in Home Assistant",
               "store_notice": "Message in the store",
               "store_minutes": "Wait before the message is sent",
@@ -219,6 +220,7 @@
             },
             "data_description": {
               "notify_target": "Choose phones or other receivers from the list. None chosen = a notification in Home Assistant.",
+              "fail_target": "So you know at once if the automatic menu fails, and when it works again. MenuMate tries again by itself after 15 and 30 minutes and then every hour. None chosen = the same receivers as above.",
               "change_notice": "When the menu or the shopping list changes, it is shown under Notifications in Home Assistant. It is not a push message. Push is only sent when you choose a phone on the card.",
               "store_notice": "When one of you is in a grocery store, only that person gets what is missing on the list. Choose people and phones on the card.",
               "store_minutes": "So you get no message by just driving past.",

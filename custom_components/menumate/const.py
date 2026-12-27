@@ -59,6 +59,7 @@ CONF_STORE_ORDER = "store_order"  # gangrækkefølge i butikken, kommasepareret
 CONF_EXTERNAL_LIST = "external_list"  # en to-do-liste, MenuMate læser og kan afkrydse
 CONF_EXTERNAL_WRITE = "external_write"  # skriv også menuens varer på den liste
 CONF_NOTIFY = "notify"  # besked, når den automatiske menu er klar eller fejlede
+CONF_FAIL_TARGET = "fail_target"  # får besked, når den automatiske menu fejler
 CONF_NOTIFY_TARGET = "notify_target"  # fx notify.mobile_app_telefon; tom = notifikation i HA
 CONF_MENU_DAYS = "menu_days"  # ugedage med mad, fx [0, 1, 2, 3, 4]; tom/alle 7 = hver dag
 CONF_LEFTOVERS_DAY = "leftovers_day"  # stor ret med rester: "off", "random" eller "0"-"6"
@@ -122,6 +123,7 @@ LIGHT_OPTIONS = frozenset(
         CONF_STORE_NOTICE,
         CONF_STORE_PEOPLE,
         CONF_CHANGE_NOTICE,
+        CONF_FAIL_TARGET,
         CONF_FIXED_DAYS_ON,
         CONF_FIXED_DAYS,
         CONF_WEEKLY,

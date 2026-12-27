@@ -372,6 +372,10 @@ _OTHER_ENDINGS = [
     "saft",
     "smoothie",
     "eddike",
+    "nudler",
+    "nudel",
+    "noodles",
+    "ramen",
 ]
 _NOT_DINNER = re.compile(
     r"hund|\bkat|katte|baby|shampoo|balsam|sæbe|opvask|vaskemid|rengøring|toilet|\bduft|lotion"

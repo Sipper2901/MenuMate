@@ -44,6 +44,7 @@ from .const import (
     CONF_EXPIRY_HOUR,
     CONF_EXTERNAL_LIST,
     CONF_EXTERNAL_WRITE,
+    CONF_FAIL_TARGET,
     CONF_FAVORITE_STORES,
     CONF_FIXED_DAYS,
     CONF_FIXED_DAYS_ON,
@@ -526,6 +527,7 @@ class MenuMateOptionsFlow(OptionsFlow):
                 CONF_STORE_KM: int(schedule.get(CONF_STORE_KM, DEFAULT_STORE_KM)),
                 CONF_STORE_SKIP_ZONES: [str(z) for z in schedule.get(CONF_STORE_SKIP_ZONES) or []],
                 CONF_NOTIFY_TARGET: notify_targets(schedule.get(CONF_NOTIFY_TARGET)),
+                CONF_FAIL_TARGET: notify_targets(schedule.get(CONF_FAIL_TARGET)),
             }
         )
         return options, {}
@@ -910,6 +912,21 @@ class MenuMateOptionsFlow(OptionsFlow):
                 selector.SelectSelectorConfig(
                     options=notify_options(
                         self.hass, notify_targets(val("schedule", CONF_NOTIFY_TARGET, []))
+                    ),
+                    multiple=True,
+                    custom_value=True,
+                    mode=selector.SelectSelectorMode.DROPDOWN,
+                )
+            ),
+            vol.Optional(
+                CONF_FAIL_TARGET,
+                description={
+                    "suggested_value": notify_targets(val("schedule", CONF_FAIL_TARGET, []))
+                },
+            ): selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=notify_options(
+                        self.hass, notify_targets(val("schedule", CONF_FAIL_TARGET, []))
                     ),
                     multiple=True,
                     custom_value=True,

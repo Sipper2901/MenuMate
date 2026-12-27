@@ -212,6 +212,7 @@ from .kitchen_ha import KitchenMixin
 from .list_ha import NoticeMixin, OwnPriceMixin
 from .receipt_ha import ReceiptMixin
 from .rema_app import RemaAppMixin
+from .retry_ha import RetryMixin
 from .review_ha import ReviewMixin
 from .salling_ha import SallingMixin
 from .targets import notify_targets
@@ -258,6 +259,7 @@ class MenuMateManager(
     ReceiptMixin,
     AiLogMixin,
     CookbookMixin,
+    RetryMixin,
 ):
     """Ejer personer, lager, historik, ugens menu og indkøbsliste."""
 
@@ -287,6 +289,7 @@ class MenuMateManager(
         self.setup_store_notice()
         self.setup_ai_log()
         self.setup_rema_app()
+        self.setup_retry()
 
         self.pantry = Pantry()
         self.history = History()
@@ -756,6 +759,7 @@ class MenuMateManager(
         self.shifted = set(data.get("shifted") or [])
         self.load_books(data.get("dropped"))
         self.load_cookbook(data)
+        self.load_retry(data.get("retry"))
         started = data.get("start_notified")
         try:
             self.start_notified = date.fromisoformat(started) if started else None
@@ -858,6 +862,7 @@ class MenuMateManager(
                 "start_notified": (
                     self.start_notified.isoformat() if self.start_notified else None
                 ),
+                "retry": self.retry,
                 "milk_ok": self.milk_ok,
                 "consume_from": self.consume_from.isoformat() if self.consume_from else None,
                 "prices": self.prices.to_dict(),
@@ -1160,7 +1165,13 @@ class MenuMateManager(
     async def async_cancel(self) -> None:
         """Stop kokken: den menu, der laves nu, droppes, og den gamle bliver stående."""
         task = self._work_task
+        waiting = self.retry is not None
+        await self.async_drop_retry()  # stoppes han, prøver han heller ikke igen
         if task is None or task.done():
+            if waiting:
+                self.last_error = None
+                self.notify()
+                return
             raise ServiceValidationError(self.tr("not_generating"))
         self._cancel_requested = True
         task.cancel()
@@ -1276,7 +1287,7 @@ class MenuMateManager(
             if self.generating:  # en anden menu er i gang: det er ikke en fejl i denne
                 raise
             self.hass.bus.async_fire(EVENT_PLAN_FAILED, {"error": str(err), "automatic": automatic})
-            if automatic:
+            if automatic and self.retry is None:  # ellers står ``RetryMixin`` for beskeden
                 await self.async_send_notification(
                     self.tr("notify_failed_title"), self.tr("notify_failed", err=err)
                 )
@@ -1332,7 +1343,10 @@ class MenuMateManager(
         )
         if automatic:
             await self.async_send_notification(
-                self.tr("notify_ready_title"), self.menu_summary(), actions=self.ready_actions()
+                self.tr("notify_ready_title"),
+                self.menu_summary(),
+                actions=self.ready_actions(),
+                targets=self.ready_targets(),
             )
         return outcome
 
