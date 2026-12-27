@@ -222,8 +222,9 @@ tilbud i butikkerne i nærheden.
   køkkenet.
 - **Advarsel om budgettet:** kan resten af indkøbslisten ikke nå at være i månedens budget, står
   det på menuen og i beskeden om ugens menu.
-- **Assist:** spørg *Hvad skal vi have i dag?*, *Hvad mangler vi?* eller sig *Sæt kaffe på
-  listen*. Se [`docs/assist.md`](docs/assist.md).
+- **Stemmestyring:** sig flere ting på én gang til Home Assistants Assist, fx *Sæt mælk og kaffe på
+  listen, vi har brugt smør, og vi spiser ude på fredag*. Der skal ikke sættes noget op. Alt det, I kan
+  sige, står i [`docs/assist.md`](docs/assist.md).
 
 - **Opskrifter:** fanen *Opskrifter* samler jeres egne: kager, desserter, brød, tilbehør, drikke og mad.
   Hent en opskrift fra et link, tag billeder af en kogebog (kræver en AI-model, der kan se billeder), eller

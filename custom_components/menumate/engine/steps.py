@@ -10,12 +10,31 @@ import re
 from collections.abc import Callable
 
 from .ai_output import Dish
-from .ingredients import format_amount, normalise_name, to_base
+from .ingredients import (
+    PIECE_UNITS,
+    format_amount,
+    normalise_name,
+    piece_text,
+    plain_fractions,
+    to_base,
+)
 
-_UNITS = "kg|gram|g|dl|cl|ml|liter|l|spsk|tsk|stk|fed|tbsp|tsp|pcs|cloves|clove"
+_PIECES = "|".join(
+    # "i 2 cm stykker" er en størrelse, ikke en mængde
+    sorted(
+        (u for u, s in PIECE_UNITS.items() if s[0] == "stk" and u != "cm"), key=len, reverse=True
+    )
+)
+_UNITS = f"kg|gram|g|dl|cl|ml|liter|l|spsk|tsk|stk|fed|tbsp|tsp|pcs|cloves|clove|{_PIECES}"
 _NUMBER = re.compile(
     rf"(?<![\d.,/–-])(?P<n>\d+(?:[.,]\d+)?)\s*(?:(?P<u>{_UNITS})\b\.?)?\s+"
     r"(?P<after>(?:[^\W\d]+\s+){0,2}[^\W\d]+)",
+    re.IGNORECASE,
+)
+# "2-3 æg": begge tal følger med
+_RANGE = re.compile(
+    rf"(?<![\d.,/–-])(?P<a>\d+(?:[.,]\d+)?)\s*[-–]\s*(?P<b>\d+(?:[.,]\d+)?)"
+    rf"(?P<rest>\s*(?:(?:{_UNITS})\b\.?)?\s+(?:[^\W\d]+\s+){{0,2}}[^\W\d]+)",
     re.IGNORECASE,
 )
 _SPOONS = frozenset({"spsk", "tsk", "tbsp", "tsp"})
@@ -55,6 +74,8 @@ def _scaled(amount: float, unit: str, lang: str) -> str:
         return f"{_spoons(amount)} {unit}"
     if key in ("fed", "clove", "cloves"):
         return f"{max(1, int(amount + 0.5))} {unit}"
+    if key in PIECE_UNITS:
+        return piece_text(amount, key)
     base = to_base(amount, unit)
     return format_amount(base.value, base.unit, lang) if base else f"{amount:g} {unit}"
 
@@ -96,4 +117,21 @@ def scaled_steps(
             text = format_amount(amount, "stk", lang).rsplit(" ", 1)[0]
         return f"{text} {match['after']}"
 
-    return [_NUMBER.sub(fix, step) for step in dish.steps]
+    def fix_text(text: str) -> str:
+        return _NUMBER.sub(fix, text)
+
+    def both(match: re.Match[str]) -> str:
+        low = fix_text(f"{match['a']}{match['rest']}")
+        high = fix_text(f"{match['b']}{match['rest']}")
+        if low == f"{match['a']}{match['rest']}":
+            return match[0]
+        first = re.match(r"[\d.,]*[¼½¾]?", low)
+        return f"{first[0] if first else ''}–{high}"
+
+    def scale(step: str) -> str:
+        # Læs også "½ dl" og "1 1/2 dl". Ændres der intet i trinet, bliver det stående, som det er.
+        plain = plain_fractions(step)
+        done = fix_text(_RANGE.sub(both, plain))
+        return step if done == plain else done
+
+    return [scale(step) for step in dish.steps]

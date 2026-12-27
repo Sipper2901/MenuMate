@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
+from functools import lru_cache
 from typing import Any
 
 from .models import Verdict
@@ -32,6 +33,7 @@ _STOPWORDS = frozenset(
 SIMILARITY_THRESHOLD = 0.75
 
 
+@lru_cache(maxsize=4096)
 def dish_tokens(name: str) -> frozenset[str]:
     """Ordene i et retnavn uden fyldord, så "Bolognese med spaghetti" og
     "Spaghetti bolognese" regnes for den samme ret."""
@@ -40,6 +42,8 @@ def dish_tokens(name: str) -> frozenset[str]:
 
 
 def same_dish(a: str, b: str) -> bool:
+    if a == b:
+        return True
     ta, tb = dish_tokens(a), dish_tokens(b)
     if not ta or not tb:
         return a.strip().casefold() == b.strip().casefold()
@@ -47,9 +51,9 @@ def same_dish(a: str, b: str) -> bool:
     if overlap >= SIMILARITY_THRESHOLD:
         return True
     # Sammensatte ord: "ristede tomater" og "ristede stilktomater" er den samme ret.
-    from .similarity import name_overlap
+    from .similarity import names_overlap
 
-    return name_overlap(a, b) >= 0.85
+    return names_overlap(a, b, 0.85)
 
 
 @dataclass(frozen=True, slots=True)
@@ -197,8 +201,7 @@ class History:
         """Retter, som senest blev bedømt som hit. De nyeste først."""
         result: list[str] = []
         for entry in self.entries:
-            latest = self.latest_for(entry.dish)
-            if latest is entry and entry.verdict is Verdict.HIT:
+            if entry.verdict is Verdict.HIT and self.latest_for(entry.dish) is entry:
                 result.append(entry.dish)
         return result[::-1]
 
@@ -206,7 +209,7 @@ class History:
         """Retter, som en bestemt person ikke kan lide (mest til visning)."""
         result: list[str] = []
         for entry in self.entries:
-            if self.latest_for(entry.dish) is not entry or entry.verdict is not Verdict.DISLIKE:
+            if entry.verdict is not Verdict.DISLIKE or self.latest_for(entry.dish) is not entry:
                 continue
             who = set(entry.disliked_by) if entry.disliked_by else household_ids
             if person_id in who:

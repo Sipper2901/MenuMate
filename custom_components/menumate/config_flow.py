@@ -91,6 +91,7 @@ from .const import (
     CONF_TIMER_LIGHTS,
     CONF_TOWN,
     CONF_USE_APP_PRICE,
+    CONF_VOICE,
     CONF_WEEK_REPORT,
     CONF_WEEKLY,
     CONF_WISHES,
@@ -799,6 +800,7 @@ class MenuMateOptionsFlow(OptionsFlow):
                     CONF_PRICE_WATCH: bool(smart.get(CONF_PRICE_WATCH, False)),
                     CONF_WEEK_REPORT: bool(smart.get(CONF_WEEK_REPORT, False)),
                     CONF_BARCODE_LOOKUP: bool(smart.get(CONF_BARCODE_LOOKUP, True)),
+                    CONF_VOICE: bool(smart.get(CONF_VOICE, True)),
                 }
             )
         if stock is not None:
@@ -823,6 +825,8 @@ class MenuMateOptionsFlow(OptionsFlow):
             typed = entered.get(group, {})
             if key in typed and typed[key] is not None:
                 return typed[key]
+            if typed and (default is None or isinstance(default, str | list | dict)):
+                return "" if default is None else type(default)()  # feltet er lige blevet tømt
             return o.get(key, default)
 
         people_fields: dict[Any, Any] = {}
@@ -1193,6 +1197,9 @@ class MenuMateOptionsFlow(OptionsFlow):
             ): selector.BooleanSelector(),
             vol.Required(
                 CONF_BARCODE_LOOKUP, default=val("smart", CONF_BARCODE_LOOKUP, True)
+            ): selector.BooleanSelector(),
+            vol.Required(
+                CONF_VOICE, default=val("smart", CONF_VOICE, True)
             ): selector.BooleanSelector(),
         }
 

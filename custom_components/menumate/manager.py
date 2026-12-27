@@ -219,6 +219,7 @@ from .smart_ha import SmartMixin
 from .spare_ha import SpareMixin
 from .stock_ha import StockMixin
 from .targets import notify_targets
+from .voice_ha import VoiceMixin
 
 MAX_FAVORITE_ITEMS = 30
 MEAT_REST_DAYS = 3  # frisk kød, der er tilovers, regnes for holdbart så mange dage
@@ -266,6 +267,7 @@ class MenuMateManager(
     SpareMixin,
     SmartMixin,
     StockMixin,
+    VoiceMixin,
 ):
     """Ejer personer, lager, historik, ugens menu og indkøbsliste."""
 
@@ -299,9 +301,11 @@ class MenuMateManager(
         self.setup_spare()
         self.setup_smart()
         self.setup_stock()
+        self.setup_voice()
 
         self.pantry = Pantry()
         self.history = History()
+        self._learned: tuple[str, list[Learned]] | None = None
         self.dinners: list[PlannedDinner] = []
         self.shopping = ShoppingList()
         self.checked: set[str] = set()
@@ -3070,13 +3074,15 @@ class MenuMateManager(
             *(x.dish for x in self.spares),
         ]:
             recipes[dish.name] = [i.match_name for i in dish.ingredients]
-        return learned_dislikes(
-            self.history,
-            recipes,
-            [p.id for p in self.persons],
-            avoid=self.avoid,
-            staples=self.staples,
-        )
+        people = [p.id for p in self.persons]
+        # Kaldes, hver gang kortet får nyt, og en lang historik tager tid: gem det sidste svar.
+        key = repr((self.history.entries, recipes, people, self.avoid, self.staples))
+        if self._learned is None or self._learned[0] != key:
+            found = learned_dislikes(
+                self.history, recipes, people, avoid=self.avoid, staples=self.staples
+            )
+            self._learned = (key, found)
+        return list(self._learned[1])
 
     def learned_state(self) -> list[dict[str, Any]]:
         names = {p.id: p.name for p in self.persons}
@@ -3353,6 +3359,7 @@ class MenuMateManager(
                 {
                     "store": self.tr("pending_store") if wait else label,
                     "pending": wait,
+                    "generic": not store,  # ingen butik: navnet er kun en overskrift
                     "total": round((totals.get(label) or 0) + self.own_total(store), 2) or None,
                     "items": [
                         {
@@ -3450,7 +3457,7 @@ class MenuMateManager(
         if key in self.checked:
             await self.async_set_done([key], False)
         self.remove_manual(key)
-        self.add_manual(clean, store or chosen)
+        self.add_manual(clean, chosen or store)  # "smør (REMA)" flytter varen
         if done:
             await self.async_set_done([manual_key(clean)], True)
             return

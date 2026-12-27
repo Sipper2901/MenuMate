@@ -38,6 +38,16 @@ _FILLER = frozenset(
 _MEAT_GROUPS = frozenset(
     {"kylling", "kalkun", "and", "svin", "lam", "okse", "hakket kød", "pølser"}
 )
+_VEGAN = re.compile(r"\b(?:vegansk\w*|vegan|plantebaseret|plant.?based)\b")
+# Et køkken eller en stemning kan ikke ses på varerne: "italiensk" står sjældent i opskriften.
+_LOOSE = re.compile(
+    r"^(?:dansk|nordisk|italiensk|mexi[ck]ansk|asiatisk|indisk|kinesisk|japansk|koreansk|thai|"
+    r"thailandsk|vietnamesisk|græsk|tyrkisk|spansk|fransk|amerikansk|marokkansk|libanesisk|"
+    r"mellemøstlig|traditionel|klassisk|hverdag|hurtig|nem|let|billig|sund|hygge|luksus|festlig|"
+    r"varm|kold|grøn|børnevenlig|danish|nordic|italian|mexican|asian|indian|chinese|japanese|"
+    r"korean|greek|turkish|spanish|french|american|traditional|classic|quick|easy|light|cheap|"
+    r"healthy|cosy|cozy|warm|cold|green)(?:e|t|s|mad)?$"
+)
 _VEGETARIAN = re.compile(r"\b(?:vegetar\w*|veggie|kødfri\w*|uden kød|meat.?free)")
 MAX_WEEKLY = 8
 MAX_TIMES = 7
@@ -91,12 +101,16 @@ def _words(theme: str) -> list[str]:
 
 def can_check(theme: str) -> bool:
     """Kan koden selv se, om en ret passer? Det kan den ikke med en længere tekst."""
-    return bool(_VEGETARIAN.search(normalise_name(theme))) or len(_words(theme)) == 1
+    text = normalise_name(theme)
+    if _VEGETARIAN.search(text) or _VEGAN.search(text):
+        return True
+    words = _words(theme)
+    return len(words) == 1 and not _LOOSE.match(words[0])
 
 
 def needs_animal(theme: str) -> bool:
     """Kød eller fisk, som ikke giver mening i en vegetarisk husstand."""
-    if _VEGETARIAN.search(normalise_name(theme)):
+    if _VEGETARIAN.search(normalise_name(theme)) or _VEGAN.search(normalise_name(theme)):
         return False
     words = _words(theme)
     return any(
@@ -107,10 +121,12 @@ def needs_animal(theme: str) -> bool:
 
 def fits(dish: Dish, theme: str, language: str = "da") -> bool:
     """Passer retten til temaet? Kan det ikke afgøres, er svaret ja."""
+    if _VEGAN.search(normalise_name(theme)):
+        return diet_violation(dish, (Diet.VEGAN,), language) is None
     if _VEGETARIAN.search(normalise_name(theme)):
         return is_vegetarian(dish, language)
     words = _words(theme)
-    if len(words) != 1:
+    if len(words) != 1 or _LOOSE.match(words[0]):
         return True
     word = words[0]
     if word in _FISH_WORDS:

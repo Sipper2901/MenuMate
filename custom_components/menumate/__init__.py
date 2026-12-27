@@ -164,6 +164,7 @@ from .const import (
     SERVICE_UPDATE_PANTRY,
     SERVICE_UPDATE_RECEIPT,
     SERVICE_USE_ALTERNATIVE,
+    SERVICE_VOICE,
     SERVICE_VOTE,
     SERVICE_WEEKLY,
     SERVICE_WISHES,
@@ -1055,6 +1056,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def ask_votes(call: ServiceCall) -> None:
         await _manager(hass).async_ask_votes(call.data["phones"], call.data["path"])
 
+    async def voice(call: ServiceCall) -> ServiceResponse:
+        return {"reply": await _manager(hass).async_say(call.data["text"])}
+
     async def check_stock(call: ServiceCall) -> None:
         await _manager(hass).async_check_stock(force=True)
 
@@ -1452,6 +1456,12 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             SupportsResponse.ONLY,
         ),
         (SERVICE_CHECK_BARGAINS, check_bargains, vol.Schema({}), SupportsResponse.OPTIONAL),
+        (
+            SERVICE_VOICE,
+            voice,
+            vol.Schema({vol.Required("text"): vol.All(cv.string, vol.Length(min=1, max=500))}),
+            SupportsResponse.OPTIONAL,
+        ),
     ):
         hass.services.async_register(
             DOMAIN, name, handler, schema=schema, supports_response=response
@@ -1592,6 +1602,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: MenuMateConfigEntry) -> 
     entry.async_on_unload(manager.async_stop_sync)
     entry.async_on_unload(manager.async_stop_lists)
     entry.async_on_unload(manager.async_stop_stores)
+    entry.async_on_unload(manager.async_stop_voice)
+    manager.listen_voice()
     manager.watch_stores()
     manager.schedule_sync(force=True)
     return True

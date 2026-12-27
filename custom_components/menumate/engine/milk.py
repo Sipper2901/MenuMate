@@ -8,6 +8,7 @@ kondenseret mælk …) røres ikke.
 
 from __future__ import annotations
 
+import re
 from dataclasses import replace
 
 from .ai_output import Dish
@@ -33,7 +34,8 @@ def valid_milk(value: object) -> str:
 
 
 def _core(name: str) -> str:
-    key = normalise_name(name)
+    # "letmælk 1,5 %" er letmælk
+    key = normalise_name(re.sub(r"\d+(?:[.,]\d+)?\s*%", " ", name))
     for prefix in _PREFIXES:
         if key.startswith(prefix) and key != prefix.strip():
             key = key[len(prefix) :]

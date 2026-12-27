@@ -17,7 +17,7 @@ from urllib.parse import urljoin
 
 from .ai_output import Ingredient, extract_json, step_text
 from .cookbook import RecipeInfo, clean_tags, guess_kind, guess_tags, valid_kind
-from .ingredients import clean_name
+from .ingredients import PIECE_UNITS, clean_name
 from .pantry import parse_pantry_text, split_pantry_text
 from .pictures import web_url
 
@@ -43,6 +43,9 @@ _HANDFUL = re.compile(rf"^({_NUMBER})?\s*(?:håndfulde?|handfuls?(?: of)?)\s+", 
 _PACK = re.compile(
     rf"^({_NUMBER})\s*(?:bakker?|bæger|bægre|brev(?:e)?|pakker|pk\.?|poser|ds\.?|rør|tube)\s+", re.I
 )
+# "2 skiver bacon" og "3 kviste timian": stykket er enheden, ikke en del af navnet
+_PIECE_WORDS = "|".join(sorted(PIECE_UNITS, key=len, reverse=True))
+_PIECE = re.compile(rf"^({_NUMBER})\s*({_PIECE_WORDS})\s+(?:af\s+|of\s+)?(?=\S)", re.I)
 _LEAF = re.compile(rf"^({_NUMBER})\s*blad(?:e)?\s+husblas", re.I)
 _VANILLA = re.compile(rf"^({_NUMBER})\s*(?:stang|stænger|stk\.?)\s+vanil(?:je|le)\b", re.I)
 _FRACTIONS = {"½": ".5", "¼": ".25", "¾": ".75", "⅓": ".333", "⅔": ".667", "⅛": ".125"}
@@ -136,6 +139,10 @@ def _read(line: str) -> Ingredient | None:
             name = clean_name(text[m.end() :])
             amount = _num(m.group(1))
             return Ingredient(name, amount, unit) if name and amount > 0 else None
+    if m := _PIECE.match(text):
+        name = clean_name(text[m.end() :])
+        amount = _num(m.group(1))
+        return Ingredient(name, amount, m.group(2).lower()) if name and amount > 0 else None
     try:
         item = parse_pantry_text(text)
     except ValueError:
@@ -363,7 +370,7 @@ def _picture(value: Any, base: str) -> str:
 class _Page(HTMLParser):
     """Finder opskriftsdata, titlen og den synlige tekst i en side."""
 
-    _SKIP = frozenset({"script", "style", "noscript", "svg", "nav", "footer", "form", "iframe"})
+    _SKIP = frozenset({"script", "style", "noscript", "svg", "nav", "footer", "select", "iframe"})
     _BREAK = frozenset({"p", "li", "br", "div", "h1", "h2", "h3", "h4", "tr", "section", "article"})
 
     def __init__(self) -> None:

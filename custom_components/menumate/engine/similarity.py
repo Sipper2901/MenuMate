@@ -8,6 +8,7 @@ sammenlignes både ordene i navnet (også sammensatte ord) og selve ingredienser
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 
 from .ai_output import Dish
 from .ingredients import is_staple, normalise_name, to_base
@@ -59,15 +60,18 @@ _STOP = frozenset(
 )
 
 
-def _words(name: str) -> list[str]:
-    return [w for w in re.findall(r"[\wæøå]+", name.casefold()) if w not in _STOP and len(w) > 1]
+@lru_cache(maxsize=4096)
+def _words(name: str) -> tuple[str, ...]:
+    return tuple(
+        w for w in re.findall(r"[\wæøå]+", name.casefold()) if w not in _STOP and len(w) > 1
+    )
 
 
 def _same_word(a: str, b: str) -> bool:
     """ "tomater" og "stilktomater" er det samme ord; "mos" og "kartoffelmos" også."""
     if a == b:
         return True
-    short, long = sorted((a, b), key=len)
+    short, long = (a, b) if len(a) <= len(b) else (b, a)
     return len(short) >= 3 and (long.endswith(short) or long.startswith(short))
 
 
@@ -79,6 +83,24 @@ def name_overlap(a: str, b: str) -> float:
     matched = sum(1 for w in wa if any(_same_word(w, x) for x in wb))
     matched_b = sum(1 for w in wb if any(_same_word(w, x) for x in wa))
     return (matched + matched_b) / (len(wa) + len(wb))
+
+
+def names_overlap(a: str, b: str, share: float) -> bool:
+    """Er mindst ``share`` af ordene de samme? Som ``name_overlap``, men stopper, når det er
+    afgjort: historikken sammenligner hundredvis af retter med hinanden."""
+    wa, wb = _words(a), _words(b)
+    if not wa or not wb:
+        return a.strip().casefold() == b.strip().casefold()
+    total = len(wa) + len(wb)
+    misses = 0
+    for these, those in ((wa, wb), (wb, wa)):
+        for word in these:
+            if word in those or any(_same_word(word, x) for x in those):
+                continue
+            misses += 1
+            if (total - misses) / total < share:
+                return False
+    return True
 
 
 def protein_of(dish: Dish) -> str | None:

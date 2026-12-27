@@ -33,6 +33,10 @@ _PASTA_ING = (
     "orzo",
     "conchiglie",
     "fettuccine",
+    "cannelloni",
+    "bucatini",
+    "vermicelli",
+    "mafalda",
 )
 _GROUPS: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
     (
@@ -57,7 +61,10 @@ _GROUPS: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
     (("ris", "rice", "risotto"), ("ris", "rice", "arborio", "basmati", "jasmin", "jasmine")),
     (("kartof", "potato"), ("kartof", "potato")),
     (("kylling", "chicken"), ("kylling", "chicken")),
-    (("oksekød", "okse", "beef"), ("okse", "beef", "hakket kød", "kalv")),
+    (
+        ("oksekød", "okse", "beef"),
+        ("okse", "beef", "hakket kød", "kalv", "culotte", "bøf", "entrecote", "steak", "tyksteg"),
+    ),
     (
         ("svinekød", "svin", "flæsk", "pork"),
         ("svin", "flæsk", "pork", "nakke", "kotelet", "mørbrad"),
@@ -154,7 +161,7 @@ def missing_amount(item: str, steps: Iterable[str]) -> tuple[float, str, bool]:
     from .aisles import classify
 
     number = re.compile(
-        r"(\d+(?:[.,]\d+)?)\s*(kg|g|gram|ml|dl|l|spsk|tsk|stk)?\.?\s+(?:[^\W\d]+\s+)?"
+        r"(\d+(?:[.,]\d+)?)\s*(kg|g|gram|ml|dl|l|spsk|tsk|stk)?\.?\s+(?!min|time|sek|grad|hour)(?:[^\W\d]+\s+)?"
         + re.escape(item.casefold())
     )
     for step in steps:

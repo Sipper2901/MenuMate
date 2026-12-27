@@ -44,18 +44,18 @@ def changes(
     before = {k: v for k, v in (old.get("menu") or {}).items() if k >= start}
     after = {k: v for k, v in (new.get("menu") or {}).items() if k >= start}
     changed = {k: v for k, v in after.items() if before.get(k) != v}
+    whole = bool(changed) and len(changed) == len(after) and len(after) > 1
     if changed:
-        whole = len(changed) == len(after) and len(after) > 1
         lines.append(msg(language, "change_new_menu" if whole else "change_menu"))
         lines += [f"• {x}" for x in menu_lines(changed, today, language)]
     gone = [k for k in before if k not in after]
-    if gone and not changed:
+    if gone and not whole:
         days = ", ".join(_day(k, language) for k in sorted(gone))
         lines.append(msg(language, "change_day_off", days=days))
     had, has = old.get("list") or {}, new.get("list") or {}
     if had == has:
         return lines
-    if changed and len(changed) == len(after) and len(after) > 1:
+    if whole:
         lines.append(msg(language, "change_list_new", n=len(has)))
         return lines
     added = [v for k, v in has.items() if k not in had]

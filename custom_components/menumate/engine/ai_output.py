@@ -17,6 +17,7 @@ from .i18n import msg
 from .ingredients import (
     EXTRA_SMALL_UNITS,
     PACKAGE_SIZE,
+    PIECE_UNITS,
     UNIT_TABLE,
     clean_name,
     fix_unit,
@@ -125,9 +126,15 @@ class ParseResult:
     error: str | None = None  # hele svaret kunne ikke læses
 
 
+def _answer_only(text: str) -> str:
+    """Svaret uden modellens tanker. Nogle modeller sender kun slutmærket, ``</think>``."""
+    text = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL | re.IGNORECASE)
+    return re.split(r"</think>", text, flags=re.IGNORECASE)[-1]
+
+
 def extract_json(text: str) -> Any:
     """Find JSON i et svar, også når modellen har pakket det ind i tekst eller kodeblokke."""
-    cleaned = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL | re.IGNORECASE)
+    cleaned = _answer_only(text)
     cleaned = re.sub(r"```(?:json)?", "", cleaned, flags=re.IGNORECASE).strip()
     decoder = json.JSONDecoder()
     for start in (m.start() for m in re.finditer(r"[\[{]", cleaned)):
@@ -146,7 +153,7 @@ def whole_dishes(text: str) -> list[Any]:
     """De hele retter i et svar, der blev klippet over, fordi modellen nåede sin grænse.
 
     Den sidste, halve ret kommer ikke med: den kunne mangle ingredienser."""
-    cleaned = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL | re.IGNORECASE)
+    cleaned = _answer_only(text)
     found: list[Any] = []
     decoder = json.JSONDecoder()
     start = re.search(r"\[\s*(?=\{)", cleaned)
@@ -202,7 +209,7 @@ _UNIT_AFTER = re.compile(r"\d\s*([a-zæøå]+)\.?\s*$", re.IGNORECASE)
 
 
 def _known_unit(unit: str) -> bool:
-    return unit in UNIT_TABLE or unit in EXTRA_SMALL_UNITS
+    return unit in UNIT_TABLE or unit in PIECE_UNITS or unit in EXTRA_SMALL_UNITS
 
 
 def _parse_ingredient(raw: Any, lang: str = "da") -> Ingredient | str:

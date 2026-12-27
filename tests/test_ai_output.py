@@ -101,7 +101,7 @@ def test_unknown_units_are_dropped_but_dish_can_survive():
         ingredients=[
             {"name": "kartofler", "amount": 500, "unit": "g"},
             {"name": "porrer", "amount": 2, "unit": "stk"},
-            {"name": "bouillon", "amount": 1, "unit": "terning"},
+            {"name": "bouillon", "amount": 1, "unit": "sjat"},
         ],
     )
     result = parse_dishes(_answer(raw), max_minutes=45)

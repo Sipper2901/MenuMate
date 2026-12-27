@@ -49,8 +49,15 @@ UNIT_TABLE: dict[str, tuple[str, float]] = {
     "dåse": ("stk", 1.0),
     "dåser": ("stk", 1.0),
     "bundt": ("stk", 1.0),
+    "bundter": ("stk", 1.0),
     "pose": ("stk", 1.0),
+    "poser": ("stk", 1.0),
     "pakke": ("stk", 1.0),
+    "pakker": ("stk", 1.0),
+    "bakke": ("stk", 1.0),
+    "bakker": ("stk", 1.0),
+    "flaske": ("stk", 1.0),
+    "flasker": ("stk", 1.0),
     "pk": ("stk", 1.0),
     "glas": ("stk", 1.0),
     "tsk": ("l", 0.005),
@@ -71,14 +78,42 @@ UNIT_TABLE: dict[str, tuple[str, float]] = {
     "pack": ("stk", 1.0),
     "packet": ("stk", 1.0),
     "package": ("stk", 1.0),
+    "packs": ("stk", 1.0),
+    "packets": ("stk", 1.0),
+    "packages": ("stk", 1.0),
     "bag": ("stk", 1.0),
+    "bags": ("stk", 1.0),
     "jar": ("stk", 1.0),
+    "jars": ("stk", 1.0),
     "tsp": ("l", 0.005),
     "tbsp": ("l", 0.015),
     "teaspoon": ("l", 0.005),
     "teaspoons": ("l", 0.005),
     "tablespoon": ("l", 0.015),
     "tablespoons": ("l", 0.015),
+}
+
+# Dele af en vare i en opskrift: "2 skiver bacon" er en del af en pakke. Kun til opskrifter; på
+# lageret skriver man selv, hvad man har.
+_PIECES: tuple[tuple[tuple[str, ...], tuple[str, float]], ...] = (
+    (("skive", "skiver", "slice", "slices"), ("stk", 0.05)),
+    (("plade", "plader", "sheet", "sheets"), ("stk", 0.05)),
+    (("blad", "blade", "leaf", "leaves"), ("stk", 0.05)),
+    (("kvist", "kviste", "sprig", "sprigs"), ("stk", 0.1)),
+    (("stilk", "stilke", "stængel", "stængler", "stalk", "stalks"), ("stk", 0.1)),
+    (("terning", "terninger", "cube", "cubes"), ("stk", 0.1)),
+    (("cm",), ("stk", 0.1)),  # 2 cm ingefær
+    (("håndfuld", "håndfulde", "handful", "handfuls"), ("stk", 0.5)),
+    (("hoved", "hoveder", "head", "heads"), ("stk", 1.0)),
+    (("kop", "kopper", "cup", "cups"), ("l", 0.24)),
+)
+PIECE_UNITS: dict[str, tuple[str, float]] = {u: size for units, size in _PIECES for u in units}
+# "1 skive", men "2 skiver": (ental, flertal) står parvis
+_PIECE_FORMS = {
+    u: units[i - i % 2 : i - i % 2 + 2]
+    for units, _ in _PIECES
+    if len(units) > 1
+    for i, u in enumerate(units)
 }
 
 # Ting, der købes i små mængder og ikke giver mening at beregne pris for.
@@ -145,7 +180,7 @@ def normalise_name(name: str) -> str:
 def to_base(amount: float, unit: str) -> Amount | None:
     """Gør en mængde om til kg, l eller stk. None hvis enheden er ukendt."""
     key = unit.casefold().strip().rstrip(".")
-    entry = UNIT_TABLE.get(key) or UNIT_TABLE.get(unit.casefold().strip())
+    entry = UNIT_TABLE.get(key) or UNIT_TABLE.get(unit.casefold().strip()) or PIECE_UNITS.get(key)
     if entry is None:
         return None
     family, factor = entry
@@ -245,6 +280,9 @@ PACKAGE_SIZE: dict[str, tuple[float, str]] = {
 }
 
 
+_NOT_A_PACKAGE = frozenset({"karamel", "kamel"})  # ender på "mel", men er ikke mel
+
+
 def package_size(name: str) -> tuple[float, str] | None:
     """En almindelig pakke af varen i kg eller l, fx (1.0, "l") for mælk. Også "øko-letmælk"."""
     key = normalise_name(clean_name(name))
@@ -256,7 +294,7 @@ def package_size(name: str) -> tuple[float, str] | None:
     # Sammensatte ord: "økomælk", "valnøddeolie": se på slutningen af ordet.
     last = words[-1] if words else ""
     for ending in ("mælk", "olie", "fløde", "juice", "mel"):
-        if last.endswith(ending) and len(last) > len(ending) + 1:
+        if last.endswith(ending) and len(last) > len(ending) + 1 and last not in _NOT_A_PACKAGE:
             return PACKAGE_SIZE[ending]
     return None
 
@@ -303,6 +341,12 @@ _SPOONS = {
 }
 
 
+def piece_text(amount: float, unit: str) -> str:
+    """ "1 skive" eller "4 skiver": hele stykker, i ental og flertal."""
+    count = max(1, _half_up(amount))
+    return f"{count} {_PIECE_FORMS.get(unit, (unit, unit))[0 if count == 1 else 1]}"
+
+
 def ingredient_text(name: str, amount: float, unit: str, lang: str = "da") -> str | None:
     """En linje i en opskrift: "400 g pasta" eller "6 fed hvidløg". None ved ukendt enhed."""
     base = to_base(amount, unit)
@@ -313,6 +357,9 @@ def ingredient_text(name: str, amount: float, unit: str, lang: str = "da") -> st
         halves = max(1, _half_up(amount * 2))
         number = f"{halves // 2 or ''}{'½' if halves % 2 else ''}"
         return f"{number} {spoon[0 if lang == 'da' else 1]} {name}"
+    piece = unit.casefold().rstrip(".")
+    if piece in PIECE_UNITS and base.unit == "stk":
+        return f"{piece_text(amount, piece)} {name}"
     if base.value <= 0.0004 or (base.unit == "stk" and base.value <= 0.01):
         return name  # fx citron til lidt citronsaft: ingen "0 stk"
     if unit.casefold() in CLOVES:

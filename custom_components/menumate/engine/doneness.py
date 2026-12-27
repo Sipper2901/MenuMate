@@ -88,7 +88,20 @@ _RULES: tuple[tuple[CoreTemp, tuple[str, ...]], ...] = (
 )
 
 # Varer, der allerede er færdige og kun skal varmes, eller ikke er kød.
-_SKIP = ("røget", "smoked", "pålæg", "bouillon", "fond", "sauce", "tun", "tuna", "skinke", "bacon")
+_SKIP = (
+    "røget",
+    "gravad",
+    "gravet",
+    "smoked",
+    "pålæg",
+    "bouillon",
+    "fond",
+    "sauce",
+    "tun",
+    "tuna",
+    "skinke",
+    "bacon",
+)
 # Hakket kød skal op på 75 °C, også når det hedder oksefars, hakkebøffer eller kødboller.
 _MINCED = re.compile(r"fars|hakkebøf|burgerbøf|bøffer|kødbolle|meatball|patty|patties")
 _PLANT = ("plante", "vegetar", "vegan", "linse", "bønne", "kikært", "svampe", "soja")

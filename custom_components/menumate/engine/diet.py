@@ -48,16 +48,21 @@ _MEAT = (
     "hakkebøf", "mørbrad", "culotte", "entrecote", "ribben", "kotelet", "schnitzel", "vildt",
     "hjort", "fasan", "kanin", "andebryst", "andelår", "leverpate", "hønsebouillon", "hønsefond",
     "hønsebryst", "hønsekød", "oksebouillon", "oksefond", "kødboller", "kødsovs", "kødpølse",
-    "bøf", "andefedt", "andefond", "andelever", "gelatine", "husblas",
+    "bøf", "andefedt", "andefond", "andelever", "gelatine", "husblas", "pancetta", "prosciutto",
+    "serrano", "spareribs", "revelsben", "nakkefilet", "steak", "pastrami", "bresaola", "nduja",
+    "guanciale", "mortadella", "coppa",
 )  # fmt: skip
 _FISH = (
     "fisk", "laks", "torsk", "rødspætte", "makrel", "sild", "reje", "krebs", "hummer",
     "musling", "østers", "blæksprutte", "ansjos", "anchovis", "skaldyr", "kaviar", "sardin",
-    "ørred", "hellefisk", "tunfisk",
+    "ørred", "hellefisk", "tunfisk", "krabbe", "surimi", "scampi", "havtaske", "kuller", "havbars",
+    "havaborre", "pighvar", "kulmule", "brosme", "jomfruhummer",
 )  # fmt: skip
 _PORK = (
     "svine", "gris", "bacon", "skinke", "flæsk", "medister", "pølse", "hamburgerryg",
-    "leverpostej", "spegepølse", "ribben",
+    "leverpostej", "spegepølse", "ribben", "chorizo", "salami", "pepperoni", "pancetta",
+    "prosciutto", "serrano", "spareribs", "revelsben", "nakkefilet", "nduja", "guanciale",
+    "mortadella", "coppa", "kotelet",
 )  # fmt: skip
 _DAIRY_EGG = (
     "mælk", "fløde", "smør", "yoghurt", "skyr", "kvark", "parmesan", "mozzarella", "feta",
@@ -70,6 +75,9 @@ _MEAT_TAIL = ("kød",)
 _MEAT_EXACT = ("and", "ænder", "gås", "gæs", "lam", "høne", "høns", "lever")
 _FISH_TAIL = ("sej", "tun")
 _DAIRY_TAIL = ("æg",)
+# En kotelet er svinekød, medmindre der står andet.
+_OTHER_CHOP = ("lam", "kalv", "okse", "vildt", "hjort", "rådyr")
+_NOT_DAIRY = ("smørbønne", "honningmelon", "honningkage")
 _NOT_CHEESE = ("frost", "kost", "rost", "post", "most", "lost", "cost")
 _PLANT = (
     "kokos", "havre", "soja", "mandel", "ris", "plante", "vegansk", "vegan", "cashew", "nød",
@@ -95,14 +103,17 @@ _EN_MEAT = _words(
     "chicken turkey beef pork veal lamb mutton bacon ham sausage meatball meatballs salami "
     "pepperoni chorizo steak ribs rib cutlet schnitzel venison rabbit duck goose mince minced "
     "burger patty prosciutto pancetta meat liver gammon sirloin ribeye brisket oxtail gelatin "
-    "gelatine lard"
+    "gelatine lard spareribs pastrami"
 )
 _EN_FISH = _words(
     "fish salmon cod plaice mackerel herring shrimp prawn crab lobster mussel oyster squid "
+    "surimi scampi monkfish hake turbot calamari "
     "anchovy anchovies tuna sardine trout halibut haddock pollock seafood shellfish caviar "
     "scallop clam octopus sole bass seabass"
 )
-_EN_PORK = _words("pork bacon ham sausage gammon prosciutto pancetta chorizo salami")
+_EN_PORK = _words(
+    "pork bacon ham sausage gammon prosciutto pancetta chorizo salami pepperoni spareribs lard"
+)
 _EN_DAIRY_EGG = _words(
     "milk cream butter yoghurt yogurt cheese egg eggs honey parmesan mozzarella feta cheddar "
     "ricotta mascarpone buttermilk skyr quark brie halloumi gouda camembert"
@@ -133,14 +144,17 @@ def _cheese(token: str) -> bool:
     return token.endswith("ost") and not token.endswith(_NOT_CHEESE)
 
 
+def _plant_based(token: str, previous: str) -> bool:
+    """ "vegetariske frikadeller", "linsepølser" og "lasagne uden kød"."""
+    return token.startswith(_VEG_PREFIX) or previous.startswith(_VEG_WORDS) or previous == "uden"
+
+
 def _text_has_meat(tokens: Iterable[str]) -> str | None:
     before = ""
     for token in tokens:
         previous, before = before, token
-        if token.startswith(_VEG_PREFIX) or "tomat" in token:
+        if "tomat" in token or _plant_based(token, previous):
             continue
-        if previous.startswith(_VEG_WORDS) or previous == "uden":
-            continue  # "vegetariske frikadeller", "lasagne uden kød"
         if token in _MEAT_EXACT or _has(token, _MEAT, _MEAT_TAIL):
             return token
     return None
@@ -153,9 +167,22 @@ def _text_has_fish(tokens: Iterable[str]) -> str | None:
     return None
 
 
+def _text_has_pork(tokens: list[str]) -> str | None:
+    before = ""
+    for token in tokens:
+        previous, before = before, token
+        if "kotelet" in token and any(x in f"{previous} {token}" for x in _OTHER_CHOP):
+            continue
+        if _plant_based(token, previous):
+            continue
+        if _has(token, _PORK):
+            return token
+    return None
+
+
 def _text_has_dairy_egg(tokens: list[str]) -> str | None:
     for token in tokens:
-        if token.startswith(_PLANT):
+        if token.startswith((*_PLANT, *_NOT_DAIRY)):
             continue  # fx kokosmælk, havredrik, peanutsmør
         if token in ("æg", "ost") or _cheese(token) or _has(token, _DAIRY_EGG, _DAIRY_TAIL):
             return token
@@ -182,7 +209,7 @@ def _check_danish(tokens: list[str], wanted: set[Diet]) -> tuple[str, str] | Non
         if found:
             return "diet_not_vegan", found
     if Diet.NO_PORK in wanted:
-        found = next((t for t in tokens if _has(t, _PORK)), None)
+        found = _text_has_pork(tokens)
         if found:
             return "diet_has_pork", found
     return None

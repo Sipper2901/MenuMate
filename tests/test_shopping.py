@@ -28,7 +28,7 @@ def test_to_base_and_format():
     assert to_base(500, "g").value == pytest.approx(0.5)
     assert to_base(2, "dl").unit == "l"
     assert to_base(3, "fed").unit == "stk"
-    assert to_base(1, "terning") is None
+    assert to_base(1, "sjat") is None
     assert format_amount(0.8, "kg") == "800 g"
     assert format_amount(1.5, "kg") == "1,5 kg"
     assert format_amount(0.25, "l") == "2,5 dl"

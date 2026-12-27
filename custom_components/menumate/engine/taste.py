@@ -29,7 +29,7 @@ _BASE = frozenset(
 )  # fmt: skip
 # Mængde og enhed foran navnet, som de står i historikken: "500 g hakket oksekød".
 _AMOUNT = re.compile(
-    r"^\s*[\d.,½¼¾/]+\s*(?:kg|g|l|dl|cl|ml|stk|pcs|spsk|tsk|tbsp|tsp|fed|bundt|dåse|dåser)?\.?\s+",
+    r"^\s*[\d.,½¼¾/]+\s*(?:kg|g|l|dl|cl|ml|stk|pcs|spsk|tsk|tbsp|tsp|fed|bundt|dåse|dåser|pose|poser|pakke|pakker|glas|skiver?|knsp)?\.?\s+",
     re.IGNORECASE,
 )
 
@@ -91,7 +91,7 @@ def learned_dislikes(
                 return list(lines)
         return []
 
-    latest = [e for e in history.entries if history.latest_for(e.dish) is e and e.verdict]
+    latest = [e for e in history.entries if e.verdict and history.latest_for(e.dish) is e]
     liked: set[str] = set()
     for entry in latest:
         if entry.verdict in (Verdict.HIT, Verdict.FINE):

@@ -1,6 +1,6 @@
 [project]
 name = "menumate"
-version = "0.42.0"
+version = "0.43.0"
 description = "Ugentlig madplan og indkøbsliste til Home Assistant"
 requires-python = ">=3.13"
 license = { text = "MIT" }
@@ -22,6 +22,9 @@ ignore = [
   "RUF002",
   "RUF003",
 ]
+
+[tool.ruff.lint.per-file-ignores]
+"custom_components/menumate/engine/voice.py" = ["E501"]  # mønstrene er lettere at læse på én linje
 
 [tool.ruff.lint.isort]
 known-first-party = ["engine", "custom_components"]

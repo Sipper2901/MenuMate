@@ -330,13 +330,15 @@
               "timer_lights": "Lys, der blinker, når uret ringer",
               "price_watch": "Prisvagt",
               "week_report": "Ugens opgørelse søndag kl. 19",
-              "barcode_lookup": "Slå ukendte stregkoder op på nettet"
+              "barcode_lookup": "Slå ukendte stregkoder op på nettet",
+              "voice": "Stemmestyring i Assist"
             },
             "data_description": {
               "timer_lights": "Bruges af urene i kogetilstand. Lys, der var slukket, slukkes igen.",
               "price_watch": "Besked, når noget, I har købt mindst tre gange på fire måneder, eller en af jeres favoritter er mindst 30 % under normalprisen.",
               "week_report": "Hvad I brugte og sparede, og hvad der blev reddet fra skraldespanden. Kan altid ses under Økonomi.",
-              "barcode_lookup": "Kun selve stregkoden sendes til Open Food Facts, et gratis opslagsværk."
+              "barcode_lookup": "Kun selve stregkoden sendes til Open Food Facts, et gratis opslagsværk.",
+              "voice": "Sig fx «sæt mælk og kaffe på listen, og vi spiser ude på fredag» til Home Assistant. Der skal ikke sættes noget op."
             }
           }
         }
@@ -2212,6 +2214,16 @@
         "date": {
           "name": "Dato",
           "description": "Tom = brug de almindelige tider igen."
+        }
+      }
+    },
+    "voice_command": {
+      "name": "Stemmekommando",
+      "description": "Udfør det, der bliver sagt eller skrevet, også flere ting på én gang. Svarer med en tekst.",
+      "fields": {
+        "text": {
+          "name": "Tekst",
+          "description": "Fx: Sæt mælk og kaffe på listen, og vi spiser ude på fredag"
         }
       }
     }

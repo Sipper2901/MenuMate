@@ -330,13 +330,15 @@
               "timer_lights": "Lights that flash when a timer rings",
               "price_watch": "Price watch",
               "week_report": "The week in food, Sunday at 19:00",
-              "barcode_lookup": "Look up unknown barcodes online"
+              "barcode_lookup": "Look up unknown barcodes online",
+              "voice": "Voice control in Assist"
             },
             "data_description": {
               "timer_lights": "Used by the timers in cooking mode. Lights that were off are turned off again.",
               "price_watch": "A message when something you bought at least three times in four months, or a favourite, is at least 30% below the regular price.",
               "week_report": "What you spent and saved, and what was rescued from the bin. Always shown under Economy.",
-              "barcode_lookup": "Only the barcode itself is sent to Open Food Facts, a free database."
+              "barcode_lookup": "Only the barcode itself is sent to Open Food Facts, a free database.",
+              "voice": "Say e.g. “put milk and coffee on the list, and we are eating out on Friday” to Home Assistant. Nothing needs to be set up."
             }
           }
         }
@@ -2212,6 +2214,16 @@
         "date": {
           "name": "Date",
           "description": "Empty = use the usual times again."
+        }
+      }
+    },
+    "voice_command": {
+      "name": "Voice command",
+      "description": "Do what is said or written, also several things at once. Answers with a text.",
+      "fields": {
+        "text": {
+          "name": "Text",
+          "description": "E.g.: Put milk and coffee on the list, and we are eating out on Friday"
         }
       }
     }

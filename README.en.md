@@ -208,8 +208,9 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
   kitchen screen.
 - **Budget warning:** if the rest of the shopping list will not fit in the month's budget, the
   menu and the weekly notification say so.
-- **Assist:** ask *Hvad skal vi have i dag?* (what's for dinner) and more. See
-  [`docs/assist.md`](docs/assist.md).
+- **Voice control:** say several things at once to Home Assistant's Assist, e.g. *Put milk and coffee on
+  the list, and we are eating out on Friday*. Nothing needs to be set up. Everything you can say is in
+  [`docs/assist.md`](docs/assist.md#english).
 
 - **Recipes:** the *Recipes* tab holds your own: cakes, desserts, bread, sides, drinks and meals. Fetch one
   from a link, take pictures of a cookbook (needs an AI model that can see pictures), or write it yourself.

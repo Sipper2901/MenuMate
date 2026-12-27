@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry", "economy", "recipes" eller "wall": vis kun den ene fane, fx et rent lagerkort eller en vægskærm). */
 
-const CARD_VERSION = "0.42.0";
+const CARD_VERSION = "0.43.0";
 const MAX_BON = 8; // billeder ad gangen
 const MAX_PAGES = 6; // billeder af den samme opskrift
 
@@ -628,6 +628,10 @@ const TEXT = {
     firstMenuText: "Det kan tage nogle minutter. Du kan godt lukke appen imens.",
     votePick: "Vælg navn",
     voteToday: "På menuen",
+    sayPlaceholder: "Skriv til kokken, fx: vi spiser ude på fredag",
+    sayGo: "Send",
+    sayTitle: "Sig det til kokken",
+    sayHint: "Skriv eller sig flere ting på én gang, fx: Sæt mælk og kaffe på listen, vi har brugt smør, og vi får to gæster på lørdag.",
     scan: "Scan stregkode",
     scanTitle: "Scan en vare",
     scanHint: "Hold stregkoden foran kameraet",
@@ -1280,6 +1284,10 @@ const TEXT = {
     firstMenuText: "It can take some minutes. You can close the app meanwhile.",
     votePick: "Choose name",
     voteToday: "On the menu",
+    sayPlaceholder: "Write to the chef, e.g.: we are eating out on Friday",
+    sayGo: "Send",
+    sayTitle: "Tell the chef",
+    sayHint: "Write or say several things at once, e.g.: Put milk and coffee on the list, we have used the butter, and we are eating out on Friday.",
     scan: "Scan barcode",
     scanTitle: "Scan an item",
     scanHint: "Hold the barcode in front of the camera",
@@ -1666,6 +1674,7 @@ ol.steps.tick li.done > span:last-child { text-decoration: line-through; color: 
 .stockrow span { display: flex; gap: 6px; flex-wrap: wrap; }
 .stockrow .btn { padding: 8px 12px; font-size: .82rem; }
 .prow .editing input.chk { font: inherit; padding: 7px 8px; border-radius: 10px; border: 1px solid var(--mm-line); background: var(--card-background-color, #fff); color: inherit; }
+.saybox { margin: 0 2px 10px; }
 .first { padding: 4px 2px 10px; }
 .first ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .first li { display: flex; gap: 10px; }
@@ -1907,7 +1916,8 @@ function stepTimers(text) {
   const found = [];
   const re = /(\d+(?:[.,]\d+)?|½|\ben halv|\ben|\bet)(?:\s*(?:-|–|til|to)\s*\d+(?:[.,]\d+)?)?\s*(minutter|minutes?|min\b|timer?\b|hours?\b|kvarter\b)/gi;
   // "1 time og 20 min" er ét ur, ikke to
-  const joined = String(text || "").replace(/(\d+)\s*(?:timer?|hours?)\s*(?:og|and)?\s*(\d+)\s*min(?:utter|utes)?\b/gi, (_, h, m) => `${Number(h) * 60 + Number(m)} min`);
+  const plain = String(text || "").replace(/(\d+)?\s*½/g, (_, n) => ` ${n || 0}.5`).replace(/\b(\d+)\s+1\/2\b/g, "$1.5").replace(/\bhalvanden\b/gi, "1.5");
+  const joined = plain.replace(/(\d+)\s*(?:timer?|hours?)\s*(?:og|and)?\s*(\d+)\s*min(?:utter|utes)?\b/gi, (_, h, m) => `${Number(h) * 60 + Number(m)} min`);
   for (const m of joined.matchAll(re)) {
     const word = m[1].toLowerCase();
     const n = word === "½" || word === "en halv" ? 0.5 : word === "en" || word === "et" ? 1 : Number(word.replace(",", "."));
@@ -2030,10 +2040,15 @@ class MenuMateCard extends HTMLElement {
         return;
       }
     }
-    if (!same) {
+    if (!same || this._stale()) {
       this._seen = { states, lang };
       this._render();
     }
+  }
+
+  /** Er det blevet en ny dag, siden kortet blev tegnet? Så er «i dag» en anden ret. */
+  _stale() {
+    return !!this._drawnDay && this._drawnDay !== this._todayIso();
   }
 
   // Er det kun kokkens statustekst, der er ændret siden sidst?
@@ -2072,6 +2087,7 @@ class MenuMateCard extends HTMLElement {
   }
 
   _tick() {
+    if (this._stale()) this._render();
     for (const el of this.shadowRoot.querySelectorAll("[data-elapsed]")) {
       el.textContent = this._dur(this._elapsed(el.dataset.elapsed));
     }
@@ -2285,6 +2301,7 @@ class MenuMateCard extends HTMLElement {
       return;
     }
     this._pendingRender = false;
+    this._drawnDay = this._todayIso();
     const t = this.t;
     const ids = this._ids();
     const menu = ids.menu && this._hass.states[ids.menu];
@@ -2419,7 +2436,7 @@ class MenuMateCard extends HTMLElement {
       .join("")}</div>`;
     const menuPart = tab === "today"
       ? `${error}${this._approveBar(a)}${this._todayView(dinners, today)}${extras.filter((x) => x.date === today).map((x) => this._extraTile(x)).join("")}`
-      : tab === "menu" && this._historyOpen ? this._historyView() : tab === "menu" ? `${prefs.new_here ? empty : ""}${chips.length ? `<div class="chips">${chips.join("")}</div>` : ""}${chili}${seasoning}${this._prefsPanel(prefs)}${error}${this._approveBar(a)}${notes ? `<div class="notes">${notes}</div>` : ""}${prefs.new_here ? "" : empty}${tools}${fridge}<div class="days">${days}</div>${bar}${dinners.length ? this._tellBox() : ""}` : "";
+      : tab === "menu" && this._historyOpen ? this._historyView() : tab === "menu" ? `${prefs.new_here ? empty : ""}${chips.length ? `<div class="chips">${chips.join("")}</div>` : ""}${chili}${seasoning}${this._prefsPanel(prefs)}${error}${this._approveBar(a)}${notes ? `<div class="notes">${notes}</div>` : ""}${prefs.new_here ? "" : empty}${dinners.length ? this._sayBox() : ""}${tools}${fridge}<div class="days">${days}</div>${bar}${dinners.length ? this._tellBox() : ""}` : "";
     const toast = this._toast ? `<div class="toast ${this._toast.bad ? "bad" : ""}">${esc(this._toast.text)}</div>` : "";
 
     const theme = this._colors();
@@ -2525,7 +2542,7 @@ class MenuMateCard extends HTMLElement {
           <div><b>${esc(t.week)} ${this._weekNumber(monday)}</b><small>${from.day}. ${esc(from.month)} – ${to.day}. ${esc(to.month)}${monday === thisMonday ? ` · ${esc(t.thisWeekShort)}` : ""}</small></div>
           <button class="btn" data-act="history-next" ${canFwd ? "" : "disabled"} aria-label="${esc(t.nextWeek)}">${this._icon("chevron-right")}</button>
         </div>
-        ${data && !data.error && data.days.length ? `<div class="chips"><span class="chip">${data.days.length} ${esc(t.dinners.toLowerCase())}</span><span class="chip green">${cooked} ${esc(t.cookedShort)}</span>${spent ? `<span class="chip orange">ca. ${esc(this._fmtPrice(spent))}</span>` : ""}</div>` : ""}
+        ${data && !data.error && data.days.length ? `<div class="chips"><span class="chip">${data.days.length} ${esc(t.dinners.toLowerCase())}</span><span class="chip green">${cooked} ${esc(t.cookedShort)}</span>${spent ? `<span class="chip orange">${esc(t.cost)} ${esc(this._fmtPrice(spent))}</span>` : ""}</div>` : ""}
         ${body}
       </div>`;
   }
@@ -2536,7 +2553,7 @@ class MenuMateCard extends HTMLElement {
     const open = this._histOpenDay === d.day;
     const verdict = { hit: "👍", fine: "🙂", dislike: "👎" }[d.verdict] || "";
     const status = d.status === "cooked" ? `<span class="pill ok">✓ ${esc(t.cooked)}</span>` : d.status === "skipped" ? `<span class="pill">${esc(t.skipped)}</span>` : "";
-    const cost = d.meal_cost != null ? `<span class="pill">${esc(this._fmtPrice(d.meal_cost))}</span>` : d.estimated_cost != null ? `<span class="pill">ca. ${esc(this._fmtPrice(d.estimated_cost))}</span>` : "";
+    const cost = d.meal_cost != null ? `<span class="pill">${esc(this._fmtPrice(d.meal_cost))}</span>` : d.estimated_cost != null ? `<span class="pill">${esc(t.cost)} ${esc(this._fmtPrice(d.estimated_cost))}</span>` : "";
     const dish = d.leftovers_from ? `${d.dish} · ${t.leftoversShort}` : d.dish;
     const detail = open
       ? `<div class="detail">${d.description ? `<p>${esc(d.description)}</p>` : ""}
@@ -4770,6 +4787,35 @@ class MenuMateCard extends HTMLElement {
         ${next ? `<div class="wnext"><small>${esc(t.wallTomorrow)}</small><b>${esc(next.dish)}</b>${(next.thaw || []).length ? `<span>🧊 ${esc(t.thaw)}: ${esc(next.thaw.join(", "))}</span>` : ""}</div>` : ""}</div>`;
   }
 
+  /** Det samme, som man kan sige til Assist, skrevet på kortet. */
+  _sayBox() {
+    const t = this.t;
+    const open = !!this._sayOpen;
+    const head = `<button class="morebtn" data-act="say-fold" aria-expanded="${open}"><b>🎙️ ${esc(t.sayTitle)}</b>${this._icon(open ? "chevron-up" : "chevron-down")}</button>`;
+    if (!open) return `<div class="saybox">${head}</div>`;
+    const off = this._busy ? "disabled" : "";
+    return `<div class="saybox">${head}<div class="mini">${this._input("say", t.sayPlaceholder, `data-enter="say" maxlength="500" aria-label="${esc(t.sayTitle)}"`)}<button class="btn primary" data-act="say" ${off}>${esc(t.sayGo)}</button></div>
+        ${this._said ? `<div class="note" role="status" style="margin-top:8px">${esc(this._said)}</div>` : `<small class="sub" style="display:block;margin-top:6px">${esc(t.sayHint)}</small>`}</div>`;
+  }
+
+  async _saySend() {
+    const text = (this._in.say || "").trim();
+    this._blur();
+    if (!text || this._busy) return;
+    this._busy = true;
+    this._said = "";
+    this._render();
+    try {
+      this._said = (await this._service("voice_command", { text })).reply || "";
+      delete this._in.say;
+    } catch (err) {
+      this._say(`${this.t.failed}: ${(err && err.message) || err}`, true);
+    } finally {
+      this._busy = false;
+      this._render();
+    }
+  }
+
   _scanBox() {
     const t = this.t;
     const s = this._scan;
@@ -5240,7 +5286,7 @@ class MenuMateCard extends HTMLElement {
     return `<div class="store" style="--c:${color}">
         <h4><span>${esc(list.store)}</span><small>${total}${left} ${esc(t.itemsLeft)}</small></h4>
         <div class="hint">${esc(list.pending ? t.placeHint : t.walk)}</div>${rows}
-        ${list.pending ? `<button class="btn primary" data-act="place" ${this._busy ? "disabled" : ""}>${this._icon("store-search-outline")}${esc(this._placing ? t.placeBusy : t.placeAll)}</button></div>` : `<div class="mini">${this._input(`add:${list.store}`, t.addItemPlaceholder.replace("{store}", list.store), `data-enter="shop-add" data-store="${esc(list.store)}"`)}<button class="btn" data-act="shop-add" data-store="${esc(list.store)}" ${this._busy ? "disabled" : ""}>${esc(t.addItem)}</button></div></div>`}`;
+        ${list.pending ? `<button class="btn primary" data-act="place" ${this._busy ? "disabled" : ""}>${this._icon("store-search-outline")}${esc(this._placing ? t.placeBusy : t.placeAll)}</button></div>` : list.generic ? "</div>" : `<div class="mini">${this._input(`add:${list.store}`, t.addItemPlaceholder.replace("{store}", list.store), `data-enter="shop-add" data-store="${esc(list.store)}"`)}<button class="btn" data-act="shop-add" data-store="${esc(list.store)}" ${this._busy ? "disabled" : ""}>${esc(t.addItem)}</button></div></div>`}`;
   }
 
   _timeLine(prefs) {
@@ -5865,11 +5911,13 @@ class MenuMateCard extends HTMLElement {
         if (!x) break;
         const raw = String(this._in["line-price"] ?? x.price).trim().replace(/\./g, (m, i, all) => (all.includes(",") ? "" : m)).replace(",", ".");
         const price = raw === "" ? 0 : Number(raw);
-        if (!(price >= 0)) {
+        if (!(price >= 0) && (fresh || this._in["line-price"] !== undefined)) {
           this._say(this.t.lineBadPrice, true);
           break;
         }
         const data = { id: this._linesOpen, name: this._in["line-name"] ?? x.name, amount: this._in["line-amount"] ?? x.amount, price };
+        // En rabat er et minusbeløb. Er prisen ikke rørt, sendes den ikke med.
+        if (!fresh && this._in["line-price"] === undefined) delete data.price;
         const cat = this._lineCat || x.category;
         if (cat) data.category = cat;
         if (fresh) this._bonChange("add_receipt_line", data);
@@ -6158,7 +6206,11 @@ class MenuMateCard extends HTMLElement {
       case "tell-send": {
         const phones = this._phones;
         this._phones = [];
-        this._call("menumate", "send_to_phones", { phones }, this.t.tellSent);
+        this._call("menumate", "send_to_phones", { phones }, this.t.tellSent).then((ok) => {
+          if (ok || this._phones.length) return;
+          this._phones = phones; // gik det galt, skal man ikke vælge igen
+          this._render();
+        });
         break;
       }
       case "fb-tag":
@@ -6193,6 +6245,14 @@ class MenuMateCard extends HTMLElement {
           this._phones = [];
           this._render();
         });
+        break;
+      case "say":
+        this._saySend();
+        break;
+      case "say-fold":
+        this._sayOpen = !this._sayOpen;
+        this._said = "";
+        this._render();
         break;
       case "scan":
         this._scanStart();

@@ -1,36 +1,47 @@
-# MenuMate med Assist
+# Stemmestyring med Assist
 
 *[English below](#english)*
 
-Med [`assist.yaml`](assist.yaml) kan du spørge Home Assistants Assist (stemme eller chat) om
-madplanen. Filen er seks almindelige automationer med en *samtale*-udløser, så der skal ikke
-installeres noget ekstra.
+Fra 0.43.0 kan I tale til MenuMate gennem Home Assistants Assist (stemme eller chat). Der skal ikke
+sættes noget op, og I kan sige **flere ting på én gang**:
 
-| Sig | Det sker |
+> Sæt mælk og kaffe på listen, vi har brugt smør, og vi spiser ude på fredag.
+
+Home Assistant skal være sat til dansk i stemmeassistenten. Den kan slås fra under *Konfigurér →
+Uge, ure og scanning*. De samme ting kan skrives på kortet under *Sig det til kokken*.
+
+| Emne | Sig fx |
 | --- | --- |
-| *Hvad skal vi have i dag?* | Dagens ret, og hvornår I skal gå i gang |
-| *Hvad mangler vi?* | De første ting på indkøbslisten |
-| *Vi har brugt mælken* / *Mælk er sluppet op* | Tingen tages af lageret |
-| *Sæt kaffe på listen* | Kaffe kommer på indkøbslisten |
-| *Nem aften* / *Vi har ikke tid i dag* | Dagens ret skiftes til noget hurtigt |
-| *Godkend menuen* | Ugens menu godkendes |
+| Menuen | *Hvad skal vi have i morgen?* · *Hvad er ugens menu?* · *Hvad skal vi bruge til maden?* · *Hvornår skal vi gå i gang?* |
+| Ret menuen | *Byt retten på torsdag til noget med fisk* · *Lav retten uden svampe* · *Byt mandag og tirsdag* · *Spring retten over* · *Nem aften* · *Lav dobbelt portion* |
+| Hvem spiser | *Vi spiser ude på fredag* · *Vi får to voksne og et barn på lørdag* · *Emil spiser ikke med i morgen* · *Simone laver mad på onsdag* |
+| Ny menu | *Lav en ny menu* · *Lav en menu til næste uge* · *Godkend menuen* · *Stop kokken* · *Vi vil gerne have pizza i næste uge* |
+| Indkøb | *Sæt mælk og kaffe på listen* · *Vi mangler salt og peber* · *Fjern smør fra listen* · *Vi har købt brød* · *Hvad mangler vi?* · *Send listen til REMA* |
+| Lager | *Læg 2 kg kartofler på lager* · *Læg hakket oksekød i fryseren* · *Vi har brugt mælk og smør* · *Har vi æg hjemme?* · *Hvad skal bruges snart?* |
+| Andet | *Start et køkkenur på 12 minutter* · *Maden var et hit* · *Undgå koriander* · *Hvor meget har vi brugt på mad?* · *Kokken, hvad kan jeg sige?* |
 
-**Sådan:** slå *packages* til i `configuration.yaml`, hvis det ikke er det i forvejen:
+**Forstår Assist det ikke?** Begynd med *kokken* eller *menumate*, fx *Kokken, undgå koriander og
+oliven*. Så er alt det, der kommer efter, til MenuMate. Kender MenuMate ikke formuleringen, læser jeres
+AI den. Tager det mere end 20 sekunder, kommer svaret som en besked.
 
-```yaml
-homeassistant:
-  packages: !include_dir_named packages
-```
+- *På listen* og *på lager* er altid MenuMates, også hvis I har andre lister i Home Assistant.
+- Lyset og resten af huset styres i sin egen sætning. MenuMate tager kun det, der handler om maden.
+- Hele listen kan ikke slettes med stemmen, så en misforståelse ikke koster noget.
+- Uden Assist: handlingen `menumate.voice_command` tager en tekst og svarer med `reply`.
 
-Læg `assist.yaml` i mappen `packages` (fx som `packages/menumate_assist.yaml`), og genstart. Du
-kan også kopiere automationerne ind i dine egne. Hedder jeres entiteter noget andet end
-`sensor.menumate_dagens_ret` og `todo.menumate_indkobsliste`, så ret dem i filen.
-
-Sætningerne er på dansk. Skriv flere ind under `command:`, hvis I siger det anderledes.
+**Brugte I automationerne fra `assist.yaml`?** Slet dem. Så længe de er slået til, er den indbyggede
+stemmestyring slået fra, så varerne ikke bliver sat på to gange.
 
 ## English
 
-[`assist.yaml`](assist.yaml) lets Home Assistant's Assist answer questions about the meal plan.
-The sentences are Danish; replace the lines under `command:` with your own (for example
-*"what's for dinner"*) if Assist speaks English in your home. Put the file in your `packages`
-folder as shown above and restart.
+From 0.43.0 you can talk to MenuMate through Home Assistant's Assist (voice or chat). Nothing needs to be
+set up, and you can say **several things at once**:
+
+> Put milk and coffee on the list, we have used the butter, and we are eating out on Friday.
+
+It follows the menu's language, and the voice assistant must use the same one. Start with *the chef* or
+*menumate* to say anything else, e.g. *The chef, avoid coriander*. Things MenuMate does not recognise are
+read by your AI. Turn it off under *Configure → Week, timers and scanning*.
+
+If you used the automations from the old `assist.yaml`, delete them: while they are on, the built-in
+voice control stays off.

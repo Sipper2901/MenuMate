@@ -829,7 +829,7 @@ set_paid_price:
         number:
           min: 0
           max: 5000
-          step: 0.5
+          step: 0.01
           mode: box
           unit_of_measurement: kr.
 add_recipe:
@@ -1532,3 +1532,11 @@ set_check_date:
       required: false
       selector:
         date:
+
+voice_command:
+  fields:
+    text:
+      required: true
+      selector:
+        text:
+          multiline: true

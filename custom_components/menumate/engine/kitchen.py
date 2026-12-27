@@ -118,6 +118,16 @@ def kind_of(text: str) -> Kind | None:
     return next((k for k in KINDS if re.search(k.owned, low)), None)
 
 
+def kinds_in(text: str) -> list[Kind]:
+    """Alle maskiner i teksten: "ovn med airfryer" er begge dele, men "pizzaovn" er kun én."""
+    low, found = text.casefold(), []
+    for kind in KINDS:
+        if re.search(kind.owned, low):
+            found.append(kind)
+            low = re.sub(kind.owned, " ", low)
+    return found
+
+
 def label(text: str, language: str = "da") -> str:
     """ "Ooni Koda 16" -> "Ooni Koda 16 (pizzaovn)"."""
     kind = kind_of(text)
@@ -146,7 +156,7 @@ def missing_machine(dish: Dish, kitchen: Iterable[str], language: str = "da") ->
     machines = list(kitchen)
     if not machines:
         return None
-    owned = {k.key for m in machines if (k := kind_of(m)) is not None}
+    owned = {k.key for m in machines for k in kinds_in(m)}
     for step in dish.steps:
         used = _mentioned(step)
         if any(k.key in owned for k in used if k.strict):

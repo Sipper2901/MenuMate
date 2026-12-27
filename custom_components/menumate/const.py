@@ -92,6 +92,7 @@ CONF_PRICE_WATCH = "price_watch"  # besked, når noget, I tit køber, er usædva
 CONF_WEEK_REPORT = "week_report"  # ugens opgørelse som besked søndag aften
 CONF_BARCODE_LOOKUP = "barcode_lookup"  # slå ukendte stregkoder op hos Open Food Facts
 
+CONF_VOICE = "voice"  # stemmestyring i Assist
 CONF_STOCK_CHECK = "stock_check"  # spørg, om det på lageret stadig er der
 CONF_STOCK_DAYS = "stock_check_days"  # {"produce": 7, ...}: dage før der spørges; 0 = aldrig
 
@@ -284,6 +285,7 @@ SERVICE_CHECK_BARGAINS = "check_bargains"
 SERVICE_CHECK_STOCK = "check_stock"
 SERVICE_ANSWER_STOCK = "answer_stock_check"
 SERVICE_STOCK_DATE = "set_check_date"
+SERVICE_VOICE = "voice_command"
 # Knapper på telefonbeskeden, når menuen er klar (mobile_app_notification_action).
 ACTION_APPROVE = "MENUMATE_APPROVE"
 ACTION_SWAP_PRICIEST = "MENUMATE_SWAP_PRICIEST"

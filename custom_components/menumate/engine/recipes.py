@@ -30,9 +30,13 @@ _LINES = re.compile(r"[\n;]+")
 def parse_ingredients(text: str) -> list[Ingredient]:
     """Ingredienser skrevet som tekst, én pr. linje eller adskilt af komma:
     "400 g pasta", "2 dåser hakkede tomater", "salt". Rejser ``ValueError`` uden ingredienser."""
+    from .webrecipe import NOTE  # undgå ring-import
+
     found: list[Ingredient] = []
     for line in _LINES.split(text or ""):
-        for part in split_pantry_text(line):
+        for n, part in enumerate(split_pantry_text(line)):
+            if n and NOTE.match(part):
+                continue  # "1 løg, finthakket": det sidste er ikke en vare
             item = parse_pantry_text(part)
             amount = item.amount if item.amount is not None else 1.0
             unit = item.unit or "stk"
