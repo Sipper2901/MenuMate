@@ -26,6 +26,18 @@ tilbud i butikkerne i nærheden.
 
 ## Hvad den kan
 
+- **Kogetilstand:** tryk *Kogetilstand* på en ret, og se ét stort trin ad gangen på hele skærmen.
+  Står der "kog i 12 min", starter ét tryk uret. Skærmen holdes tændt, når Home Assistant åbnes med
+  https. Urene kører i Home Assistant, så de ringer på telefonen, selvom kortet er lukket.
+- **Lys i køkkenet:** vælg nogle lamper, så blinker de, når uret ringer.
+- **Familien stemmer:** alle kan give 👍 eller 👎 til dagens ret og de andre forslag. *Bed dem
+  stemme* sender en besked med link. Menuen skifter først, når nogen trykker *Brug vinderen*.
+- **Scan stregkoden:** læg varer på lageret med kameraet eller ved at skrive tallene. En vare, I har
+  rettet navnet på, huskes til næste gang.
+- **Prisvagt** (slå til): besked, når noget, I tit køber, er mindst 30 % under normalprisen.
+- **Vægskærm:** `view: wall` viser aftenens ret i stort format og tæller ned til, I skal i gang.
+- **Ugens opgørelse:** hvad I brugte, sparede på tilbud og reddede fra skraldespanden. Står under
+  *Økonomi* og kan sendes søndag kl. 19.
 - **Priskontrol:** koden sammenligner ugens avis med butikkens egne priser. Hver vare får et
   mærke: *bekræftet to steder*, *butikkens egen pris*, *kun fra eTilbudsavis* eller *skøn*. Siger
   avisen og REMA noget forskelligt om samme vare, bruges REMA's pris, og begge står på varen. Der
@@ -519,7 +531,7 @@ menu-sensor), `show_shopping: false`, `show_pantry: false`, `show_economy: false
 `show_steps: false`, `show_palette: false` (skjul 🎨), `theme` (`forest`, `sea`, `berry`,
 `nordic`, `citrus` eller `classic`), `color` og `accent` (egne farver, fx `"#0284c7"`),
 `text_color`, `title_color` og `title_color_2` (tekst, *Menu* og *Mate*) og `view`
-(`menu`, `today`, `shopping`, `pantry`, `economy` eller `recipes`), der viser én fane uden faneblade – fx et rent lagerkort:
+(`menu`, `today`, `shopping`, `pantry`, `economy`, `recipes` eller `wall`), der viser én fane uden faneblade – fx et rent lagerkort (`wall` er vægskærmen med aftenens ret):
 
 ```yaml
 type: custom:menumate-card
@@ -534,6 +546,10 @@ opsætning, entitets-id'er og en testguide.
 
 | Handling | Bruges til |
 | --- | --- |
+| `menumate.start_timer` / `stop_timer` | Start et køkkenur: `minutes` og valgfrit `name`. Stop det med `id` (fra attributten `timers` på *Ugens menu*). Når det ringer, sendes hændelsen `menumate_timer_finished` |
+| `menumate.vote` / `ask_for_votes` | Stem på en ret: `date`, `dish`, `person` og `vote` (`up`, `down`, `none`). Eller send en besked til `phones` og bed dem stemme |
+| `menumate.find_barcode` / `add_scanned_item` | Slå en stregkode op (`code`), og læg varen på lageret (`code`, `name`, `amount`) |
+| `menumate.check_bargains` | Se nu, om noget, I tit køber, er usædvanlig billigt |
 | `menumate.generate_plan` | Lav en ny menu. Valgfrit, kun for denne gang: `dinners`, `max_minutes`, `wishes`, `start_date` eller `period` (`rest_of_week`, `next_week`), `diets` (liste), `spice`, `saving` (sparemodus til/fra), `max_stores` (0 = ingen grænse), `favorite_stores` (højst to navne) |
 | `menumate.replace_dish` | Skift retter på menuen. `dishes` (navne) og/eller `dates`, valgfrit `wishes` til de nye retter |
 | `menumate.set_cooking_time` | Hvor lang tid maden må tage: `minutes`. Uden `days` er det standardtiden; med `days` (fx `[sat, sun]`) kun de dage, og `minutes: 0` sætter dem tilbage til standarden |
@@ -662,7 +678,9 @@ data:
 - **Til REMA 1000:** ingenting om jer. Hele sortimentet hentes, og varerne findes lokalt.
 - **Til Salling Group (kun med en nøgle):** jeres nøgle, koordinaterne på den nærmeste Netto, føtex
   eller Bilka, og varenumrene på de varer, der slås priser op på.
-- Menu, lager, bedømmelser og afkrydsninger gemmes lokalt i Home Assistant.
+- **Til Open Food Facts:** kun stregkoden på en vare, I scanner og ikke har scannet før. Kan slås fra
+  under *Køkken og smarte ting*.
+- Menu, lager, bedømmelser, stemmer og afkrydsninger gemmes lokalt i Home Assistant.
 
 ## Begrænsninger
 
@@ -677,6 +695,9 @@ data:
 - **Kvitteringer læses af AI'en**, så læs tallene efter. Kun linjer, der sikkert passer til én
   vare, får en pris; resten står i svaret fra `menumate.read_receipt`. Billedet lægges i Home
   Assistants mediemappe et øjeblik, hvilket kræver en administrator-bruger.
+- **Stregkoder:** kameraet kræver Home Assistants egen app eller en browser, der kan læse stregkoder
+  (fx Chrome på Android). Ellers skriver du tallene. Ikke alle danske varer findes i opslagsværket.
+- **"Sparet" og "reddet" er skøn** ud fra normalprisen, og kun varer med en kendt normalpris tæller.
 - Aldi indgår ikke i kilden. Kun dagligvarekæder med tilbud i eTilbudsavis.
 - Butikkerne vælges ud fra ugens billige standardvarer (kød, grønt, pasta, ris, æg), før menuen
   laves. Det er en god tommelfingerregel, men ikke en samlet optimering af hele kurven.

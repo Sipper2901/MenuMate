@@ -519,6 +519,14 @@ class Salling:
             await self.save(today())
         return done
 
+    def by_ean(self, code: str) -> ShelfItem | None:
+        """Varen med stregkoden, hvis den er blandt kædernes mest købte."""
+        for catalog in self._feeds.values():
+            for item in catalog.items:
+                if item.id.zfill(13) == code.zfill(13):
+                    return item
+        return None
+
     def live_on(self, today: date) -> bool:
         """Nej: priserne er gemt fra forskellige dage og siger ikke noget om ugens tilbud."""
         return False

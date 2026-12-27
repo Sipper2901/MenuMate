@@ -87,6 +87,11 @@ CONF_SKIP_DATES = "skip_dates"  # dage uden aftensmad, fx "24.12, 31.12"
 CONF_MEAT_PACKS = "meat_packs"  # bakker med kød i gram, fx "450, 700, 800"
 CONF_EASY_MINUTES = "easy_minutes"  # "Nem aften": så lang tid må retten højst tage
 
+CONF_TIMER_LIGHTS = "timer_lights"  # lys, der blinker, når et ur i køkkenet ringer
+CONF_PRICE_WATCH = "price_watch"  # besked, når noget, I tit køber, er usædvanligt billigt
+CONF_WEEK_REPORT = "week_report"  # ugens opgørelse som besked søndag aften
+CONF_BARCODE_LOOKUP = "barcode_lookup"  # slå ukendte stregkoder op hos Open Food Facts
+
 DAY_KEYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")  # i handlinger: 0 = mandag
 
 # Indstillinger, der kan ændres, uden at MenuMate skal genstartes (fx fra kortet). Alt andet
@@ -128,6 +133,10 @@ LIGHT_OPTIONS = frozenset(
         CONF_FIXED_DAYS_ON,
         CONF_FIXED_DAYS,
         CONF_WEEKLY,
+        CONF_TIMER_LIGHTS,
+        CONF_PRICE_WATCH,
+        CONF_WEEK_REPORT,
+        CONF_BARCODE_LOOKUP,
     }
 )
 LEFTOVERS_CHOICES = ("off", "random", *DAY_KEYS)
@@ -260,12 +269,20 @@ SERVICE_FRIDGE_SHOP = "fridge_dish_to_list"
 SERVICE_FRIDGE_SAVE = "fridge_dish_save"
 SERVICE_FRIDGE_DONE = "fridge_dish_done"
 SERVICE_CHECK_THAW = "check_thaw"
+SERVICE_START_TIMER = "start_timer"
+SERVICE_STOP_TIMER = "stop_timer"
+SERVICE_VOTE = "vote"
+SERVICE_ASK_VOTES = "ask_for_votes"
+SERVICE_FIND_BARCODE = "find_barcode"
+SERVICE_ADD_SCANNED = "add_scanned_item"
+SERVICE_CHECK_BARGAINS = "check_bargains"
 # Knapper på telefonbeskeden, når menuen er klar (mobile_app_notification_action).
 ACTION_APPROVE = "MENUMATE_APPROVE"
 ACTION_SWAP_PRICIEST = "MENUMATE_SWAP_PRICIEST"
 
 EVENT_PLAN_READY = "menumate_plan_ready"
 EVENT_PLAN_FAILED = "menumate_plan_failed"
+EVENT_TIMER_DONE = "menumate_timer_finished"
 
 WEEKDAYS = {
     "da": ["mandag", "tirsdag", "onsdag", "torsdag", "fredag", "lørdag", "søndag"],

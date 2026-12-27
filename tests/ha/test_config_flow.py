@@ -61,6 +61,7 @@ SECTIONS = (
     "rules",
     "ai",
     "schedule",
+    "smart",
 )
 
 

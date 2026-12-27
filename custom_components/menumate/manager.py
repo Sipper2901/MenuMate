@@ -215,6 +215,7 @@ from .rema_app import RemaAppMixin
 from .retry_ha import RetryMixin
 from .review_ha import ReviewMixin
 from .salling_ha import SallingMixin
+from .smart_ha import SmartMixin
 from .spare_ha import SpareMixin
 from .targets import notify_targets
 
@@ -262,6 +263,7 @@ class MenuMateManager(
     CookbookMixin,
     RetryMixin,
     SpareMixin,
+    SmartMixin,
 ):
     """Ejer personer, lager, historik, ugens menu og indkøbsliste."""
 
@@ -293,6 +295,7 @@ class MenuMateManager(
         self.setup_rema_app()
         self.setup_retry()
         self.setup_spare()
+        self.setup_smart()
 
         self.pantry = Pantry()
         self.history = History()
@@ -800,6 +803,7 @@ class MenuMateManager(
         self.cooks = {str(k): str(v or "") for k, v in (data.get("cooks") or {}).items()}
         self.fridge = FridgeDish.from_dict(data.get("fridge"))
         self.load_review(data.get("review") or {})
+        self.load_smart(data)
         self.thaw_told = [str(x) for x in data.get("thaw_told") or []]
         approved = data.get("approved_at")
         self.approved_at = dt_util.parse_datetime(approved) if approved else None
@@ -867,6 +871,7 @@ class MenuMateManager(
                     self.start_notified.isoformat() if self.start_notified else None
                 ),
                 "retry": self.retry,
+                **self.save_smart(),
                 "milk_ok": self.milk_ok,
                 "consume_from": self.consume_from.isoformat() if self.consume_from else None,
                 "prices": self.prices.to_dict(),
@@ -1442,6 +1447,7 @@ class MenuMateManager(
         title: str,
         message: str,
         actions: list[dict[str, str]] | None = None,
+        url: str = "",
     ) -> None:
         """Send til én modtager. En fejl hos én stopper ikke de andre."""
         name = target.removeprefix("notify.")
@@ -1451,6 +1457,8 @@ class MenuMateManager(
                 data: dict[str, Any] = {"title": title, "message": message}
                 if actions and name.startswith("mobile_app"):
                     data["data"] = {"actions": actions, "tag": DOMAIN}
+                elif url and name.startswith("mobile_app"):
+                    data["data"] = {"url": url, "clickAction": url}  # iPhone og Android
                 await self.hass.services.async_call("notify", name, data, blocking=True)
             elif self.hass.states.get(f"notify.{name}") is not None:
                 # En notify-entitet
@@ -1956,11 +1964,13 @@ class MenuMateManager(
                 dinner = next(d for d in self.dinners if d.day == day)
             taken = consume(self.pantry, self._uses(dinner))
             self.cooked[key] = taken
+            self.note_rescued(day, taken)
             self._record_meal(dinner)
         else:
             if key not in self.cooked:
                 raise ServiceValidationError(self.tr("not_cooked_yet", day=key))
             taken = self.cooked.pop(key)
+            self.forget_rescued(day)
             for item in taken:
                 self.pantry.add(item)
             self.ledger.forget_meal(day)
@@ -1980,6 +1990,7 @@ class MenuMateManager(
             raise ServiceValidationError(self.tr("no_such_day", day=key, known=known))
         if skipped:
             returned = self.cooked.pop(key, [])
+            self.forget_rescued(day)
             for item in returned:
                 self.pantry.add(item)
             if returned:
@@ -2115,6 +2126,7 @@ class MenuMateManager(
             if key in self.skipped:
                 continue
             self.cooked[key] = consume(self.pantry, self._uses(dinner))
+            self.note_rescued(dinner.day, self.cooked[key])
             self._record_meal(dinner)
             done.append(key)
         if done:
@@ -2229,6 +2241,7 @@ class MenuMateManager(
                     product=item.name,
                     qty=item.bought_amount or item.amount,
                     unit=item.unit,
+                    saved=self.offer_saving(item, float(amount)),
                 )
             )
 
@@ -2341,6 +2354,7 @@ class MenuMateManager(
         data["receipt_job"] = self.receipt_status()
         data["estimates"] = self.estimates_count()
         data["to_check"] = len(self._issues())
+        data["week_report"] = self.week_report()
         return data
 
     async def async_add_receipt(

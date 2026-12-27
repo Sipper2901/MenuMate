@@ -26,6 +26,20 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
 
 ## Features
 
+- **Cook mode:** press *Cooking mode* on a dish and see one large step at a time on the whole screen.
+  If it says "boil for 12 min", one tap starts the timer. The screen stays on when Home Assistant is
+  opened with https. The timers run in Home Assistant, so they ring on the phone even if the card is
+  closed.
+- **Kitchen lights:** pick some lamps, and they flash when the timer rings.
+- **The family votes:** everyone can give 👍 or 👎 to the dish of the day and the other suggestions.
+  You can send them a message with a link. The menu only changes when someone uses the winner.
+- **Scan the barcode:** add items to the pantry with the camera or by typing the digits. An item you
+  have renamed is remembered for next time.
+- **Price watch** (turn it on): a message when something you often buy is at least 30 % below the
+  normal price.
+- **Wall screen:** `view: wall` shows tonight's dish in large type and counts down to when to start.
+- **The week in numbers:** what you spent, saved on offers and rescued from the bin. It is under
+  *Economy* and can be sent on Sundays at 19:00.
 - **Price checks:** the code compares the week's leaflet with the store's own prices. Each item gets
   a mark: *confirmed in two places*, *the store's own price*, *only from eTilbudsavis* or
   *estimate*. If the leaflet and REMA disagree about the same product, REMA's price is used and both
@@ -505,8 +519,8 @@ a new menu with a status line and a clock while the chef is cooking. Optional: `
 `show_economy: false`, `show_recipes: false`, `tabs` (the order of the tabs, e.g. `[shopping, menu, pantry]`), `show_steps: false`, `show_palette: false` (hide 🎨), `theme`
 (`forest`, `sea`, `berry`, `nordic`, `citrus` or `classic`), `color` and `accent` (your own
 colours, e.g. `"#0284c7"`), `text_color`, `title_color` and `title_color_2` (text, *Menu* and
-*Mate*) and `view` (`menu`, `today`, `shopping`, `pantry`, `economy` or `recipes`), which shows a single tab
-without the tab bar – for example a pantry-only card:
+*Mate*) and `view` (`menu`, `today`, `shopping`, `pantry`, `economy`, `recipes` or `wall`), which shows a single tab
+without the tab bar – for example a pantry-only card (`wall` is the wall screen with tonight's dish):
 
 ```yaml
 type: custom:menumate-card
@@ -521,6 +535,10 @@ walkthrough are in [`docs/dashboard.md`](docs/dashboard.md) (Danish).
 
 | Action | Purpose |
 | --- | --- |
+| `menumate.start_timer` / `stop_timer` | Start a kitchen timer: `minutes` and optionally `name`. Stop it with `id` (from the `timers` attribute of the weekly menu). When it rings, the event `menumate_timer_finished` is fired |
+| `menumate.vote` / `ask_for_votes` | Vote on a dish: `date`, `dish`, `person` and `vote` (`up`, `down`, `none`). Or send a message to `phones` asking them to vote |
+| `menumate.find_barcode` / `add_scanned_item` | Look up a barcode (`code`), and add the item to the pantry (`code`, `name`, `amount`) |
+| `menumate.check_bargains` | See now whether something you often buy is unusually cheap |
 | `menumate.generate_plan` | Make a new menu. Optional, for this time only: `dinners`, `max_minutes`, `wishes`, `start_date` or `period` (`rest_of_week`, `next_week`), `diets` (list), `spice`, `saving` (saving mode on/off), `max_stores` (0 = no limit), `favorite_stores` (at most two names) |
 | `menumate.replace_dish` | Swap dishes on the menu. `dishes` (names) and/or `dates`, optional `wishes` for the new dishes |
 | `menumate.set_cooking_time` | How long the food may take: `minutes`. Without `days` it is the standard time; with `days` (e.g. `[sat, sun]`) only those days, and `minutes: 0` puts them back to the standard |
@@ -631,7 +649,9 @@ data:
 - **To REMA 1000:** nothing about you. The whole range is fetched and searched locally.
 - **To Salling Group (only with a key):** your key, the coordinates of the nearest Netto, føtex or
   Bilka, and the product numbers of the items being priced.
-- The menu, pantry, ratings and check-offs are stored locally in Home Assistant.
+- **To Open Food Facts:** only the barcode of an item you scan and have not scanned before. It can be
+  turned off in the settings.
+- The menu, pantry, ratings, votes and check-offs are stored locally in Home Assistant.
 
 ## Limitations
 
@@ -646,6 +666,10 @@ data:
 - **Receipts are read by the AI**, so check the numbers. Only lines that surely match one item
   get a price; the rest are in the response from `menumate.read_receipt`. The picture is put in
   Home Assistant's media folder for a moment, which needs an administrator user.
+- **Barcodes:** the camera needs Home Assistant's own app or a browser that can read barcodes (e.g.
+  Chrome on Android). Otherwise you type the digits. Not every Danish product is in the database.
+- **"Saved" and "rescued" are estimates** based on the normal price, and only items with a known
+  normal price count.
 - Aldi is not in the source. Only grocery chains with offers in eTilbudsavis are covered.
 - Stores are chosen from this week's cheap staples (meat, vegetables, pasta, rice, eggs) before
   the menu is made. That is a good rule of thumb, not an optimisation of the whole basket.

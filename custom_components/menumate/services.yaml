@@ -1423,3 +1423,84 @@ set_ai_log:
       required: true
       selector:
         boolean:
+start_timer:
+  fields:
+    minutes:
+      required: true
+      selector:
+        number:
+          min: 0.5
+          max: 1440
+          step: 0.5
+          mode: box
+          unit_of_measurement: min
+    name:
+      required: false
+      selector:
+        text:
+stop_timer:
+  fields:
+    id:
+      required: true
+      selector:
+        text:
+vote:
+  fields:
+    date:
+      required: true
+      selector:
+        date:
+    dish:
+      required: true
+      selector:
+        text:
+    person:
+      required: true
+      selector:
+        text:
+    vote:
+      required: true
+      selector:
+        select:
+          translation_key: vote
+          options:
+            - up
+            - down
+            - none
+ask_for_votes:
+  fields:
+    phones:
+      required: true
+      selector:
+        text:
+          multiple: true
+    path:
+      required: false
+      selector:
+        text:
+find_barcode:
+  fields:
+    code:
+      required: true
+      selector:
+        text:
+add_scanned_item:
+  fields:
+    code:
+      required: true
+      selector:
+        text:
+    name:
+      required: true
+      selector:
+        text:
+    amount:
+      required: false
+      selector:
+        text:
+    frozen:
+      required: false
+      selector:
+        boolean:
+check_bargains:
+  fields: {}

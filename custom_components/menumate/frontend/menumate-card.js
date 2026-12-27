@@ -1,9 +1,9 @@
 /* MenuMate-kort til Home Assistant. Ingen afhængigheder, og ingen opsætning er nødvendig:
  *   type: custom:menumate-card
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
- * view ("menu", "today", "shopping", "pantry", "economy" eller "recipes": vis kun den ene fane, fx et rent lagerkort). */
+ * view ("menu", "today", "shopping", "pantry", "economy", "recipes" eller "wall": vis kun den ene fane, fx et rent lagerkort eller en vægskærm). */
 
-const CARD_VERSION = "0.40.0";
+const CARD_VERSION = "0.41.0";
 const MAX_BON = 8; // billeder ad gangen
 const MAX_PAGES = 6; // billeder af den samme opskrift
 
@@ -583,6 +583,62 @@ const TEXT = {
     remaSent: "{account}: {n} varer sendt til «{list}», {same} stod der i forvejen",
     chefName: "Kokkens navn",
     chefSaved: "Kokken har fået nyt navn",
+    cookOpen: "Kogetilstand",
+    cookNext: "Næste trin",
+    cookPrev: "Forrige",
+    cookDone: "Færdig. Velbekomme!",
+    cookStep: "Trin {n} af {total}",
+    cookStart: "Start {n} min",
+    cookOwn: "Antal min",
+    cookAwake: "Skærmen bliver tændt, mens I laver mad",
+    cookSleep: "Skærmen kan slukke her. Det kræver https og en nyere app at holde den tændt",
+    cookMark: "Marker som lavet",
+    timers: "Ure",
+    timerRing: "Ringer nu",
+    timerStop: "Stop uret",
+    timerStarted: "Uret går",
+    voteTitle: "Familien stemmer",
+    voteMe: "Jeg er",
+    voteFor: "Stem på {dish}",
+    voteAgainst: "Stem imod {dish}",
+    voteWin: "{dish} fører",
+    voteUse: "Brug vinderen",
+    voteClosed: "Menuen er godkendt, så stemmerne er låst",
+    voteAsk: "Bed dem stemme",
+    voteAsked: "Beskeden er sendt",
+    votePick: "Vælg navn",
+    voteToday: "På menuen",
+    scan: "Scan stregkode",
+    scanTitle: "Scan en vare",
+    scanHint: "Hold stregkoden foran kameraet",
+    scanType: "Skriv tallene selv",
+    scanFind: "Find varen",
+    scanUnknown: "Varen er ikke kendt. Skriv navnet, så huskes det til næste gang.",
+    scanKnown: "Tjek navn og mængde, før den lægges på lager.",
+    scanName: "Navn",
+    scanAmount: "Mængde, fx 400 g",
+    scanSave: "Læg på lager",
+    scanSaved: "Lagt på lageret",
+    scanAgain: "Scan den næste",
+    scanNoCamera: "Kameraet kan ikke bruges her. Åbn Home Assistant-appen, eller skriv tallene.",
+    scanFrozen: "I fryseren",
+    bargains: "Usædvanligt billigt lige nu",
+    bargainOff: "{percent} % under normalprisen",
+    bargainTo: "til og med",
+    reportTitle: "Ugens opgørelse",
+    reportSpent: "Brugt",
+    reportSaved: "Sparet på tilbud",
+    reportMeals: "Aftener lavet mad",
+    reportRescued: "Reddet mad",
+    reportItems: "Reddet fra skraldespanden: {items}",
+    reportBefore: "Ugen før: {amount}",
+    wallTonight: "I aften",
+    wallStart: "Gå i gang om",
+    wallNow: "Det er tid til at gå i gang",
+    wallEat: "Vi spiser kl. {time}",
+    wallTomorrow: "I morgen",
+    wallNone: "Ingen ret i aften",
+    wallDone: "Lavet. Velbekomme!",
   },
   en: {
     title: "MenuMate",
@@ -1159,6 +1215,62 @@ const TEXT = {
     remaSent: "{account}: {n} items sent to «{list}», {same} were already there",
     chefName: "Chef's name",
     chefSaved: "The chef has a new name",
+    cookOpen: "Cooking mode",
+    cookNext: "Next step",
+    cookPrev: "Previous",
+    cookDone: "Done. Enjoy!",
+    cookStep: "Step {n} of {total}",
+    cookStart: "Start {n} min",
+    cookOwn: "Minutes",
+    cookAwake: "The screen stays on while you cook",
+    cookSleep: "The screen may turn off here. Keeping it on needs https and a recent app",
+    cookMark: "Mark as cooked",
+    timers: "Timers",
+    timerRing: "Ringing now",
+    timerStop: "Stop the timer",
+    timerStarted: "The timer is running",
+    voteTitle: "The family votes",
+    voteMe: "I am",
+    voteFor: "Vote for {dish}",
+    voteAgainst: "Vote against {dish}",
+    voteWin: "{dish} is ahead",
+    voteUse: "Use the winner",
+    voteClosed: "The menu is approved, so the votes are locked",
+    voteAsk: "Ask them to vote",
+    voteAsked: "The message is sent",
+    votePick: "Choose name",
+    voteToday: "On the menu",
+    scan: "Scan barcode",
+    scanTitle: "Scan an item",
+    scanHint: "Hold the barcode in front of the camera",
+    scanType: "Type the numbers",
+    scanFind: "Find the item",
+    scanUnknown: "The item is not known. Type the name, and it is remembered for next time.",
+    scanKnown: "Check the name and amount before it goes in the pantry.",
+    scanName: "Name",
+    scanAmount: "Amount, e.g. 400 g",
+    scanSave: "Add to pantry",
+    scanSaved: "Added to the pantry",
+    scanAgain: "Scan the next",
+    scanNoCamera: "The camera cannot be used here. Open the Home Assistant app, or type the numbers.",
+    scanFrozen: "In the freezer",
+    bargains: "Unusually cheap right now",
+    bargainOff: "{percent}% below the regular price",
+    bargainTo: "until",
+    reportTitle: "The week in food",
+    reportSpent: "Spent",
+    reportSaved: "Saved on offers",
+    reportMeals: "Dinners cooked",
+    reportRescued: "Rescued food",
+    reportItems: "Rescued from the bin: {items}",
+    reportBefore: "The week before: {amount}",
+    wallTonight: "Tonight",
+    wallStart: "Start cooking in",
+    wallNow: "It is time to start cooking",
+    wallEat: "Dinner at {time}",
+    wallTomorrow: "Tomorrow",
+    wallNone: "No dish tonight",
+    wallDone: "Cooked. Enjoy!",
   },
 };
 
@@ -1693,6 +1805,23 @@ ol.steps.tick li.done > span:last-child { text-decoration: line-through; color: 
   .top .paint { width: 38px; height: 38px; flex: none; }
   .eat .round { width: 42px; height: 42px; }
 }
+.timers { display: grid; gap: 6px; margin-bottom: 12px; }
+.tim { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 12px; background: color-mix(in srgb, var(--mm-orange) 16%, transparent); }
+.tim span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tim b { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.tim button { width: 38px; height: 38px; border-radius: 50%; font-size: 1.2rem; }
+.kpis.two { grid-template-columns: 1fr 1fr; margin-top: 0; }
+[data-video] video { width: 100%; max-height: 300px; object-fit: cover; border-radius: 12px; background: #000; margin: 6px 0; }
+.wall { padding: clamp(18px, 4cqw, 48px); color: var(--mm-on, #fff); background: linear-gradient(118deg, var(--mm-a), color-mix(in srgb, var(--mm-a) 65%, #000)); }
+.wall .wtop { display: flex; justify-content: space-between; font-size: clamp(1rem, 3cqw, 1.8rem); opacity: .9; }
+.wall h2 { margin: .3em 0 .2em; font-size: clamp(1.7rem, 7cqw, 4.6rem); line-height: 1.1; overflow-wrap: anywhere; }
+.wall p { margin: 0 0 1em; font-size: clamp(1rem, 2.6cqw, 1.6rem); opacity: .92; }
+.wcount { margin: 0 0 18px; font-size: clamp(1.2rem, 3.6cqw, 2.2rem); font-weight: 700; }
+.wcount small { display: block; font-size: .6em; font-weight: 500; opacity: .9; }
+.wcount b { font-size: clamp(2.6rem, 11cqw, 7rem); line-height: 1; font-variant-numeric: tabular-nums; }
+.wall .btn.wgo { background: #fff; color: #1b1b1b; border: 0; font-size: clamp(1rem, 2.4cqw, 1.4rem); padding: 14px 22px; }
+.wall .timers { margin: 18px 0 0; } .wall .tim { background: rgba(255,255,255,.18); font-size: clamp(1rem, 2.4cqw, 1.5rem); }
+.wnext { margin-top: 24px; padding-top: 16px; border-top: 1px solid rgba(255,255,255,.3); font-size: clamp(1rem, 2.6cqw, 1.6rem); } .wnext small, .wnext span { display: block; opacity: .88; font-size: .8em; }
 .prow button.cold { opacity: .45; filter: grayscale(1); }
 .prow button.cold.on { opacity: 1; filter: none; background: color-mix(in srgb, #3b82f6 16%, transparent); }
 `;
@@ -1717,6 +1846,32 @@ function pctText(v, t, dur) {
 function roundDur(seconds, da) {
   if (seconds >= 90) return `${Math.round(seconds / 60)} min`;
   return `${Math.max(5, Math.round(seconds / 10) * 10)} ${da ? "sek" : "sec"}`;
+}
+
+/** Tiderne i et trin, i minutter: "kog i 10-12 min" -> [10], "hæv 1 time" -> [60]. Det laveste tal
+ * bruges, så man kigger til maden i tide. "Steg 3 min pr. side" er også 3. */
+function stepTimers(text) {
+  const found = [];
+  const re = /(\d+(?:[.,]\d+)?|½|\ben halv|\ben|\bet)(?:\s*(?:-|–|til|to)\s*\d+(?:[.,]\d+)?)?\s*(minutter|minutes?|min\b|timer?\b|hours?\b|kvarter\b)/gi;
+  // "1 time og 20 min" er ét ur, ikke to
+  const joined = String(text || "").replace(/(\d+)\s*(?:timer?|hours?)\s*(?:og|and)?\s*(\d+)\s*min(?:utter|utes)?\b/gi, (_, h, m) => `${Number(h) * 60 + Number(m)} min`);
+  for (const m of joined.matchAll(re)) {
+    const word = m[1].toLowerCase();
+    const n = word === "½" || word === "en halv" ? 0.5 : word === "en" || word === "et" ? 1 : Number(word.replace(",", "."));
+    const unit = m[2].toLowerCase();
+    const minutes = n * (unit.startsWith("t") || unit.startsWith("h") ? 60 : unit === "kvarter" ? 15 : 1);
+    if (minutes >= 0.5 && minutes <= 1440 && !found.includes(minutes)) found.push(minutes);
+  }
+  return found.slice(0, 3);
+}
+
+/** Tiden til et klokkeslæt som "4:05" eller "1:02:09". Tom, når det er nået. */
+function untilText(iso, now = Date.now()) {
+  const s = Math.ceil((Date.parse(iso) - now) / 1000);
+  if (!(s > 0)) return "";
+  const p = (v) => String(v).padStart(2, "0");
+  const h = Math.floor(s / 3600);
+  return h ? `${h}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}` : `${Math.floor(s / 60)}:${p(s % 60)}`;
 }
 
 const TAB_ICONS = { menu: "silverware-fork-knife", shopping: "cart-outline", pantry: "fridge-outline", economy: "cash-register", recipes: "book-open-variant" };
@@ -1867,6 +2022,11 @@ class MenuMateCard extends HTMLElement {
     for (const el of this.shadowRoot.querySelectorAll("[data-elapsed]")) {
       el.textContent = this._dur(this._elapsed(el.dataset.elapsed));
     }
+    for (const el of this.shadowRoot.querySelectorAll("[data-until]")) {
+      el.textContent = untilText(el.dataset.until) || el.dataset.over || "";
+    }
+    const clock = this.shadowRoot.querySelector("[data-clock]");
+    if (clock) clock.textContent = this._clock();
     const menu = this._hass && this._hass.states[this._ids().menu];
     const view = menu && menu.attributes.progress_view;
     const bar = this.shadowRoot.querySelector(".progress");
@@ -1894,6 +2054,7 @@ class MenuMateCard extends HTMLElement {
 
   disconnectedCallback() {
     this._timer(false);
+    if (this._camera || this._scanBack) this._scanStop();
   }
 
   get t() {
@@ -2097,7 +2258,8 @@ class MenuMateCard extends HTMLElement {
       : first
         ? esc(`${t.week} ${this._weekNumber(first.date)} · ${dinners.length} ${t.dinners.toLowerCase()}${took}`)
         : esc(t.empty.split(".")[0]);
-    this._timer(generating && !!a.started_at);
+    const wall = this._config.view === "wall";
+    this._timer((generating && !!a.started_at) || !!(a.timers || []).length || wall);
     const prefs = a.preferences || {};
 
     const chips = [];
@@ -2206,6 +2368,11 @@ class MenuMateCard extends HTMLElement {
     const toast = this._toast ? `<div class="toast ${this._toast.bad ? "bad" : ""}">${esc(this._toast.text)}</div>` : "";
 
     const theme = this._colors();
+    if (wall) {
+      this.shadowRoot.innerHTML = `<style>${STYLE}</style><ha-card style="--mm-a:${theme.a};--mm-b:${theme.b};--mm-on:${theme.text};--mm-on-a:${theme.onA};--mm-on-b:${theme.onB}">${this._wall(a, today)}</ha-card>`;
+      this._bind();
+      return;
+    }
     const palette = this._paletteOpen ? this._palette() + (fixed || order.length < 2 ? "" : this._orderPanel(order)) : "";
     this.shadowRoot.innerHTML = `<style>${STYLE}</style>
       <ha-card style="--mm-a:${theme.a};--mm-b:${theme.b};--mm-on:${theme.text};--mm-title:${theme.title};--mm-title-2:${theme.title2};--mm-on-a:${theme.onA};--mm-on-b:${theme.onB}">
@@ -2225,7 +2392,7 @@ class MenuMateCard extends HTMLElement {
           ${progress}${palette}
         </div>
         <div class="body">
-          ${this._askStart && !generating ? this._startPanel(dinners, prefs, today) : ""}${tabs}${menuPart}${shop}${pantry}${money}${book}${toast}
+          ${this._askStart && !generating ? this._startPanel(dinners, prefs, today) : ""}${this._timersBar(a.timers)}${tabs}${menuPart}${shop}${pantry}${money}${book}${toast}
         </div>
       </ha-card>`;
     this._bind();
@@ -2621,6 +2788,7 @@ class MenuMateCard extends HTMLElement {
           ${warn}${empty}
           ${weeks ? `<h4 style="margin:10px 0 6px;font-size:.85rem">${esc(t.weeks)}</h4><div class="wk">${weeks}</div>` : ""}
         </div>
+        ${this._reportBox(a.week_report)}
         ${this._checkBox(a)}
         ${this._bought(state)}
         <div class="mbox">
@@ -2978,7 +3146,7 @@ class MenuMateCard extends HTMLElement {
       ? `<select data-select="tell" aria-label="${esc(t.tellTitle)}" ${off}><option value="" selected>${esc(t.tellPick)}</option>${rest.map((p) => `<option value="${esc(p.value)}">${esc(p.label)}</option>`).join("")}</select>`
       : "";
     return `<div class="remabox"><span>🔔 ${esc(t.tellTitle)}</span>${chips}${select}
-        ${picked.length ? `<button class="btn primary" data-act="tell-send" ${off}>${this._icon("send")}${esc(t.tellSend)}</button>` : ""}</div>`;
+        ${picked.length ? `<button class="btn primary" data-act="tell-send" ${off}>${this._icon("send")}${esc(t.tellSend)}</button>${this._voteOpen() ? `<button class="btn" data-act="vote-ask" ${off}>🗳️ ${esc(t.voteAsk)}</button>` : ""}` : ""}</div>`;
   }
 
   // Hvorfor var retten god eller dårlig? Vises, når den er lavet eller bedømt.
@@ -3863,6 +4031,7 @@ class MenuMateCard extends HTMLElement {
       d.busy && !d.cooked ? `<span class="pill warn">📅 ${esc(d.busy)}</span>` : "",
       d.cook && !d.cooked ? `<span class="pill">👩‍🍳 ${esc(d.cook)}</span>` : "",
       (d.thaw || []).length && !d.cooked && d.date >= today ? `<span class="pill warn">🧊 ${esc(t.thaw)}</span>` : "",
+      this._voteCount(d.date) ? `<span class="pill">🗳️ ${this._voteCount(d.date)}</span>` : "",
       d.cold ? `<span class="pill">❄️ ${esc(t.cold)}</span>` : "",
       d.leftovers_from
         ? `<span class="pill deal">${this._icon("food-variant")}${esc(t.leftovers)}</span>`
@@ -3937,7 +4106,7 @@ class MenuMateCard extends HTMLElement {
       ? `<div class="stepsdone">${esc(t.stepsDone.replace("{n}", done.size).replace("{total}", total))}<button class="link" data-act="steps-reset" data-key="${esc(stepKey)}">${esc(t.stepsReset)}</button></div>`
       : "";
     const steps = this._config.show_steps !== false && total
-      ? `${temps}<h4>${esc(t.steps)}</h4>${progress}<ol class="steps tick">${d.steps
+      ? `${temps}<h4>${esc(t.steps)}</h4><div class="acts" style="margin-bottom:8px"><button class="btn primary" data-act="cook-open" data-date="${esc(d.date)}">${this._icon("chef-hat")}${esc(t.cookOpen)}</button></div>${progress}<ol class="steps tick">${d.steps
           .map((s, i) => `<li class="${done.has(i) ? "done" : ""}" data-act="step" data-key="${esc(stepKey)}" data-step="${i}" role="checkbox" aria-checked="${done.has(i)}" tabindex="0"><span class="box">${done.has(i) ? this._icon("check") : ""}</span><span>${esc(s)}</span></li>`)
           .join("")}</ol>`
       : "";
@@ -4003,6 +4172,7 @@ class MenuMateCard extends HTMLElement {
           ${!d.own && !(d.title_missing || []).length ? `<button class="btn" data-act="recipe-keep" data-date="${esc(d.date)}" ${this._busy ? "disabled" : ""}>${this._icon("book-plus-outline")}${esc(t.keepRecipe)}</button>` : ""}</div>
         ${d.meal_cost != null ? `<p class="mealcost">💰 ${esc(t.mealCost.replace("{cost}", this._fmtPrice(d.meal_cost)).replace("{pp}", this._fmtPrice(d.meal_per_portion)))}</p>` : ""}
         ${this._outButtons(d)}
+        ${this._voteBox(d)}
         ${this._alternatives(d)}
         ${!d.cooked && d.date >= this._todayIso() ? this._changeBox(d) : ""}
       </div>`;
@@ -4422,6 +4592,249 @@ class MenuMateCard extends HTMLElement {
     }
   }
 
+  // --- ure, stemmer, stregkoder, prisvagt, opgørelse og vægskærm ---
+
+  _clock() {
+    return new Date().toLocaleTimeString(this._lang() === "da" ? "da-DK" : "en-GB", { hour: "2-digit", minute: "2-digit" });
+  }
+
+  _timersBar(timers) {
+    const t = this.t;
+    if (!(timers || []).length) return "";
+    return `<div class="timers">${timers.map((x) => `<div class="tim">⏲️ <span>${esc(x.name || t.timers)}</span><b data-until="${esc(x.ends)}" data-over="${esc(t.timerRing)}">${esc(untilText(x.ends) || t.timerRing)}</b><button data-act="timer-stop" data-id="${esc(x.id)}" title="${esc(t.timerStop)}" aria-label="${esc(t.timerStop)}: ${esc(x.name || "")}">×</button></div>`).join("")}</div>`;
+  }
+
+  _openCook(date) {
+    if (!cookScreen) {
+      cookScreen = document.createElement("menumate-cook");
+      document.body.appendChild(cookScreen);
+    }
+    cookScreen.open(this, date);
+  }
+
+  _votes() {
+    const menu = this._hass && this._hass.states[this._ids().menu];
+    return (menu && menu.attributes.votes) || { days: {} };
+  }
+
+  _voteOpen() {
+    const v = this._votes();
+    return !v.closed && Object.keys(v.days || {}).length > 0;
+  }
+
+  _voteCount(date) {
+    const day = (this._votes().days || {})[date];
+    return day ? new Set(day.rows.flatMap((x) => [...x.up, ...x.down])).size : 0;
+  }
+
+  /** Hvem stemmer på denne telefon? Det, der er valgt, ellers den, der er logget ind. */
+  _me() {
+    const menu = this._hass.states[this._ids().menu];
+    const names = ((menu && menu.attributes.household) || []).map((p) => p.name);
+    let saved = "";
+    try {
+      saved = localStorage.getItem("menumate-me") || "";
+    } catch (_e) {
+      /* så vælges navnet hver gang */
+    }
+    if (names.includes(this._meNow || saved)) return this._meNow || saved;
+    const user = String((this._hass.user && this._hass.user.name) || "").toLowerCase().split(/\s+/)[0];
+    return names.find((n) => n.toLowerCase().split(/\s+/)[0] === user) || "";
+  }
+
+  _voteBox(d) {
+    const t = this.t;
+    const v = this._votes();
+    const day = (v.days || {})[d.date];
+    if (!day) return "";
+    const menu = this._hass.states[this._ids().menu];
+    const me = this._me();
+    const off = this._busy || v.closed || !me ? "disabled" : "";
+    const opts = [`<option value="">${esc(t.votePick)}</option>`]
+      .concat((menu.attributes.household || []).map((p) => `<option value="${esc(p.name)}" ${p.name === me ? "selected" : ""}>${esc(p.name)}</option>`))
+      .join("");
+    const rows = day.rows
+      .map((x, i) => {
+        const btn = (key, icon, label, list) => `<button class="btn ${list.includes(me) ? "on" : ""}" data-act="vote" data-date="${esc(d.date)}" data-name="${esc(x.dish)}" data-vote="${list.includes(me) ? "none" : key}" aria-pressed="${list.includes(me)}" aria-label="${esc(label.replace("{dish}", x.dish))}" ${off}>${icon} ${list.length}</button>`;
+        const who = [x.up.length ? `👍 ${x.up.join(", ")}` : "", x.down.length ? `👎 ${x.down.join(", ")}` : ""].filter(Boolean).join(" · ");
+        return `<div class="alt"><span><b>${esc(x.dish)}</b><small>${esc([i ? "" : t.voteToday, who].filter(Boolean).join(" · "))}</small></span>${btn("up", "👍", t.voteFor, x.up)}${btn("down", "👎", t.voteAgainst, x.down)}</div>`;
+      })
+      .join("");
+    const win = day.winner && !v.closed
+      ? `<div class="note approve"><span>🏆 ${esc(t.voteWin.replace("{dish}", day.winner))}</span><button class="btn primary" data-act="alt-use" data-date="${esc(d.date)}" data-name="${esc(day.winner)}" ${this._busy ? "disabled" : ""}>${esc(t.voteUse)}</button></div>`
+      : "";
+    return `<h4>🗳️ ${esc(t.voteTitle)}</h4>
+        ${v.closed ? `<p class="althint">🔒 ${esc(t.voteClosed)}</p>` : `<div class="cookline"><span>${esc(t.voteMe)}</span><select data-select="me" aria-label="${esc(t.voteMe)}">${opts}</select></div>`}
+        <div class="alts">${rows}</div>${win}`;
+  }
+
+  _bargainBox(list) {
+    const t = this.t;
+    if (!list.length) return "";
+    const rows = list
+      .map((b) => {
+        const until = b.until ? this._fmtDate(b.until) : null;
+        const info = [b.store, t.bargainOff.replace("{percent}", b.percent), until ? `${t.bargainTo} ${until.day}. ${until.month}` : ""].filter(Boolean).join(" · ");
+        return `<div class="rrow"><span>${esc(b.product)}<br><small>${esc(info)}</small></span><b>${esc(this._fmtPrice(b.price))}</b><button data-act="waste-add" data-name="${esc(b.name)}" data-store="${esc(b.store)}" title="${esc(t.wasteAdd)}" aria-label="${esc(t.wasteAdd)}: ${esc(b.name)}" ${this._busy ? "disabled" : ""}>+</button></div>`;
+      })
+      .join("");
+    return `<div class="waste-box"><h4 style="margin-top:0">🔥 ${esc(t.bargains)}</h4><div class="rlist">${rows}</div></div>`;
+  }
+
+  _reportBox(r) {
+    const t = this.t;
+    if (!r || !(r.spent || r.meals || r.rescued.length)) return "";
+    const kpi = (value, label, good) => `<div class="${good ? "good" : ""}"><b>${esc(value)}</b><span>${esc(label)}</span></div>`;
+    return `<div class="mbox"><h3><span>📊 ${esc(t.reportTitle)}</span><small>${esc(`${t.week} ${this._weekNumber(r.from)}`)}</small></h3>
+        <div class="kpis two">${kpi(this._fmtPrice(r.spent), t.reportSpent)}${kpi(this._fmtPrice(r.saved), t.reportSaved, r.saved > 0)}${kpi(String(r.meals), t.reportMeals)}${kpi(this._fmtPrice(r.rescued_value), t.reportRescued, r.rescued_value > 0)}</div>
+        ${r.rescued.length ? `<p>♻️ ${esc(t.reportItems.replace("{items}", r.rescued.join(", ")))}</p>` : ""}
+        ${r.before ? `<p>${esc(t.reportBefore.replace("{amount}", this._fmtPrice(r.before)))}</p>` : ""}</div>`;
+  }
+
+  _wall(a, today) {
+    const t = this.t;
+    const dinners = a.dinners || [];
+    const d = dinners.find((x) => x.date === today);
+    const next = dinners.find((x) => x.date === this._addDay(today));
+    const eat = this._prefs().dinner_time;
+    const start = d && d.start_at && !d.cooked ? new Date(`${today}T${d.start_at}:00`) : null;
+    const count = !d
+      ? ""
+      : d.cooked
+        ? `<div class="wcount done">✓ ${esc(t.wallDone)}</div>`
+        : start && start > new Date()
+          ? `<div class="wcount"><small>${esc(t.wallStart)}</small><b data-until="${start.toISOString()}" data-over="${esc(t.wallNow)}">${esc(untilText(start.toISOString()))}</b></div>`
+          : start
+            ? `<div class="wcount now">${esc(t.wallNow)}</div>`
+            : "";
+    const facts = d ? [`${d.minutes} ${t.minutes}`, d.cook ? `👩‍🍳 ${d.cook}` : "", eat ? t.wallEat.replace("{time}", eat) : ""].filter(Boolean).join(" · ") : "";
+    return `<div class="wall"><div class="wtop"><span>${esc(t.wallTonight)}</span><span data-clock>${esc(this._clock())}</span></div>
+        <h2>${esc(d ? d.dish : t.wallNone)}</h2>${facts ? `<p>${esc(facts)}</p>` : ""}${count}
+        ${d && !d.cooked && (d.steps || []).length ? `<button class="btn wgo" data-act="cook-open" data-date="${esc(d.date)}">${this._icon("chef-hat")}${esc(t.cookOpen)}</button>` : ""}
+        ${this._timersBar(a.timers)}
+        ${next ? `<div class="wnext"><small>${esc(t.wallTomorrow)}</small><b>${esc(next.dish)}</b>${(next.thaw || []).length ? `<span>🧊 ${esc(t.thaw)}: ${esc(next.thaw.join(", "))}</span>` : ""}</div>` : ""}</div>`;
+  }
+
+  _scanBox() {
+    const t = this.t;
+    const s = this._scan;
+    const off = this._busy ? "disabled" : "";
+    if (!s) return `<div class="acts" style="margin:0 0 10px"><button class="btn" data-act="scan" ${off}>${this._icon("barcode-scan")}${esc(t.scan)}</button></div>`;
+    const cancel = `<button class="btn" data-act="scan-close">${esc(t.cancel)}</button>`;
+    let body;
+    if (s.view === "camera") body = `<p>${esc(t.scanHint)}</p><div data-video></div><div class="acts"><button class="btn" data-act="scan-type">${esc(t.scanType)}</button>${cancel}</div>`;
+    else if (s.view === "type")
+      body = `${s.note ? `<p>${esc(s.note)}</p>` : ""}<div class="mini">${this._input("scancode", t.scanType, 'inputmode="numeric" data-enter="scan-find"')}<button class="btn primary" data-act="scan-find" ${off}>${esc(t.scanFind)}</button></div><div class="acts" style="margin-top:8px">${cancel}</div>`;
+    else if (s.view === "wait") body = `<p>${esc(t.scanHint)}</p><div class="acts">${cancel}</div>`;
+    else
+      body = `<p>${esc(s.name ? t.scanKnown : t.scanUnknown)}</p><div class="form">${this._input("scanname", t.scanName, 'data-enter="scan-save"')}${this._input("scanamount", t.scanAmount, 'data-enter="scan-save"')}</div>
+          <div class="acts" style="margin-top:8px"><button class="btn ${s.frozen ? "on" : ""}" data-act="scan-frozen" aria-pressed="${!!s.frozen}">❄️ ${esc(t.scanFrozen)}</button><button class="btn primary" data-act="scan-save" ${off}>${esc(t.scanSave)}</button>${cancel}</div>`;
+    return `<div class="milkbox"><b>${this._icon("barcode-scan")} ${esc(t.scanTitle)}</b>${body}</div>`;
+  }
+
+  /** Home Assistants app har sin egen scanner. Ellers kameraet i browseren, ellers tallene. */
+  async _scanStart() {
+    this._scanStop();
+    const app = this._hass.auth && this._hass.auth.external;
+    if (app && app.config && app.config.hasBarCodeScanner) return this._scanApp(app);
+    if (!("BarcodeDetector" in window) || !navigator.mediaDevices) {
+      this._scan = { view: "type", note: this.t.scanNoCamera };
+      return this._render();
+    }
+    this._scan = { view: "camera" };
+    this._render();
+    const mine = this._scan;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+      if (this._scan !== mine) return stream.getTracks().forEach((x) => x.stop());
+      const video = document.createElement("video");
+      Object.assign(video, { srcObject: stream, muted: true, playsInline: true });
+      this._camera = { stream, video };
+      this._render();
+      await video.play();
+      const detector = new window.BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a"] });
+      while (this._camera && this._camera.stream === stream) {
+        const hits = video.readyState > 1 ? await detector.detect(video) : [];
+        if (hits.length) return this._scanCode(hits[0].rawValue);
+        await new Promise((done) => setTimeout(done, 180));
+      }
+    } catch (_e) {
+      if (this._scan !== mine) return undefined;
+      this._scanStop();
+      this._scan = { view: "type", note: this.t.scanNoCamera };
+      this._render();
+    }
+    return undefined;
+  }
+
+  _scanApp(app) {
+    // Appen svarer gennem window.externalBus. Kun svar om stregkoder tages her; resten går videre.
+    const usual = window.externalBus;
+    const back = () => {
+      if (window.externalBus === listen) window.externalBus = usual;
+      this._scanBack = null;
+    };
+    const listen = (msg) => {
+      const about = msg && msg.type === "command" ? msg.command : "";
+      if (about !== "bar_code/scan_result" && about !== "bar_code/aborted") return usual && usual(msg);
+      app.fireMessage({ id: msg.id, type: "result", success: true, result: null });
+      back();
+      if (about === "bar_code/scan_result") {
+        app.fireMessage({ type: "bar_code/close" });
+        this._scanCode(msg.payload.rawValue);
+      } else {
+        this._scan = msg.payload && msg.payload.reason === "alternative_options" ? { view: "type" } : null;
+        this._render();
+      }
+      return undefined;
+    };
+    window.externalBus = listen;
+    this._scanBack = back;
+    this._scan = { view: "wait" };
+    this._render();
+    app.fireMessage({ type: "bar_code/scan", payload: { title: this.t.scanTitle, description: this.t.scanHint, alternative_option_label: this.t.scanType } });
+  }
+
+  _scanStop() {
+    if (this._scanBack) this._scanBack();
+    if (this._camera) this._camera.stream.getTracks().forEach((x) => x.stop());
+    this._camera = null;
+    this._scan = null;
+  }
+
+  async _scanCode(code) {
+    this._scanStop();
+    this._busy = true;
+    this._render();
+    try {
+      const found = await this._service("find_barcode", { code });
+      this._scan = { view: "form", ...found };
+      this._in.scanname = found.name || "";
+      this._in.scanamount = found.amount || "";
+      delete this._in.scancode;
+    } catch (err) {
+      this._scan = { view: "type" };
+      this._in.scancode = code;
+      this._say(`${this.t.failed}: ${(err && err.message) || err}`, true);
+    } finally {
+      this._busy = false;
+      this._render();
+    }
+  }
+
+  async _scanSave() {
+    const s = this._scan;
+    this._blur();
+    const name = (this._in.scanname || "").trim();
+    if (!s || !name) return this._say(this.t.scanUnknown, true);
+    const data = { code: s.code, name, amount: (this._in.scanamount || "").trim(), frozen: !!s.frozen };
+    if (!(await this._call("menumate", "add_scanned_item", data, this.t.scanSaved))) return undefined;
+    delete this._in.scanname;
+    delete this._in.scanamount;
+    this._scan = null;
+    return this._render();
+  }
+
   _milkNotice(d) {
     const t = this.t;
     return (d.milk_notice || [])
@@ -4574,6 +4987,7 @@ class MenuMateCard extends HTMLElement {
         <p>${esc(t.pantryHint)}</p>
         <div class="add"><input data-pantry placeholder="${esc(t.pantryPlaceholder)}" value="${esc(this._pantryText || "")}">
           <button class="btn primary" data-act="pantry-add" ${this._busy ? "disabled" : ""}>${esc(t.pantryAdd)}</button></div>
+        ${this._scanBox()}
         ${rows}${stale}
         ${this._milk(state)}
         ${this._staples(state)}
@@ -4635,6 +5049,7 @@ class MenuMateCard extends HTMLElement {
         <div class="stores">${lists}</div>
         ${this._remaBox()}
         ${this._tellBox()}
+        ${this._bargainBox((price && price.attributes.bargains) || [])}
         ${this._wasteBox((price && price.attributes.food_waste) || [])}
         <div class="shopbar">
           <button class="btn ${stale ? "orange" : ""}" data-act="recalc" title="${esc(t.recalcHint)}" ${this._busy ? "disabled" : ""}>${this._icon("cart-arrow-down")}${esc(t.recalc)}</button>
@@ -5057,6 +5472,16 @@ class MenuMateCard extends HTMLElement {
           else this._call("menumate", "set_theme", { theme: sel.value }, this.t.themeSaved);
           return;
         }
+        if (sel.dataset.select === "me") {
+          this._meNow = sel.value;
+          try {
+            localStorage.setItem("menumate-me", sel.value);
+          } catch (_e) {
+            /* privat vindue: gælder så kun nu */
+          }
+          this._render();
+          return;
+        }
         if (sel.dataset.select === "tell") {
           if (sel.value) this._phones.push(sel.value);
           this._render();
@@ -5126,6 +5551,11 @@ class MenuMateCard extends HTMLElement {
       })
     );
     root.querySelectorAll("[data-grip]").forEach((el) => this._bindGrip(el));
+    const video = root.querySelector("[data-video]");
+    if (video && this._camera) {
+      video.appendChild(this._camera.video);
+      this._camera.video.play().catch(() => {});
+    }
     root.querySelectorAll('li[data-act="step"]').forEach((el) =>
       el.addEventListener("keydown", (ev) => {
         if (ev.key === "Enter" || ev.key === " ") {
@@ -5660,6 +6090,47 @@ class MenuMateCard extends HTMLElement {
       case "fb-forget":
         this._call("menumate", "dish_feedback", { dish: name, feedback: [], comment: "" }, null);
         break;
+      case "cook-open":
+        this._openCook(date);
+        break;
+      case "timer-stop":
+        this._call("menumate", "stop_timer", { id: el.dataset.id }, null);
+        break;
+      case "vote":
+        this._call("menumate", "vote", { date, dish: name, person: this._me(), vote: el.dataset.vote }, null);
+        break;
+      case "vote-ask":
+        this._call("menumate", "ask_for_votes", { phones: this._phones, path: window.location.pathname }, this.t.voteAsked).then((ok) => {
+          if (!ok) return;
+          this._phones = [];
+          this._render();
+        });
+        break;
+      case "scan":
+        this._scanStart();
+        break;
+      case "scan-close":
+        this._scanStop();
+        this._render();
+        break;
+      case "scan-type":
+        this._scanStop();
+        this._scan = { view: "type" };
+        this._render();
+        break;
+      case "scan-find": {
+        const code = (this._in.scancode || "").trim();
+        this._blur();
+        if (code) this._scanCode(code);
+        break;
+      }
+      case "scan-frozen":
+        this._scan.frozen = !this._scan.frozen;
+        this._render();
+        break;
+      case "scan-save":
+        this._scanSave();
+        break;
       case "miss-have":
         this._missing(date, name, true);
         break;
@@ -6049,6 +6520,232 @@ class MenuMateCard extends HTMLElement {
     });
   }
 }
+
+// --- kogetilstand: ét trin ad gangen i fuld skærm ------------------------------------------------
+let cookScreen = null;
+const COOK_STYLE = `
+:host { position: fixed; inset: 0; z-index: 9999; display: none; }
+:host([open]) { display: block; }
+.c { box-sizing: border-box; height: 100%; display: flex; flex-direction: column; background: var(--card-background-color, #fff); color: var(--primary-text-color, #212121); font-family: var(--paper-font-body1_-_font-family, Roboto, sans-serif); padding: calc(14px + env(safe-area-inset-top)) 18px calc(14px + env(safe-area-inset-bottom)); }
+button { font: inherit; font-weight: 650; min-height: 48px; padding: 10px 18px; border-radius: 999px; border: 1px solid var(--divider-color, #ddd); background: transparent; color: inherit; cursor: pointer; }
+button.go { background: #1fae6a; border-color: #1fae6a; color: #fff; } button.tm { background: #ff8a1f; border-color: #ff8a1f; color: #1b1b1b; }
+button:disabled { opacity: .4; }
+header { display: flex; align-items: center; gap: 10px; } header div { flex: 1; min-width: 0; } header b { display: block; font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } header small { color: var(--secondary-text-color, #666); }
+.x { width: 48px; padding: 0; font-size: 1.4rem; }
+.bar { height: 6px; border-radius: 6px; margin: 12px 0; background: var(--divider-color, #ddd); overflow: hidden; } .bar i { display: block; height: 100%; background: #1fae6a; transition: width .2s; }
+main { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 18px; }
+.text { margin: auto 0; font-size: clamp(1.5rem, 5.4vw, 3.2rem); line-height: 1.35; font-weight: 500; overflow-wrap: anywhere; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.clk { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 16px; border-radius: 16px; background: color-mix(in srgb, #ff8a1f 18%, transparent); } .clk span { flex: 1; min-width: 0; } .clk b { font-size: 1.6rem; font-variant-numeric: tabular-nums; } .clk.ring { animation: ring 1s infinite; }
+@keyframes ring { 50% { background: #ff8a1f; } } @media (prefers-reduced-motion: reduce) { .clk.ring { animation: none; background: #ff8a1f; } }
+input { font: inherit; font-size: 16px; width: 8.5em; min-height: 48px; box-sizing: border-box; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--divider-color, #ddd); background: transparent; color: inherit; }
+details ul { margin: 8px 0; padding-left: 20px; line-height: 1.6; } summary { cursor: pointer; min-height: 40px; font-weight: 650; }
+footer { display: flex; gap: 10px; padding-top: 12px; } footer button { flex: 1; min-height: 60px; font-size: 1.1rem; }
+.err { color: var(--error-color, #c62828); }
+.hint { font-size: .8rem; color: var(--secondary-text-color, #666); }`;
+
+class MenuMateCook extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._onKey = (ev) => {
+      if (ev.key === "Escape") this.close();
+      if (ev.target !== this || (this.shadowRoot.activeElement && this.shadowRoot.activeElement.tagName === "INPUT")) return;
+      if (ev.key === "ArrowRight") this._go(1);
+      if (ev.key === "ArrowLeft") this._go(-1);
+    };
+    this._onShow = () => document.visibilityState === "visible" && this.hasAttribute("open") && this._stayAwake();
+    this._onBack = () => this.close();
+  }
+
+  open(card, date) {
+    this._card = card;
+    this._date = date;
+    const d = this._dinner();
+    if (!d) return;
+    const done = new Set(card._steps[`${date}|${d.dish}`] || []);
+    const first = d.steps.findIndex((_, i) => !done.has(i));
+    this._i = first < 0 ? 0 : first; // fortsæt, hvor I slap
+    this._error = "";
+    this._ringing = new Map(); // ure, der er løbet ud, til man har set dem
+    this._known = new Map();
+    this._before = document.activeElement;
+    this.setAttribute("open", "");
+    this.setAttribute("role", "dialog");
+    this.setAttribute("aria-modal", "true");
+    this.setAttribute("aria-label", d.dish);
+    try {
+      // Lyd må kun spilles, når der er trykket først. Det er der lige nu.
+      this._sound = this._sound || new (window.AudioContext || window.webkitAudioContext)();
+      this._sound.resume();
+    } catch (_e) {
+      this._sound = null;
+    }
+    this._stayAwake();
+    document.addEventListener("keydown", this._onKey);
+    document.addEventListener("visibilitychange", this._onShow);
+    window.addEventListener("popstate", this._onBack);
+    clearInterval(this._clock);
+    this._clock = setInterval(() => this._tick(), 500);
+    this._draw();
+    const next = this.shadowRoot.querySelector("[data-go='1']");
+    if (next) next.focus();
+  }
+
+  close() {
+    this.removeAttribute("open");
+    clearInterval(this._clock);
+    document.removeEventListener("keydown", this._onKey);
+    document.removeEventListener("visibilitychange", this._onShow);
+    window.removeEventListener("popstate", this._onBack);
+    if (this._lock) this._lock.release().catch(() => {});
+    this._lock = null;
+    if (this._card) this._card._render();
+    if (this._before && this._before.focus) this._before.focus();
+  }
+
+  async _stayAwake() {
+    try {
+      this._lock = await navigator.wakeLock.request("screen");
+      this._awake = true;
+    } catch (_e) {
+      this._awake = false;
+    }
+    if (this.hasAttribute("open")) this._draw();
+  }
+
+  _menu() {
+    const card = this._card;
+    const menu = card._hass && card._hass.states[card._ids().menu];
+    return (menu && menu.attributes) || {};
+  }
+
+  _dinner() {
+    return (this._menu().dinners || []).find((d) => d.date === this._date && (d.steps || []).length);
+  }
+
+  /** Urene på serveren og dem, der lige er løbet ud. */
+  _timers() {
+    const now = Date.now();
+    for (const x of this._menu().timers || []) this._known.set(x.id, x);
+    const live = new Set((this._menu().timers || []).map((x) => x.id));
+    for (const [id, x] of this._known) {
+      if (Date.parse(x.ends) <= now) {
+        if (!this._ringing.has(id) && now - Date.parse(x.ends) < 60000) this._ringing.set(id, x);
+        this._known.delete(id);
+      } else if (!live.has(id) && Date.parse(x.ends) - now > 3000) this._known.delete(id); // stoppet et andet sted
+    }
+    return [...this._ringing.values(), ...[...this._known.values()].filter((x) => !this._ringing.has(x.id))];
+  }
+
+  _tick() {
+    if (!this._dinner()) return this.close();
+    const list = this._timers();
+    const key = list.map((x) => `${x.id}${this._ringing.has(x.id)}`).join();
+    if (key !== this._timerKey) this._draw();
+    this.shadowRoot.querySelectorAll("[data-until]").forEach((el) => (el.textContent = untilText(el.dataset.until) || this._card.t.timerRing));
+    if (this._ringing.size && Date.now() - (this._beeped || 0) > 1500) this._beep();
+    return undefined;
+  }
+
+  _beep() {
+    this._beeped = Date.now();
+    if (navigator.vibrate) navigator.vibrate([300, 150, 300]);
+    if (!this._sound) return;
+    for (const at of [0, 0.25, 0.5]) {
+      const tone = this._sound.createOscillator();
+      const vol = this._sound.createGain();
+      tone.frequency.value = 880;
+      vol.gain.value = 0.25;
+      tone.connect(vol).connect(this._sound.destination);
+      tone.start(this._sound.currentTime + at);
+      tone.stop(this._sound.currentTime + at + 0.15);
+    }
+  }
+
+  _go(by) {
+    const d = this._dinner();
+    if (!d) return this.close();
+    if (by > 0) {
+      const key = `${d.date}|${d.dish}`;
+      this._card._steps[key] = [...new Set([...(this._card._steps[key] || []), this._i])].sort((a, b) => a - b);
+      this._card._saveSteps();
+    }
+    this._i = Math.max(0, Math.min(d.steps.length, this._i + by));
+    return this._draw();
+  }
+
+  async _start(minutes) {
+    const d = this._dinner();
+    this._error = "";
+    try {
+      await this._card._hass.callService("menumate", "start_timer", { minutes, name: `${d.dish}: ${d.steps[Math.min(this._i, d.steps.length - 1)]}`.slice(0, 80) });
+    } catch (err) {
+      this._error = (err && err.message) || String(err);
+    }
+    this._draw();
+  }
+
+  async _stop(id) {
+    if (this._ringing.delete(id)) return this._draw();
+    this._known.delete(id);
+    try {
+      await this._card._hass.callService("menumate", "stop_timer", { id });
+    } catch (err) {
+      this._error = (err && err.message) || String(err);
+    }
+    return this._draw();
+  }
+
+  _draw() {
+    const d = this._dinner();
+    if (!d) return;
+    const old = this.shadowRoot.activeElement;
+    if (old && old.tagName === "INPUT" && old.value) return; // man er ved at skrive et antal minutter
+    const focus = old && old.dataset.go;
+    const t = this._card.t;
+    const total = d.steps.length;
+    const end = this._i >= total;
+    const text = end ? "" : d.steps[this._i];
+    const timers = this._timers();
+    this._timerKey = timers.map((x) => `${x.id}${this._ringing.has(x.id)}`).join();
+    const open = (this.shadowRoot.querySelector("details") || {}).open;
+    const num = (m) => String(m).replace(".", this._card._lang() === "da" ? "," : ".");
+    this.shadowRoot.innerHTML = `<style>${COOK_STYLE}</style><div class="c">
+      <header><div><b>${esc(d.dish)}</b><small aria-live="polite">${esc(end ? t.cookDone : t.cookStep.replace("{n}", this._i + 1).replace("{total}", total))}</small></div><button class="x" data-close aria-label="${esc(t.fridgeClose)}">×</button></header>
+      <div class="bar"><i style="width:${(this._i / total) * 100}%"></i></div>
+      <main>
+        ${timers.map((x) => `<div class="clk ${this._ringing.has(x.id) ? "ring" : ""}"><span>${esc(x.name)}</span><b data-until="${esc(x.ends)}">${esc(untilText(x.ends) || t.timerRing)}</b><button data-stop="${esc(x.id)}">Stop</button></div>`).join("")}
+        ${this._error ? `<div class="err" role="alert">⚠️ ${esc(this._error)}</div>` : ""}
+        <div class="text">${end ? `🎉 ${esc(t.cookDone)}` : esc(text)}</div>
+        ${end ? (d.cooked ? "" : `<div class="row"><button class="go" data-cooked>${esc(t.cookMark)}</button></div>`) : `<div class="row">${stepTimers(text).map((m) => `<button class="tm" data-min="${m}">⏲️ ${esc(t.cookStart.replace("{n}", num(m)))}</button>`).join("")}<input type="number" inputmode="decimal" min="0.5" max="1440" step="0.5" placeholder="${esc(t.cookOwn)}" aria-label="${esc(t.cookOwn)}"></div>`}
+        <details ${open ? "open" : ""}><summary>${esc(t.ingredients)}</summary><ul>${(d.ingredients || []).map((x) => `<li>${esc(x)}</li>`).join("")}</ul></details>
+        ${(d.core_temps || []).map((x) => `<div class="hint">🌡️ ${esc(x)}</div>`).join("")}
+        <div class="hint">${esc(this._awake ? t.cookAwake : t.cookSleep)}</div>
+      </main>
+      <footer><button data-go="-1" ${this._i ? "" : "disabled"}>← ${esc(t.cookPrev)}</button><button class="go" data-go="1" ${end ? "disabled" : ""}>${esc(t.cookNext)} →</button></footer></div>`;
+    const root = this.shadowRoot;
+    root.querySelector("[data-close]").addEventListener("click", () => this.close());
+    root.querySelectorAll("[data-go]").forEach((el) => el.addEventListener("click", () => this._go(Number(el.dataset.go))));
+    root.querySelectorAll("[data-min]").forEach((el) => el.addEventListener("click", () => this._start(Number(el.dataset.min))));
+    root.querySelectorAll("[data-stop]").forEach((el) => el.addEventListener("click", () => this._stop(el.dataset.stop)));
+    const done = root.querySelector("[data-cooked]");
+    if (done) done.addEventListener("click", () => {
+      this._card._call("menumate", "mark_cooked", { date: d.date, cooked: true }, t.cookedSaved);
+      this.close();
+    });
+    const own = root.querySelector("input");
+    if (own) own.addEventListener("keydown", (ev) => {
+      const m = Number(own.value);
+      if (ev.key !== "Enter" || !(m >= 0.5)) return;
+      own.value = "";
+      this._start(m);
+    });
+    const again = focus && root.querySelector(`[data-go="${focus}"]:not([disabled])`);
+    if (again) again.focus();
+  }
+}
+if (!customElements.get("menumate-cook")) customElements.define("menumate-cook", MenuMateCook);
 
 // --- et kort for sig selv: følg kokken og samtalen med AI'en -----------------------------------
 const LOG_STYLE = `

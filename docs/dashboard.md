@@ -10,6 +10,18 @@ Home Assistant 2026.5 eller nyere, fordi det bruger kortet *shortcut* til knappe
 > næste menu, markere retter som *Lavet* eller *Sprunget over*, rette antal på lageret med −/+,
 > vise basisvarer og foretrukne varer og tilføje egne varer under hver butik.
 
+## Vægskærm
+
+Til en tablet i køkkenet: aftenens ret i stort format med nedtælling til, I skal i gang. Lav en
+fane af typen *Panel (ét kort)*, og indsæt:
+
+```yaml
+type: custom:menumate-card
+view: wall
+```
+
+Trykker du på *Kogetilstand*, fylder opskriften hele skærmen med ét trin ad gangen.
+
 ## Hvad er der på det?
 
 **Fanen "Madplan"**

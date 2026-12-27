@@ -229,6 +229,22 @@
               "store_km": "Butikker længere væk giver ingen besked.",
               "store_skip_zones": "Fx arbejde, hvis der ligger en butik lige ved siden af. Hjemme er altid undtaget."
             }
+          },
+          "smart": {
+            "name": "Køkken og smarte ting",
+            "description": "Alt her er valgfrit.",
+            "data": {
+              "timer_lights": "Lys, der blinker, når uret ringer",
+              "price_watch": "Prisvagt",
+              "week_report": "Ugens opgørelse søndag kl. 19",
+              "barcode_lookup": "Slå ukendte stregkoder op på nettet"
+            },
+            "data_description": {
+              "timer_lights": "Bruges af urene i kogetilstand. Lys, der var slukket, slukkes igen.",
+              "price_watch": "Besked, når noget, I har købt mindst tre gange på fire måneder, eller en af jeres favoritter er mindst 30 % under normalprisen.",
+              "week_report": "Hvad I brugte og sparede, og hvad der blev reddet fra skraldespanden. Kan altid ses under Økonomi.",
+              "barcode_lookup": "Kun selve stregkoden sendes til Open Food Facts, et gratis opslagsværk."
+            }
           }
         }
       }
@@ -495,6 +511,13 @@
         "bread": "Brød og boller",
         "side": "Tilbehør, salat og sovs",
         "drink": "Drikke og snacks"
+      }
+    },
+    "vote": {
+      "options": {
+        "up": "For",
+        "down": "Imod",
+        "none": "Ingen stemme"
       }
     }
   },
@@ -1962,6 +1985,102 @@
           "description": "Linjens tekst på bonen. Passer den ikke, ændres intet."
         }
       }
+    },
+    "start_timer": {
+      "name": "Start et ur",
+      "description": "Et ur i køkkenet. Når det ringer, får kokken besked, og de valgte lys blinker.",
+      "fields": {
+        "minutes": {
+          "name": "Minutter",
+          "description": "Så længe går uret."
+        },
+        "name": {
+          "name": "Navn",
+          "description": "Fx pasta. Kan udelades."
+        }
+      }
+    },
+    "stop_timer": {
+      "name": "Stop et ur",
+      "description": "Stopper et ur, før det ringer.",
+      "fields": {
+        "id": {
+          "name": "Id",
+          "description": "Urets id fra sensoren Ugens menu."
+        }
+      }
+    },
+    "vote": {
+      "name": "Stem på en ret",
+      "description": "En persons stemme på dagens ret eller et af de andre forslag.",
+      "fields": {
+        "date": {
+          "name": "Dato",
+          "description": "Dagen, der stemmes om."
+        },
+        "dish": {
+          "name": "Ret",
+          "description": "Rettens navn."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Navnet på en i husstanden."
+        },
+        "vote": {
+          "name": "Stemme",
+          "description": "For, imod eller ingen stemme."
+        }
+      }
+    },
+    "ask_for_votes": {
+      "name": "Bed om stemmer",
+      "description": "Sender en besked til de valgte mobiler om at stemme på ugens retter.",
+      "fields": {
+        "phones": {
+          "name": "Mobiler",
+          "description": "Fx notify.mobile_app_telefon."
+        },
+        "path": {
+          "name": "Side",
+          "description": "Dashboardet, beskeden åbner, fx /lovelace/mad."
+        }
+      }
+    },
+    "find_barcode": {
+      "name": "Slå en stregkode op",
+      "description": "Finder navn og størrelse på en vare.",
+      "fields": {
+        "code": {
+          "name": "Stregkode",
+          "description": "Tallene under stregerne."
+        }
+      }
+    },
+    "add_scanned_item": {
+      "name": "Læg en scannet vare på lager",
+      "description": "Lægger varen på lageret og husker navnet til næste gang.",
+      "fields": {
+        "code": {
+          "name": "Stregkode",
+          "description": "Tallene under stregerne."
+        },
+        "name": {
+          "name": "Navn",
+          "description": "Fx hakkede tomater."
+        },
+        "amount": {
+          "name": "Mængde",
+          "description": "Fx 400 g. Kan udelades."
+        },
+        "frozen": {
+          "name": "I fryseren",
+          "description": "Varen lægges i fryseren."
+        }
+      }
+    },
+    "check_bargains": {
+      "name": "Tjek prisvagten nu",
+      "description": "Ser, om noget af det, I tit køber, er usædvanligt billigt."
     }
   }
 }

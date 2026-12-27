@@ -48,6 +48,8 @@ class MenuSensor(MenuMateEntity, SensorEntity):
             "started_at",
             "fridge",
             "extras",
+            "timers",
+            "votes",
         }
     )
     _attr_icon = "mdi:silverware-fork-knife"
@@ -83,6 +85,8 @@ class MenuSensor(MenuMateEntity, SensorEntity):
             "removed_dish": manager.dropped_state(),
             "fridge": manager.fridge_state(),
             "extras": manager.extras_state(),
+            "timers": list(manager.timers),
+            "votes": manager.votes_state(),
         }
 
 
@@ -122,7 +126,7 @@ class PriceSensor(MenuMateEntity, SensorEntity):
     Uden ``state_class``: prisen er ugens skøn, ikke et tal der lægges sammen over tid.
     """
 
-    _unrecorded_attributes = frozenset({"by_store", "lists", "food_waste", "review"})
+    _unrecorded_attributes = frozenset({"by_store", "lists", "food_waste", "review", "bargains"})
     _attr_device_class = SensorDeviceClass.MONETARY
     _attr_native_unit_of_measurement = "DKK"
 
@@ -147,6 +151,7 @@ class PriceSensor(MenuMateEntity, SensorEntity):
             "lists": manager.store_lists(),
             "food_waste": manager.waste_state(),
             "review": manager.review_state(),
+            "bargains": manager.bargains_state(),
         }
 
 
@@ -210,7 +215,7 @@ class EconomySensor(MenuMateEntity, SensorEntity):
     Attributterne har budgettet, hvad der er tilbage, ugerne, kvitteringerne og hvad de lavede
     måltider kostede. Uden ``state_class``: tallet starter forfra hver måned."""
 
-    _unrecorded_attributes = frozenset({"weeks", "meals", "receipts"})
+    _unrecorded_attributes = frozenset({"weeks", "meals", "receipts", "week_report"})
     _attr_device_class = SensorDeviceClass.MONETARY
     _attr_native_unit_of_measurement = "DKK"
     _attr_icon = "mdi:cash-register"

@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Awaitable
 from datetime import datetime, timedelta
 from http import HTTPStatus
 from pathlib import Path
+from typing import Any
 
 import voluptuous as vol
 from aiohttp import web
@@ -58,6 +60,7 @@ from .const import (
     SERVICE_ADD_PANTRY,
     SERVICE_ADD_RECEIPT,
     SERVICE_ADD_RECIPE,
+    SERVICE_ADD_SCANNED,
     SERVICE_ADD_SHOPPING,
     SERVICE_ADD_STAPLE,
     SERVICE_ADJUST,
@@ -65,9 +68,11 @@ from .const import (
     SERVICE_ANSWER,
     SERVICE_ANSWER_MISSING,
     SERVICE_APPROVE,
+    SERVICE_ASK_VOTES,
     SERVICE_BUDGET,
     SERVICE_CANCEL,
     SERVICE_CHECK,
+    SERVICE_CHECK_BARGAINS,
     SERVICE_CHECK_EXPIRY,
     SERVICE_CHECK_REMA,
     SERVICE_CHECK_SALLING,
@@ -82,6 +87,7 @@ from .const import (
     SERVICE_EASY_EVENING,
     SERVICE_EAT_OUT,
     SERVICE_FEEDBACK,
+    SERVICE_FIND_BARCODE,
     SERVICE_FIX,
     SERVICE_FIXED_DAYS,
     SERVICE_FRIDGE,
@@ -136,6 +142,8 @@ from .const import (
     SERVICE_SKIP,
     SERVICE_SPICE,
     SERVICE_STAPLE_MISSING,
+    SERVICE_START_TIMER,
+    SERVICE_STOP_TIMER,
     SERVICE_STORE_LINE,
     SERVICE_STORE_NOTICE,
     SERVICE_SWAP,
@@ -150,6 +158,7 @@ from .const import (
     SERVICE_UPDATE_PANTRY,
     SERVICE_UPDATE_RECEIPT,
     SERVICE_USE_ALTERNATIVE,
+    SERVICE_VOTE,
     SERVICE_WEEKLY,
     SERVICE_WISHES,
 )
@@ -168,6 +177,7 @@ from .engine.purchases import CATEGORIES
 from .engine.service import PlanError
 from .engine.stores import MAX_FAVORITES
 from .manager import MenuMateManager, default_start
+from .smart_ha import REPORT_HOUR, WATCH_HOUR
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -280,6 +290,34 @@ REMOVE_DISH_SCHEMA = vol.Schema(
     {vol.Required("date"): cv.date, vol.Optional("remove", default=True): cv.boolean}
 )
 FIX_SCHEMA = vol.Schema({vol.Required("id"): cv.string, vol.Optional("action"): cv.string})
+TIMER_SCHEMA = vol.Schema(
+    {
+        vol.Required("minutes"): vol.All(vol.Coerce(float), vol.Range(min=0.1, max=1440)),
+        vol.Optional("name", default=""): cv.string,
+    }
+)
+VOTE_SCHEMA = vol.Schema(
+    {
+        vol.Required("date"): cv.date,
+        vol.Required("dish"): cv.string,
+        vol.Required("person"): cv.string,
+        vol.Required("vote"): vol.In(("up", "down", "none")),
+    }
+)
+ASK_VOTES_SCHEMA = vol.Schema(
+    {
+        vol.Required("phones"): vol.All(cv.ensure_list, [cv.string]),
+        vol.Optional("path", default=""): cv.string,
+    }
+)
+SCANNED_SCHEMA = vol.Schema(
+    {
+        vol.Required("code"): cv.string,
+        vol.Required("name"): cv.string,
+        vol.Optional("amount", default=""): cv.string,
+        vol.Optional("frozen", default=False): cv.boolean,
+    }
+)
 APPROVE_SCHEMA = vol.Schema({vol.Optional("approved", default=True): cv.boolean})
 PAID_SCHEMA = vol.Schema(
     {
@@ -986,6 +1024,33 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def ai_log(call: ServiceCall) -> ServiceResponse:
         return _manager(hass).ai_log(call.data.get("rev"))
 
+    async def start_timer(call: ServiceCall) -> ServiceResponse:
+        return await _manager(hass).async_start_timer(call.data["minutes"], call.data["name"])
+
+    async def stop_timer(call: ServiceCall) -> None:
+        await _manager(hass).async_stop_timer(call.data["id"])
+
+    async def vote(call: ServiceCall) -> None:
+        value = {"up": 1, "down": -1, "none": 0}[call.data["vote"]]
+        await _manager(hass).async_vote(
+            call.data["date"], call.data["dish"], call.data["person"], value
+        )
+
+    async def ask_votes(call: ServiceCall) -> None:
+        await _manager(hass).async_ask_votes(call.data["phones"], call.data["path"])
+
+    async def find_barcode(call: ServiceCall) -> ServiceResponse:
+        return await _manager(hass).async_find_barcode(call.data["code"])
+
+    async def add_scanned(call: ServiceCall) -> None:
+        data = call.data
+        await _manager(hass).async_add_scanned(
+            data["code"], data["name"], data["amount"], data["frozen"]
+        )
+
+    async def check_bargains(call: ServiceCall) -> ServiceResponse:
+        return {"bargains": await _manager(hass).async_check_bargains()}
+
     async def set_ai_log(call: ServiceCall) -> None:
         await _manager(hass).async_set_ai_log(call.data["enabled"])
 
@@ -1210,6 +1275,10 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                 }
             ),
         ),
+        (SERVICE_STOP_TIMER, stop_timer, vol.Schema({vol.Required("id"): cv.string})),
+        (SERVICE_VOTE, vote, VOTE_SCHEMA),
+        (SERVICE_ASK_VOTES, ask_votes, ASK_VOTES_SCHEMA),
+        (SERVICE_ADD_SCANNED, add_scanned, SCANNED_SCHEMA),
         (SERVICE_UNDO_ADJUST, undo_adjust, vol.Schema({vol.Required("date"): cv.date})),
         (SERVICE_REMOVE_AVOID, remove_avoid, NAME_SCHEMA),
         (SERVICE_CHEF_NAME, set_chef_name, CHEF_SCHEMA),
@@ -1345,6 +1414,14 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         (SERVICE_STORE_LINE, store_line, REMOVE_LINE_SCHEMA, SupportsResponse.OPTIONAL),
         (SERVICE_CHECK, check_economy, vol.Schema({}), SupportsResponse.ONLY),
         (SERVICE_FIX, fix_economy, FIX_SCHEMA, SupportsResponse.OPTIONAL),
+        (SERVICE_START_TIMER, start_timer, TIMER_SCHEMA, SupportsResponse.OPTIONAL),
+        (
+            SERVICE_FIND_BARCODE,
+            find_barcode,
+            vol.Schema({vol.Required("code"): cv.string}),
+            SupportsResponse.ONLY,
+        ),
+        (SERVICE_CHECK_BARGAINS, check_bargains, vol.Schema({}), SupportsResponse.OPTIONAL),
     ):
         hass.services.async_register(
             DOMAIN, name, handler, schema=schema, supports_response=response
@@ -1424,6 +1501,27 @@ async def async_setup_entry(hass: HomeAssistant, entry: MenuMateConfigEntry) -> 
         )
     )
 
+    @callback
+    def _watch_prices(now: datetime) -> None:
+        entry.async_create_background_task(
+            hass, _smart(manager.async_check_bargains()), name="menumate price watch"
+        )
+
+    entry.async_on_unload(
+        async_track_time_change(hass, _watch_prices, hour=WATCH_HOUR, minute=12, second=0)
+    )
+
+    @callback
+    def _report(now: datetime) -> None:
+        if now.weekday() == 6:
+            hass.async_create_task(_smart(manager.async_send_report()), name="menumate report")
+
+    entry.async_on_unload(
+        async_track_time_change(hass, _report, hour=REPORT_HOUR, minute=0, second=15)
+    )
+    manager.watch_timers()
+    entry.async_on_unload(manager.async_stop_timers)
+
     if manager.salling is not None:
         await manager.salling.load()
 
@@ -1496,6 +1594,13 @@ async def _check_thaw(manager: MenuMateManager) -> None:
         await manager.async_check_thaw()
     except Exception:
         _LOGGER.exception("Beskeden om at tage kød op af fryseren kunne ikke sendes")
+
+
+async def _smart(work: Awaitable[Any]) -> None:
+    try:
+        await work
+    except Exception:
+        _LOGGER.exception("Prisvagten eller ugens opgørelse fejlede")
 
 
 async def _check_waste(manager: MenuMateManager) -> None:

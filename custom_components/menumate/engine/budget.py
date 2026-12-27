@@ -93,6 +93,7 @@ class Purchase:
     stored: bool = False  # kom på lageret, da den blev krydset af
     used: bool = False  # I har sagt, at den er brugt, selv om ingen ret brugte den
     kept: bool = False  # I har sagt, at skønnet skal blive, selv om der ingen kvittering er
+    saved: float = 0.0  # kr. sparet på et tilbud i forhold til normalprisen
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -109,6 +110,7 @@ class Purchase:
             "stored": self.stored,
             "used": self.used,
             "kept": self.kept,
+            "saved": self.saved,
         }
 
     @classmethod
@@ -130,6 +132,7 @@ class Purchase:
             stored=bool(data.get("stored", False)),
             used=bool(data.get("used", False)),
             kept=bool(data.get("kept", False)),
+            saved=_money(data.get("saved")),
         )
 
 

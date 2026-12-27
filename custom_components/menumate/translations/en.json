@@ -229,6 +229,22 @@
               "store_km": "Stores further away give no message.",
               "store_skip_zones": "E.g. work, if there is a store right next to it. Home is always left out."
             }
+          },
+          "smart": {
+            "name": "Kitchen and smart things",
+            "description": "Everything here is optional.",
+            "data": {
+              "timer_lights": "Lights that flash when a timer rings",
+              "price_watch": "Price watch",
+              "week_report": "The week in food, Sunday at 19:00",
+              "barcode_lookup": "Look up unknown barcodes online"
+            },
+            "data_description": {
+              "timer_lights": "Used by the timers in cooking mode. Lights that were off are turned off again.",
+              "price_watch": "A message when something you bought at least three times in four months, or a favourite, is at least 30% below the regular price.",
+              "week_report": "What you spent and saved, and what was rescued from the bin. Always shown under Economy.",
+              "barcode_lookup": "Only the barcode itself is sent to Open Food Facts, a free database."
+            }
           }
         }
       }
@@ -495,6 +511,13 @@
         "bread": "Bread and buns",
         "side": "Sides, salads and sauces",
         "drink": "Drinks and snacks"
+      }
+    },
+    "vote": {
+      "options": {
+        "up": "For",
+        "down": "Against",
+        "none": "No vote"
       }
     }
   },
@@ -1962,6 +1985,102 @@
           "description": "The line's text on the receipt. If it does not match, nothing is changed."
         }
       }
+    },
+    "start_timer": {
+      "name": "Start a timer",
+      "description": "A kitchen timer. When it rings, the cook is told and the chosen lights flash.",
+      "fields": {
+        "minutes": {
+          "name": "Minutes",
+          "description": "How long the timer runs."
+        },
+        "name": {
+          "name": "Name",
+          "description": "E.g. pasta. Optional."
+        }
+      }
+    },
+    "stop_timer": {
+      "name": "Stop a timer",
+      "description": "Stops a timer before it rings.",
+      "fields": {
+        "id": {
+          "name": "Id",
+          "description": "The timer id from the menu sensor."
+        }
+      }
+    },
+    "vote": {
+      "name": "Vote on a dish",
+      "description": "A person's vote on the day's dish or one of the other suggestions.",
+      "fields": {
+        "date": {
+          "name": "Date",
+          "description": "The day to vote on."
+        },
+        "dish": {
+          "name": "Dish",
+          "description": "The name of the dish."
+        },
+        "person": {
+          "name": "Person",
+          "description": "The name of someone in the household."
+        },
+        "vote": {
+          "name": "Vote",
+          "description": "For, against or no vote."
+        }
+      }
+    },
+    "ask_for_votes": {
+      "name": "Ask for votes",
+      "description": "Sends a message to the chosen phones asking for votes on the week's dishes.",
+      "fields": {
+        "phones": {
+          "name": "Phones",
+          "description": "E.g. notify.mobile_app_phone."
+        },
+        "path": {
+          "name": "Page",
+          "description": "The dashboard the message opens, e.g. /lovelace/food."
+        }
+      }
+    },
+    "find_barcode": {
+      "name": "Look up a barcode",
+      "description": "Finds the name and size of a product.",
+      "fields": {
+        "code": {
+          "name": "Barcode",
+          "description": "The numbers below the bars."
+        }
+      }
+    },
+    "add_scanned_item": {
+      "name": "Add a scanned item to the pantry",
+      "description": "Adds the item to the pantry and remembers the name for next time.",
+      "fields": {
+        "code": {
+          "name": "Barcode",
+          "description": "The numbers below the bars."
+        },
+        "name": {
+          "name": "Name",
+          "description": "E.g. hakkede tomater."
+        },
+        "amount": {
+          "name": "Amount",
+          "description": "E.g. 400 g. Optional."
+        },
+        "frozen": {
+          "name": "In the freezer",
+          "description": "The item goes in the freezer."
+        }
+      }
+    },
+    "check_bargains": {
+      "name": "Check the price watch now",
+      "description": "Checks if anything you often buy is unusually cheap."
     }
   }
 }

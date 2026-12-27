@@ -1,5 +1,6 @@
 """Kortet er ren JavaScript uden byggetrin. Her kontrolleres kun, at filen er gyldig."""
 
+import json
 import re
 import shutil
 import subprocess
@@ -31,6 +32,12 @@ def test_every_service_the_card_calls_exists():
     services = (CARD.parent.parent / "services.yaml").read_text(encoding="utf-8")
     for name in (
         "generate_plan",
+        "start_timer",
+        "stop_timer",
+        "vote",
+        "ask_for_votes",
+        "find_barcode",
+        "add_scanned_item",
         "get_recipes",
         "import_recipe",
         "clear_recipe_draft",
@@ -132,3 +139,23 @@ def test_the_card_follows_its_own_width():
     assert "@media (pointer: coarse)" in text
     for box in ("days", "stores", "notes"):
         assert f'<div class="{box}">' in text
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node er ikke installeret")
+def test_times_in_the_steps_become_timers():
+    text = CARD.read_text(encoding="utf-8")
+    code = text[text.index("function stepTimers") : text.index("/** Tiden til et klokkeslæt")]
+    cases = {
+        "Kog pastaen i 10-12 min": [10],
+        "Lad dejen hæve i 1 time": [60],
+        "Steg i 1 time og 20 min": [80],
+        "Bag i 45 minutter, og lad den hvile 5 min.": [45, 5],
+        "Kog i et kvarter": [15],
+        "Lad det simre en halv time": [30],
+        "Skær 2 løg, og tænd ovnen på 200 grader": [],
+        "Kog 1,5 l vand": [],
+        "Bake for 25 minutes": [25],
+    }
+    script = code + "console.log(JSON.stringify(" + json.dumps(list(cases)) + ".map(stepTimers)))"
+    result = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True)
+    assert json.loads(result.stdout) == list(cases.values())

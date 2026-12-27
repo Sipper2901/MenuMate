@@ -28,6 +28,7 @@ from .const import (
     CONF_AUTO_HOUR,
     CONF_AUTO_WEEKDAY,
     CONF_AVOID,
+    CONF_BARCODE_LOOKUP,
     CONF_BOUGHT_TO_PANTRY,
     CONF_BUDGET,
     CONF_BUSY_CALENDARS,
@@ -67,6 +68,7 @@ from .const import (
     CONF_PERSONS,
     CONF_POOL_FACTOR,
     CONF_PREFERRED,
+    CONF_PRICE_WATCH,
     CONF_RADIUS,
     CONF_REMA_ACCOUNTS,
     CONF_REMA_PRICES,
@@ -84,8 +86,10 @@ from .const import (
     CONF_STORE_SKIP_ZONES,
     CONF_THAW,
     CONF_THAW_HOUR,
+    CONF_TIMER_LIGHTS,
     CONF_TOWN,
     CONF_USE_APP_PRICE,
+    CONF_WEEK_REPORT,
     CONF_WEEKLY,
     CONF_WISHES,
     DEFAULT_AUTO_HOUR,
@@ -285,9 +289,6 @@ class MenuMateConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
 
 
-SECTION_KEYS = ("people", "change", "food", "menu", "shop", "lists", "rules", "ai", "schedule")
-
-
 _UNITS = {
     "da": {
         "adult": "voksen",
@@ -455,6 +456,7 @@ class MenuMateOptionsFlow(OptionsFlow):
         rules = ui.get("rules", {})
         ai = ui.get("ai", {})
         schedule = ui.get("schedule", {})
+        smart = ui.get("smart") or {}
         options.update(
             {
                 CONF_DIETS: list(valid_diets(food.get(CONF_DIETS) or [])),
@@ -530,6 +532,10 @@ class MenuMateOptionsFlow(OptionsFlow):
                 CONF_STORE_SKIP_ZONES: [str(z) for z in schedule.get(CONF_STORE_SKIP_ZONES) or []],
                 CONF_NOTIFY_TARGET: notify_targets(schedule.get(CONF_NOTIFY_TARGET)),
                 CONF_FAIL_TARGET: notify_targets(schedule.get(CONF_FAIL_TARGET)),
+                CONF_TIMER_LIGHTS: [str(x) for x in smart.get(CONF_TIMER_LIGHTS) or []],
+                CONF_PRICE_WATCH: bool(smart.get(CONF_PRICE_WATCH, False)),
+                CONF_WEEK_REPORT: bool(smart.get(CONF_WEEK_REPORT, False)),
+                CONF_BARCODE_LOOKUP: bool(smart.get(CONF_BARCODE_LOOKUP, True)),
             }
         )
         return options, {}
@@ -941,6 +947,24 @@ class MenuMateOptionsFlow(OptionsFlow):
             ),
         }
 
+        smart_fields: dict[Any, Any] = {
+            vol.Optional(
+                CONF_TIMER_LIGHTS,
+                description={"suggested_value": list(val("smart", CONF_TIMER_LIGHTS, []) or [])},
+            ): selector.EntitySelector(
+                selector.EntitySelectorConfig(domain="light", multiple=True)
+            ),
+            vol.Required(
+                CONF_PRICE_WATCH, default=val("smart", CONF_PRICE_WATCH, False)
+            ): selector.BooleanSelector(),
+            vol.Required(
+                CONF_WEEK_REPORT, default=val("smart", CONF_WEEK_REPORT, False)
+            ): selector.BooleanSelector(),
+            vol.Required(
+                CONF_BARCODE_LOOKUP, default=val("smart", CONF_BARCODE_LOOKUP, True)
+            ): selector.BooleanSelector(),
+        }
+
         schema = vol.Schema(
             {
                 vol.Required("people"): section(vol.Schema(people_fields), {"collapsed": False}),
@@ -956,6 +980,9 @@ class MenuMateOptionsFlow(OptionsFlow):
                 vol.Required("rules"): section(vol.Schema(rules_fields), {"collapsed": True}),
                 vol.Required("ai"): section(vol.Schema(ai_fields), {"collapsed": True}),
                 vol.Required("schedule"): section(vol.Schema(schedule_fields), {"collapsed": True}),
+                vol.Optional("smart", default={}): section(
+                    vol.Schema(smart_fields), {"collapsed": True}
+                ),
             }
         )
         return self.async_show_form(
