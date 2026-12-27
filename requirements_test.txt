@@ -3,5 +3,6 @@ pytest-homeassistant-custom-component
 habluetooth<10
 ruff
 # Stemmestyringen prøves gennem Home Assistants egen Assist
+gazetteer-matcher
 hassil
 home-assistant-intents
