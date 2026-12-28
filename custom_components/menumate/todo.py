@@ -114,9 +114,7 @@ class _BaseTodo(MenuMateEntity, TodoListEntity):
         text = (item.summary or "").strip()
         if not text:
             raise ServiceValidationError(self.manager.tr("item_needs_name"))
-        self.manager.add_manual(text, self._store_for_new())
-        await self.manager.async_save()
-        self.manager.notify()
+        await self.manager.async_add_shopping(text, self._store_for_new())
 
     async def async_update_todo_item(self, item: TodoItem) -> None:
         if item.uid is None:

@@ -26,6 +26,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.loader import IntegrationNotLoaded, async_get_loaded_integration
 from homeassistant.util import dt as dt_util
 
+from . import mates
 from .adjust_ha import AdjustMixin
 from .ailog_ha import AiLogMixin
 from .allergy_ha import AllergyMixin
@@ -139,6 +140,7 @@ from .engine.lists import (
     split_store,
 )
 from .engine.matcher import name_matches
+from .engine.message import split_message
 from .engine.milk import milk_name, other_milks, swap_milk, valid_milk
 from .engine.mirror import (
     ListItem,
@@ -214,6 +216,7 @@ from .freezer_ha import FreezerMixin
 from .instore_ha import StoreNoticeMixin
 from .kitchen_ha import KitchenMixin
 from .list_ha import NoticeMixin, OwnPriceMixin
+from .mates_ha import MatesMixin
 from .party_ha import PartyMixin
 from .receipt_ha import ReceiptMixin
 from .rema_app import RemaAppMixin
@@ -266,6 +269,7 @@ class MenuMateManager(
     FeedbackMixin,
     OwnPurchaseMixin,
     ReceiptMixin,
+    MatesMixin,
     AiLogMixin,
     CookbookMixin,
     RetryMixin,
@@ -314,6 +318,7 @@ class MenuMateManager(
         self.setup_voice()
         self.setup_freezer()
         self.setup_party()
+        self.setup_mates()
 
         self.pantry = Pantry()
         self.history = History()
@@ -936,6 +941,7 @@ class MenuMateManager(
     def _push(self) -> None:
         """Opdatér entiteterne og kortet, uden at røre den anden liste."""
         async_dispatcher_send(self.hass, signal(self.entry.entry_id))
+        mates.news(self.hass, DOMAIN)
 
     # --- kilder --------------------------------------------------------------
 
@@ -1827,7 +1833,9 @@ class MenuMateManager(
         frozen: bool = False,
     ) -> list[PantryItem]:
         """Læg ting på lageret ud fra fri tekst: "2 kg kartofler, 6 æg, mælk"."""
-        parts = split_pantry_text(text)
+        # En kopieret besked har flere linjer. Hilsner og punkttegn skal ikke på lageret
+        many = len(text.strip().splitlines()) > 1
+        parts = [p for _, p in split_message(text)] if many else split_pantry_text(text)
         try:
             items = [parse_pantry_text(part) for part in parts]
         except ValueError as err:
@@ -2799,16 +2807,27 @@ class MenuMateManager(
         known = [*self.store_names(), *self.favorite_stores, *self.chains]
         return next((k for k in known if same_store(store, k)), " ".join(store.split()))
 
-    async def async_add_shopping(self, text: str, store: str | None = None) -> None:
-        clean = " ".join(text.split())
-        if not clean:
+    async def async_add_shopping(self, text: str, store: str | None = None) -> list[str]:
+        """Sæt en vare på listen. En kopieret besked med flere varer bliver delt op."""
+        rows = split_message(text)
+        if not rows:
             raise ServiceValidationError(self.tr("item_needs_name"))
-        chosen = self.known_store(store) if store and store.strip() else None
-        if chosen is None:  # "smør (rema)" vælger selv butikken
-            chosen, clean = split_store(clean, self.auto_candidates())
-        self.add_manual(clean, chosen)
+        wanted = self.known_store(store) if store and store.strip() else None
+        added = []
+        for heading, item in rows:
+            # "smør (rema)" vælger selv butikken, og "Netto:" gælder for linjerne under
+            chosen, clean = wanted, item
+            if chosen is None:
+                chosen, clean = split_store(item, self.auto_candidates())
+            if chosen is None and heading:
+                # Skriver man selv butikken, gælder den, også når I ikke plejer at handle der
+                known = [*self.auto_candidates(), *self.store_names(), *COMMON_CHAINS]
+                chosen = split_store(f"x ({heading})", known)[0]
+            self.add_manual(clean, chosen)
+            added.append(clean)
         await self.async_save()
         self.notify()
+        return added
 
     # --- visning -------------------------------------------------------------
 

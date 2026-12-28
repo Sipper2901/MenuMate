@@ -651,6 +651,9 @@
       },
       "easy_evening": {
         "name": "Nem aften"
+      },
+      "guests_tonight": {
+        "name": "Gæster i aften"
       }
     },
     "todo": {
@@ -1041,7 +1044,7 @@
       "fields": {
         "item": {
           "name": "Vare",
-          "description": "Fx 2 liter mælk."
+          "description": "Fx 2 liter mælk. Du kan også indsætte en hel besked. Så kommer hver vare på sin egen linje."
         },
         "store": {
           "name": "Butik",
@@ -2410,6 +2413,44 @@
         "date": {
           "name": "Dato",
           "description": "Dagen med gæster."
+        }
+      }
+    },
+    "guests_tonight": {
+      "name": "Gæster i aften",
+      "description": "Ét tryk giver mad, drinks, indkøb og lys til i aften. Uden et antal bruges det samme som sidst.",
+      "fields": {
+        "adults": {
+          "name": "Voksne gæster",
+          "description": "Ud over jer selv."
+        },
+        "children": {
+          "name": "Børn",
+          "description": "Ud over jeres egne."
+        }
+      }
+    },
+    "save_to_fixmate": {
+      "name": "Gem i FixMate",
+      "description": "Gem en vare fra en kvittering i FixMate med pris, dato og billedet af kvitteringen.",
+      "fields": {
+        "id": {
+          "name": "Kvittering",
+          "description": "Kvitteringens id."
+        },
+        "line": {
+          "name": "Linje",
+          "description": "Linjens nummer. Den første er 0."
+        }
+      }
+    },
+    "cheap_oven": {
+      "name": "Billigste start på en langtidsret",
+      "description": "Spørg WattMate, om en langtidsret bliver billigere ved at starte lidt før.",
+      "fields": {
+        "date": {
+          "name": "Dato",
+          "description": "Dagen, retten er på menuen."
         }
       }
     }

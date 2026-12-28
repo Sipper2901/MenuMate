@@ -15,7 +15,7 @@ CARD = (
 
 def test_card_file_exists_and_registers_itself():
     text = CARD.read_text(encoding="utf-8")
-    assert 'customElements.define("menumate-card"' in text
+    assert '["menumate-card", MenuMateCard]' in text
     assert 'type: "menumate-card"' in text
 
 

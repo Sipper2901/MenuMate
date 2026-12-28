@@ -651,6 +651,9 @@
       },
       "easy_evening": {
         "name": "Easy evening"
+      },
+      "guests_tonight": {
+        "name": "Guests tonight"
       }
     },
     "todo": {
@@ -1041,7 +1044,7 @@
       "fields": {
         "item": {
           "name": "Item",
-          "description": "E.g. 2 litres of milk."
+          "description": "E.g. 2 litres of milk. You can also paste a whole message. Each item then gets its own line."
         },
         "store": {
           "name": "Store",
@@ -2410,6 +2413,44 @@
         "date": {
           "name": "Date",
           "description": "The day with guests."
+        }
+      }
+    },
+    "guests_tonight": {
+      "name": "Guests tonight",
+      "description": "One tap gives food, drinks, shopping and lights for tonight. Without a number, the same as last time is used.",
+      "fields": {
+        "adults": {
+          "name": "Adult guests",
+          "description": "Besides yourselves."
+        },
+        "children": {
+          "name": "Children",
+          "description": "Besides your own."
+        }
+      }
+    },
+    "save_to_fixmate": {
+      "name": "Save in FixMate",
+      "description": "Save an item from a receipt in FixMate with price, date and the picture of the receipt.",
+      "fields": {
+        "id": {
+          "name": "Receipt",
+          "description": "The id of the receipt."
+        },
+        "line": {
+          "name": "Line",
+          "description": "The number of the line. The first is 0."
+        }
+      }
+    },
+    "cheap_oven": {
+      "name": "Cheapest start for a slow dish",
+      "description": "Ask WattMate whether a slow dish gets cheaper by starting a little earlier.",
+      "fields": {
+        "date": {
+          "name": "Date",
+          "description": "The day the dish is on the menu."
         }
       }
     }

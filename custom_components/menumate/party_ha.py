@@ -19,6 +19,7 @@ import voluptuous as vol
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.util import dt as dt_util
 
+from . import mates
 from .const import WEEKDAYS
 from .engine.ai_output import Dish, Ingredient
 from .engine.allergy import allergen_in, allergen_name, clean_allergies
@@ -53,9 +54,13 @@ class PartyMixin(_Base):
         #          "rows", "extras", "ice"}
         self.parties: dict[str, dict[str, Any]] = {}
         self.lunch_people: list[str] = []  # dem, der fik madpakke sidst
+        self.last_guests: tuple[int, int] = (2, 0)  # voksne og børn sidst, til gæsteknappen
 
     def load_party(self, data: dict[str, Any]) -> None:
         self.lunch_people = [str(x) for x in data.get("lunch_people") or []]
+        guests = data.get("last_guests")
+        if isinstance(guests, list) and len(guests) == 2 and sum(map(int, guests)):
+            self.last_guests = (int(guests[0]), int(guests[1]))
         self.parties = {
             str(day): dict(row)
             for day, row in (data.get("parties") or {}).items()
@@ -65,7 +70,11 @@ class PartyMixin(_Base):
     def save_party(self) -> dict[str, Any]:
         today = dt_util.now().date().isoformat()
         self.parties = {day: row for day, row in self.parties.items() if day >= today}
-        return {"parties": self.parties, "lunch_people": self.lunch_people}
+        return {
+            "parties": self.parties,
+            "lunch_people": self.lunch_people,
+            "last_guests": list(self.last_guests),
+        }
 
     def guest_allergies(self, day: date) -> tuple[str, ...]:
         row = self.parties.get(day.isoformat())
@@ -250,6 +259,7 @@ class PartyMixin(_Base):
             notes,
         )
         own = {t for t in self.manual_items if manual_key(t) not in self.checked}
+        self.last_guests = (adults, children)
         self.parties[key] = {
             "adults": adults,
             "children": children,
@@ -400,10 +410,13 @@ class PartyMixin(_Base):
             if day >= today
         }
 
-    def helpers_state(self) -> dict[str, bool]:
+    def helpers_state(self) -> dict[str, Any]:
         """Hvilke af de andre apps der kan hjælpe til en aften med gæster."""
         has = self.hass.services.has_service
         return {
             "barmate": has(BARMATE, "plan_party"),
             "roommate": has(ROOMMATE, "cosy_lights"),
+            "fixmate": mates.has(self.hass, "fixmate", "thing"),
+            "wattmate": mates.has(self.hass, "wattmate", "best"),
+            "guests": list(self.last_guests),
         }

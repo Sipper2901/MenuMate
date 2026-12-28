@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry", "economy", "recipes" eller "wall": vis kun den ene fane, fx et rent lagerkort eller en vægskærm). */
 
-const CARD_VERSION = "0.46.1";
+const CARD_VERSION = "0.47.0";
 const MAX_BON = 8; // billeder ad gangen
 const MAX_PAGES = 6; // billeder af den samme opskrift
 
@@ -348,6 +348,9 @@ const TEXT = {
     paidBad: "Skriv en pris over 0",
     titleMissing: "Navnet nævner {words}, men det er ikke i ingredienserne. Byt retten, så indkøbslisten passer.",
     titleShort: "mangler noget",
+    toFixmate: "Gem i FixMate",
+    inFixmate: "Gemt i FixMate med dato og pris",
+    cheapOven: "Strømmen er billigere, hvis du starter kl. {start}. Så er maden færdig kl. {end}. Hold den varm ved mindst 65 grader.",
     startAt: "Start kl. {time} for at nå spisetiden",
     ownRecipe: "Jeres egen opskrift",
     ownShort: "egen",
@@ -519,7 +522,7 @@ const TEXT = {
     preferredEmpty: "Ingen endnu.",
     addItem: "Tilføj vare",
     addItemPlaceholder: "Tilføj vare til {store}",
-    addAutoPlaceholder: "Skriv en vare, fx 5 appelsiner",
+    addAutoPlaceholder: "Skriv varer eller indsæt en liste",
     placeAll: "Det er alt – find butikker",
     placeBusy: "Finder butikker …",
     placed: "Varerne er lagt i butikkerne",
@@ -723,6 +726,9 @@ const TEXT = {
     paidBad: "Write a price above 0",
     titleMissing: "The name mentions {words}, but it isn't in the ingredients. Swap the dish so the shopping list fits.",
     titleShort: "missing something",
+    toFixmate: "Save in FixMate",
+    inFixmate: "Saved in FixMate with date and price",
+    cheapOven: "Power is cheaper if you start at {start}. The food is then ready at {end}. Keep it hot at 65 degrees or more.",
     startAt: "Start at {time} to eat on time",
     ownRecipe: "Your own recipe",
     ownShort: "own",
@@ -1188,7 +1194,7 @@ const TEXT = {
     preferredEmpty: "None yet.",
     addItem: "Add item",
     addItemPlaceholder: "Add item to {store}",
-    addAutoPlaceholder: "Write an item, e.g. 5 oranges",
+    addAutoPlaceholder: "Write items or paste a list",
     placeAll: "That is all – find stores",
     placeBusy: "Finding stores …",
     placed: "The items are in their stores",
@@ -1455,7 +1461,8 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .tabs button { min-width: 0; }
 .tabs.many { gap: 2px; }
 .tabs.many button { flex-direction: column; gap: 2px; font-size: .72rem; padding: 7px 2px; position: relative; }
-.tabs.many .count { position: absolute; top: 2px; right: 6px; min-width: 16px; padding: 0 4px; font-size: .64rem; line-height: 16px; }
+.tabs.many button:has(.count) { padding-top: 15px; }
+.tabs.many .count { position: absolute; top: 1px; right: 4px; min-width: 16px; padding: 0 4px; font-size: .64rem; line-height: 16px; }
 .prow .editing { flex: 1; min-width: 0; display: grid; gap: 6px; font-size: .92rem; }
 .prow .editing > span { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .prow .editing input.edit { flex: 1 1 70px; max-width: 120px; font-size: 1rem; }
@@ -1771,6 +1778,7 @@ ol.steps.tick li.done > span:last-child { text-decoration: line-through; color: 
 .prefs input { flex: 1; min-width: 0; }
 .mini { display: flex; gap: 6px; margin-top: 8px; }
 .mini input { flex: 1; min-width: 0; }
+.lines { flex: 1; min-width: 0; box-sizing: border-box; min-height: 40px; max-height: 40vh; field-sizing: content; resize: none; padding: 9px 14px; border-radius: 20px; border: 1px solid var(--mm-line); background: var(--card-background-color, #fff); color: var(--primary-text-color); font: inherit; font-size: 16px; line-height: 1.3; }
 .prow .amt { display: inline-flex; align-items: center; gap: 2px; }
 .prow .amt button { width: 28px; height: 28px; font-size: 1rem; border: 1px solid var(--mm-line); }
 .prow .pn .tap { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
@@ -1884,6 +1892,7 @@ ol.steps.tick li.done > span:last-child { text-decoration: line-through; color: 
   .stores { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 24px; align-items: start; }
   .money { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
   .tabs.many button { flex-direction: row; gap: 7px; font-size: .88rem; padding: 10px 8px; }
+  .tabs.many button:has(.count) { padding-top: 10px; }
   .tabs.many .count { position: static; min-width: 20px; padding: 0 6px; font-size: .75rem; line-height: 20px; }
 }
 @container (min-width: 1050px) {
@@ -1892,21 +1901,22 @@ ol.steps.tick li.done > span:last-child { text-decoration: line-through; color: 
 }
 /* Fingre skal bruge større knapper end en mus */
 @media (pointer: coarse) {
-  .prow button, .prow .amt button, .rrow button:not(.link):not(.line), .pref button { min-width: 38px; min-height: 38px; }
-  .prefs .dayb { min-width: 38px; min-height: 38px; }
+  .prow button, .prow .amt button, .rrow button:not(.link):not(.line), .pref button { min-width: 44px; min-height: 44px; }
+  .prefs .dayb { min-width: 44px; min-height: 44px; }
   .staple button { min-height: 34px; } .staple .x { min-width: 34px; }
-  .seg button, .book .filters button { min-height: 40px; }
-  .chili button, .btn, .link { min-height: 38px; }
+  .seg button, .book .filters button { min-height: 44px; }
+  .chili button, .btn, .link { min-height: 44px; }
+  .seg button { min-width: 44px; } .seg select, .prefs select, .top .make { min-height: 44px; }
   .li { min-height: 44px; }
   .tabs button { min-height: 44px; }
-  .top .paint { width: 38px; height: 38px; flex: none; }
-  .eat .round { width: 42px; height: 42px; }
+  .top .paint { width: 44px; height: 44px; flex: none; }
+  .eat .round { width: 44px; height: 44px; }
 }
 .timers { display: grid; gap: 6px; margin-bottom: 12px; }
 .tim { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 12px; background: color-mix(in srgb, var(--mm-orange) 16%, transparent); }
 .tim span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tim b { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
-.tim button { width: 38px; height: 38px; border-radius: 50%; font-size: 1.2rem; }
+.tim button { width: 44px; height: 44px; border-radius: 50%; font-size: 1.2rem; }
 .kpis.two { grid-template-columns: 1fr 1fr; margin-top: 0; }
 [data-video] video { width: 100%; max-height: 300px; object-fit: cover; border-radius: 12px; background: #000; margin: 6px 0; }
 .wall { padding: clamp(18px, 4cqw, 48px); color: var(--mm-on, #fff); background: linear-gradient(118deg, var(--mm-a), color-mix(in srgb, var(--mm-a) 65%, #000)); }
@@ -1994,7 +2004,7 @@ const HOME = {
     meals: "Færdige måltider i fryseren", mealsHint: "Læg et på en dag, så skal der hverken købes ind eller laves mad.", mealsLeft: "{n} tilbage", mealsMade: "lavet {day}", mealsOld: "bør spises", mealsPlanned: "på menuen {days}",
     mealsPut: "Læg på dagen", mealsGone: "Spist eller smidt ud", mealsDone: "Lagt på menuen",
     lunch: "Madpakker", lunchHint: "Kokken bygger dem over aftensmaden dagen før og det, I har hjemme.", lunchWho: "Til hvem", lunchDays: "Hvilke dage", lunchWish: "Ønsker, fx ingen rugbrød", lunchGo: "Lav madpakker",
-    party: "Gæster", partyHint: "Kokken laver menuen til gæsterne, og alt kommer på den samme indkøbsliste.", partyDate: "Dato", partyTime: "Gæsterne kommer kl.", partyAdults: "Voksne gæster", partyKids: "Børn", partyDrinks: "Drinks pr. person",
+    party: "Gæster", partyTonight: "Gæster i aften: {n} voksne, {k} børn", partyTonightHint: "Ét tryk. Er der en ret på menuen i dag, bliver den til alle.", partyHint: "Kokken laver menuen til gæsterne, og alt kommer på den samme indkøbsliste.", partyDate: "Dato", partyTime: "Gæsterne kommer kl.", partyAdults: "Voksne gæster", partyKids: "Børn", partyDrinks: "Drinks pr. person",
     partyWish: "Ønsker, fx italiensk", partyAllergy: "Gæsternes allergier, fx gluten", partyStarter: "Forret", partyDessert: "Dessert", partyKeep: "Behold retten på dagen", partyLights: "Hyggelys", partyGo: "Planlæg aftenen",
     partyNone: "Skriv, hvor mange der kommer", partyCancel: "Aflys gæsterne", partySure: "Tryk igen for at aflyse", partyCancelled: "Retten er nu kun til jer selv", partyIce: "Husk ca. {n} kg is", partyNoBar: "Med BarMate kan der også komme drinks på listen.", partyLit: "Hyggelyset tændes kl. {time}",
     close: "Luk", and: "og",
@@ -2009,7 +2019,7 @@ const HOME = {
     meals: "Ready-made meals in the freezer", mealsHint: "Put one on a day, and there is nothing to buy or cook.", mealsLeft: "{n} left", mealsMade: "made {day}", mealsOld: "should be eaten", mealsPlanned: "on the menu {days}",
     mealsPut: "Put on the day", mealsGone: "Eaten or thrown out", mealsDone: "Added to the menu",
     lunch: "Packed lunches", lunchHint: "The chef builds them on the dinner the evening before and what you have at home.", lunchWho: "For whom", lunchDays: "Which days", lunchWish: "Wishes, e.g. no rye bread", lunchGo: "Make packed lunches",
-    party: "Guests", partyHint: "The chef makes the menu for the guests, and everything goes on the same shopping list.", partyDate: "Date", partyTime: "Guests arrive at", partyAdults: "Adult guests", partyKids: "Children", partyDrinks: "Drinks per person",
+    party: "Guests", partyTonight: "Guests tonight: {n} adults, {k} children", partyTonightHint: "One tap. If there is a dish on the menu today, it is made for everyone.", partyHint: "The chef makes the menu for the guests, and everything goes on the same shopping list.", partyDate: "Date", partyTime: "Guests arrive at", partyAdults: "Adult guests", partyKids: "Children", partyDrinks: "Drinks per person",
     partyWish: "Wishes, e.g. Italian", partyAllergy: "Guests' allergies, e.g. gluten", partyStarter: "Starter", partyDessert: "Dessert", partyKeep: "Keep the dish on that day", partyLights: "Cosy lights", partyGo: "Plan the evening",
     partyNone: "Enter how many are coming", partyCancel: "Cancel the guests", partySure: "Tap again to cancel", partyCancelled: "The dish is now only for yourselves", partyIce: "Remember about {n} kg of ice", partyNoBar: "With BarMate, drinks can go on the list too.", partyLit: "The cosy lights turn on at {time}",
     close: "Close", and: "and",
@@ -2338,26 +2348,54 @@ class MenuMateCard extends HTMLElement {
 
   _render() {
     if (!this.isConnected) return this._renderInner();
-    const kept = this._scrollers().map((el) => [el, el.scrollTop]);
-    const inner = [...this.shadowRoot.querySelectorAll("[data-keep-scroll]")].map((el) => [el.dataset.keepScroll, el.scrollLeft, el.scrollTop]);
-    const top = this.getBoundingClientRect().top;
-    this._renderInner();
-    const restore = () => {
-      for (const [el, y] of kept) if (Math.abs(el.scrollTop - y) > 1) el.scrollTop = y;
-      for (const [key, x, y] of inner) {
-        const el = this.shadowRoot.querySelector(`[data-keep-scroll="${key}"]`);
-        if (el) {
-          el.scrollLeft = x;
-          el.scrollTop = y;
-        }
+    // Kortet kan blive tegnet flere gange, før browseren viser det. Så gælder det første sted.
+    const first = !this._place;
+    if (first) {
+      this._place = {
+        kept: this._scrollers().map((el) => [el, el.scrollTop]),
+        inner: [...this.shadowRoot.querySelectorAll("[data-keep-scroll]")].map((el) => [el.dataset.keepScroll, el.scrollLeft, el.scrollTop]),
+        field: this._anchorTop(),
+        top: this.getBoundingClientRect().top,
+      };
+      // Et tomt kort gør siden så kort, at browseren hopper til toppen. Behold højden så længe.
+      this.style.minHeight = `${this.offsetHeight}px`;
+    }
+    try {
+      this._renderInner();
+      this._putBack();
+    } finally {
+      if (first) {
+        requestAnimationFrame(() => {
+          this.style.minHeight = "";
+          this._putBack();
+          this._place = null;
+        });
       }
-      // Hvis kortet alligevel er rykket (fx fordi Home Assistant scroller et andet sted), så
-      // ret det, så det, man kiggede på, bliver stående.
-      const moved = this.getBoundingClientRect().top - top;
-      if (Math.abs(moved) > 1 && kept.length) kept[0][0].scrollTop += moved;
-    };
-    restore();
-    requestAnimationFrame(restore);
+    }
+  }
+
+  // Feltet, der lige er skrevet i, skal blive stående, også når varen kommer ind over det.
+  _anchorTop() {
+    const key = this._anchor && Date.now() < this._anchor.until ? this._anchor.key : null;
+    const el = key === null ? null : [...this.shadowRoot.querySelectorAll("[data-input]")].find((x) => x.dataset.input === key);
+    return el ? el.getBoundingClientRect().top : null;
+  }
+
+  _putBack() {
+    const { kept, inner, field, top } = this._place;
+    for (const [el, y] of kept) if (Math.abs(el.scrollTop - y) > 1) el.scrollTop = y;
+    for (const [key, x, y] of inner) {
+      const el = this.shadowRoot.querySelector(`[data-keep-scroll="${key}"]`);
+      if (el) {
+        el.scrollLeft = x;
+        el.scrollTop = y;
+      }
+    }
+    // Hvis kortet alligevel er rykket (fx fordi Home Assistant scroller et andet sted), så
+    // ret det, så det, man kiggede på, bliver stående.
+    const now = field === null ? null : this._anchorTop();
+    const moved = now === null ? this.getBoundingClientRect().top - top : now - field;
+    if (Math.abs(moved) > 1 && kept.length) kept[0][0].scrollTop += moved;
   }
 
   _renderInner() {
@@ -3165,6 +3203,29 @@ class MenuMateCard extends HTMLElement {
 
   _input(key, placeholder, extra = "") {
     return `<input data-input="${esc(key)}" placeholder="${esc(placeholder)}" value="${esc(this._in[key] || "")}" ${extra}>`;
+  }
+
+  // WattMate kan sige, om en langtidsret er billigere at starte før. Der spørges én gang i timen.
+  _cheapOven(d) {
+    if (!(this._prefs().helpers || {}).wattmate || (d.minutes || 0) < 120) return "";
+    const key = `${d.date}|${d.dish}|${d.start_at}|${new Date().getHours()}`;
+    this._oven = this._oven || {};
+    if (!(key in this._oven)) {
+      this._oven = { [key]: null };
+      this._hass.callWS({ type: "call_service", domain: "menumate", service: "cheap_oven", service_data: { date: d.date }, return_response: true })
+        .then((res) => {
+          this._oven[key] = (res && res.response) || null;
+          if (this._oven[key] && this._oven[key].start) this._render();
+        })
+        .catch(() => undefined);
+    }
+    const o = this._oven[key];
+    return o && o.start ? `<p class="startat">⚡ ${esc(this.t.cheapOven.replace("{start}", o.start).replace("{end}", o.end))}</p>` : "";
+  }
+
+  // Et felt, der beholder linjerne i en kopieret besked. Et almindeligt felt smelter dem sammen.
+  _listInput(key, placeholder, extra = "") {
+    return `<textarea class="lines" rows="1" enterkeyhint="done" data-input="${esc(key)}" placeholder="${esc(placeholder)}" aria-label="${esc(placeholder)}" ${extra}>${esc(this._in[key] || "")}</textarea>`;
   }
 
   _prefsPanel(prefs) {
@@ -4301,7 +4362,7 @@ class MenuMateCard extends HTMLElement {
           <button class="btn orange" data-act="swap" data-date="${esc(d.date)}" ${this._busy ? "disabled" : ""}>${this._icon("swap-horizontal")}${esc(t.swapOne)}</button></div></div>`
       : "";
     const start = d.start_at && !d.cooked && d.date >= this._todayIso()
-      ? `<p class="startat">⏰ ${esc(t.startAt.replace("{time}", d.start_at))}</p>`
+      ? `<p class="startat">⏰ ${esc(t.startAt.replace("{time}", d.start_at))}</p>${this._cheapOven(d)}`
       : "";
     const own = d.own ? `<p class="owntag">📖 ${esc(t.ownRecipe)}</p>` : "";
     const stepsMissing = (d.steps_missing || []).length && !d.cooked
@@ -4591,6 +4652,7 @@ class MenuMateCard extends HTMLElement {
     const dinner = (a.dinners || []).find((d) => d.date === date);
     const planned = Object.values(a.parties || {}).map((p) => this._partyCard(p)).join("");
     return `<div class="fridge"><h3><span>🎉 ${esc(h.party)}</span><button class="link" data-act="hm-open" data-key="party">${esc(h.close)}</button></h3>
+        ${helpers.guests && !(a.parties || {})[today] && !(dinner && dinner.date === today && dinner.cooked) ? `<button class="btn primary wide" data-act="hm-tonight" ${off}>🎉 ${esc(h.partyTonight.replace("{n}", helpers.guests[0]).replace("{k}", helpers.guests[1]))}</button><p><small>${esc(h.partyTonightHint)}</small></p>` : ""}
         <p>${esc(h.partyHint)}${helpers.barmate ? "" : ` ${esc(h.partyNoBar)}`}</p>${planned}
         <div class="hm-two"><label>${esc(h.partyDate)}<input type="date" min="${today}" data-input="hmDate" value="${esc(date)}"></label>
           <label>${esc(h.partyTime)}<input type="time" data-input="hmTime" value="${esc(this._in.hmTime || "18:00")}"></label></div>
@@ -4657,6 +4719,7 @@ class MenuMateCard extends HTMLElement {
     } else if (act === "hm-step") {
       this._party[field] = Math.max(0, Math.min(Number(el.dataset.max), this._party[field] + Number(delta)));
     } else if (act === "hm-toggle") this._party[field] = !this._party[field];
+    else if (act === "hm-tonight") this._hmStart("guests_tonight", {});
     else if (act === "hm-party-go") {
       const P = this._party;
       if (!(P.adults + P.children)) return this._say(h.partyNone, true);
@@ -4851,11 +4914,12 @@ class MenuMateCard extends HTMLElement {
     const opts = `${chosen ? "" : `<option value="">${esc(t.lineCat)}</option>`}${Object.entries(d.categories).map(([k, v]) => `<option value="${esc(k)}" ${k === chosen ? "selected" : ""}>${esc(v)}</option>`).join("")}`;
     const input = (key, label, v, more = "") => `<label><small>${esc(label)}</small><input data-input="${key}" data-enter="line-save" value="${val(key, v)}" ${more}></label>`;
     const back = !fresh && x.food ? `<button class="btn orange" data-act="line-store" ${off}>${this._icon("fridge-outline")}${esc(t.putBack)}</button>` : "";
+    const fix = !fresh && !x.food && (this._prefs().helpers || {}).fixmate ? `<button class="btn" data-act="line-fixmate" ${off}>🧰 ${esc(t.toFixmate)}</button>` : "";
     return `<div class="lineform">${x.text ? `<small>${esc(t.lineSays)}: ${esc(x.text)}</small>` : ""}
         ${input("line-name", t.lineName, x.name)}
         <div class="two">${input("line-amount", t.lineAmount, x.amount)}${input("line-price", t.linePrice, x.price === "" ? "" : String(x.price).replace(".", ","), 'inputmode="decimal"')}</div>
         <select data-select="line-cat" aria-label="${esc(t.lineCat)}">${opts}</select>
-        <div class="acts"><button class="btn primary" data-act="line-save" ${off}>${esc(t.save)}</button><button class="btn" data-act="line-cancel">${esc(t.lineCancel)}</button>${fresh ? "" : `<button class="btn" data-act="line-remove" ${off}>${esc(this._lineArm ? t.lineSure : t.lineRemove)}</button>`}${back}</div></div>`;
+        <div class="acts"><button class="btn primary" data-act="line-save" ${off}>${esc(t.save)}</button><button class="btn" data-act="line-cancel">${esc(t.lineCancel)}</button>${fresh ? "" : `<button class="btn" data-act="line-remove" ${off}>${esc(this._lineArm ? t.lineSure : t.lineRemove)}</button>`}${back}${fix}</div></div>`;
   }
 
   _lineReset(edit) {
@@ -4875,6 +4939,7 @@ class MenuMateCard extends HTMLElement {
       const out = (res && res.response) || {};
       if (service === "recheck_receipt") this._say(out.changed.length ? t.lineChanged.replace("{n}", out.changed.length) : t.lineSame);
       else if (service === "store_receipt_line") this._say(`${t.putBackDone}: ${out.item || ""}`);
+      else if (service === "save_to_fixmate") this._say(t.inFixmate);
       else this._say(out.pantry ? t.lineSaved : t.lineSavedOnly);
       this._lineReset(null);
       this._busy = false;
@@ -5475,7 +5540,7 @@ class MenuMateCard extends HTMLElement {
         ${this._mealsBox()}
         <h3><span>${esc(t.pantry)} · ${items.length}</span></h3>
         <p>${esc(t.pantryHint)}</p>
-        <div class="add"><input data-pantry placeholder="${esc(t.pantryPlaceholder)}" value="${esc(this._pantryText || "")}">
+        <div class="add"><textarea class="lines" rows="1" enterkeyhint="done" data-pantry placeholder="${esc(t.pantryPlaceholder)}" aria-label="${esc(t.pantryPlaceholder)}">${esc(this._pantryText || "")}</textarea>
           <button class="btn primary" data-act="pantry-add" ${this._busy ? "disabled" : ""}>${esc(t.pantryAdd)}</button></div>
         ${this._scanBox()}
         ${rows}${stale}
@@ -5531,7 +5596,7 @@ class MenuMateCard extends HTMLElement {
   // Ét felt til egne varer: MenuMate vælger butikken.
   _quickAdd() {
     const t = this.t;
-    return `<div class="mini">${this._input("add:", t.addAutoPlaceholder, 'data-enter="shop-add" data-store=""')}<button class="btn primary" data-act="shop-add" data-store="" ${this._busy ? "disabled" : ""}>${esc(t.addItem)}</button></div>`;
+    return `<div class="mini">${this._listInput("add:", t.addAutoPlaceholder, 'data-enter="shop-add" data-store=""')}<button class="btn primary" data-act="shop-add" data-store="" ${this._busy ? "disabled" : ""}>${esc(t.addItem)}</button></div>`;
   }
 
   _shop(price, todo, pantryState) {
@@ -5668,7 +5733,7 @@ class MenuMateCard extends HTMLElement {
     return `<div class="store" style="--c:${color}">
         <h4><span>${esc(list.store)}</span><small>${total}${left} ${esc(t.itemsLeft)}</small></h4>
         <div class="hint">${esc(list.pending ? t.placeHint : t.walk)}</div>${rows}
-        ${list.pending ? `<button class="btn primary" data-act="place" ${this._busy ? "disabled" : ""}>${this._icon("store-search-outline")}${esc(this._placing ? t.placeBusy : t.placeAll)}</button></div>` : list.generic ? "</div>" : `<div class="mini">${this._input(`add:${list.store}`, t.addItemPlaceholder.replace("{store}", list.store), `data-enter="shop-add" data-store="${esc(list.store)}"`)}<button class="btn" data-act="shop-add" data-store="${esc(list.store)}" ${this._busy ? "disabled" : ""}>${esc(t.addItem)}</button></div></div>`}`;
+        ${list.pending ? `<button class="btn primary" data-act="place" ${this._busy ? "disabled" : ""}>${this._icon("store-search-outline")}${esc(this._placing ? t.placeBusy : t.placeAll)}</button></div>` : list.generic ? "</div>" : `<div class="mini">${this._listInput(`add:${list.store}`, t.addItemPlaceholder.replace("{store}", list.store), `data-enter="shop-add" data-store="${esc(list.store)}"`)}<button class="btn" data-act="shop-add" data-store="${esc(list.store)}" ${this._busy ? "disabled" : ""}>${esc(t.addItem)}</button></div></div>`}`;
   }
 
   _timeLine(prefs) {
@@ -5938,7 +6003,8 @@ class MenuMateCard extends HTMLElement {
     root.querySelectorAll("[data-pantry]").forEach((input) => {
       input.addEventListener("input", () => (this._pantryText = input.value));
       input.addEventListener("keydown", (ev) => {
-        if (ev.key === "Enter") {
+        if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) {
+          ev.preventDefault();
           input.blur(); // et felt, der skrives i, tegnes ikke om, så teksten ville blive stående
           this._pantryAdd();
         }
@@ -5947,7 +6013,8 @@ class MenuMateCard extends HTMLElement {
     root.querySelectorAll("[data-input]").forEach((input) => {
       input.addEventListener("input", () => (this._in[input.dataset.input] = input.value));
       input.addEventListener("keydown", (ev) => {
-        if (ev.key === "Enter" && input.dataset.enter) {
+        if (ev.key === "Enter" && input.dataset.enter && !ev.shiftKey && !ev.isComposing) {
+          ev.preventDefault();
           input.blur();
           this._act({ dataset: { ...input.dataset, act: input.dataset.enter } });
         }
@@ -6264,6 +6331,9 @@ class MenuMateCard extends HTMLElement {
         if (x) this._bonChange("store_receipt_line", { id: this._linesOpen, line: this._lineEdit, text: x.text });
         break;
       }
+      case "line-fixmate":
+        this._bonChange("save_to_fixmate", { id: this._linesOpen, line: this._lineEdit });
+        break;
       case "check-run":
         this._checkCall("check_economy").then(() => {
           const box = this.shadowRoot.querySelector("[data-check]");
@@ -7003,6 +7073,7 @@ class MenuMateCard extends HTMLElement {
       case "shop-add": {
         const store = el.dataset.store;
         const text = this._take(`add:${store}`);
+        this._anchor = { key: `add:${store}`, until: Date.now() + 8000 };
         if (text) this._callKeep("add_shopping_item", { item: text, store }, this.t.itemAdded, { [`add:${store}`]: text });
         break;
       }
@@ -7314,7 +7385,6 @@ class MenuMateCook extends HTMLElement {
     if (again) again.focus();
   }
 }
-if (!customElements.get("menumate-cook")) customElements.define("menumate-cook", MenuMateCook);
 
 // --- et kort for sig selv: følg kokken og samtalen med AI'en -----------------------------------
 const LOG_STYLE = `
@@ -7506,8 +7576,16 @@ class MenuMateLogCard extends HTMLElement {
   }
 }
 
-if (!customElements.get("menumate-log-card")) customElements.define("menumate-log-card", MenuMateLogCard);
-if (!customElements.get("menumate-card")) customElements.define("menumate-card", MenuMateCard);
+const register = () => {
+  for (const [name, card] of [["menumate-cook", MenuMateCook], ["menumate-log-card", MenuMateLogCard], ["menumate-card", MenuMateCard]]) if (!customElements.get(name)) customElements.define(name, card);
+};
+// Home Assistant skifter sin liste over elementer ud, mens siden starter. Et kort, der melder sig
+// før det, er væk igen ("Konfigurationsfejl"), så vi venter, til siden er klar.
+const ready = (left) => {
+  if (!customElements.get("home-assistant") && left > 0) setTimeout(ready, 40, left - 1);
+  else register();
+};
+ready(250);
 window.customCards = window.customCards || [];
 if (!window.customCards.some((c) => c.type === "menumate-card")) {
   window.customCards.push({
