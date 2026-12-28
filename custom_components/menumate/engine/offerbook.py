@@ -220,6 +220,25 @@ class OfferBook:
                     kept.append(best)
         return kept
 
+    async def leaflets(self, queries: list[str], department: str | None) -> list[Offer]:
+        """Ugens avisvarer, som de står i avisen, også "gin, rom eller vodka" til samme pris.
+
+        ``lookup`` springer dem over, fordi man ikke kan regne en enhedspris på dem."""
+        if not self._business_ids:
+            return []
+        found = await self._provider.search_offers(
+            self._location, self._business_ids, queries, department, self._limit
+        )
+        unique = {offer.id: offer for offers in found.values() for offer in offers}
+        return [
+            offer
+            for offer in unique.values()
+            if offer.source == "publication"
+            and offer.price
+            and offer.business_id in self._business_ids
+            and is_usable_on(offer, self._today, lookahead_days=self._lookahead)
+        ]
+
     def _variants(self, names: list[str]) -> list[str]:
         """Søgeord. Med økologi søges der også på "økologisk <vare>", så de økologiske tilbud ikke
         drukner i alle de almindelige."""

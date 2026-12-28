@@ -562,6 +562,7 @@ opsætning, entitets-id'er og en testguide.
 | `menumate.start_timer` / `stop_timer` | Start et køkkenur: `minutes` og valgfrit `name`. Stop det med `id` (fra attributten `timers` på *Ugens menu*). Når det ringer, sendes hændelsen `menumate_timer_finished` |
 | `menumate.vote` / `ask_for_votes` | Stem på en ret: `date`, `dish`, `person` og `vote` (`up`, `down`, `none`). Eller send en besked til `phones` og bed dem stemme |
 | `menumate.use_bottle` / `undo_bottle` | Vælg en flaske fra BarMate til en ret: `date`, `bottle` og evt. `cl` (tom = resten af den åbne). Eller sæt den tilbage med `date` |
+| `menumate.find_offers` | Giver ugens avisvarer i nærheden til en liste af varer (`items`). BarMate bruger den til at vise tilbud på det, der mangler i baren |
 | `menumate.find_barcode` / `add_scanned_item` | Slå en stregkode op (`code`), og læg varen på lageret (`code`, `name`, `amount`) |
 | `menumate.check_stock` / `answer_stock_check` / `set_check_date` | Spørg om lageret nu. Svar med `answer` (`yes`, `gone`, `later`) og evt. `names`. Vælg en dato for én vare med `name` og `date` (tom = automatisk) |
 | `menumate.check_bargains` | Se nu, om noget, I tit køber, er usædvanlig billigt |

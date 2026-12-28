@@ -366,6 +366,36 @@ class SmartMixin(_Base):
             )
         return self.bargains
 
+    async def async_find_offers(
+        self, items: list[str], department: str | None = None
+    ) -> list[dict[str, Any]]:
+        """Ugens avisvarer til en liste af varer i butikkerne i nærheden. BarMate bruger den."""
+        try:
+            with listening(lambda step, values: None):
+                market = await _open_market(
+                    self.provider(),
+                    self.location,
+                    self.settings,
+                    dt_util.now().date(),
+                    [],
+                    light=True,
+                )
+                offers = await market.book.leaflets(items, department) if market.chains else []
+        except (ProviderError, PlanError) as err:
+            raise HomeAssistantError(self.tr("offer_search_failed")) from err
+        return [
+            {
+                "name": " ".join(o.name.split()),
+                "text": " ".join(o.description.split()),
+                "store": o.business_name,
+                "price": o.price,
+                "from": o.valid_from.isoformat() if o.valid_from else None,
+                "until": o.valid_until.isoformat() if o.valid_until else None,
+                "link": o.link,
+            }
+            for o in offers
+        ]
+
     def bargains_state(self) -> list[dict[str, Any]]:
         today = dt_util.now().date().isoformat()
         return [b for b in self.bargains if not b.get("until") or b["until"] >= today]

@@ -2254,6 +2254,20 @@
           "description": "Dagen, flasken var til."
         }
       }
+    },
+    "find_offers": {
+      "name": "Find tilbud på varer",
+      "description": "Giver ugens avisvarer i butikkerne i nærheden til en liste af varer.",
+      "fields": {
+        "items": {
+          "name": "Varer",
+          "description": "Det, der søges efter, højst 20."
+        },
+        "department": {
+          "name": "Afdeling",
+          "description": "Kun i én afdeling, fx beverages. Tom er alle."
+        }
+      }
     }
   }
 }

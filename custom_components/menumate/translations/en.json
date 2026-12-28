@@ -2254,6 +2254,20 @@
           "description": "The day the bottle was for."
         }
       }
+    },
+    "find_offers": {
+      "name": "Find offers on items",
+      "description": "Returns this week's leaflet offers in nearby stores for a list of items.",
+      "fields": {
+        "items": {
+          "name": "Items",
+          "description": "What to look for, at most 20."
+        },
+        "department": {
+          "name": "Department",
+          "description": "Only in one department, such as beverages. Empty means all."
+        }
+      }
     }
   }
 }

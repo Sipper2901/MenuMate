@@ -93,6 +93,7 @@ from .const import (
     SERVICE_EAT_OUT,
     SERVICE_FEEDBACK,
     SERVICE_FIND_BARCODE,
+    SERVICE_FIND_OFFERS,
     SERVICE_FIX,
     SERVICE_FIXED_DAYS,
     SERVICE_FRIDGE,
@@ -328,6 +329,14 @@ USE_BOTTLE_SCHEMA = vol.Schema(
     }
 )
 UNDO_BOTTLE_SCHEMA = vol.Schema({vol.Required("date"): cv.date})
+FIND_OFFERS_SCHEMA = vol.Schema(
+    {
+        vol.Required("items"): vol.All(
+            cv.ensure_list, [vol.All(cv.string, vol.Length(1, 80))], vol.Length(1, 20)
+        ),
+        vol.Optional("department"): vol.Match(r"^[a-z-]{1,40}\Z"),
+    }
+)
 SCANNED_SCHEMA = vol.Schema(
     {
         vol.Required("code"): cv.string,
@@ -1100,6 +1109,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def check_bargains(call: ServiceCall) -> ServiceResponse:
         return {"bargains": await _manager(hass).async_check_bargains()}
 
+    async def find_offers(call: ServiceCall) -> ServiceResponse:
+        return {
+            "offers": await _manager(hass).async_find_offers(
+                call.data["items"], call.data.get("department")
+            )
+        }
+
     async def set_ai_log(call: ServiceCall) -> None:
         await _manager(hass).async_set_ai_log(call.data["enabled"])
 
@@ -1476,6 +1492,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             SupportsResponse.ONLY,
         ),
         (SERVICE_CHECK_BARGAINS, check_bargains, vol.Schema({}), SupportsResponse.OPTIONAL),
+        (SERVICE_FIND_OFFERS, find_offers, FIND_OFFERS_SCHEMA, SupportsResponse.ONLY),
         (
             SERVICE_VOICE,
             voice,

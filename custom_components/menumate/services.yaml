@@ -1525,6 +1525,18 @@ add_scanned_item:
       required: false
       selector:
         boolean:
+find_offers:
+  fields:
+    items:
+      required: true
+      selector:
+        text:
+          multiple: true
+    department:
+      required: false
+      example: beverages
+      selector:
+        text:
 check_bargains:
   fields: {}
 check_stock:

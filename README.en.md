@@ -551,6 +551,7 @@ walkthrough are in [`docs/dashboard.md`](docs/dashboard.md) (Danish).
 | `menumate.start_timer` / `stop_timer` | Start a kitchen timer: `minutes` and optionally `name`. Stop it with `id` (from the `timers` attribute of the weekly menu). When it rings, the event `menumate_timer_finished` is fired |
 | `menumate.vote` / `ask_for_votes` | Vote on a dish: `date`, `dish`, `person` and `vote` (`up`, `down`, `none`). Or send a message to `phones` asking them to vote |
 | `menumate.use_bottle` / `undo_bottle` | Choose a bottle from BarMate for a dish: `date`, `bottle` and optionally `cl` (empty = the rest of the open one). Or put it back with `date` |
+| `menumate.find_offers` | Returns this week's leaflet offers nearby for a list of items (`items`). BarMate uses it to show offers on what the bar is missing |
 | `menumate.find_barcode` / `add_scanned_item` | Look up a barcode (`code`), and add the item to the pantry (`code`, `name`, `amount`) |
 | `menumate.check_stock` / `answer_stock_check` / `set_check_date` | Ask about the pantry now. Answer with `answer` (`yes`, `gone`, `later`) and optionally `names`. Set a date for one item with `name` and `date` (empty = automatic) |
 | `menumate.check_bargains` | See now whether something you often buy is unusually cheap |
