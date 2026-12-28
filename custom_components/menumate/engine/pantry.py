@@ -50,6 +50,12 @@ _RANGE = re.compile(rf"^({_NUMBER})\s*(?:-|–)\s*{_NUMBER}(?=\s*[{_LETTER}])")
 # "2 x 400 g hakket oksekød": to bakker. "2 x mælk": to af det, man plejer at købe.
 _TIMES = re.compile(r"^(\d{1,2})\s*(?:[x×*]\s+|[x×*](?=\d))(\S.*)$", re.IGNORECASE)
 _ONLY_AMOUNT = re.compile(rf"^(?P<n>{_NUMBER})\s*(?P<u>{_UNITS})\.?$", re.IGNORECASE)
+# "cola 6 x 33 cl": antallet står efter navnet
+_TIMES_LAST = re.compile(
+    rf"^(?P<name>.+?)\s+(?P<c>\d{{1,2}})\s*[x×*]\s*(?P<n>{_NUMBER}\s*(?:{_UNITS}))\.?$",
+    re.IGNORECASE,
+)
+_THOUSANDS = re.compile(r"\b([1-9]\d{0,2})\.(\d{3})(?=\s*(?:g|gram|ml)\b)", re.IGNORECASE)
 # Et komma mellem to tal er et decimaltal ("1,5 l"); alle andre deler teksten op.
 _SPLIT = re.compile(r"(?<!\d),|,(?!\d)|[;\n]")
 
@@ -63,6 +69,11 @@ def _without_unit(name: str, amount: float) -> PantryItem:
     if amount >= 20:  # "500 mælk", "750 mel": så store tal er ml eller g
         return PantryItem(name=name, amount=round(amount / 1000, 4), unit=unit)
     return PantryItem(name=name, amount=round(amount * per_package, 4), unit=unit)
+
+
+def without_thousands(text: str) -> str:
+    """ "1.000 g" er et kilo, ikke et gram."""
+    return _THOUSANDS.sub(r"\1\2", text)
 
 
 def split_commas(text: str) -> list[str]:
@@ -88,7 +99,7 @@ def parse_pantry_text(text: str) -> PantryItem:
 
     Eksempler: "2 kg kartofler", "6 æg" (stk), "1,5 l mælk", "kartofler 2 kg", "hakket oksekød".
     """
-    raw = plain_fractions(" ".join(text.split()))
+    raw = plain_fractions(without_thousands(" ".join(text.split())))
     raw = tidy_amount(_ABOUT.sub("", raw))
     raw = _RANGE.sub(r"\1", raw)  # "3-4 gulerødder": regn ikke med mere, end der er
     thawless = _FROZEN.sub("", raw).strip(" ,.-")
@@ -106,6 +117,8 @@ def parse_pantry_text(text: str) -> PantryItem:
         for new in other.parts():
             _add_part(parts, replace(new, more=()))
         return replace(other, more=()).with_parts(parts) or other
+    if last := _TIMES_LAST.match(raw):
+        raw = f"{last['c']} x {last['n']} {last['name']}"
     if times := _TIMES.match(raw):
         count, rest = int(times.group(1)), times.group(2)
         inner = parse_pantry_text(rest)

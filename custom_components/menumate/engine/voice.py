@@ -290,7 +290,7 @@ _RULES: dict[str, tuple[tuple[str, str], ...]] = {
         ("place", r"find stores|that(?:'s| is) all"),
         (
             "timer",
-            r"(?:start|set) (?:a |the )?(?:kitchen )?timer (?:for|to) (?P<n>\d+(?:\.\d+)?|an?|half an) "
+            r"(?:start|set) (?:a |the )?(?:kitchen )?timer (?:for|to) (?P<n>\d+(?:\.\d+)?|an?|one|half an) "
             r"(?P<u>minutes?|min|hours?)(?: (?:for|to) (?P<t>.+))?",
         ),
         ("timer_stop", r"stop (?:the |all )?(?:kitchen )?timers?"),
@@ -357,10 +357,31 @@ def _tidy(text: str, lang: str) -> str:
     text = " ".join(re.sub(_POLITE[lang], " ", text).split())
     for word, number in _NUMBERS[lang].items():
         text = re.sub(rf"\b{word}\b", str(number), text)
+    text = _durations(text, lang)
     # Dagen efter hører til "lav nok til i morgen", og to dage skal ikke deles ved "og"
     text = re.sub(r"\blav (?:mad )?nok til (?:i morgen|dagen efter)\b", "lav dobbelt", text)
     text = re.sub(r"\bmake enough for tomorrow\b", "make double", text)
     return text.strip(" ,.")
+
+
+def _durations(text: str, lang: str) -> str:
+    """ "1 time og 30 minutter" er én tid og må ikke deles ved "og"."""
+
+    def n(word: str) -> int:
+        return int(word) if word.isdigit() else 1
+
+    if lang == "en":
+        half = r"\b(\d+|an?|one) (?:hours? and a half|and a half hours?)\b"
+        text = re.sub(half, lambda m: f"{n(m[1]) * 60 + 30} minutes", text)
+        both = r"\b(\d+|an?|one) hours?(?: and)? (\d+|an?|one) min(?:utes?)?\b"
+        return re.sub(both, lambda m: f"{n(m[1]) * 60 + n(m[2])} minutes", text)
+    text = re.sub(r"\bhalvanden time\b", "90 minutter", text)
+    text = re.sub(r"(?:(\d+) ?)?½ timer?\b", lambda m: f"{int(m[1] or 0) * 60 + 30} minutter", text)
+    half = r"\b(\d+) (?:og )?en halv timer?\b|\b(en|\d+) timer? og en halv\b(?! time)"
+    text = re.sub(half, lambda m: f"{n(m[1] or m[2]) * 60 + 30} minutter", text)
+    text = re.sub(r"\b(\d+|et) kvarter\b", lambda m: f"{n(m[1]) * 15} minutter", text)
+    both = r"\b(\d+|en) timer?(?: og)? (\d+|et) min(?:ut(?:ter)?)?\b"
+    return re.sub(both, lambda m: f"{n(m[1]) * 60 + n(m[2])} minutter", text)
 
 
 def _swap_days(text: str, today: date, lang: str) -> tuple[str, list[Command]]:

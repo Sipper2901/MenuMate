@@ -75,6 +75,7 @@ from .const import (
     SERVICE_ASK_VOTES,
     SERVICE_BUDGET,
     SERVICE_CANCEL,
+    SERVICE_CHEAP_OVEN,
     SERVICE_CHECK,
     SERVICE_CHECK_BARGAINS,
     SERVICE_CHECK_EXPIRY,
@@ -106,6 +107,7 @@ from .const import (
     SERVICE_GET_RECEIPT,
     SERVICE_GET_RECIPES,
     SERVICE_GUESTS,
+    SERVICE_GUESTS_TONIGHT,
     SERVICE_HISTORY_DAYS,
     SERVICE_IMPORT_RECIPE,
     SERVICE_LEFTOVERS,
@@ -158,6 +160,7 @@ from .const import (
     SERVICE_TEST_STORE,
     SERVICE_THEME,
     SERVICE_TIME,
+    SERVICE_TO_FIXMATE,
     SERVICE_UNDO_ADJUST,
     SERVICE_UNDO_BOTTLE,
     SERVICE_UNDO_SWAP,
@@ -590,6 +593,15 @@ SET_PREFERRED_SCHEMA = vol.Schema(
 REMOVE_PREFERRED_SCHEMA = vol.Schema({vol.Required("item"): cv.string})
 ADD_SHOPPING_SCHEMA = vol.Schema(
     {vol.Required("item"): cv.string, vol.Optional("store"): cv.string}
+)
+GUESTS_TONIGHT_SCHEMA = vol.Schema(
+    {vol.Optional(k): vol.All(vol.Coerce(int), vol.Range(0, 20)) for k in ("adults", "children")}
+)
+TO_FIXMATE_SCHEMA = vol.Schema(
+    {
+        vol.Required("id"): cv.string,
+        vol.Required("line"): vol.All(vol.Coerce(int), vol.Range(min=0)),
+    }
 )
 WISHES_SCHEMA = vol.Schema(
     {vol.Optional("next_menu"): cv.string, vol.Optional("always"): cv.string}
@@ -1215,6 +1227,15 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def get_receipt(call: ServiceCall) -> ServiceResponse:
         return _manager(hass).receipt_lines(call.data["id"])
 
+    async def guests_tonight(call: ServiceCall) -> ServiceResponse:
+        return await _manager(hass).async_guests_tonight(dict(call.data))
+
+    async def save_to_fixmate(call: ServiceCall) -> ServiceResponse:
+        return await _manager(hass).async_save_to_fixmate(call.data["id"], call.data["line"])
+
+    async def cheap_oven(call: ServiceCall) -> ServiceResponse:
+        return await _manager(hass).async_cheap_oven(call.data["date"])
+
     async def update_line(call: ServiceCall) -> ServiceResponse:
         return await _manager(hass).async_update_line(
             call.data["id"],
@@ -1473,6 +1494,14 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     )
     for name, handler, schema, response in (
         (SERVICE_REMOVE_DISH, remove_dish, REMOVE_DISH_SCHEMA, SupportsResponse.OPTIONAL),
+        (SERVICE_GUESTS_TONIGHT, guests_tonight, GUESTS_TONIGHT_SCHEMA, SupportsResponse.OPTIONAL),
+        (SERVICE_TO_FIXMATE, save_to_fixmate, TO_FIXMATE_SCHEMA, SupportsResponse.OPTIONAL),
+        (
+            SERVICE_CHEAP_OVEN,
+            cheap_oven,
+            vol.Schema({vol.Required("date"): cv.date}),
+            SupportsResponse.ONLY,
+        ),
         (SERVICE_GET_RECIPES, get_recipes, vol.Schema({}), SupportsResponse.ONLY),
         (
             SERVICE_LOAD_RECIPES,
@@ -1637,6 +1666,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: MenuMateConfigEntry) -> 
     entry.async_on_unload(hass.bus.async_listen("mobile_app_notification_action", _phone_action))
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    manager.join_mates(entry)
     entry.async_on_unload(entry.add_update_listener(_async_reload))
 
     # Den almindelige indkøbsliste (hvis der er valgt en) læses nu og hver gang den ændrer sig.

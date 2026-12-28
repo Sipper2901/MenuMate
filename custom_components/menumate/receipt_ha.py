@@ -97,6 +97,7 @@ class ReceiptMixin(_Base):
         self, images: list[str], store: str | None, remove_image: bool
     ) -> dict[str, Any]:
         self._receipt_step("reading", self.tr("receipt_step_read"))
+        picture = await self.read_picture(images[0]) if images else None
         try:
             text = await self.ask_ai(
                 receipt_prompt(self.language, len(images)),
@@ -133,6 +134,7 @@ class ReceiptMixin(_Base):
             receipt = self.ledger.add_receipt(
                 day or today, total, name, self.tr("receipt_from_photo"), no_date=day is None
             )
+            await self.keep_picture(receipt.id, picture)
             # Gemmes med det samme: beløbet er sikkert, også hvis sorteringen går galt.
             await self.async_save()
             self.notify()

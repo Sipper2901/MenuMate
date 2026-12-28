@@ -505,7 +505,7 @@ async def test_card_is_served_and_added_to_the_frontend(
     response = await client.get("/menumate_static/menumate-card.js")
     assert response.status == 200
     body = await response.text()
-    assert 'customElements.define("menumate-card"' in body
+    assert '["menumate-card", MenuMateCard]' in body
 
 
 async def test_guests_and_absence_on_one_day(

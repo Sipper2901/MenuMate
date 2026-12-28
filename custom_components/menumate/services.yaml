@@ -427,6 +427,7 @@ add_shopping_item:
       required: true
       selector:
         text:
+          multiline: true
     store:
       required: false
       selector:
@@ -1687,6 +1688,40 @@ plan_party:
       selector:
         boolean:
 cancel_party:
+  fields:
+    date:
+      required: true
+      selector:
+        date:
+guests_tonight:
+  fields:
+    adults:
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 20
+          mode: box
+    children:
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 20
+          mode: box
+save_to_fixmate:
+  fields:
+    id:
+      required: true
+      selector:
+        text:
+    line:
+      required: true
+      selector:
+        number:
+          min: 0
+          mode: box
+cheap_oven:
   fields:
     date:
       required: true

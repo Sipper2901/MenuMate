@@ -15,7 +15,7 @@ CARD = (
 
 def test_card_file_exists_and_registers_itself():
     text = CARD.read_text(encoding="utf-8")
-    assert 'customElements.define("menumate-card"' in text
+    assert '["menumate-card", MenuMateCard]' in text
     assert 'type: "menumate-card"' in text
 
 
@@ -163,6 +163,9 @@ def test_times_in_the_steps_become_timers():
         "Steg i 1 time og 20 min": [80],
         "Bag i 45 minutter, og lad den hvile 5 min.": [45, 5],
         "Kog i et kvarter": [15],
+        "Kog i tre kvarter": [45],
+        "Bag i en time og et kvarter": [75],
+        "Bag i en time og 20 minutter": [80],
         "Lad det simre en halv time": [30],
         "Skær 2 løg, og tænd ovnen på 200 grader": [],
         "Kog 1,5 l vand": [],

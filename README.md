@@ -451,6 +451,16 @@ tilbud i butikkerne i nærheden.
 - Alt kører i Home Assistant. AI-delen bruger Home Assistants **AI-opgave**, så den kan
   være en lokal model (fx Ollama) – ingen sky nødvendig.
 
+## Sammen med de andre Mate-apps
+
+- 📋 **Indsæt en hel besked** på indkøbslisten. MenuMate deler den i én vare pr. linje og fjerner hilsner, punkttegn og smileys. Skriver du *Netto:* over nogle varer, kommer de i Netto. Det virker uden de andre apps.
+- 🛒 **Én fælles liste.** Filtre fra [FixMate](https://github.com/Sipper2901/FixMate), filament fra [PrintMate](https://github.com/Sipper2901/PrintMate) og flasker fra [BarMate](https://github.com/Sipper2901/BarMate) kommer på MenuMates liste.
+- 🎉 **Gæster i aften.** Ét tryk laver en ret til jer og gæsterne. Med [BarMate](https://github.com/Sipper2901/BarMate) og [RoomMate](https://github.com/Sipper2901/RoomMate) kommer drinks og festlys med.
+- 🧾 **[FixMate](https://github.com/Sipper2901/FixMate):** Gem en vare fra kvitteringen med pris, dato, butik og billede, så garantien er på plads.
+- ⚡ **[WattMate](https://github.com/Sipper2901/WattMate):** Se, hvornår det er billigst at bruge ovnen til en langtidsret.
+
+Du behøver ikke de andre apps. Er en af dem ikke installeret, vises det, der hører til den, slet ikke.
+
 ## Sådan virker det
 
 1. MenuMate henter ugens billige varer hos kæderne i nærheden og giver AI'en et udvalg som
@@ -610,6 +620,9 @@ opsætning, entitets-id'er og en testguide.
 | `menumate.eat_from_freezer` / `remove_freezer_meal` | Læg et færdigt måltid på en dag: `meal` (id fra attributten `freezer_meals` på *Ugens menu*) og `date`. Eller fjern ét måltid |
 | `menumate.make_lunches` | Madpakker til `dates` (op til 7), evt. `people` og `wishes` |
 | `menumate.plan_party` / `cancel_party` | Aften med gæster: `date`, `adults`, `children`, `time`, `wishes`, `allergies`, `starter`, `dessert`, `drinks_per_guest`, `lights` og `keep_dish`. Aflys med `date` |
+| `menumate.guests_tonight` | Gæster i aften med ét tryk: ret, drinks og lys ud fra jeres sidste aften med gæster. Valgfrit `adults` og `children` |
+| `menumate.save_to_fixmate` | Gem linje nummer `line` fra kvitteringen `id` som en ting i FixMate |
+| `menumate.cheap_oven` | Billigste tid til langtidsretten den dag (`date`). Kræver WattMate |
 | `menumate.add_avoid_item` / `remove_avoid_item` | Ting, der ikke må være i maden (`name`, gerne flere med komma) |
 | `menumate.set_chef_name` | Kokkens navn (`name`; tomt = Kokken). Findes også som tekstfeltet *Kokkens navn* og i kortet |
 | `menumate.set_budget` | Madbudget pr. måned (`amount` i kr.; 0 = intet budget) |

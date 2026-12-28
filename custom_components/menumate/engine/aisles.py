@@ -459,6 +459,8 @@ _FIRST: tuple[tuple[str, tuple[str, ...]], ...] = (
 
 
 _CHOPPED = frozenset(collapse(w) for w in ("hakket", "finthakket", "grofthakket", "chopped"))
+_DRIED = frozenset(collapse(w) for w in ("tørret", "tørrede", "stødt", "stødte", "dried"))
+_YEAST = {collapse("gær"): "dairy", collapse("tørgær"): "pantry"}
 
 
 def classify(name: str) -> str:
@@ -471,6 +473,11 @@ def classify(name: str) -> str:
         rest = classify(" ".join(words[1:]))
         if rest in ("produce", "pantry") and "tomat" not in text:
             return rest
+    if text in _YEAST:
+        return _YEAST[text]
+    if len(words) > 1 and words[0] in _DRIED:  # "tørret timian" står ved krydderierne
+        rest = classify(" ".join(words[1:]))
+        return "pantry" if rest in ("produce", OTHER) else rest
     for aisle, phrases in _FIRST:
         if any(collapse(p) in text for p in phrases) and not re.search(r"\bfro[sz]", text):
             return aisle

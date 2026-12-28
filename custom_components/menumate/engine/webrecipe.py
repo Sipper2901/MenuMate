@@ -18,7 +18,7 @@ from urllib.parse import urljoin
 from .ai_output import Ingredient, extract_json, step_text
 from .cookbook import RecipeInfo, clean_tags, guess_kind, guess_tags, valid_kind
 from .ingredients import PIECE_UNITS, clean_name
-from .pantry import parse_pantry_text, split_pantry_text
+from .pantry import parse_pantry_text, split_pantry_text, without_thousands
 from .pictures import web_url
 
 MAX_TEXT = 14000  # så meget af siden får AI'en højst
@@ -71,7 +71,7 @@ def _plain(text: str) -> str:
     # "fløde (38%)": fedtprocenten siger, hvilken vare det er, så den må ikke forsvinde.
     text = re.sub(r"\(\s*(\d{1,2})\s*%\s*\)", r"\1%", text)
     text = re.sub(
-        r"(\d*)\s*([½¼¾⅓⅔⅛])", lambda m: f"{m.group(1) or 0}{_FRACTIONS[m.group(2)]} ", text
+        r"(?:(\d+)\s*)?([½¼¾⅓⅔⅛])", lambda m: f"{m.group(1) or 0}{_FRACTIONS[m.group(2)]} ", text
     )
 
     def ratio(m: re.Match[str]) -> str:
@@ -88,7 +88,11 @@ _FOREIGN = (
     (re.compile(rf"^({_NUMBER})\s*(?:oz|ounces?)\.?\s+(?:of\s+)?", re.I), 28, "g"),
     (re.compile(rf"^({_NUMBER})\s*(?:lbs?|pounds?)\.?\s+(?:of\s+)?", re.I), 454, "g"),
 )
-_THOUSANDS = re.compile(r"\b([1-9]\d{0,2})\.(\d{3})(?=\s*(?:g|gram|ml)\b)", re.I)
+# "2 dåser á 400 g tomater": to dåser. Hvor stor hver af dem er, hører ikke til navnet.
+_EACH = re.compile(
+    rf"(?<=\S)\s+[aáà]\s+(?:ca\.?\s*)?{_NUMBER}(?:\s*[-–]\s*{_NUMBER})?\s*(?:g|gram|kg|ml|cl|dl|l)\b\.?",
+    re.I,
+)
 _WEIGHED = re.compile(rf"^{_NUMBER}\s*(?:kg|kilo|kilogram|l|ltr|liter|litre|liters|litres)\b", re.I)
 
 
@@ -107,7 +111,7 @@ def read_line(line: str) -> Ingredient | None:
 
 def _read(line: str) -> Ingredient | None:
     text = html.unescape(line).replace(";", ",")
-    text = _THOUSANDS.sub(r"\1\2", text)  # "1.000 g" er et kilo, ikke et gram
+    text = without_thousands(text)
     text = re.sub(r"\bet par\b", "2", text, flags=re.I)
     text = _BULLET.sub("", " ".join(_plain(text).split()))
     text = clean_name(_ABOUT.sub("", re.sub(r"[®™©]", "", text))) if text else ""
@@ -118,6 +122,7 @@ def _read(line: str) -> Ingredient | None:
     if not re.search(r"[a-zæøå]", text, re.I):
         return None
     text = _JUICE.sub("", text)
+    text = _EACH.sub("", text)
     text = _RANGE.sub(lambda m: m.group(2), text)
     if m := _TIMES.match(text):
         text = f"{_num(m.group(1)) * _num(m.group(2)):g} {m.group(3)} {m.group(4)}"

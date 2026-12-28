@@ -470,6 +470,10 @@ MESSAGES: dict[str, dict[str, str]] = {
         "party_failed": "Kokken fandt ikke på en ret til gæsterne. Prøv igen",
         "party_no_drinks": "BarMate svarede ikke, så drinks er ikke med på listen",
         "party_no_safe_drinks": "BarMate har ingen drinks, som alle tåler",
+        "mate_start": "Start kl. {time}",
+        "mate_guests": "Gæster: {guests} {time}",
+        "mate_receipt": "Kvittering {store}",
+        "mate_failed": "{app} kunne ikke gemme den. Prøv igen.",
         "party_wish": (
             "Der kommer gæster ({guests}), så lav noget lidt festligt, der er nemt at lave til "
             "mange, og hvor det meste kan gøres klar i forvejen."
@@ -1317,6 +1321,10 @@ MESSAGES: dict[str, dict[str, str]] = {
         "party_failed": "The chef couldn't come up with a dish for the guests. Try again",
         "party_no_drinks": "BarMate didn't answer, so drinks are not on the list",
         "party_no_safe_drinks": "BarMate has no drinks that everyone can have",
+        "mate_start": "Start at {time}",
+        "mate_guests": "Guests: {guests} {time}",
+        "mate_receipt": "Receipt {store}",
+        "mate_failed": "{app} could not save it. Try again.",
         "party_wish": (
             "Guests are coming ({guests}), so make something a little festive that is easy to "
             "make for many, and where most can be prepared ahead."

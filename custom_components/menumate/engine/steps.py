@@ -18,6 +18,7 @@ from .ingredients import (
     plain_fractions,
     to_base,
 )
+from .pantry import without_thousands
 
 _PIECES = "|".join(
     # "i 2 cm stykker" er en størrelse, ikke en mængde
@@ -130,7 +131,7 @@ def scaled_steps(
 
     def scale(step: str) -> str:
         # Læs også "½ dl" og "1 1/2 dl". Ændres der intet i trinet, bliver det stående, som det er.
-        plain = plain_fractions(step)
+        plain = plain_fractions(without_thousands(step))
         done = fix_text(_RANGE.sub(both, plain))
         return step if done == plain else done
 

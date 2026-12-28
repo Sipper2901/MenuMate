@@ -138,6 +138,8 @@ def protein_group(text: str) -> str | None:
         for word in words:
             if word.startswith("hamburger") and not word.startswith("hamburgerryg"):
                 continue  # "ham" er skinke på engelsk, men en hamburger er det ikke
+            if word.startswith(("bøftomat", "grissini")):
+                continue
             if any(word.startswith(s) for s in starts) or (group == "æg" and word.endswith("æg")):
                 return group
     return None

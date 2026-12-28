@@ -371,6 +371,9 @@ async def test_gaester_uden_de_andre_apps_og_paa_en_tom_dag(hass, kitchen):
     assert party["dish"] in {d["name"] for d in MENU} and party["drinks"] == []
     assert len(manager.dinners) == 4 and menu_state(hass, kitchen)["preferences"]["helpers"] == {
         "barmate": False,
+        "fixmate": False,
+        "wattmate": False,
+        "guests": [2, 0],
         "roommate": False,
     }
     at = datetime(day.year, day.month, day.day, 18, 5, tzinfo=dt_util.get_default_time_zone())

@@ -18,7 +18,12 @@ async def async_setup_entry(
 ) -> None:
     manager = entry.runtime_data
     async_add_entities(
-        [GenerateButton(manager), RecalculateButton(manager), EasyEveningButton(manager)]
+        [
+            GenerateButton(manager),
+            RecalculateButton(manager),
+            EasyEveningButton(manager),
+            GuestsButton(manager),
+        ]
     )
 
 
@@ -56,3 +61,15 @@ class EasyEveningButton(MenuMateEntity, ButtonEntity):
 
     async def async_press(self) -> None:
         await self.manager.async_easy_evening()
+
+
+class GuestsButton(MenuMateEntity, ButtonEntity):
+    """Gæster i aften: menu, drinks, indkøb og lys på én gang."""
+
+    _attr_icon = "mdi:account-group"
+
+    def __init__(self, manager) -> None:
+        super().__init__(manager, "guests_tonight")
+
+    async def async_press(self) -> None:
+        await self.manager.async_guests_tonight()

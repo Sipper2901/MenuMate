@@ -439,6 +439,16 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
 - Everything runs in Home Assistant. The AI part uses Home Assistant's **AI Task**, so it can be
   a local model such as Ollama.
 
+## Together with the other Mate apps
+
+- 📋 **Paste a whole message** into the shopping list. MenuMate splits it into one item per line and removes greetings, bullets and smileys. Write *Netto:* above some items and they go to Netto. This works without the other apps.
+- 🛒 **One shared list.** Filters from [FixMate](https://github.com/Sipper2901/FixMate), filament from [PrintMate](https://github.com/Sipper2901/PrintMate) and bottles from [BarMate](https://github.com/Sipper2901/BarMate) go on MenuMate's list.
+- 🎉 **Guests tonight.** One tap plans a dish for you and your guests. With [BarMate](https://github.com/Sipper2901/BarMate) and [RoomMate](https://github.com/Sipper2901/RoomMate) you also get drinks and party lights.
+- 🧾 **[FixMate](https://github.com/Sipper2901/FixMate):** Save an item from the receipt with price, date, shop and picture, so the warranty is in place.
+- ⚡ **[WattMate](https://github.com/Sipper2901/WattMate):** See when it is cheapest to use the oven for a slow dish.
+
+You don't need the other apps. If one isn't installed, anything that belongs to it isn't shown at all.
+
 ## How it works
 
 1. MenuMate fetches this week's cheap items from the chains nearby and gives the AI a selection
@@ -598,6 +608,9 @@ walkthrough are in [`docs/dashboard.md`](docs/dashboard.md) (Danish).
 | `menumate.eat_from_freezer` / `remove_freezer_meal` | Put a ready-made meal on a day: `meal` (id from the `freezer_meals` attribute on *Weekly menu*) and `date`. Or remove one meal |
 | `menumate.make_lunches` | Packed lunches for `dates` (up to 7), optionally `people` and `wishes` |
 | `menumate.plan_party` / `cancel_party` | Evening with guests: `date`, `adults`, `children`, `time`, `wishes`, `allergies`, `starter`, `dessert`, `drinks_per_guest`, `lights` and `keep_dish`. Cancel with `date` |
+| `menumate.guests_tonight` | Guests tonight in one tap: dish, drinks and lights based on your last evening with guests. Optional `adults` and `children` |
+| `menumate.save_to_fixmate` | Save line number `line` from the receipt `id` as a thing in FixMate |
+| `menumate.cheap_oven` | Cheapest time for that day's slow dish (`date`). Needs WattMate |
 | `menumate.add_avoid_item` / `remove_avoid_item` | Things that must not be in the food (`name`, several with commas) |
 | `menumate.set_chef_name` | The chef's name (`name`; empty = The chef). Also a text entity and a field on the card |
 | `menumate.set_budget` | Food budget per month (`amount` in DKK; 0 = no budget) |
