@@ -96,6 +96,8 @@ DEFAULT_EXCLUDES = (
     "flåede tomater",
     "soltørrede",
     "sweet chili",
+    "søde kartofler",
+    "sødkartofler",
     # "Cupnudler oksekød" er nudler, ikke oksekød.
     "nudler",
     "nudel",
@@ -155,13 +157,13 @@ _NOT_HEADED = ("gris", "frost", "kost", "rost", "post", "skal", "katalog", "dial
 # og kokosmælk er ikke mælk.
 NOT_A_KIND_OF: dict[str, tuple[str, ...]] = {
     "løg": ("hvidløg", "rødløg", "forårsløg", "purløg", "skalotteløg", "perleløg"),
-    "smør": ("jordnøddesmør", "peanutsmør", "mandelsmør", "kakaosmør", "smørrebrød"),
-    "æg": ("påskeæg", "chokoladeæg"),
+    "smør": ("jordnøddesmør", "peanutsmør", "mandelsmør", "kakaosmør", "smørrebrød", "smørdej"),
+    "æg": ("påskeæg", "chokoladeæg", "pålæg"),
     "ris": ("grødris",),
     "peber": ("cayennepeber", "peberfrugt", "citronpeber"),
     "mælk": (
         *("kokosmælk", "kærnemælk", "havremælk", "sojamælk", "mandelmælk", "rismælk"),
-        "mælkechokolade",
+        *("mælkechokolade", "mælkesnitte", "mælkeskummer"),
     ),
     "fløde": ("madlavningsfløde", "madfløde", "flødeost", "flødeboller", "flødeis", "kaffefløde"),
     "ost": ("flødeost", "smøreost", "smelteost", "hytteost", "leverpost"),
@@ -169,9 +171,30 @@ NOT_A_KIND_OF: dict[str, tuple[str, ...]] = {
         *("kartoffelsalat", "pastasalat", "tunsalat", "rejesalat", "skinkesalat", "hønsesalat"),
         *("æggesalat", "laksesalat", "karrysalat"),
     ),
-    "sukker": ("sukkerærter",),
-    "bønner": ("kaffebønner",),
+    "sukker": ("sukkerærter", "sukkerfri"),
+    "bønner": ("kaffebønner", "bønnespirer"),
     "ærter": ("kikærter",),
+    "citron": ("citrongræs", "citronmelisse", "citronmåne", "citronpeber"),
+    "lime": ("limeblade",),
+    "persille": ("persillerod", "persillerødder"),
+    "pasta": ("tomatpasta", "karrypasta", "currypasta", "chilipasta", "misopasta", "pastasalat"),
+    "hvidløg": ("hvidløgsbrød", "hvidløgssmør", "hvidløgsflutes"),
+    "kartofler": ("kartoffelsalat",),
+    "ingefær": ("ingefærøl", "ingefærshot"),
+    "kylling": ("kyllingesalat", "kyllingenuggets", "kyllingepølse"),
+    "laks": ("laksesalat",),
+    "rejer": ("rejesalat", "rejeost"),
+    "skinke": ("skinkesalat", "skinkeost"),
+    "honning": ("honningmelon", "honningsennep"),
+    "chokolade": ("chokolademælk", "chokoladeis"),
+    "yoghurt": ("yoghurtis",),
+    "kokos": ("kokosmælk", "kokosfløde"),
+    "vand": ("vandmelon", "vandkastanjer"),
+    "peanuts": ("peanutbutter",),
+    "salt": ("saltstænger", "saltlakrids"),
+    "kaffe": ("kaffefiltre", "kaffefilter", "kaffefløde", "kaffemaskine"),
+    "brød": ("brødrister", "brødkasse"),
+    "æbler": ("æbleskiver",),
 }
 # Slutninger, der gør råvaren til et andet produkt: kartoffelmel, tomatsauce, kyllingebouillon.
 _PRODUCT_ENDINGS = tuple(
@@ -179,14 +202,19 @@ _PRODUCT_ENDINGS = tuple(
     for w in (
         *("mel", "sauce", "sovs", "suppe", "bouillon", "fond", "krydderi", "pulver", "puré"),
         *("pure", "ketchup", "juice", "saft", "marmelade", "dressing", "postej", "pålæg", "kiks"),
+        *("olie", "eddike", "kage", "kager", "vand", "most", "lasagne"),
         "smag",  # "oksekødssmag"
     )
 )
 
 
+# Efter stammen, så "citron" og "citroner" er det samme.
+_OTHER_GOODS = {_root(k): frozenset(_root(w) for w in v) for k, v in NOT_A_KIND_OF.items()}
+
+
 @lru_cache(maxsize=4096)
 def _other_goods(token: str) -> frozenset[str]:
-    return frozenset(_root(w) for w in NOT_A_KIND_OF.get(token, ()))
+    return _OTHER_GOODS.get(_root(token), frozenset())
 
 
 def _is_other_goods(token: str, word: str) -> bool:

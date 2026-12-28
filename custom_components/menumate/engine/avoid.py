@@ -69,6 +69,9 @@ GROUPS: dict[str, tuple[str, ...]] = {
 EXCLUDE: dict[str, tuple[str, ...]] = {
     "løg": ("hvid", "forår", "rød", "skalot", "perle", "pur", "sylte"),
     "nødder": ("muskat", "kokos"),
+    "fisk": ("tørrede",),  # "soltørrede tomater" er ikke ørred
+    "ørred": ("tørrede",),
+    "svinekød": ("grissini",),
     "ris": ("gris", "anis", "radis"),
     "is": ("ris", "anis", "radis"),
     "æg": ("pålæg",),

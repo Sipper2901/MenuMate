@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry", "economy", "recipes" eller "wall": vis kun den ene fane, fx et rent lagerkort eller en vægskærm). */
 
-const CARD_VERSION = "0.46.0";
+const CARD_VERSION = "0.46.1";
 const MAX_BON = 8; // billeder ad gangen
 const MAX_PAGES = 6; // billeder af den samme opskrift
 
@@ -1951,8 +1951,9 @@ function stepTimers(text) {
   const found = [];
   const re = /(\d+(?:[.,]\d+)?|½|\ben halv|\ben|\bet)(?:\s*(?:-|–|til|to)\s*\d+(?:[.,]\d+)?)?\s*(minutter|minutes?|min\b|timer?\b|hours?\b|kvarter\b)/gi;
   // "1 time og 20 min" er ét ur, ikke to
-  const plain = String(text || "").replace(/(\d+)?\s*½/g, (_, n) => ` ${n || 0}.5`).replace(/\b(\d+)\s+1\/2\b/g, "$1.5").replace(/\bhalvanden\b/gi, "1.5");
-  const joined = plain.replace(/(\d+)\s*(?:timer?|hours?)\s*(?:og|and)?\s*(\d+)\s*min(?:utter|utes)?\b/gi, (_, h, m) => `${Number(h) * 60 + Number(m)} min`);
+  const plain = String(text || "").replace(/(\d+)?\s*½/g, (_, n) => ` ${n || 0}.5`).replace(/\b(\d+)\s+1\/2\b/g, "$1.5").replace(/\bhalvanden\b/gi, "1.5")
+    .replace(/\b(\d+|et|to|tre)\s+kvarter\b/gi, (_, n) => `${({ et: 1, to: 2, tre: 3 }[n.toLowerCase()] || Number(n)) * 15} min`);
+  const joined = plain.replace(/\b(\d+|en)\s*(?:timer?|hours?)\s*(?:og|and)?\s*(\d+)\s*min(?:utter|utes)?\b/gi, (_, h, m) => `${(Number(h) || 1) * 60 + Number(m)} min`);
   for (const m of joined.matchAll(re)) {
     const word = m[1].toLowerCase();
     const n = word === "½" || word === "en halv" ? 0.5 : word === "en" || word === "et" ? 1 : Number(word.replace(",", "."));
@@ -6788,7 +6789,10 @@ class MenuMateCard extends HTMLElement {
         this._edit = null;
         if (this.shadowRoot.activeElement) this.shadowRoot.activeElement.blur();
         // "2 l" sætter mængden, "+0,25 l" og "-100 g" lægger til eller trækker fra.
-        const m = raw.replace(",", ".").replace("−", "-").trim().match(/^([+-]?)\s*(\d+(?:\.\d+)?)\s*([a-zA-ZæøåÆØÅ.]*)$/);
+        // "1.000 g" er et kilo, ikke et gram.
+        const whole = /^(?:g|gram|ml)\.?$/i.test((raw.match(/[a-zæøå]+\.?\s*$/i) || [unit])[0].trim());
+        const typed = whole ? raw.replace(/\b([1-9]\d{0,2})\.(\d{3})\b/, "$1$2") : raw;
+        const m = typed.replace(",", ".").replace("−", "-").trim().match(/^([+-]?)\s*(\d+(?:\.\d+)?)\s*([a-zA-ZæøåÆØÅ.]*)$/);
         if (!m) {
           this._render();
           break;

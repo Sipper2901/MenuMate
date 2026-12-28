@@ -18,7 +18,7 @@ from .ai_output import extract_json
 from .aisles import classify
 from .ingredients import format_amount, normalise_name, package_size, to_base
 from .names import same_item
-from .pantry import PantryItem
+from .pantry import PantryItem, without_thousands
 
 if TYPE_CHECKING:
     from .budget import Ledger
@@ -369,7 +369,9 @@ def pack_sizes(ledger: Ledger, names: Iterable[str]) -> dict[str, tuple[float, s
 
 def parse_amount(text: str) -> tuple[float, str] | None:
     """Det, man selv skriver: "200 g", "1,5 l" eller "3"."""
-    match = re.fullmatch(r"(\d+(?:[.,]\d+)?)\s*([a-zæøå]*)\.?", text.strip().casefold())
+    match = re.fullmatch(
+        r"(\d+(?:[.,]\d+)?)\s*([a-zæøå]*)\.?", without_thousands(text).strip().casefold()
+    )
     if not match:
         return None
     amount = float(match.group(1).replace(",", "."))
@@ -379,6 +381,7 @@ def parse_amount(text: str) -> tuple[float, str] | None:
 
 def line_amount(text: str, name: str, amount: Any = None, unit: Any = None) -> tuple[float, str]:
     """Mængden på en linje: det, der står på bonen, så AI'ens bud, og ellers én almindelig pakke."""
+    text = without_thousands(text)
     size = _SIZE.search(text)
     first = _count_match(text)
     count = leading_count(text)

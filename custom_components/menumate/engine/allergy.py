@@ -67,7 +67,8 @@ _DAIRY = (
     "gouda", "havarti", "danbo", "emmentaler", "gruyere", "gruyère", "pecorino", "manchego",
     "gorgonzola", "roquefort", "skimmelost", "ghee", "valle", "kasein", "casein", "laktose",
     "lactose", "bechamel", "béchamel", "mornay", "hollandaise", "bearnaise", "pesto", "tzatziki",
-    "paneer", "panna cotta", "risalamande", "vaniljeis", "softice", "nutella", "nougat", "milk",
+    "paneer", "friskost", "gammelost", "blåskimmel", "koldskål",
+    "panna cotta", "risalamande", "vaniljeis", "softice", "nutella", "nougat", "milk",
     "cream", "butter", "cheese", "whey", "custard", "grana padano", "taleggio", "provolone",
     "stracciatella", "kærnemælk", "ymer", "crème", "raita", "tzaziki", "philadelphia",
 )  # fmt: skip
@@ -196,6 +197,7 @@ _NOT: dict[str, tuple[str, ...]] = {
     "nuts": ("jordnød", "muskatnød", "kokosnød", "nødven", "nødt", "nødig", "fornød", "doughnut",
              "tigernød"),
     "molluscs": ("østershat",),
+    "fish": ("tørred", "skrubbed"),  # "soltørrede tomater" er ikke ørred
 }  # fmt: skip
 # Dem, man bruger i stedet: står "majsmel" i ingredienserne, må der stå "mel" i trinene.
 _INSTEAD = {
