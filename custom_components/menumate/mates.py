@@ -13,6 +13,10 @@ Det, der kan tilbydes:
   thing(data, file)-> gem en købt ting med kvittering
   best(data)       -> billigste start: {hours, kwh, after, before} -> {start, end, cost, now}
   guests(data)     -> planlæg en aften med gæster: {adults, children}
+  dinner()         -> de næste aftensmåltider: {day, dish, cook, people, start, minutes, options,
+                      can_change, done, busy}
+  set_dinner(data) -> {day} og enten cook (tom = ingen), dish (en af options) eller
+                      wish (find en ny)
 """
 
 from __future__ import annotations

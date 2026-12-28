@@ -261,6 +261,7 @@ def price_one(
                 "ends": offer_end_text(item.offer_ends, today, lang),
                 "until": offer_end_text(item.offer_ends, None, lang, short=True),
             }
+            result |= {"offer_id": item.offer_id or "", "product": item.offer_name or ""}
             nice = _nice_name(want.name, item.offer_name or want.name)
             result["text"] = item.display.replace(item.name, nice)
             if want.unit == "stk" and unit != "stk":
@@ -277,6 +278,7 @@ def price_one(
             unit_price, unit = best.unit_price, best.unit
             on_offer = best.offer.source == "publication"
             ends = best.offer.valid_until if on_offer else None
+            found = {"offer_id": best.offer.id, "product": best.offer.name}
             nice = _nice_name(want.name, best.offer.name)
             need = Need(nice, None, None)
             result = {
@@ -286,12 +288,15 @@ def price_one(
                 "ends": offer_end_text(ends, today, lang),
                 "until": offer_end_text(ends, None, lang, short=True),
                 "text": _buy_display(need, best, want.packs, lang),
+                **found,
             }
         else:
             size = package_size(want.name) or (1.0, "stk")
             estimate = prices.estimate(want.name, *size)
             if estimate.source in _KNOWN:
                 result = {"guess": round(estimate.price * want.packs, 2)}
+    if unit_price is not None:
+        result |= {"each": unit_price, "per": unit}
     if "text" in result and normalise_name(nice) != normalise_name(written or want.name):
         result["wrote"] = text
     note = _elsewhere(_closest(want.name, usable), store, unit_price, unit, lang)
