@@ -484,6 +484,8 @@ def classify(name: str) -> str:
     # "hakkede tomater", "kokosmælk" og alt på dåse er tørvarer, selv om ordet ligner noget andet.
     for phrase in (
         "hakkede tomater",
+        "hakket tomat",
+        "tomat pure",
         "flåede tomater",
         "tomatpuré",
         "kokosmælk",

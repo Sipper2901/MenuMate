@@ -73,7 +73,8 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
   *estimate*. If the leaflet and REMA disagree about the same product, REMA's price is used and both
   are shown. You are also told if the offer is not the cheapest per kilo, and if the item is at
   least 5 kr. cheaper in another store.
-- **Review with AI:** the button in *Shopping* lets the AI look for wrong products, duplicates,
+- **Review with AI:** the button in *Shopping* works on both the menu's items and your own, also
+  without a weekly menu. The AI looks for wrong products, duplicates,
   better search names and cheaper choices. It sees no prices and may not write any; the code looks
   them up and drops suggestions that are not cheaper, are not the same kind of item, or do not fit
   your diet and *Avoid* list. You see both the first thought and the suggestion, and nothing changes
@@ -444,7 +445,9 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
 - 📋 **Paste a whole message** into the shopping list. MenuMate splits it into one item per line and removes greetings, bullets and smileys. Write *Netto:* above some items and they go to Netto. This works without the other apps.
 - 🛒 **One shared list.** Filters from [FixMate](https://github.com/Sipper2901/FixMate), filament from [PrintMate](https://github.com/Sipper2901/PrintMate) and bottles from [BarMate](https://github.com/Sipper2901/BarMate) go on MenuMate's list.
 - 🎉 **Guests tonight.** One tap plans a dish for you and your guests. With [BarMate](https://github.com/Sipper2901/BarMate) and [RoomMate](https://github.com/Sipper2901/RoomMate) you also get drinks and party lights.
+- 👩‍🍳 **[PostMate](https://github.com/Sipper2901/PostMate):** See on the notice board who is cooking, and let whoever has dinner choose another dish. It is optional and turned on in PostMate.
 - 🧾 **[FixMate](https://github.com/Sipper2901/FixMate):** Save an item from the receipt with price, date, shop and picture, so the warranty is in place.
+- 🎨 **Your own look.** Tap the palette at the top of the card and choose colour, style and light or dark.
 - ⚡ **[WattMate](https://github.com/Sipper2901/WattMate):** See when it is cheapest to use the oven for a slow dish.
 
 You don't need the other apps. If one isn't installed, anything that belongs to it isn't shown at all.

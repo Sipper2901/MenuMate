@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry", "economy", "recipes" eller "wall": vis kun den ene fane, fx et rent lagerkort eller en vægskærm). */
 
-const CARD_VERSION = "0.47.0";
+const CARD_VERSION = "0.48.0";
 const MAX_BON = 8; // billeder ad gangen
 const MAX_PAGES = 6; // billeder af den samme opskrift
 
@@ -283,6 +283,7 @@ const TEXT = {
     againSaved: "Kommer med som ønske til næste menu",
     againAlready: "Den står allerede i ønskerne til næste menu",
     ownColors: "Egne farver",
+    lookMore: "Stil, baggrund og størrelse",
     colorMain: "Hoved",
     colorAccent: "Accent",
     colorText: "Tekst",
@@ -1096,6 +1097,7 @@ const TEXT = {
     againSaved: "Added as a request for the next menu",
     againAlready: "It is already among the requests for the next menu",
     ownColors: "Your colours",
+    lookMore: "Style, background and size",
     colorMain: "Main",
     colorAccent: "Accent",
     colorText: "Text",
@@ -1364,6 +1366,29 @@ const THEMES = {
   classic: { a: "#1fae6a", b: "#0c6e53", da: "Klassisk grøn", en: "Classic green", mono: true },
 };
 const THEME_KEY = "menumate-theme";
+// Udseendet, der er fælles for alle Mate-apps. Kan filen ikke hentes, virker kortet som før.
+let LOOK = null;
+const lookReady = import(`/menumate_static/look.js?v=${CARD_VERSION}`).then((m) => (LOOK = m), () => null);
+const LOOK_CSS = `
+:host([data-look]) { --mm-radius: 14px; }
+:host([data-look=soft]) { --mm-radius: 24px; }
+:host([data-look=soft]) ha-card { border-radius: 28px; border-color: transparent; box-shadow: 0 1px 2px #0000000f, 0 14px 34px -18px #00000059; }
+:host([data-look=soft]) :is(.btn, .tabs, .tabs button) { border-radius: 999px; }
+:host([data-look=soft]) :is(.day, .stat, .palette button.auto) { border-radius: 22px; }
+:host([data-look=clean]) .hero { background: none; color: var(--primary-text-color); border-bottom: 3px solid var(--mm-a); }
+:host([data-look=clean]) .hero::after { display: none; }
+:host([data-look=clean]) .top :is(h2, h2 .t2) { color: inherit; }
+:host([data-look=clean]) .hero :is(.stat, .paint, .ver:not(.old), .palette button.auto) { background: var(--mm-soft); color: inherit; }
+:host([data-look=clean]) .hero .palette button.auto.on { background: var(--mm-a); color: var(--mm-on-a, #fff); }
+:host([data-look=clean]) .make:not(.arm) { background: var(--mm-a); color: var(--mm-on-a, #fff); box-shadow: none; }
+:host([data-look=clean]) .progress { background: var(--mm-line); }
+:host([data-look=clean]) .progress i { background: var(--mm-a); }
+:host([data-look=clean]) :is(.btn, .tabs, .tabs button, .day, .stat, .make) { border-radius: 6px; }
+:host([data-look=glass]) ha-card { --mm-soft: color-mix(in srgb, var(--primary-text-color) 9%, transparent); background: radial-gradient(90% 420px at 100% 0, color-mix(in srgb, var(--mm-a) 42%, transparent), transparent), radial-gradient(90% 60% at 0 100%, color-mix(in srgb, var(--mm-b) 24%, transparent), transparent), var(--ha-card-background, var(--card-background-color, #fff)); }
+:host([data-look=glass]) .day { background: color-mix(in srgb, var(--card-background-color, #fff) 55%, transparent); }
+:host([data-look=bold]) ha-card { --mm-soft: color-mix(in srgb, var(--mm-a) 17%, transparent); --mm-line: color-mix(in srgb, var(--mm-a) 36%, transparent); background: color-mix(in srgb, var(--mm-a) 9%, var(--ha-card-background, var(--card-background-color, #fff))); }
+:host([data-look=bold]) .tabs button.on { background: var(--mm-a); color: var(--mm-on-a, #fff); }
+`;
 const HEX_RE = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 const COLOR_RE = /^(#[0-9a-f]{3,8}|rgb\(|hsl\(|var\(--)/i;
 
@@ -2102,7 +2127,9 @@ class MenuMateCard extends HTMLElement {
   }
 
   set hass(hass) {
+    const first = !this._hass;
     this._hass = hass;
+    if (first) this._dress();
     const ids = this._ids();
     const states = [ids.menu, ids.price, ids.todo, ids.pantry, ids.economy].map((id) => (id && hass.states[id]) || null);
     states.push(this._hasBar()); // knappen til BarMate kommer og går med BarMate
@@ -2197,7 +2224,24 @@ class MenuMateCard extends HTMLElement {
     }
   }
 
+  // Stil, baggrund og størrelse vælges ét sted for alle Mate-apps og følger brugeren.
+  _dress() {
+    if (!this._hass || !this.isConnected) return;
+    const hass = this._hass;
+    lookReady.then(() => {
+      if (!LOOK || !this.isConnected) return;
+      LOOK.wear(this, "menumate", hass, (look) => {
+        LOOK.dress(this, { ...look, color: "" }, "--mm-look");
+        const color = LOOK.hex(look.color);
+        if (color === (this._shared || "")) return;
+        this._shared = color;
+        if (this._config) this._render();
+      });
+    });
+  }
+
   connectedCallback() {
+    this._dress();
     // Kortet kan blive taget af skærmen og sat på igen: start uret igen, og vis det nyeste.
     if (this._hass && this._config) this._render();
   }
@@ -2415,7 +2459,7 @@ class MenuMateCard extends HTMLElement {
     const ids = this._ids();
     const menu = ids.menu && this._hass.states[ids.menu];
     if (!menu) {
-      this.shadowRoot.innerHTML = `<style>${STYLE}</style><ha-card><div class="body"><div class="error">${esc(t.missing)}</div></div></ha-card>`;
+      this.shadowRoot.innerHTML = `<style>${STYLE}${LOOK_CSS}</style><ha-card><div class="body"><div class="error">${esc(t.missing)}</div></div></ha-card>`;
       return;
     }
     const a = menu.attributes;
@@ -2555,12 +2599,12 @@ class MenuMateCard extends HTMLElement {
 
     const theme = this._colors();
     if (wall) {
-      this.shadowRoot.innerHTML = `<style>${STYLE}</style><ha-card style="--mm-a:${theme.a};--mm-b:${theme.b};--mm-on:${theme.text};--mm-on-a:${theme.onA};--mm-on-b:${theme.onB}">${this._wall(a, today)}</ha-card>`;
+      this.shadowRoot.innerHTML = `<style>${STYLE}${LOOK_CSS}</style><ha-card style="--mm-a:${theme.a};--mm-b:${theme.b};--mm-on:${theme.text};--mm-on-a:${theme.onA};--mm-on-b:${theme.onB}">${this._wall(a, today)}</ha-card>`;
       this._bind();
       return;
     }
     const palette = this._paletteOpen ? this._palette() + (fixed || order.length < 2 ? "" : this._orderPanel(order)) : "";
-    this.shadowRoot.innerHTML = `<style>${STYLE}</style>
+    this.shadowRoot.innerHTML = `<style>${STYLE}${LOOK_CSS}</style>
       <ha-card style="--mm-a:${theme.a};--mm-b:${theme.b};--mm-on:${theme.text};--mm-title:${theme.title};--mm-title-2:${theme.title2};--mm-on-a:${theme.onA};--mm-on-b:${theme.onB}">
         <div class="hero ${theme.mono ? "mono" : ""}">
           <div class="top">
@@ -2815,9 +2859,10 @@ class MenuMateCard extends HTMLElement {
     const c = this._config || {};
     const ok = (v) => typeof v === "string" && COLOR_RE.test(v.trim()) && !/[;{}<>"]/.test(v);
     const stored = this._theme || {};
-    const key = (c.theme && THEMES[c.theme] && c.theme) || (stored.key && (THEMES[stored.key] || stored.key === "custom") ? stored.key : "forest");
+    const picked = (c.theme && THEMES[c.theme] && c.theme) || (stored.key && (THEMES[stored.key] || stored.key === "custom") ? stored.key : "");
+    const key = picked || (this._shared ? "shared" : "forest"); // farven, der er valgt for alle Mate-apps
     const custom = key === "custom" && !c.theme;
-    const base = THEMES[key] || THEMES.forest;
+    const base = key === "shared" ? { a: this._shared, b: this._shared, mono: true } : THEMES[key] || THEMES.forest;
     const a = ok(c.color) ? c.color.trim() : custom ? stored.a : base.a;
     const b = ok(c.accent) ? c.accent.trim() : custom ? stored.b : base.b;
     const wanted = ok(c.text_color) ? c.text_color.trim() : custom ? stored.text : "auto";
@@ -2863,6 +2908,7 @@ class MenuMateCard extends HTMLElement {
         ${pick("title2", t.colorTitle2, hex(now.title2, hex(now.b, "#ff8a1f")))}
         <button class="auto ${autoText ? "on" : ""}" data-act="text-auto" title="${esc(t.colorAutoHint)}">${esc(t.colorAuto)}</button>
       </div>
+      ${LOOK ? `<div class="palette"><button class="auto" data-act="look">🎨 ${esc(t.lookMore)}</button></div>` : ""}
       ${locked ? `<div class="palette"><small>${esc(t.colorsLocked)}</small></div>` : ""}`;
   }
 
@@ -6219,6 +6265,9 @@ class MenuMateCard extends HTMLElement {
         this._call("menumate", "set_wishes", { next_menu: next.slice(0, 255) }, this.t.againSaved);
         break;
       }
+      case "look":
+        LOOK.openLook(this._hass, "menumate", { accent: this._colors().a, use: ["style", "tone", "size"] });
+        break;
       case "palette":
         this._paletteOpen = !this._paletteOpen;
         this._render();
@@ -6877,7 +6926,12 @@ class MenuMateCard extends HTMLElement {
       case "review":
         // AI'en kan være længe om det. Kortet følger med via sensoren og venter ikke her.
         this._say(this.t.started);
-        this._hass.callService("menumate", "review_shopping_list", {}).catch((err) => {
+        this._hass.callService("menumate", "review_shopping_list", {}).then(() => {
+          // Svaret står øverst på listen, og knappen nederst: vis det.
+          this._render();
+          const box = this.shadowRoot.querySelector(".review");
+          if (box) box.scrollIntoView({ block: "center", behavior: "smooth" });
+        }).catch((err) => {
           this._say(`${this.t.failed}: ${(err && err.message) || err}`, true);
           this._render();
         });
@@ -7078,7 +7132,9 @@ class MenuMateCard extends HTMLElement {
         break;
       }
       case "list":
-        this.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: ids.todo } }));
+        // Home Assistants eget vindue kan ikke vise en to-do-liste, så siden med lister åbnes.
+        history.pushState(null, "", `/todo?entity_id=${encodeURIComponent(ids.todo)}`);
+        window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
         break;
     }
   }

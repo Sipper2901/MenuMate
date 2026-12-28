@@ -744,6 +744,14 @@ MESSAGES: dict[str, dict[str, str]] = {
             "Her er indkøbslisten til ugens aftensmad. For hver vare står ingrediensen, mængden, "
             "den vare, der er valgt i butikken, og retterne, den bruges i:"
         ),
+        "review_intro_own": (
+            "Her er familiens indkøbsliste. For hver vare står navnet, mængden og den vare, der "
+            "er valgt i butikken:"
+        ),
+        "review_own": (
+            "Varer uden en ret har familien selv skrevet. Byt dem kun, når det næsten er det "
+            'samme (fx samme vare af et andet mærke), og ret gerne stavefejl med "search".'
+        ),
         "review_line": "- {item} | {amount} | valgt: {product} | til: {d}",
         "review_no_product": "ingen fundet",
         "review_diets": "Maden skal overholde: {diets}.",
@@ -1596,6 +1604,14 @@ MESSAGES: dict[str, dict[str, str]] = {
         "review_intro": (
             "Here is the shopping list for this week's dinners. Each line has the ingredient (in "
             "Danish), the amount, the product chosen in the store and the dishes it is used in:"
+        ),
+        "review_intro_own": (
+            "Here is the family's shopping list. Each line has the item (in Danish), the amount "
+            "and the product chosen in the store:"
+        ),
+        "review_own": (
+            "Items without a dish were written by the family. Only swap them when it is nearly "
+            'the same (e.g. the same item of another brand), and fix misspellings with "search".'
         ),
         "review_line": "- {item} | {amount} | chosen: {product} | for: {d}",
         "review_no_product": "none found",

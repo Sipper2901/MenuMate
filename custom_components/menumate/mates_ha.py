@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from datetime import time, timedelta
+from datetime import date, time, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -25,6 +25,7 @@ else:
 
 FIXMATE, WATTMATE = "fixmate", "wattmate"
 MAX_PICTURES = 5
+DAYS_AHEAD = 7  # så langt frem ser de andre apps aftensmaden
 MAX_PICTURE = 15 * 1024 * 1024
 SLOW_MINUTES = 120  # så lang en ret må godt blive færdig før tid og holdes varm
 KEEP_WARM = timedelta(minutes=90)
@@ -48,6 +49,8 @@ class MatesMixin(_Base):
                 today=self.mate_today,
                 shop=self.mate_shop,
                 guests=self.async_guests_tonight,
+                dinner=self.mate_dinner,
+                set_dinner=self.async_mate_set_dinner,
             )
         )
 
@@ -91,6 +94,51 @@ class MatesMixin(_Base):
                 }
             )
         return [{**row, "entity": entity} for row in rows]
+
+    def mate_dinner(self) -> list[dict[str, Any]]:
+        """Den næste uges aftensmad, hvem der laver den, og hvad den kan skiftes til."""
+        today = dt_util.now().date()
+        dinners = {d.day: d for d in self.dinners}
+        rows = []
+        for day in (today + timedelta(days=n) for n in range(DAYS_AHEAD)):
+            dinner = dinners.get(day)
+            if dinner is None and day != today:
+                continue
+            key = day.isoformat()
+            done = key in self.cooked
+            start = self.start_time(dinner) if dinner and not done else None
+            rows.append(
+                {
+                    "id": key,
+                    "day": key,
+                    "dish": dinner.dish.name if dinner else "",
+                    "minutes": dinner.dish.minutes if dinner else 0,
+                    "start": start.isoformat() if start else None,
+                    "cook": self.cook_name(day) or "",
+                    "people": [p.name for p in self.persons],
+                    "options": [
+                        {"dish": o["dish"], "minutes": o["minutes"]}
+                        for o in (self.alternatives_for(dinner) if dinner else [])
+                    ],
+                    "can_change": dinner is not None and not done and not dinner.is_leftovers,
+                    "done": done,
+                    "busy": self._lock.locked(),
+                }
+            )
+        return rows
+
+    async def async_mate_set_dinner(self, data: dict[str, Any]) -> bool:
+        """En anden app har valgt, hvem der laver maden, eller hvad der skal være i stedet."""
+        day = date.fromisoformat(data["day"])
+        if "cook" in data:
+            if not self.cooks_on:  # nogen har lige taget rollen, så den er ønsket
+                await self.async_set_cook_options(enabled=True)
+            await self.async_set_cook(day, str(data["cook"] or ""))
+        elif data.get("dish"):
+            await self.async_use_alternative(day, str(data["dish"]))
+        else:
+            await self.async_replace(dates=[day], wishes=str(data.get("wish") or "")[:200])
+        return True
 
     async def mate_shop(self, app: str, text: str) -> bool:
         """En anden app mangler noget. Teksten er én vare og bliver ikke delt."""

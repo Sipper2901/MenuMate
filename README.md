@@ -72,7 +72,8 @@ tilbud i butikkerne i nærheden.
   avisen og REMA noget forskelligt om samme vare, bruges REMA's pris, og begge står på varen. Der
   står også, hvis tilbuddet ikke er billigst pr. kg, og hvis varen er mindst 5 kr. billigere i en
   anden butik.
-- **Gennemgå med AI:** knappen i *Indkøb* lader AI'en lede efter forkerte varer, dubletter, bedre
+- **Gennemgå med AI:** knappen i *Indkøb* virker på både menuens og jeres egne varer, også uden en
+  ugemenu. AI'en leder efter forkerte varer, dubletter, bedre
   søgeord og billigere valg. Den får ingen priser at se og må ikke skrive nogen; koden slår dem op
   og fjerner forslag, der ikke er billigere, ikke er samme slags vare eller ikke passer til kosten
   og *Undgå*. Du ser både det, kokken først tænkte på, og forslaget, og intet ændres, før du
@@ -456,7 +457,9 @@ tilbud i butikkerne i nærheden.
 - 📋 **Indsæt en hel besked** på indkøbslisten. MenuMate deler den i én vare pr. linje og fjerner hilsner, punkttegn og smileys. Skriver du *Netto:* over nogle varer, kommer de i Netto. Det virker uden de andre apps.
 - 🛒 **Én fælles liste.** Filtre fra [FixMate](https://github.com/Sipper2901/FixMate), filament fra [PrintMate](https://github.com/Sipper2901/PrintMate) og flasker fra [BarMate](https://github.com/Sipper2901/BarMate) kommer på MenuMates liste.
 - 🎉 **Gæster i aften.** Ét tryk laver en ret til jer og gæsterne. Med [BarMate](https://github.com/Sipper2901/BarMate) og [RoomMate](https://github.com/Sipper2901/RoomMate) kommer drinks og festlys med.
+- 👩‍🍳 **[PostMate](https://github.com/Sipper2901/PostMate):** Se på opslagstavlen, hvem der laver mad, og lad den, der har aftensmaden, vælge en anden ret. Det er frivilligt og slås til i PostMate.
 - 🧾 **[FixMate](https://github.com/Sipper2901/FixMate):** Gem en vare fra kvitteringen med pris, dato, butik og billede, så garantien er på plads.
+- 🎨 **Dit eget udseende.** Tryk på paletten øverst i kortet, og vælg farve, stil og lys eller mørk.
 - ⚡ **[WattMate](https://github.com/Sipper2901/WattMate):** Se, hvornår det er billigst at bruge ovnen til en langtidsret.
 
 Du behøver ikke de andre apps. Er en af dem ikke installeret, vises det, der hører til den, slet ikke.

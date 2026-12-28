@@ -7,12 +7,12 @@ bagefter og smider forslag væk, der ikke er billigere, eller som ikke passer ti
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
 from typing import Any
 
-from .ai_output import Dish, extract_json
+from .ai_output import Dish, Ingredient, extract_json
 from .aisles import classify
 from .allergy import prompt_line as allergy_line
 from .avoid import avoided_in
@@ -21,6 +21,7 @@ from .geo import Location
 from .i18n import msg
 from .ingredients import clean_name, is_staple, normalise_name
 from .names import never_same, same_item
+from .ownprice import price_one
 from .planner import AskFn, PlannedDinner
 from .pricebook import PriceBook
 from .progress import report
@@ -59,10 +60,12 @@ class Suggestion:
     store: str = ""
     offer_id: str = ""
     dishes: tuple[str, ...] = ()
+    key: str = ""  # rækken på listen, når det er en vare, I selv har skrevet
 
     @property
     def id(self) -> str:
-        return "|".join((self.kind, normalise_name(self.item), normalise_name(self.to)))
+        parts = (self.kind, normalise_name(self.item), normalise_name(self.to))
+        return "|".join((*parts, self.key) if self.key else parts)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -77,6 +80,7 @@ class Suggestion:
             "store": self.store,
             "offer_id": self.offer_id,
             "dishes": list(self.dishes),
+            "key": self.key,
         }
 
     @classmethod
@@ -92,7 +96,18 @@ class Suggestion:
             store=str(data.get("store") or ""),
             offer_id=str(data.get("offer_id") or ""),
             dishes=tuple(str(d) for d in data.get("dishes") or ()),
+            key=str(data.get("key") or ""),
         )
+
+
+@dataclass(frozen=True, slots=True)
+class OwnItem:
+    """En vare, I selv har skrevet. ``item`` er den, som den er fundet i butikken."""
+
+    key: str
+    text: str
+    item: ShoppingItem
+    unit_price: float | None = None
 
 
 def using(dishes: list[Dish], item: str) -> list[Dish]:
@@ -129,7 +144,7 @@ def build_review_prompt(
     items: list[ShoppingItem], dishes: list[Dish], settings: PlanSettings
 ) -> str:
     lang = settings.language
-    lines = [msg(lang, "review_intro")]
+    lines = [msg(lang, "review_intro" if dishes else "review_intro_own")]
     for item in items:
         names = ", ".join(d.name for d in using(dishes, item.name)) or "-"
         product = item.offer_name or msg(lang, "review_no_product")
@@ -142,8 +157,15 @@ def build_review_prompt(
         lines.append(allergy)
     if settings.diets:
         lines.append(msg(lang, "review_diets", diets=", ".join(settings.diets)))
+    if any(not using(dishes, i.name) for i in items):
+        lines.append(msg(lang, "review_own"))
     lines.append(msg(lang, "review_rules"))
     return "\n".join(lines)
+
+
+def _first(value: Any) -> str:
+    """Små modeller skriver tit hele linjen af: "- mel | 1 kg | valgt: ..." er stadig mel."""
+    return str(value or "").split("|")[0].strip().lstrip("-• ").strip()
 
 
 def parse_review(text: str, items: list[ShoppingItem]) -> list[Suggestion]:
@@ -157,10 +179,10 @@ def parse_review(text: str, items: list[ShoppingItem]) -> list[Suggestion]:
         if not isinstance(raw, Mapping):
             continue
         kind = KINDS.get(str(raw.get("type") or raw.get("kind") or "").strip().casefold())
-        item = known.get(normalise_name(same_item(clean_name(str(raw.get("item") or "")))))
+        item = known.get(normalise_name(same_item(clean_name(_first(raw.get("item"))))))
         if kind is None or item is None or normalise_name(item.name) in found:
             continue
-        to = same_item(clean_name(str(raw.get("to") or "")))[:MAX_NAME].strip().lower()
+        to = same_item(clean_name(_first(raw.get("to"))))[:MAX_NAME].strip().lower()
         if kind != "wrong" and (
             not re.search(r"[a-zæøå]{2}", to) or normalise_name(to) == normalise_name(item.name)
         ):
@@ -172,6 +194,22 @@ def parse_review(text: str, items: list[ShoppingItem]) -> list[Suggestion]:
             kind, item.name, "" if kind == "wrong" else to, reason
         )
     return list(found.values())[:MAX_SUGGESTIONS]
+
+
+def swap_text(text: str, name: str, to: str) -> str:
+    """ "2 kg guleløg" med porre: "2 kg porre". Mængden bliver stående."""
+    new, hits = re.subn(re.escape(name), lambda _: to, text, count=1, flags=re.IGNORECASE)
+    if hits:
+        return new
+    amount = re.match(
+        r"\d+(?:[.,]\d+)?\s*(?:x\s*\d+(?:[.,]\d+)?\s*)?(?:kg|g|l|dl|cl|ml|stk\.?)?\s+", text
+    )
+    return f"{amount[0] if amount else ''}{to}"
+
+
+def _as_dish(item: ShoppingItem) -> Dish:
+    """En egen vare alene, så den tjekkes mod kost og allergi som en ret."""
+    return Dish("", 1, "", (Ingredient(item.name, 1, "stk"),), (), base_servings=1)
 
 
 def _allowed(s: Suggestion, dishes: list[Dish], settings: PlanSettings) -> bool:
@@ -205,10 +243,23 @@ async def review_list(
     shopping: ShoppingList,
     prices: PriceBook,
     shelves: tuple[Shelf, ...] = (),
+    own: Sequence[OwnItem] = (),
 ) -> list[Suggestion]:
     """Spørg AI'en, og kontrollér hvert forslag i kode."""
     lang = settings.language
-    items = shopping.to_buy
+    menu = {normalise_name(i.name): i for i in shopping.to_buy}
+    mine: dict[str, OwnItem] = {}
+    checked: list[Suggestion] = []
+    for row in own:
+        name = normalise_name(row.item.name)
+        first = menu.get(name) or (mine[name].item if name in mine else None)
+        if first is None:
+            mine[name] = row
+            continue
+        # Står varen der allerede, er det ikke noget, AI'en skal spørges om.
+        other = mine[name].text if name in mine else first.display
+        checked.append(Suggestion("same", row.text, other, key=row.key))
+    items = [*menu.values(), *(row.item for row in mine.values())]
     if not items:
         raise PlanError(msg(lang, "review_empty"))
     dishes = [d.dish for d in dinners if not d.is_leftovers]
@@ -219,9 +270,13 @@ async def review_list(
         raise PlanError(msg(lang, "review_unreadable")) from err
     by_name = {normalise_name(i.name): i for i in items}
 
-    checked: list[Suggestion] = []
     to_price: list[Suggestion] = []
+    own_price: list[tuple[OwnItem, Suggestion]] = []
     for s in raw:
+        twin = mine.get(normalise_name(s.to))
+        if s.kind == "same" and twin and normalise_name(s.item) in menu:
+            # Er den ene fra menuen, er det jeres egen række, der er overflødig.
+            s = replace(s, item=twin.item.name, to=s.item)
         item = by_name[normalise_name(s.item)]
         used = using(dishes, s.item)
         s = replace(
@@ -229,6 +284,9 @@ async def review_list(
             dishes=tuple(d.name for d in used),
             price=item.price if item.price is not None else typical_price(item),
         )
+        row = mine.get(normalise_name(s.item))
+        if row is not None:
+            s = replace(s, item=row.text, key=row.key)
         if s.kind == "wrong":
             if item.offer_id and item.offer_name:
                 checked.append(
@@ -241,8 +299,19 @@ async def review_list(
                 )
             continue
         if s.kind == "search":
-            if item.price is None:
+            if item.price is None and row is not None:
+                own_price.append((row, s))
+            elif item.price is None:
                 to_price.append(s)
+            continue
+        if row is not None:
+            if s.kind == "same" and normalise_name(s.to) in by_name:
+                twin = mine.get(normalise_name(s.to))
+                checked.append(replace(s, to=twin.text if twin else s.to))
+            elif s.kind == "cheaper" and _allowed(
+                replace(s, item=row.item.name), [_as_dish(row.item)], settings
+            ):
+                own_price.append((row, s))
             continue
         if not used or not _allowed(s, used, settings):
             continue
@@ -251,14 +320,16 @@ async def review_list(
         else:  # en "dublet" af noget, der ikke er på listen, er bare en anden vare
             to_price.append(replace(s, kind="cheaper"))
 
-    if to_price:
+    if to_price or own_price:
         market = await _open_market(
             provider, location, settings, today, [], light=True, shelves=shelves
         )
         offers: dict = {}
         if market.chains:
             try:
-                offers = await market.book.lookup([s.to for s in to_price])
+                offers = await market.book.lookup(
+                    [s.to for s in (*to_price, *(s for _, s in own_price))]
+                )
             except ProviderError:
                 offers = {}
         for s in to_price:
@@ -280,6 +351,29 @@ async def review_list(
                     product=offer.offer.name,
                     store=offer.offer.business_name,
                 )
+            )
+        for row, s in own_price:
+            found = price_one(
+                swap_text(row.text, row.item.name, s.to),
+                row.item.store or "",
+                offers.get(normalise_name(s.to), []),
+                settings,
+                prices,
+                today,
+            )
+            total = found.get("price")
+            if total is None:
+                continue
+            if s.kind == "cheaper" and not (
+                # Pakkerne kan være af hver sin størrelse, så kiloprisen skal også være lavere.
+                (s.price or 0) - total >= MIN_SAVING
+                and row.unit_price is not None
+                and found.get("per") == row.item.price_unit
+                and found.get("each", row.unit_price) < row.unit_price
+            ):
+                continue
+            checked.append(
+                replace(s, new_price=total, product=found["product"], store=row.item.store or "")
             )
     order = {"wrong": 0, "same": 1, "search": 2, "cheaper": 3}
     return sorted(checked, key=lambda s: (order[s.kind], -((s.price or 0) - (s.new_price or 0))))

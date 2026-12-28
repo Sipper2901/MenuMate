@@ -626,7 +626,13 @@ async def _register_card(hass: HomeAssistant) -> None:
     try:
         from homeassistant.components.http import StaticPathConfig
 
-        await http.async_register_static_paths([StaticPathConfig(CARD_URL, str(CARD_FILE), False)])
+        look = CARD_FILE.with_name("look.js")
+        await http.async_register_static_paths(
+            [
+                StaticPathConfig(CARD_URL, str(CARD_FILE), False),
+                StaticPathConfig("/menumate_static/look.js", str(look), False),
+            ]
+        )
         if "frontend" in hass.config.components:
             from homeassistant.components.frontend import add_extra_js_url
 

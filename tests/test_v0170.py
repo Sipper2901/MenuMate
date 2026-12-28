@@ -405,3 +405,24 @@ def test_piece_weight_in_plural():
     assert piece_weight("porrer") == piece_weight("porre")
     assert piece_weight("auberginer") == piece_weight("aubergine")
     assert piece_weight("smør") is None
+
+
+def test_chopped_tomatoes_are_not_meat() -> None:
+    from engine.aisles import classify
+
+    assert classify("hakket tomat") == classify("tomat pure") == "pantry"
+    assert classify("hakket oksekød") == "meat_fish"
+
+
+def test_the_amount_stays_when_an_item_is_swapped() -> None:
+    from engine.review import swap_text
+
+    assert swap_text("2 kg Guleløg", "guleløg", "porrer") == "2 kg porrer"
+    assert swap_text("2 kg gullerødder", "gulerødder", "pastinak") == "2 kg pastinak"
+    assert swap_text("smør", "smørbar", "margarine") == "margarine"
+
+
+def test_a_small_model_may_copy_the_whole_line() -> None:
+    items = [ShoppingItem("mel", 1, "kg", "1 kg mel")]
+    text = '[{"type": "wrong", "item": "- mel | 1 kg mel | valgt: Majsmel"}]'
+    assert [s.item for s in parse_review(text, items)] == ["mel"]
