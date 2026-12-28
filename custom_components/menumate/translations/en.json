@@ -2226,6 +2226,34 @@
           "description": "E.g.: Put milk and coffee on the list, and we are eating out on Friday"
         }
       }
+    },
+    "use_bottle": {
+      "name": "Use a bottle from BarMate",
+      "description": "Chooses a bottle for the day's dish and takes it out of stock in BarMate.",
+      "fields": {
+        "date": {
+          "name": "Date",
+          "description": "The day the bottle is for."
+        },
+        "bottle": {
+          "name": "Bottle",
+          "description": "The name of the bottle in BarMate."
+        },
+        "cl": {
+          "name": "Amount",
+          "description": "How much, in cl. Leave empty to use what is left in the open bottle."
+        }
+      }
+    },
+    "undo_bottle": {
+      "name": "Put the bottle back",
+      "description": "Undoes the choice, and the bottle goes back into stock in BarMate.",
+      "fields": {
+        "date": {
+          "name": "Date",
+          "description": "The day the bottle was for."
+        }
+      }
     }
   }
 }

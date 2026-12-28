@@ -2226,6 +2226,34 @@
           "description": "Fx: Sæt mælk og kaffe på listen, og vi spiser ude på fredag"
         }
       }
+    },
+    "use_bottle": {
+      "name": "Brug en flaske fra BarMate",
+      "description": "Vælger en flaske til dagens ret og trækker den fra lageret i BarMate.",
+      "fields": {
+        "date": {
+          "name": "Dato",
+          "description": "Dagen, flasken er til."
+        },
+        "bottle": {
+          "name": "Flaske",
+          "description": "Navnet på flasken i BarMate."
+        },
+        "cl": {
+          "name": "Mængde",
+          "description": "Hvor meget i cl. Er feltet tomt, bruges resten af den åbne flaske."
+        }
+      }
+    },
+    "undo_bottle": {
+      "name": "Sæt flasken tilbage",
+      "description": "Fortryder valget, og flasken kommer tilbage på lageret i BarMate.",
+      "fields": {
+        "date": {
+          "name": "Dato",
+          "description": "Dagen, flasken var til."
+        }
+      }
     }
   }
 }

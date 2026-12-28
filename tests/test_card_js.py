@@ -36,6 +36,8 @@ def test_every_service_the_card_calls_exists():
         "stop_timer",
         "vote",
         "ask_for_votes",
+        "use_bottle",
+        "undo_bottle",
         "find_barcode",
         "add_scanned_item",
         "answer_stock_check",

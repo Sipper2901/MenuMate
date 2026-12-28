@@ -28,6 +28,7 @@ from homeassistant.util import dt as dt_util
 
 from .adjust_ha import AdjustMixin
 from .ailog_ha import AiLogMixin
+from .barmate_ha import BarMateMixin
 from .books_ha import BooksMixin
 from .const import (
     ACTION_APPROVE,
@@ -266,6 +267,7 @@ class MenuMateManager(
     RetryMixin,
     SpareMixin,
     SmartMixin,
+    BarMateMixin,
     StockMixin,
     VoiceMixin,
 ):
@@ -300,6 +302,7 @@ class MenuMateManager(
         self.setup_retry()
         self.setup_spare()
         self.setup_smart()
+        self.setup_barmate()
         self.setup_stock()
         self.setup_voice()
 
@@ -811,6 +814,7 @@ class MenuMateManager(
         self.fridge = FridgeDish.from_dict(data.get("fridge"))
         self.load_review(data.get("review") or {})
         self.load_smart(data)
+        self.load_barmate(data)
         self.load_stock(data)
         self.thaw_told = [str(x) for x in data.get("thaw_told") or []]
         approved = data.get("approved_at")
@@ -880,6 +884,7 @@ class MenuMateManager(
                 ),
                 "retry": self.retry,
                 **self.save_smart(),
+                **self.save_barmate(),
                 **self.save_stock(),
                 "milk_ok": self.milk_ok,
                 "consume_from": self.consume_from.isoformat() if self.consume_from else None,
@@ -2923,6 +2928,7 @@ class MenuMateManager(
             "leftovers_for": leftovers_for,
             "cook_portions": cook,
             "cooked": dinner.day.isoformat() in self.cooked,
+            "bottle": self.bottle_for(dinner.day),
             "skipped": dinner.day.isoformat() in self.skipped,
             "meal_cost": meal.cost if (meal := self.ledger.meal_on(dinner.day)) else None,
             "meal_per_portion": meal.per_portion if meal else None,

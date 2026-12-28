@@ -158,12 +158,14 @@ from .const import (
     SERVICE_THEME,
     SERVICE_TIME,
     SERVICE_UNDO_ADJUST,
+    SERVICE_UNDO_BOTTLE,
     SERVICE_UNDO_SWAP,
     SERVICE_UNPLAN_RECIPE,
     SERVICE_UPDATE_LINE,
     SERVICE_UPDATE_PANTRY,
     SERVICE_UPDATE_RECEIPT,
     SERVICE_USE_ALTERNATIVE,
+    SERVICE_USE_BOTTLE,
     SERVICE_VOICE,
     SERVICE_VOTE,
     SERVICE_WEEKLY,
@@ -318,6 +320,14 @@ ASK_VOTES_SCHEMA = vol.Schema(
         vol.Optional("path", default=""): cv.string,
     }
 )
+USE_BOTTLE_SCHEMA = vol.Schema(
+    {
+        vol.Required("date"): cv.date,
+        vol.Required("bottle"): cv.string,
+        vol.Optional("cl"): vol.All(vol.Coerce(float), vol.Range(0.1, 1000)),
+    }
+)
+UNDO_BOTTLE_SCHEMA = vol.Schema({vol.Required("date"): cv.date})
 SCANNED_SCHEMA = vol.Schema(
     {
         vol.Required("code"): cv.string,
@@ -1056,6 +1066,14 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def ask_votes(call: ServiceCall) -> None:
         await _manager(hass).async_ask_votes(call.data["phones"], call.data["path"])
 
+    async def use_bottle(call: ServiceCall) -> None:
+        await _manager(hass).async_use_bottle(
+            call.data["date"], call.data["bottle"], call.data.get("cl")
+        )
+
+    async def undo_bottle(call: ServiceCall) -> None:
+        await _manager(hass).async_undo_bottle(call.data["date"])
+
     async def voice(call: ServiceCall) -> ServiceResponse:
         return {"reply": await _manager(hass).async_say(call.data["text"])}
 
@@ -1309,6 +1327,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         (SERVICE_STOP_TIMER, stop_timer, vol.Schema({vol.Required("id"): cv.string})),
         (SERVICE_VOTE, vote, VOTE_SCHEMA),
         (SERVICE_ASK_VOTES, ask_votes, ASK_VOTES_SCHEMA),
+        (SERVICE_USE_BOTTLE, use_bottle, USE_BOTTLE_SCHEMA),
+        (SERVICE_UNDO_BOTTLE, undo_bottle, UNDO_BOTTLE_SCHEMA),
         (SERVICE_ADD_SCANNED, add_scanned, SCANNED_SCHEMA),
         (SERVICE_UNDO_ADJUST, undo_adjust, vol.Schema({vol.Required("date"): cv.date})),
         (SERVICE_REMOVE_AVOID, remove_avoid, NAME_SCHEMA),

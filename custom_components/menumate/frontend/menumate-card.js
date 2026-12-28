@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry", "economy", "recipes" eller "wall": vis kun den ene fane, fx et rent lagerkort eller en vægskærm). */
 
-const CARD_VERSION = "0.43.0";
+const CARD_VERSION = "0.44.0";
 const MAX_BON = 8; // billeder ad gangen
 const MAX_PAGES = 6; // billeder af den samme opskrift
 
@@ -605,6 +605,19 @@ const TEXT = {
     voteUse: "Brug vinderen",
     voteClosed: "Menuen er godkendt, så stemmerne er låst",
     voteAsk: "Bed dem stemme",
+    barAsk: "Hvad passer til?",
+    barLooking: "Kigger i baren…",
+    barFits: "Fra jeres egen bar:",
+    barNone: "Der står ikke en flaske i baren, der passer til retten.",
+    barDrinks: "Drinks, I kan lave nu: {drinks}",
+    barWhole: "Hele flasken",
+    barRest: "Resten ({cl} cl)",
+    barGlass: "1 glas ({cl} cl)",
+    barGlasses: "2 glas ({cl} cl)",
+    barHint: "Trækkes fra lageret i BarMate, når du vælger.",
+    barChosen: "{name} ({cl} cl) er valgt til {dish}",
+    barUsed: "Valgt og trukket fra i BarMate",
+    barBack: "Sat tilbage i baren",
     voteAsked: "Beskeden er sendt",
     stockTitle: "Har I stadig det?",
     stockYes: "Ja",
@@ -1261,6 +1274,19 @@ const TEXT = {
     voteUse: "Use the winner",
     voteClosed: "The menu is approved, so the votes are locked",
     voteAsk: "Ask them to vote",
+    barAsk: "What goes with it?",
+    barLooking: "Checking the bar…",
+    barFits: "From your own bar:",
+    barNone: "No bottle in the bar goes with this dish.",
+    barDrinks: "Drinks you can make now: {drinks}",
+    barWhole: "Whole bottle",
+    barRest: "The rest ({cl} cl)",
+    barGlass: "1 glass ({cl} cl)",
+    barGlasses: "2 glasses ({cl} cl)",
+    barHint: "Taken out of stock in BarMate when you choose.",
+    barChosen: "{name} ({cl} cl) is chosen for {dish}",
+    barUsed: "Chosen and taken out of stock in BarMate",
+    barBack: "Back in the bar",
     voteAsked: "The message is sent",
     stockTitle: "Do you still have it?",
     stockYes: "Yes",
@@ -2025,6 +2051,7 @@ class MenuMateCard extends HTMLElement {
     this._hass = hass;
     const ids = this._ids();
     const states = [ids.menu, ids.price, ids.todo, ids.pantry, ids.economy].map((id) => (id && hass.states[id]) || null);
+    states.push(this._hasBar()); // knappen til BarMate kommer og går med BarMate
     // Home Assistant laver et nyt objekt, når en tilstand ændrer sig. Det er nok at sammenligne
     // objekterne, i stedet for at lave JSON af alle attributter ved hver eneste opdatering.
     const lang = this._lang();
@@ -4204,7 +4231,7 @@ class MenuMateCard extends HTMLElement {
       leftovers = `<div class="acts"><button class="btn ${d.leftovers_for ? "on" : ""}" data-act="${d.leftovers_for ? "leftovers-off" : "leftovers-on"}" data-date="${esc(d.date)}" ${this._busy ? "disabled" : ""}>${this._icon("food-variant")}${esc(t.cookDouble)}</button></div>`;
     }
     if (d.leftovers_from) {
-      return `<div class="detail">${this._cookLine(d)}${leftovers}${this._eatPanel(d)}
+      return `<div class="detail">${this._cookLine(d)}${leftovers}${this._eatPanel(d)}${this._barBox(d)}
         <h4>${esc(t.rate)}</h4>
         <div class="acts">${verdictBtn("hit", "thumb-up-outline")}${verdictBtn("fine", "emoticon-neutral-outline")}${verdictBtn("dislike", "thumb-down-outline", "warn")}</div>${who}${this._feedbackBox(d)}
         <div class="acts" style="margin-top:8px">
@@ -4232,6 +4259,7 @@ class MenuMateCard extends HTMLElement {
         ${this._whyBox(d)}
         ${this._eatPanel(d)}${leftovers}
         ${this._milkNotice(d)}
+        ${this._barBox(d)}
         ${this._nutrition(d)}
         <h4>${esc(t.ingredients)}</h4>${(d.on_offer || []).length ? `<div class="dealkey">${esc(t.legendDeal)}</div>` : ""}<ul class="ing">${ingredients}</ul>${steps}
         <h4>${esc(t.rate)}</h4>
@@ -4934,6 +4962,61 @@ class MenuMateCard extends HTMLElement {
     delete this._in.scanamount;
     this._scan = null;
     return this._render();
+  }
+
+  /** BarMate er sat op og kan trække en flaske fra. Ellers vises knappen slet ikke. */
+  _hasBar() {
+    const bar = (this._hass && this._hass.services && this._hass.services.barmate) || {};
+    return !!(bar.pair_food && bar.use_bottle);
+  }
+
+  _barBox(d) {
+    const t = this.t;
+    const off = this._busy ? "disabled" : "";
+    const cl = (n) => String(Math.round(n * 10) / 10).replace(".", this._lang() === "da" ? "," : ".");
+    if (d.bottle) {
+      const b = d.bottle;
+      const fill = { name: b.name, cl: cl(Number(b.cl) || 0), dish: b.dish || d.dish };
+      const undo = this._hasBar() ? `<div class="acts"><button class="btn" data-act="bar-undo" data-date="${esc(d.date)}" ${off}>${this._icon("undo")}${esc(t.undo)}</button></div>` : "";
+      return `<div class="milkbox">🍷 ${esc(t.barChosen.replace(/\{(name|cl|dish)\}/g, (_, k) => fill[k]))}${undo}</div>`;
+    }
+    if (!this._hasBar()) return "";
+    const bar = this._bar && this._bar.date === d.date && this._bar.dish === d.dish ? this._bar : null;
+    const ask = `<div class="acts"><button class="btn ${bar ? "on" : ""}" data-act="bar-ask" data-date="${esc(d.date)}" aria-expanded="${!!bar}" ${off}>${this._icon("glass-wine")}${esc(t.barAsk)}</button></div>`;
+    if (!bar) return ask;
+    if (!bar.fit) return `${ask}<div class="milkbox">${esc(t.barLooking)}</div>`;
+    const rows = (bar.fit.bottles || [])
+      .map((b) => {
+        const use = (amount, text, cls = "") => `<button class="btn ${cls}" data-act="bar-use" data-date="${esc(d.date)}" data-id="${esc(b.id)}" data-cl="${amount}" ${off}>${esc(text)}</button>`;
+        const some = [[1, t.barGlass], [2, t.barGlasses]]
+          .filter(([n]) => b.glass * n < b.open)
+          .map(([n, text]) => use(b.glass * n, text.replace("{cl}", cl(b.glass * n))));
+        const all = b.open >= b.size ? t.barWhole : t.barRest.replace("{cl}", cl(b.open));
+        return `<p><b>🍷 ${esc(b.name)}</b></p><div class="acts">${use(b.open, all, "primary")}${some.join("")}</div>`;
+      })
+      .join("");
+    const drinks = (bar.fit.drinks || []).length ? `<p><small>🍸 ${esc(t.barDrinks.replace("{drinks}", () => bar.fit.drinks.join(", ")))}</small></p>` : "";
+    return `${ask}<div class="milkbox">${rows ? `<small>${esc(t.barFits)}</small>${rows}<small>${esc(t.barHint)}</small>` : esc(t.barNone)}${drinks}</div>`;
+  }
+
+  async _barAsk(date) {
+    const dish = this._dishOn(date);
+    if (!dish || (this._bar && this._bar.date === date && this._bar.dish === dish)) {
+      this._bar = null;
+      this._render();
+      return;
+    }
+    const asked = { date, dish, fit: null };
+    this._bar = asked;
+    this._render();
+    try {
+      const answer = await this._hass.callWS({ type: "call_service", domain: "barmate", service: "pair_food", service_data: { dish }, return_response: true });
+      asked.fit = (answer && answer.response) || {};
+    } catch (err) {
+      if (this._bar === asked) this._bar = null;
+      this._say(`${this.t.failed}: ${(err && err.message) || err}`, true);
+    }
+    this._render();
   }
 
   _milkNotice(d) {
@@ -6238,6 +6321,18 @@ class MenuMateCard extends HTMLElement {
         break;
       case "vote":
         this._call("menumate", "vote", { date, dish: name, person: this._me(), vote: el.dataset.vote }, null);
+        break;
+      case "bar-ask":
+        this._barAsk(date);
+        break;
+      case "bar-use":
+        this._call("menumate", "use_bottle", { date, bottle: el.dataset.id, cl: Number(el.dataset.cl) }, this.t.barUsed).then((ok) => {
+          if (ok) this._bar = null;
+          this._render();
+        });
+        break;
+      case "bar-undo":
+        this._call("menumate", "undo_bottle", { date }, this.t.barBack);
         break;
       case "vote-ask":
         this._call("menumate", "ask_for_votes", { phones: this._phones, path: window.location.pathname }, this.t.voteAsked).then((ok) => {

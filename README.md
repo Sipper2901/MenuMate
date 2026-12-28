@@ -32,6 +32,10 @@ tilbud i butikkerne i nærheden.
 - **Lys i køkkenet:** vælg nogle lamper, så blinker de, når uret ringer.
 - **Familien stemmer:** alle kan give 👍 eller 👎 til dagens ret og de andre forslag. *Bed dem
   stemme* sender en besked med link. Menuen skifter først, når nogen trykker *Brug vinderen*.
+- **Vin til maden:** har I også [BarMate](https://github.com/Sipper2901/BarMate) (0.3.0 eller nyere),
+  får hver ret knappen *Hvad passer til?*. Den viser flasker fra jeres egen bar. Vælg et glas, to
+  eller hele flasken, så trækkes det fra i BarMate, og det kan fortrydes. Uden BarMate vises
+  knappen ikke.
 - **Scan stregkoden:** læg varer på lageret med kameraet eller ved at skrive tallene. En vare, I har
   rettet navnet på, huskes til næste gang.
 - **Prisvagt** (slå til): besked, når noget, I tit køber, er mindst 30 % under normalprisen.
@@ -557,6 +561,7 @@ opsætning, entitets-id'er og en testguide.
 | --- | --- |
 | `menumate.start_timer` / `stop_timer` | Start et køkkenur: `minutes` og valgfrit `name`. Stop det med `id` (fra attributten `timers` på *Ugens menu*). Når det ringer, sendes hændelsen `menumate_timer_finished` |
 | `menumate.vote` / `ask_for_votes` | Stem på en ret: `date`, `dish`, `person` og `vote` (`up`, `down`, `none`). Eller send en besked til `phones` og bed dem stemme |
+| `menumate.use_bottle` / `undo_bottle` | Vælg en flaske fra BarMate til en ret: `date`, `bottle` og evt. `cl` (tom = resten af den åbne). Eller sæt den tilbage med `date` |
 | `menumate.find_barcode` / `add_scanned_item` | Slå en stregkode op (`code`), og læg varen på lageret (`code`, `name`, `amount`) |
 | `menumate.check_stock` / `answer_stock_check` / `set_check_date` | Spørg om lageret nu. Svar med `answer` (`yes`, `gone`, `later`) og evt. `names`. Vælg en dato for én vare med `name` og `date` (tom = automatisk) |
 | `menumate.check_bargains` | Se nu, om noget, I tit køber, er usædvanlig billigt |
