@@ -11,6 +11,7 @@ from typing import Any
 
 from .ai_output import Dish
 from .aisles import classify
+from .allergy import violation as allergy_violation
 from .diet import Diet
 from .geo import Location, NearbyChain, nearby_chains
 from .history import History, RepeatRules, Verdict, same_dish
@@ -93,6 +94,7 @@ class PlanSettings:
     leftovers: str = "off"  # en stor ret med rester dagen efter: "off", "random" eller "0"-"6"
     milk: str = "none"  # den mælk, I plejer at bruge, se ``milk.MILKS``
     avoid: tuple[str, ...] = ()  # ting, der ikke må være i maden, fx "svampe"
+    allergies: tuple[str, ...] = ()  # må aldrig være i maden, se ``allergy``
     favorites: tuple[str, ...] = ()  # bruges gerne tit
     always: tuple[str, ...] = ()  # bruges i alle retter, hvor det passer
     seasoning: str = "normal"  # hvor krydret (smag), for sig fra chili-styrken
@@ -109,6 +111,8 @@ class PlanSettings:
     meat_packs: tuple[float, ...] = MEAT_PACKS_KG  # bakker med kød i kg
     max_cold: int | None = None  # højst så mange kolde retter; None = ingen grænse
     skip_dates: tuple[date, ...] = ()  # dage uden aftensmad, fx juleaften
+    taken_dates: tuple[date, ...] = ()  # dage, I selv har aftalt: gæster eller noget fra fryseren
+    batch: tuple[int, int] | None = None  # (ugedag, måltider): lav altid ekstra til fryseren
     # Lært af «Gennemgå med AI»: varer, der ikke er den rigtige, og bedre navne at søge på
     blocked: tuple[tuple[str, tuple[str, ...]], ...] = ()
     search_as: tuple[tuple[str, str], ...] = ()
@@ -135,7 +139,13 @@ class PlanSettings:
     def adapt(self, dish: Dish) -> Dish:
         """Retten med jeres mælk, jeres foretrukne varer og ét navn pr. vare."""
         own = apply_preferences(apply_milk(dish, self.milk, self.language), self.preferred)
-        return apply_same(own, keep=(p.preferred for p in self.preferred))
+        changed = apply_same(own, keep=(p.preferred for p in self.preferred))
+        # En byttet vare må ikke gøre en sikker ret farlig, fx mandelmælk ved nøddeallergi.
+        return dish if self.unsafe(changed) and not self.unsafe(dish) else changed
+
+    def unsafe(self, dish: Dish) -> str | None:
+        """Hvorfor nogen ikke tåler retten, ellers None."""
+        return allergy_violation(dish, self.allergies, self.language) if self.allergies else None
 
     @property
     def count(self) -> int:
@@ -306,7 +316,10 @@ def cooking_units(dinners: list[PlannedDinner], portions: HouseholdPortions) -> 
     blev lavet, og har selv 0."""
     units = {d.day: (0.0 if d.is_leftovers else _day(portions, d)) for d in dinners}
     for d in dinners:
-        if d.leftovers_from is not None and d.leftovers_from in units:
+        if d.freeze and not d.is_leftovers:
+            units[d.day] = round(units[d.day] + d.freeze * portions.total_units, 2)
+    for d in dinners:
+        if d.leftovers_from is not None and not d.frozen and d.leftovers_from in units:
             units[d.leftovers_from] = round(units[d.leftovers_from] + _day(portions, d), 2)
     return units
 
@@ -498,6 +511,7 @@ def _request(
         organic=settings.organic,
         detail=settings.detail,
         avoid=settings.avoid,
+        allergies=settings.allergies,
         favorites=settings.favorites,
         always=settings.always,
         seasoning=settings.seasoning,
@@ -538,7 +552,11 @@ async def _select_dishes(
     lang = settings.language
     # Egne opskrifter først; AI'en laver resten.
     own = pick_own(
-        [r for r in settings.own_recipes if not must or fits(r, must, lang)],
+        [
+            r
+            for r in settings.own_recipes
+            if (not must or fits(r, must, lang)) and not settings.unsafe(settings.adapt(r))
+        ],
         min(settings.own_count, count),
         # Jeres egen pizza må gerne komme igen hver fredag, medmindre nogen ikke kan lide den.
         history=_dislikes(history) if must else history,
@@ -996,12 +1014,13 @@ async def make_plan(
     # En stor ret med rester dagen efter: der skal bruges én ret færre.
     days = menu_days(start, settings.count, settings.weekdays)
     skipped = [d for d in days if d in settings.skip_dates]
+    days = [d for d in days if d not in settings.taken_dates]
     if skipped:
         days = [d for d in days if d not in settings.skip_dates]
         names = ", ".join(f"{d:%d.%m}" for d in skipped)
         notes.append(msg(settings.language, "skip_dates_note", days=names))
-        if not days:
-            raise PlanError(msg(settings.language, "skip_dates_all"))
+    if not days:
+        raise PlanError(msg(settings.language, "skip_dates_all"))
     market = await _open_market(provider, location, settings, today, notes, shelves=shelves)
     factor = settings.pool_factor if market.chains else 1
     report("plan", total=max(1, len(days) - (settings.leftovers != "off")) * max(1, factor))
@@ -1090,6 +1109,12 @@ async def make_plan(
     planned = sorted(
         [*planned, *(PlannedDinner(d, dish) for d, dish in fixed.items())], key=lambda p: p.day
     )
+    if settings.batch:
+        weekday, meals = settings.batch
+        planned = [
+            replace(p, freeze=meals) if p.day.weekday() == weekday and not p.is_leftovers else p
+            for p in planned
+        ]
     notes.extend(_slow_notes(settings, planned))
     cooked, units = _cooking(planned, portions, settings)
     if settings.extras and market.chains:
@@ -1254,8 +1279,8 @@ async def replace_dishes(
     planned = []
     for p in sorted(current, key=lambda x: x.day):
         if p.day in replacements:
-            planned.append(replace(p, dish=replacements[p.day], leftovers_from=None))
-        elif p.leftovers_from in replacements:
+            planned.append(replace(p, dish=replacements[p.day], leftovers_from=None, frozen=""))
+        elif p.leftovers_from in replacements and not p.frozen:
             planned.append(replace(p, dish=replacements[p.leftovers_from]))
         else:
             planned.append(p)

@@ -54,7 +54,7 @@ class AdjustMixin(_Base):
 
         async def work() -> PlanOutcome:
             try:
-                new = await adjust_dish(self.ask_ai, old, change, self.settings)
+                new = await adjust_dish(self.ask_ai, old, change, self.settings_on([day]))
             except AdjustError as err:
                 raise PlanError(self.tr("adjust_failed", err=err)) from err
             if any(same_dish(new.name, d.dish.name) for d in self.dinners if d.dish != old):
@@ -80,6 +80,7 @@ class AdjustMixin(_Base):
         if saved is None:
             raise ServiceValidationError(self.tr("adjust_none"))
         original = Dish.from_dict(saved["dish"])
+        self.refuse_unsafe(original, day)
         outcome = await self._locked(lambda: self._with_dish(current, original))
         self.adjusted.pop(current.name, None)
         await self._dish_changed(outcome, current, original, "")
@@ -129,7 +130,10 @@ class AdjustMixin(_Base):
     async def _with_dish(self, old: Dish, new: Dish) -> PlanOutcome:
         today = dt_util.now().date()
         # Restedagen spiser den samme ret, så den følger med.
-        dinners = [replace(d, dish=new) if d.dish == old else d for d in self.dinners]
+        dinners = [
+            replace(d, dish=new) if d.dish == old and not d.frozen else d for d in self.dinners
+        ]
+        self.check_new_dishes(dinners)
         return await refresh_menu(
             provider=self.provider(),
             location=self.location,

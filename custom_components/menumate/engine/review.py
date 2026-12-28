@@ -14,6 +14,7 @@ from typing import Any
 
 from .ai_output import Dish, extract_json
 from .aisles import classify
+from .allergy import prompt_line as allergy_line
 from .avoid import avoided_in
 from .diet import violation as diet_violation
 from .geo import Location
@@ -137,6 +138,8 @@ def build_review_prompt(
         )
     if settings.avoid:
         lines.append(msg(lang, "prompt_avoid_items", items=", ".join(settings.avoid)))
+    if allergy := allergy_line(settings.allergies, lang):
+        lines.append(allergy)
     if settings.diets:
         lines.append(msg(lang, "review_diets", diets=", ".join(settings.diets)))
     lines.append(msg(lang, "review_rules"))
@@ -186,7 +189,7 @@ def _allowed(s: Suggestion, dishes: list[Dish], settings: PlanSettings) -> bool:
             return False
         if diet_violation(changed, settings.diets, settings.language):
             return False
-        if avoided_in(changed, settings.avoid):
+        if avoided_in(changed, settings.avoid) or settings.unsafe(changed):
             return False
     return True
 

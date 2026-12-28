@@ -186,6 +186,7 @@ from .engine.pictures import MAX_PICTURE, PICTURES_URL, TYPES, is_picture_name
 from .engine.purchases import CATEGORIES
 from .engine.service import PlanError
 from .engine.stores import MAX_FAVORITES
+from .home_services import register as register_home
 from .manager import MenuMateManager, default_start
 from .saved import async_remember, async_restore_data
 from .smart_ha import REPORT_HOUR, WATCH_HOUR
@@ -1510,6 +1511,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         schema=HISTORY_SCHEMA,
         supports_response=SupportsResponse.ONLY,
     )
+    register_home(hass, _manager)
     return True
 
 
@@ -1553,6 +1555,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: MenuMateConfigEntry) -> 
         if manager.dinner_time is None or manager.start_notified == now.date():
             return
         hass.async_create_task(_check_start(manager), name="menumate start reminder")
+
+    @callback
+    def _party_check(now: datetime) -> None:
+        if manager.parties:
+            hass.async_create_task(_check_party(manager), name="menumate party lights")
+
+    entry.async_on_unload(async_track_time_change(hass, _party_check, second=5))
 
     # Hvert minut: er det tid til at gå i gang med aftenens ret?
     entry.async_on_unload(async_track_time_change(hass, _start_check, second=20))
@@ -1671,6 +1680,13 @@ async def _check_start(manager: MenuMateManager) -> None:
         await manager.async_check_start()
     except Exception:
         _LOGGER.exception("Beskeden om aftenens ret kunne ikke sendes")
+
+
+async def _check_party(manager: MenuMateManager) -> None:
+    try:
+        await manager.async_check_party()
+    except Exception:
+        _LOGGER.exception("Lyset til aftenen med gæster kunne ikke tændes")
 
 
 async def _check_expiring(manager: MenuMateManager) -> None:

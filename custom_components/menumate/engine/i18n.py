@@ -448,6 +448,54 @@ MESSAGES: dict[str, dict[str, str]] = {
             "Brug helst ikke: {items}. Det har været i retter, nogen i husstanden ikke kunne lide."
         ),
         "rej_avoid": "indeholder {item}, som I ikke vil have",
+        # --- allergier, fryser, madpakker og gæster ---
+        "allergy_guest": "en gæst",
+        "allergy_stop": "{dish} indeholder noget, der ikke tåles: {items}",
+        "freezer_used": (
+            "Et af de ekstra måltider af {dish} er allerede spist eller lagt på en dag. "
+            "Fjern det fra dagen først"
+        ),
+        "freezer_unknown": "Det måltid ligger ikke i fryseren mere",
+        "freezer_empty": "Der er ikke flere måltider tilbage af den ret",
+        "freezer_same_day": "Retten blev lavet den dag. Vælg en senere dag",
+        "frozen_note": "Færdiglavet fra fryseren, lavet {day}. Skal kun varmes",
+        "frozen_thaw": "{dish} (færdiglavet)",
+        "batch_theme": "en gryderet, sovs, suppe eller et fad, der er god at fryse og varme igen",
+        "lunch_days": "Vælg 1-{n} dage fra i dag og frem",
+        "party_guests": "Skriv, hvor mange gæster der kommer (1-{n})",
+        "party_exists": "Der er allerede planlagt gæster den dag. Aflys først",
+        "party_none": "Der er ikke planlagt gæster den dag",
+        "party_no_dish": "Der er ingen ret at beholde den dag",
+        "party_dish": "Gæstemiddag",
+        "party_failed": "Kokken fandt ikke på en ret til gæsterne. Prøv igen",
+        "party_no_drinks": "BarMate svarede ikke, så drinks er ikke med på listen",
+        "party_no_safe_drinks": "BarMate har ingen drinks, som alle tåler",
+        "party_wish": (
+            "Der kommer gæster ({guests}), så lav noget lidt festligt, der er nemt at lave til "
+            "mange, og hvor det meste kan gøres klar i forvejen."
+        ),
+        "side_failed": "Kokken fandt ikke på noget, der kan bruges: {detail}",
+        "side_lunch": (
+            "Foreslå {count} forskellige madpakker. De skal kunne spises kolde af en madkasse med "
+            "fryseklods, være nemme at pakke og mætte godt. Ingen opvarmning og intet råt kød, "
+            "rå fisk eller rå æg."
+        ),
+        "side_lunch_context": (
+            "Aftensmaden dagen før. Byg gerne madpakken over den, så man laver lidt ekstra om "
+            "aftenen og køler det hurtigt ned. Skriv hele mængden til madpakken i ingredienserne:"
+        ),
+        "side_starter": "Foreslå {count} forret til et måltid med gæster. Små portioner.",
+        "side_starter_context": "Den skal passe til resten af menuen:",
+        "side_dessert": "Foreslå {count} dessert til et måltid med gæster.",
+        "side_dessert_context": "Den skal passe til resten af menuen:",
+        "side_stock": "Det her har vi hjemme, så brug det gerne: {items}.",
+        "rej_allergy": "indeholder {word}, og én i husstanden tåler ikke {item}",
+        "prompt_allergy": (
+            "ALLERGI, det vigtigste af alt: Ingen ret må indeholde noget med: {items}. Det gælder "
+            "også saucer, marinader, bouillon, færdigvarer, tilbehør og pynt. Bruger du en sikker "
+            "erstatning, så skriv den fulde vare hver gang, fx «glutenfri pasta», «havrefløde» "
+            "eller «laktosefri mælk»."
+        ),
         "avoid_exists": "'{name}' står allerede på listen over ting, I ikke vil have",
         "avoid_missing": "'{name}' står ikke på listen over ting, I ikke vil have",
         "milk_note": "{day}: {dish} bruger {recipe}, men I plejer at bruge {usual}",
@@ -1247,6 +1295,55 @@ MESSAGES: dict[str, dict[str, str]] = {
             " like."
         ),
         "rej_avoid": "contains {item}, which you do not want",
+        # --- allergies, freezer, packed lunches and guests ---
+        "allergy_guest": "a guest",
+        "allergy_stop": "{dish} contains something that isn't tolerated: {items}",
+        "freezer_used": (
+            "One of the extra meals of {dish} has already been eaten or put on a day. "
+            "Remove it from the day first"
+        ),
+        "freezer_unknown": "That meal is no longer in the freezer",
+        "freezer_empty": "There are no meals left of that dish",
+        "freezer_same_day": "The dish was made that day. Choose a later day",
+        "frozen_note": "Ready-made from the freezer, made on {day}. Just heat it",
+        "frozen_thaw": "{dish} (ready-made)",
+        "batch_theme": "a stew, sauce, soup or bake that freezes and reheats well",
+        "lunch_days": "Choose 1-{n} days from today onwards",
+        "party_guests": "Enter how many guests are coming (1-{n})",
+        "party_exists": "Guests are already planned that day. Cancel first",
+        "party_none": "No guests are planned that day",
+        "party_no_dish": "There is no dish to keep that day",
+        "party_dish": "Guest dinner",
+        "party_failed": "The chef couldn't come up with a dish for the guests. Try again",
+        "party_no_drinks": "BarMate didn't answer, so drinks are not on the list",
+        "party_no_safe_drinks": "BarMate has no drinks that everyone can have",
+        "party_wish": (
+            "Guests are coming ({guests}), so make something a little festive that is easy to "
+            "make for many, and where most can be prepared ahead."
+        ),
+        "side_failed": "The chef couldn't come up with anything usable: {detail}",
+        "side_lunch": (
+            "Suggest {count} different packed lunches. They must be eaten cold from a lunch box "
+            "with an ice pack, be easy to pack and filling. No reheating and no raw meat, raw "
+            "fish or raw egg."
+        ),
+        "side_lunch_context": (
+            "The dinner the evening before. Feel free to build the lunch on it, so a little extra "
+            "is cooked in the evening and cooled quickly. List the full amount for the lunch in "
+            "the ingredients:"
+        ),
+        "side_starter": "Suggest {count} starter for a meal with guests. Small portions.",
+        "side_starter_context": "It must go with the rest of the menu:",
+        "side_dessert": "Suggest {count} dessert for a meal with guests.",
+        "side_dessert_context": "It must go with the rest of the menu:",
+        "side_stock": "We have this at home, so feel free to use it: {items}.",
+        "rej_allergy": "contains {word}, and someone in the household can't have {item}",
+        "prompt_allergy": (
+            "ALLERGY, more important than anything else: No dish may contain anything with: "
+            "{items}. That includes sauces, marinades, stock, ready-made products, sides and "
+            "garnish. If you use a safe substitute, write the full product every time, e.g. "
+            '"gluten-free pasta", "oat cream" or "lactose-free milk".'
+        ),
         "avoid_exists": "'{name}' is already on the list of things you do not want",
         "avoid_missing": "'{name}' is not on the list of things you do not want",
         "milk_note": "{day}: {dish} uses {recipe}, but you usually use {usual}",

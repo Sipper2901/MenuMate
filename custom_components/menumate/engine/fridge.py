@@ -170,6 +170,7 @@ async def make_fridge_dish(
         language=lang,
         detail=settings.detail,
         avoid=settings.avoid,
+        allergies=settings.allergies,
         soft_avoid=settings.soft_avoid,
         kitchen=settings.kitchen,
         feedback=settings.feedback,

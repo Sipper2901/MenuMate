@@ -26,6 +26,22 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
 
 ## Features
 
+- **Allergies per person:** enter what each person can't have under *Allergies* on the card: the 14 EU
+  allergens, lactose or your own, e.g. *kiwi*. Dishes with it are always rejected, whether they come from
+  the AI, your own recipes, a swap or *Change dish*. The code reads the name, ingredients and steps, and
+  would rather reject one too many. If something unsafe is already on the menu, you get a warning.
+  **Always read the label:** MenuMate can't see traces of allergens or what is in ready-made products.
+- **Cook once, eat three times:** choose *Extra for the freezer* on a dish and make 1-4 extra meals for all of
+  you. They are added to the shopping list. Once the dish is cooked, the meals are listed under *Pantry* and can
+  be put on another day, with nothing to buy or cook. With *Fixed freezer day* it happens e.g. every Sunday, and
+  the chef picks a dish that freezes well.
+- **Packed lunches:** the chef makes one for each day from the dinner the evening before and what you have at
+  home. The amount follows who it is for, and the items go on the shopping list.
+- **Evening with guests:** enter the date, how many are coming and what they can't have. The chef makes a main
+  course, and a starter and dessert if you like. With [BarMate](https://github.com/Sipper2901/BarMate) (0.7.0 or
+  later) it picks drinks, and everything goes on the same shopping list. With
+  [RoomMate](https://github.com/Sipper2901/RoomMate) (0.8.0 or later) the cosy lights turn on when the guests
+  arrive. A new menu leaves the evening alone.
 - **Cook mode:** press *Cooking mode* on a dish and see one large step at a time on the whole screen.
   If it says "boil for 12 min", one tap starts the timer. The screen stays on when Home Assistant is
   opened with https. The timers run in Home Assistant, so they ring on the phone even if the card is
@@ -577,6 +593,11 @@ walkthrough are in [`docs/dashboard.md`](docs/dashboard.md) (Danish).
 | `menumate.set_menu_days` | `days` (e.g. `[mon, tue, wed, thu, fri]`) and/or `leftovers` (`off`, `random` or a weekday) |
 | `menumate.set_wishes` | `next_menu` (next menu only) and/or `always` (standing requests) |
 | `menumate.stop_generation` | Stop the chef. The old menu stays |
+| `menumate.set_allergies` | What a person can't have: `person` and `items` (several with commas). Empty = remove everything |
+| `menumate.set_freezer_meals` / `set_freezer_day` | Make extra meals for the freezer: `date` and `meals` (0-4). Or every week: `day` (`mon`-`sun` or `off`) and `meals` |
+| `menumate.eat_from_freezer` / `remove_freezer_meal` | Put a ready-made meal on a day: `meal` (id from the `freezer_meals` attribute on *Weekly menu*) and `date`. Or remove one meal |
+| `menumate.make_lunches` | Packed lunches for `dates` (up to 7), optionally `people` and `wishes` |
+| `menumate.plan_party` / `cancel_party` | Evening with guests: `date`, `adults`, `children`, `time`, `wishes`, `allergies`, `starter`, `dessert`, `drinks_per_guest`, `lights` and `keep_dish`. Cancel with `date` |
 | `menumate.add_avoid_item` / `remove_avoid_item` | Things that must not be in the food (`name`, several with commas) |
 | `menumate.set_chef_name` | The chef's name (`name`; empty = The chef). Also a text entity and a field on the card |
 | `menumate.set_budget` | Food budget per month (`amount` in DKK; 0 = no budget) |
@@ -655,6 +676,7 @@ data:
 - **To the AI:** number of adults and children, the children's ages, the time limit, diet,
   spice, wishes, a few cheap items from this week's offers and which dishes must not be
   suggested. **Never** names or sex.
+- **Allergies:** the AI is told what the food must not contain, but **never** who it is for.
 - **To the AI, when you ask for it:** pictures of receipts and cookbooks, and the text of a recipe page that does not
   have the recipe as data. With an AI in the cloud they leave your home.
 - **Pictures you add to recipes** stay in Home Assistant (the folder `menumate/pictures`) and are part of the
@@ -671,6 +693,9 @@ data:
 
 ## Limitations
 
+- **Allergies are checked from the text of the recipe.** MenuMate can miss an unusual name and can't see what
+  is in a ready-made product. The allergies apply to every dish, even when the person isn't eating. Drinks are
+  only checked in *Evening with guests*.
 - **The portion table is an approximation** – a simplified table of energy needs by age and
   sex, not the official Nordic recommendations (NNR 2023). Treat it as a guide.
 - **Matching products is educated guesswork.** MenuMate prefers no item over a wrong one, but

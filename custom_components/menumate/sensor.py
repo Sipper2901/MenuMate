@@ -50,6 +50,8 @@ class MenuSensor(MenuMateEntity, SensorEntity):
             "extras",
             "timers",
             "votes",
+            "freezer_meals",
+            "parties",
         }
     )
     _attr_icon = "mdi:silverware-fork-knife"
@@ -85,6 +87,8 @@ class MenuSensor(MenuMateEntity, SensorEntity):
             "removed_dish": manager.dropped_state(),
             "fridge": manager.fridge_state(),
             "extras": manager.extras_state(),
+            "freezer_meals": manager.freezer_state(),
+            "parties": manager.party_state(),
             "timers": list(manager.timers),
             "votes": manager.votes_state(),
         }
@@ -93,7 +97,9 @@ class MenuSensor(MenuMateEntity, SensorEntity):
 class TodaySensor(MenuMateEntity, SensorEntity):
     """Dagens ret. Er der ingen i dag, står den næste ret i attributterne."""
 
-    _unrecorded_attributes = frozenset({"ingredients", "ingredient_info", "steps", "description"})
+    _unrecorded_attributes = frozenset(
+        {"ingredients", "ingredient_info", "steps", "description", "allergy"}
+    )
     _attr_icon = "mdi:chef-hat"
 
     def __init__(self, manager) -> None:

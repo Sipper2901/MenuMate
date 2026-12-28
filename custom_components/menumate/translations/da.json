@@ -2268,6 +2268,150 @@
           "description": "Kun i én afdeling, fx beverages. Tom er alle."
         }
       }
+    },
+    "set_allergies": {
+      "name": "Allergier",
+      "description": "Det, en person ikke tåler. Retter med det bliver altid afvist. En tom liste fjerner det hele.",
+      "fields": {
+        "person": {
+          "name": "Person",
+          "description": "Navnet på personen i husstanden."
+        },
+        "items": {
+          "name": "Tåler ikke",
+          "description": "Fx «nødder, kiwi»."
+        }
+      }
+    },
+    "set_freezer_meals": {
+      "name": "Lav ekstra til fryseren",
+      "description": "Lav flere måltider af dagens ret, og læg dem i fryseren.",
+      "fields": {
+        "date": {
+          "name": "Dato",
+          "description": "Dagen, retten laves."
+        },
+        "meals": {
+          "name": "Ekstra måltider",
+          "description": "0 = kun til dagen selv."
+        }
+      }
+    },
+    "set_freezer_day": {
+      "name": "Fast dag til fryseren",
+      "description": "Lav altid ekstra måltider til fryseren på den ugedag.",
+      "fields": {
+        "day": {
+          "name": "Ugedag",
+          "description": "«off» slår det fra."
+        },
+        "meals": {
+          "name": "Ekstra måltider",
+          "description": "Så mange måltider til hele husstanden."
+        }
+      }
+    },
+    "eat_from_freezer": {
+      "name": "Spis fra fryseren",
+      "description": "Læg et færdigt måltid fra fryseren på en dag. Der købes ikke ind til dagen.",
+      "fields": {
+        "meal": {
+          "name": "Måltid",
+          "description": "Måltidets id fra sensoren «Ugens menu» (freezer_meals)."
+        },
+        "date": {
+          "name": "Dato",
+          "description": "Dagen, det skal spises."
+        }
+      }
+    },
+    "remove_freezer_meal": {
+      "name": "Fjern måltid fra fryseren",
+      "description": "Ét måltid er spist uden for menuen eller smidt ud.",
+      "fields": {
+        "meal": {
+          "name": "Måltid",
+          "description": "Måltidets id fra sensoren «Ugens menu» (freezer_meals)."
+        }
+      }
+    },
+    "make_lunches": {
+      "name": "Lav madpakker",
+      "description": "Én madpakke pr. dag ud fra aftensmaden dagen før og det, I har hjemme.",
+      "fields": {
+        "dates": {
+          "name": "Datoer",
+          "description": "Op til 7 dage."
+        },
+        "people": {
+          "name": "Til hvem",
+          "description": "Navne adskilt af komma. Tom = børnene."
+        },
+        "wishes": {
+          "name": "Ønsker",
+          "description": "Fx «ingen rugbrød»."
+        }
+      }
+    },
+    "plan_party": {
+      "name": "Aften med gæster",
+      "description": "Menu, drinks fra BarMate, indkøb og hyggelys i RoomMate til en aften med gæster.",
+      "fields": {
+        "date": {
+          "name": "Dato",
+          "description": "Dagen, gæsterne kommer."
+        },
+        "adults": {
+          "name": "Voksne gæster",
+          "description": "Ud over jer selv."
+        },
+        "children": {
+          "name": "Børn",
+          "description": "Ud over jeres egne."
+        },
+        "time": {
+          "name": "Klokken",
+          "description": "Hvornår hyggelyset skal tændes."
+        },
+        "wishes": {
+          "name": "Ønsker",
+          "description": "Fx «italiensk»."
+        },
+        "allergies": {
+          "name": "Gæsternes allergier",
+          "description": "Fx «gluten, skaldyr»."
+        },
+        "starter": {
+          "name": "Forret",
+          "description": "Lav også en forret."
+        },
+        "dessert": {
+          "name": "Dessert",
+          "description": "Lav også en dessert."
+        },
+        "drinks_per_guest": {
+          "name": "Drinks pr. gæst",
+          "description": "0 = ingen. Kræver BarMate."
+        },
+        "lights": {
+          "name": "Hyggelys",
+          "description": "Kræver RoomMate."
+        },
+        "keep_dish": {
+          "name": "Behold retten",
+          "description": "Brug den ret, der allerede står på dagen."
+        }
+      }
+    },
+    "cancel_party": {
+      "name": "Aflys gæster",
+      "description": "Retten bliver, men kun til jer selv.",
+      "fields": {
+        "date": {
+          "name": "Dato",
+          "description": "Dagen med gæster."
+        }
+      }
     }
   }
 }

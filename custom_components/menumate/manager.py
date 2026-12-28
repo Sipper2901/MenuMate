@@ -28,6 +28,7 @@ from homeassistant.util import dt as dt_util
 
 from .adjust_ha import AdjustMixin
 from .ailog_ha import AiLogMixin
+from .allergy_ha import AllergyMixin
 from .barmate_ha import BarMateMixin
 from .books_ha import BooksMixin
 from .const import (
@@ -37,6 +38,7 @@ from .const import (
     CONF_APPROVE_FIRST,
     CONF_AUTO_CONSUME,
     CONF_AVOID,
+    CONF_BATCH_DAY,
     CONF_BOUGHT_TO_PANTRY,
     CONF_BUDGET,
     CONF_BUSY_CALENDARS,
@@ -208,9 +210,11 @@ from .engine.units import price_offer
 from .engine.why import keyed
 from .extras import ExtrasMixin
 from .feedback_ha import FeedbackMixin, OwnPurchaseMixin
+from .freezer_ha import FreezerMixin
 from .instore_ha import StoreNoticeMixin
 from .kitchen_ha import KitchenMixin
 from .list_ha import NoticeMixin, OwnPriceMixin
+from .party_ha import PartyMixin
 from .receipt_ha import ReceiptMixin
 from .rema_app import RemaAppMixin
 from .retry_ha import RetryMixin
@@ -270,6 +274,9 @@ class MenuMateManager(
     BarMateMixin,
     StockMixin,
     VoiceMixin,
+    AllergyMixin,
+    FreezerMixin,
+    PartyMixin,
 ):
     """Ejer personer, lager, historik, ugens menu og indkøbsliste."""
 
@@ -305,6 +312,8 @@ class MenuMateManager(
         self.setup_barmate()
         self.setup_stock()
         self.setup_voice()
+        self.setup_freezer()
+        self.setup_party()
 
         self.pantry = Pantry()
         self.history = History()
@@ -536,7 +545,7 @@ class MenuMateManager(
         new_dish = swap_milk(dinner.dish, recipe, self.milk, self.language)
         # Restedagen bruger samme ret, så den skal også have den nye udgave.
         dinners = [
-            replace(d, dish=new_dish) if d.day == day or d.leftovers_from == day else d
+            replace(d, dish=new_dish) if d.day == day or d.eats_from(day) else d
             for d in self.dinners
         ]
         await self._refresh(dinners)
@@ -634,6 +643,7 @@ class MenuMateManager(
             leftovers=self.leftovers_day,
             milk=self.milk,
             avoid=self.avoid,
+            allergies=self.all_allergies,
             day_minutes=self.day_minutes,
             favorites=tuple(f["name"] for f in self.favorites if not f["always"]),
             always=tuple(f["name"] for f in self.favorites if f["always"]),
@@ -651,7 +661,8 @@ class MenuMateManager(
             stock_repeat=bool(self.options.get(CONF_STOCK_REPEAT, True)),
             now=dt_util.now(),
             dinner_time=self.dinner_time,
-            **self.kitchen_settings(),
+            **self.batch_settings(),
+            taken_dates=tuple(d.day for d in self.kept_dinners()),
             feedback=self.feedback_lines(),
             skip_dates=tuple(
                 sorted(
@@ -816,6 +827,8 @@ class MenuMateManager(
         self.load_smart(data)
         self.load_barmate(data)
         self.load_stock(data)
+        self.load_freezer(data)
+        self.load_party(data)
         self.thaw_told = [str(x) for x in data.get("thaw_told") or []]
         approved = data.get("approved_at")
         self.approved_at = dt_util.parse_datetime(approved) if approved else None
@@ -886,6 +899,8 @@ class MenuMateManager(
                 **self.save_smart(),
                 **self.save_barmate(),
                 **self.save_stock(),
+                **self.save_freezer(),
+                **self.save_party(),
                 "milk_ok": self.milk_ok,
                 "consume_from": self.consume_from.isoformat() if self.consume_from else None,
                 "prices": self.prices.to_dict(),
@@ -1243,6 +1258,8 @@ class MenuMateManager(
             now = dt_util.now().date()
             start = next_monday(now) if period == "next_week" else now
 
+        kept = self.kept_dinners()
+
         async def work() -> PlanOutcome:
             settings = self.settings
             overrides: dict[str, Any] = {}
@@ -1301,7 +1318,7 @@ class MenuMateManager(
                 settings=settings,
                 today=today,
                 start=begin,
-                previous=self.dinners,
+                previous=[d for d in self.dinners if d not in kept],
                 prices=self._price_book(today),
                 shelves=self.shelves,
             )
@@ -1342,9 +1359,13 @@ class MenuMateManager(
             taken = {d.day for d in outcome.dinners}
             keep = [d for d in self.dinners if d.day >= next_monday(today) and d.day not in taken]
             keep += [d for d in self.dinners if today <= d.day < new_start]
+        # Gæster og måltider fra fryseren er aftalt og bliver stående.
+        taken = {d.day for d in (*outcome.dinners, *keep)}
+        agreed = [d for d in kept if d in self.dinners]
+        keep += [d for d in agreed if d.day not in taken]
         # Vælger man selv dagene, mangler der måske stadig at blive købt ind til de dage, der
         # bliver stående. Er alt til retten krydset af, skal der ikke købes ind igen.
-        unbought = self._still_to_buy(keep) if period else set()
+        unbought = self._still_to_buy(keep if period else agreed)
         self.settle_extras(self.rows())
         self._apply(outcome, keep=keep)
         self.carried = {d.day.isoformat() for d in keep} - unbought
@@ -1398,7 +1419,8 @@ class MenuMateManager(
         return {
             key
             for d in dinners
-            if (key := d.day.isoformat()) not in self.carried | set(self.cooked) | self.skipped
+            if not d.frozen
+            and (key := d.day.isoformat()) not in self.carried | set(self.cooked) | self.skipped
             and any(name_matches(i.match_name, m) for i in d.dish.ingredients for m in missing)
         }
 
@@ -1522,7 +1544,7 @@ class MenuMateManager(
                 persons=self.persons,
                 pantry=self.pantry,
                 history=self.history,
-                settings=self.settings,
+                settings=self.settings_on(days),
                 today=dt_util.now().date(),
                 current=self.dinners,
                 days=days,
@@ -1594,11 +1616,11 @@ class MenuMateManager(
                 raise ServiceValidationError(self.tr("leftovers_of_leftovers"))
             if following is None:
                 raise ServiceValidationError(self.tr("leftovers_no_next_day"))
-            if following.leftovers_from == day:
+            if following.eats_from(day):
                 return None
-            if any(d.leftovers_from == following.day for d in self.dinners):
+            if any(d.eats_from(following.day) for d in self.dinners):
                 raise ServiceValidationError(self.tr("leftovers_next_has_leftovers"))
-            changed = replace(following, dish=source.dish, leftovers_from=day)
+            changed = replace(following, dish=source.dish, leftovers_from=day, frozen="", freeze=0)
             history = list(self.history.entries)
             # Retten, der var planlagt den dag, er ikke spist, så den tæller ikke i historikken.
             self.history.entries = [
@@ -1616,7 +1638,7 @@ class MenuMateManager(
             except Exception:
                 self.history.entries = history
                 raise
-        if following is None or following.leftovers_from != day:
+        if following is None or not following.eats_from(day):
             return None
         return await self.async_replace(dates=[following.day])
 
@@ -1681,6 +1703,7 @@ class MenuMateManager(
             a.extra_adults == b.extra_adults
             and a.extra_children == b.extra_children
             and a.absent == b.absent
+            and a.freeze == b.freeze
             and len(involved) == 2
             and not again
         )
@@ -1858,6 +1881,7 @@ class MenuMateManager(
 
     async def _refresh(self, dinners: list[PlannedDinner]) -> PlanOutcome:
         today = dt_util.now().date()
+        self.check_new_dishes(dinners)
 
         async def work() -> PlanOutcome:
             return await refresh_menu(
@@ -1984,9 +2008,15 @@ class MenuMateManager(
             self.cooked[key] = taken
             self.note_rescued(day, taken)
             self._record_meal(dinner)
+            self.stash(dinner)
+            self.note_eaten(dinner, True)
         else:
             if key not in self.cooked:
                 raise ServiceValidationError(self.tr("not_cooked_yet", day=key))
+            self.check_unstash(day)
+            self.unstash(day)
+            if dinner is not None:
+                self.note_eaten(dinner, False)
             taken = self.cooked.pop(key)
             self.forget_rescued(day)
             for item in taken:
@@ -2007,6 +2037,9 @@ class MenuMateManager(
             known = ", ".join(d.day.isoformat() for d in self.dinners) or "-"
             raise ServiceValidationError(self.tr("no_such_day", day=key, known=known))
         if skipped:
+            self.check_unstash(day)
+            self.unstash(day)
+            self.note_eaten(dinner, False)
             returned = self.cooked.pop(key, [])
             self.forget_rescued(day)
             for item in returned:
@@ -2055,6 +2088,7 @@ class MenuMateManager(
     async def async_archive_past(self, today: date | None = None) -> int:
         """Læg de dage, der er gået, i historikken. Kører lige efter midnat."""
         today = today or dt_util.now().date()
+        settled = self.settle_meals(today)
         count = self._archive(d for d in self.dinners if d.day < today)
         before = len(self.archive.days)
         self.archive.prune(today, self.history_days)
@@ -2071,7 +2105,7 @@ class MenuMateManager(
             self.carried -= eaten
             self.dinners = [d for d in self.dinners if d.day.isoformat() not in eaten]
             self._push()
-        if count or len(self.archive.days) != before:
+        if count or settled or len(self.archive.days) != before:
             await self.async_save()
         return count
 
@@ -2835,6 +2869,7 @@ class MenuMateManager(
         ]
         salling = self.salling.problem(self.language) if self.salling is not None else None
         return [
+            *self.allergy_notes(),
             *self.notes,
             *([salling] if salling else []),
             *extra,
@@ -2868,7 +2903,7 @@ class MenuMateManager(
 
     def cook_units(self, dinner: PlannedDinner) -> float:
         """Portioner, der skal laves den dag: med rester til dagen efter, og 0 på en restedag."""
-        if not any(d.is_leftovers for d in self.dinners):
+        if not any(d.is_leftovers or d.freeze for d in self.dinners):
             return self.day_units(dinner)
         household = household_portions(self.persons, dt_util.now().date())
         return cooking_units(self.dinners, household).get(dinner.day, self.day_units(dinner))
@@ -2879,7 +2914,7 @@ class MenuMateManager(
         cook = self.cook_units(dinner)
         away = [p.name for p in self.persons if p.id in dinner.absent]
         leftovers_for = next(
-            (d.day.isoformat() for d in self.dinners if d.leftovers_from == dinner.day), None
+            (d.day.isoformat() for d in self.dinners if d.eats_from(dinner.day)), None
         )
         lines = []
         for ingredient in [] if dinner.is_leftovers else dinner.dish.ingredients:
@@ -2927,6 +2962,11 @@ class MenuMateManager(
             "leftovers_from": dinner.leftovers_from.isoformat() if dinner.leftovers_from else None,
             "leftovers_for": leftovers_for,
             "cook_portions": cook,
+            "freeze": 0 if dinner.is_leftovers else dinner.freeze,
+            "frozen": bool(dinner.frozen),
+            "allergy": self.allergy_hits(dinner.dish, dinner.day)
+            if dinner.day >= dt_util.now().date()
+            else [],
             "cooked": dinner.day.isoformat() in self.cooked,
             "bottle": self.bottle_for(dinner.day),
             "skipped": dinner.day.isoformat() in self.skipped,
@@ -2999,6 +3039,7 @@ class MenuMateManager(
                 await self.async_save()
                 self.notify()
                 return
+            self.check_frozen(rows)
             history, saved = list(self.history.entries), rows
             # Er dagen efter ændret eller lavet i mellemtiden, beholdes den, som den er nu.
             now = {d.day: d for d in self.dinners}
@@ -3253,7 +3294,7 @@ class MenuMateManager(
         )
         found = []
         for spare in sorted(self.spares, key=lambda x: x.estimated):
-            if spare.dish.minutes > max_minutes:
+            if spare.dish.minutes > max_minutes or self.allergy_text(spare.dish, dinner.day):
                 continue
             found.append(
                 {
@@ -3287,7 +3328,7 @@ class MenuMateManager(
             raise ServiceValidationError(self.tr("no_such_alternative", dish=dish, known=names))
         old = dinner.dish
         dinners = [
-            replace(d, dish=spare.dish) if d.day == day or d.leftovers_from == day else d
+            replace(d, dish=spare.dish) if d.day == day or d.eats_from(day) else d
             for d in self.dinners
         ]
         before_spares = list(self.spares)
@@ -3838,6 +3879,11 @@ class MenuMateManager(
             "auto_consume": bool(self.options.get(CONF_AUTO_CONSUME, True)),
             "bought_to_pantry": self.bought_to_pantry,
             "avoid": list(self.avoid),
+            "allergies": self.allergy_state(),
+            "freezer_day": self.options.get(CONF_BATCH_DAY) or "off",
+            "freezer_meals": self.batch[1] if self.batch else 2,
+            "lunch_people": [p.name for p in self.persons if p.id in self.lunch_people],
+            "helpers": self.helpers_state(),
             "favorites": self.favorites,
             "seasoning": self.seasoning,
             "budget": self.budget,

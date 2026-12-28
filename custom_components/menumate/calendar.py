@@ -30,11 +30,11 @@ def _event(manager: MenuMateManager, dinner: PlannedDinner) -> CalendarEvent:
     if dinner.leftovers_from is not None:
         day = WEEKDAYS[manager.language][dinner.leftovers_from.weekday()]
         summary = manager.tr("leftovers_name", dish=dish.name)
-        description = manager.tr("leftovers_note", day=day)
+        description = manager.tr("frozen_note" if dinner.frozen else "leftovers_note", day=day)
     else:
         summary = dish.name
         parts = [p for p in (dish.description, f"{dish.minutes} min") if p]
-        if any(d.leftovers_from == dinner.day for d in manager.dinners):
+        if any(d.eats_from(dinner.day) for d in manager.dinners):
             parts.append(manager.tr("leftovers_cook_double"))
         attrs = manager.dinner_attributes(dinner)
         if attrs["ingredients"]:

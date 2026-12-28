@@ -57,7 +57,7 @@ class ReviewMixin(_Base):
                 ask=self.ask_ai,
                 provider=self.provider(),
                 location=self.location,
-                settings=self.settings,
+                settings=self.settings_on(d.day for d in self.dinners),
                 today=today,
                 dinners=self.dinners,
                 shopping=self.shopping,

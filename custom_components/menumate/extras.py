@@ -49,6 +49,8 @@ class ExtrasMixin(_Base):
 
     def thaw_items(self, dinner: PlannedDinner) -> list[str]:
         """Det, retten bruger fra fryseren, og som skal op i god tid: "500 g hakket oksekød"."""
+        if dinner.frozen:
+            return [self.tr("frozen_thaw", dish=dinner.dish.name)]
         return self._frozen_in(self._uses(dinner))
 
     def _frozen_in(self, uses: list[Use]) -> list[str]:
@@ -80,6 +82,9 @@ class ExtrasMixin(_Base):
     def thaw_info(self, dinner: PlannedDinner) -> list[dict[str, Any]]:
         """Til kortet: hvad skal op, hvor længe, og senest hvornår."""
         rows = self._thaw_rows(self._uses(dinner))
+        if dinner.frozen:
+            text = self.tr("frozen_thaw", dish=dinner.dish.name)
+            rows = [{"name": dinner.dish.name, "text": text, "hours": 24, "keep_days": 1}]
         now = dt_util.now()
         for row in rows:
             out = take_out_day(dinner.day, row["hours"], self.thaw_hour, self.dinner_time)
@@ -362,6 +367,7 @@ class ExtrasMixin(_Base):
             rows.append({"text": text, "missing": normalise_name(ingredient.match_name) in keys})
         return {
             "dish": f.dish.name,
+            "allergy": self.allergy_hits(f.dish),
             "minutes": f.dish.minutes,
             "description": f.dish.description,
             "ingredients": rows,

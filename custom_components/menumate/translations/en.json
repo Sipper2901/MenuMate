@@ -2268,6 +2268,150 @@
           "description": "Only in one department, such as beverages. Empty means all."
         }
       }
+    },
+    "set_allergies": {
+      "name": "Allergies",
+      "description": "What a person can't have. Dishes with it are always rejected. An empty list removes everything.",
+      "fields": {
+        "person": {
+          "name": "Person",
+          "description": "The name of the person in the household."
+        },
+        "items": {
+          "name": "Can't have",
+          "description": "E.g. \"nuts, kiwi\"."
+        }
+      }
+    },
+    "set_freezer_meals": {
+      "name": "Make extra for the freezer",
+      "description": "Make more meals of the day's dish and freeze them.",
+      "fields": {
+        "date": {
+          "name": "Date",
+          "description": "The day the dish is made."
+        },
+        "meals": {
+          "name": "Extra meals",
+          "description": "0 = only for the day itself."
+        }
+      }
+    },
+    "set_freezer_day": {
+      "name": "Fixed freezer day",
+      "description": "Always make extra meals for the freezer on that weekday.",
+      "fields": {
+        "day": {
+          "name": "Weekday",
+          "description": "\"off\" turns it off."
+        },
+        "meals": {
+          "name": "Extra meals",
+          "description": "This many meals for the whole household."
+        }
+      }
+    },
+    "eat_from_freezer": {
+      "name": "Eat from the freezer",
+      "description": "Put a ready-made meal from the freezer on a day. Nothing is bought for that day.",
+      "fields": {
+        "meal": {
+          "name": "Meal",
+          "description": "The meal's id from the \"Weekly menu\" sensor (freezer_meals)."
+        },
+        "date": {
+          "name": "Date",
+          "description": "The day it will be eaten."
+        }
+      }
+    },
+    "remove_freezer_meal": {
+      "name": "Remove a freezer meal",
+      "description": "One meal was eaten outside the menu or thrown out.",
+      "fields": {
+        "meal": {
+          "name": "Meal",
+          "description": "The meal's id from the \"Weekly menu\" sensor (freezer_meals)."
+        }
+      }
+    },
+    "make_lunches": {
+      "name": "Make packed lunches",
+      "description": "One packed lunch per day based on the dinner the evening before and what you have at home.",
+      "fields": {
+        "dates": {
+          "name": "Dates",
+          "description": "Up to 7 days."
+        },
+        "people": {
+          "name": "For whom",
+          "description": "Names separated by commas. Empty = the children."
+        },
+        "wishes": {
+          "name": "Wishes",
+          "description": "E.g. \"no rye bread\"."
+        }
+      }
+    },
+    "plan_party": {
+      "name": "Evening with guests",
+      "description": "Menu, drinks from BarMate, shopping and cosy lights in RoomMate for an evening with guests.",
+      "fields": {
+        "date": {
+          "name": "Date",
+          "description": "The day the guests come."
+        },
+        "adults": {
+          "name": "Adult guests",
+          "description": "Besides yourselves."
+        },
+        "children": {
+          "name": "Children",
+          "description": "Besides your own."
+        },
+        "time": {
+          "name": "Time",
+          "description": "When to turn on the cosy lights."
+        },
+        "wishes": {
+          "name": "Wishes",
+          "description": "E.g. \"Italian\"."
+        },
+        "allergies": {
+          "name": "Guests' allergies",
+          "description": "E.g. \"gluten, shellfish\"."
+        },
+        "starter": {
+          "name": "Starter",
+          "description": "Also make a starter."
+        },
+        "dessert": {
+          "name": "Dessert",
+          "description": "Also make a dessert."
+        },
+        "drinks_per_guest": {
+          "name": "Drinks per guest",
+          "description": "0 = none. Needs BarMate."
+        },
+        "lights": {
+          "name": "Cosy lights",
+          "description": "Needs RoomMate."
+        },
+        "keep_dish": {
+          "name": "Keep the dish",
+          "description": "Use the dish already on that day."
+        }
+      }
+    },
+    "cancel_party": {
+      "name": "Cancel guests",
+      "description": "The dish stays, but only for yourselves.",
+      "fields": {
+        "date": {
+          "name": "Date",
+          "description": "The day with guests."
+        }
+      }
     }
   }
 }

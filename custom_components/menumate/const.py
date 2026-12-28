@@ -25,6 +25,9 @@ CONF_STORE_KM = "store_km"
 CONF_STORE_SKIP_ZONES = "store_skip_zones"
 DEFAULT_STORE_MINUTES = 3
 DEFAULT_STORE_KM = 20
+CONF_ALLERGIES = "allergies"  # person-id -> det, personen ikke tåler
+CONF_BATCH_DAY = "batch_day"  # fast dag med ekstra mad til fryseren: "off" eller "mon"-"sun"
+CONF_BATCH_MEALS = "batch_meals"
 CONF_AI_LOG = "ai_log"  # gem samtalen med AI'en, mens Home Assistant kører
 CONF_KITCHEN = "kitchen"  # køkkenmaskiner, type eller model
 CONF_FIXED_DAYS_ON = "fixed_days_on"
@@ -143,6 +146,9 @@ LIGHT_OPTIONS = frozenset(
         CONF_BARCODE_LOOKUP,
         CONF_STOCK_CHECK,
         CONF_STOCK_DAYS,
+        CONF_ALLERGIES,
+        CONF_BATCH_DAY,
+        CONF_BATCH_MEALS,
     }
 )
 LEFTOVERS_CHOICES = ("off", "random", *DAY_KEYS)
@@ -227,6 +233,14 @@ SERVICE_MILK = "set_milk"
 SERVICE_MILK_CHOICE = "milk_choice"
 SERVICE_ADD_AVOID = "add_avoid_item"
 SERVICE_REMOVE_AVOID = "remove_avoid_item"
+SERVICE_ALLERGIES = "set_allergies"
+SERVICE_FREEZE = "set_freezer_meals"
+SERVICE_BATCH = "set_freezer_day"
+SERVICE_EAT_FROZEN = "eat_from_freezer"
+SERVICE_REMOVE_FROZEN = "remove_freezer_meal"
+SERVICE_LUNCHES = "make_lunches"
+SERVICE_PARTY = "plan_party"
+SERVICE_CANCEL_PARTY = "cancel_party"
 SERVICE_CHEF_NAME = "set_chef_name"
 SERVICE_BUDGET = "set_budget"
 SERVICE_ADD_RECEIPT = "add_receipt"

@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry", "economy", "recipes" eller "wall": vis kun den ene fane, fx et rent lagerkort eller en vægskærm). */
 
-const CARD_VERSION = "0.45.0";
+const CARD_VERSION = "0.46.0";
 const MAX_BON = 8; // billeder ad gangen
 const MAX_PAGES = 6; // billeder af den samme opskrift
 
@@ -1851,6 +1851,15 @@ ol.steps.tick li.done > span:last-child { text-decoration: line-through; color: 
 .waste-box > button { font-weight: 650; font-size: .9rem; color: var(--mm-green-text); padding: 6px 0; text-align: left; }
 .waste-box p { margin: 4px 0; font-size: .78rem; color: var(--secondary-text-color); }
 .waste-box h4 { margin: 10px 0 0; font-size: .84rem; }
+.hm-two { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.hm-two label { flex: 1 1 130px; display: flex; flex-direction: column; gap: 4px; font-size: .78rem; color: var(--secondary-text-color); }
+.hm-two input, .hm-meal input { min-height: 40px; box-sizing: border-box; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--mm-line); background: var(--card-background-color, #fff); color: var(--primary-text-color); font: inherit; }
+.hm-meals { margin-bottom: 14px; padding: 12px; border-radius: 12px; background: var(--mm-soft); }
+.hm-meals p { margin: 2px 0 6px; font-size: .8rem; }
+.hm-meal { padding: 8px 0; border-top: 1px solid var(--mm-line); }
+.hm-meal small { display: block; margin: 2px 0 6px; }
+.hm-meal .mini { flex-wrap: wrap; }
+.hm-meal .mini input { flex: 1 1 100%; }
 .fridge { margin: 0 2px 12px; padding: 12px; border: 1px solid var(--mm-line); border-radius: 16px; }
 .fridge h3 { margin: 0 0 4px; font-size: .95rem; display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--mm-green-text); }
 .fridge p { margin: 0 0 8px; font-size: .8rem; color: var(--secondary-text-color); }
@@ -1971,6 +1980,40 @@ function tabList(value) {
   const known = Array.isArray(value) ? value.filter((x) => TAB_KEYS.includes(x)) : [];
   return [...new Set([...known, ...TAB_KEYS])];
 }
+
+// Allergier, fryseren, madpakker og gæster. Teksterne ligger for sig, så de er nemme at finde.
+const HOME = {
+  da: {
+    allergy: "Allergier", allergyWho: "Hvem", allergyWhat: "Tåler ikke", allergyOwn: "Andet, fx kiwi", allergyAdd: "Tilføj", allergyAdded: "Retter med det bliver altid afvist",
+    allergyHint: "Retter med det bliver altid afvist. Læs stadig varedeklarationen: MenuMate kan ikke se spor af allergener eller indholdet i færdigvarer.",
+    allergyRow: "{who} tåler ikke {item} (fundet: {word})", allergySwap: "Byt retten",
+    freeze: "Ekstra til fryseren", freezeHint: "Så mange ekstra måltider til jer alle. De kommer med på indkøbslisten.", freezeNone: "Ingen", freezeSaved: "Mængderne er regnet om",
+    batch: "Fast dag til fryseren", batchOff: "Fra", batchMeals: "{n} ekstra måltider", batchOne: "1 ekstra måltid",
+    frozen: "Fra fryseren", frozenMade: "Færdiglavet {day}. Skal kun tø op og varmes godt igennem.",
+    meals: "Færdige måltider i fryseren", mealsHint: "Læg et på en dag, så skal der hverken købes ind eller laves mad.", mealsLeft: "{n} tilbage", mealsMade: "lavet {day}", mealsOld: "bør spises", mealsPlanned: "på menuen {days}",
+    mealsPut: "Læg på dagen", mealsGone: "Spist eller smidt ud", mealsDone: "Lagt på menuen",
+    lunch: "Madpakker", lunchHint: "Kokken bygger dem over aftensmaden dagen før og det, I har hjemme.", lunchWho: "Til hvem", lunchDays: "Hvilke dage", lunchWish: "Ønsker, fx ingen rugbrød", lunchGo: "Lav madpakker",
+    party: "Gæster", partyHint: "Kokken laver menuen til gæsterne, og alt kommer på den samme indkøbsliste.", partyDate: "Dato", partyTime: "Gæsterne kommer kl.", partyAdults: "Voksne gæster", partyKids: "Børn", partyDrinks: "Drinks pr. person",
+    partyWish: "Ønsker, fx italiensk", partyAllergy: "Gæsternes allergier, fx gluten", partyStarter: "Forret", partyDessert: "Dessert", partyKeep: "Behold retten på dagen", partyLights: "Hyggelys", partyGo: "Planlæg aftenen",
+    partyNone: "Skriv, hvor mange der kommer", partyCancel: "Aflys gæsterne", partySure: "Tryk igen for at aflyse", partyCancelled: "Retten er nu kun til jer selv", partyIce: "Husk ca. {n} kg is", partyNoBar: "Med BarMate kan der også komme drinks på listen.", partyLit: "Hyggelyset tændes kl. {time}",
+    close: "Luk", and: "og",
+  },
+  en: {
+    allergy: "Allergies", allergyWho: "Who", allergyWhat: "Can't have", allergyOwn: "Other, e.g. kiwi", allergyAdd: "Add", allergyAdded: "Dishes with it are always rejected",
+    allergyHint: "Dishes with it are always rejected. Still read the label: MenuMate can't see traces of allergens or what is in ready-made products.",
+    allergyRow: "{who} can't have {item} (found: {word})", allergySwap: "Swap the dish",
+    freeze: "Extra for the freezer", freezeHint: "This many extra meals for all of you. They are added to the shopping list.", freezeNone: "None", freezeSaved: "The amounts are recalculated",
+    batch: "Fixed freezer day", batchOff: "Off", batchMeals: "{n} extra meals", batchOne: "1 extra meal",
+    frozen: "From the freezer", frozenMade: "Ready-made {day}. Just thaw it and heat it through.",
+    meals: "Ready-made meals in the freezer", mealsHint: "Put one on a day, and there is nothing to buy or cook.", mealsLeft: "{n} left", mealsMade: "made {day}", mealsOld: "should be eaten", mealsPlanned: "on the menu {days}",
+    mealsPut: "Put on the day", mealsGone: "Eaten or thrown out", mealsDone: "Added to the menu",
+    lunch: "Packed lunches", lunchHint: "The chef builds them on the dinner the evening before and what you have at home.", lunchWho: "For whom", lunchDays: "Which days", lunchWish: "Wishes, e.g. no rye bread", lunchGo: "Make packed lunches",
+    party: "Guests", partyHint: "The chef makes the menu for the guests, and everything goes on the same shopping list.", partyDate: "Date", partyTime: "Guests arrive at", partyAdults: "Adult guests", partyKids: "Children", partyDrinks: "Drinks per person",
+    partyWish: "Wishes, e.g. Italian", partyAllergy: "Guests' allergies, e.g. gluten", partyStarter: "Starter", partyDessert: "Dessert", partyKeep: "Keep the dish on that day", partyLights: "Cosy lights", partyGo: "Plan the evening",
+    partyNone: "Enter how many are coming", partyCancel: "Cancel the guests", partySure: "Tap again to cancel", partyCancelled: "The dish is now only for yourselves", partyIce: "Remember about {n} kg of ice", partyNoBar: "With BarMate, drinks can go on the list too.", partyLit: "The cosy lights turn on at {time}",
+    close: "Close", and: "and",
+  },
+};
 
 class MenuMateCard extends HTMLElement {
   constructor() {
@@ -2381,7 +2424,7 @@ class MenuMateCard extends HTMLElement {
     const undo = gone
       ? `<div class="note undo">🗑️ ${esc(t.droppedLine.replace("{dish}", gone.dish).replace("{day}", gone.weekday))} <button class="link" data-act="dish-undo" data-date="${esc(gone.date)}" ${this._busy ? "disabled" : ""}>${esc(t.dropUndo)}</button></div>`
       : "";
-    const notes = undo + (a.notes || []).map((n) => `<div class="note">${esc(n)}</div>`).join("");
+    const notes = undo + (a.notes || []).map((n) => `<div class="${String(n).startsWith("⚠️") ? "error" : "note"}">${esc(n)}</div>`).join("");
     const error = a.last_error ? `<div class="error">${esc(a.last_error)}</div>` : "";
     const today = this._todayIso();
 
@@ -2406,14 +2449,19 @@ class MenuMateCard extends HTMLElement {
       : "";
     const fridgeOpen = this._fridgeOpen;
     const fridgeBtn = `<button class="link" data-act="fridge-open">${this._icon("fridge-outline")}${esc(t.fridge)}${a.fridge && !fridgeOpen ? " •" : ""}</button>`;
-    const fridge = fridgeOpen ? this._fridgePanel(a.fridge, generating) : "";
+    const h = this.h;
+    const parties = Object.keys(a.parties || {}).length;
+    // Ældre udgaver af integrationen har ikke handlingerne
+    const homeBtns = prefs.helpers ? `<button class="link" data-act="hm-open" data-key="lunch" aria-expanded="${this._homeOpen === "lunch"}">🥪 ${esc(h.lunch)}</button> <button class="link" data-act="hm-open" data-key="party" aria-expanded="${this._homeOpen === "party"}">🎉 ${esc(h.party)}${parties ? " •" : ""}</button>` : "";
+    const homePanel = !prefs.helpers ? "" : this._homeOpen === "lunch" ? this._lunchPanel(prefs, generating) : this._homeOpen === "party" ? this._partyPanel(a, generating) : "";
+    const fridge = (fridgeOpen ? this._fridgePanel(a.fridge, generating) : "") + homePanel;
     const tools = dinners.length
       ? `${moveBar}<div class="tools"><span title="${esc(t.dragHint)}">${esc(t.dinners)}</span>
            <span>${this._easyTarget(dinners, today) ? `<button class="link" data-act="easy" data-date="${esc(this._easyTarget(dinners, today))}" ${this._busy ? "disabled" : ""}>${this._icon("lightning-bolt-outline")}${esc(t.easyToday)}</button>` : ""}
-           ${fridgeBtn}
+           ${fridgeBtn}${homeBtns}
            <button class="link" data-act="history-open">${this._icon("history")}${esc(t.history)}</button>
            <button class="link" data-act="select">${esc(this._selecting ? t.cancel : t.swapMany)}</button></span></div>`
-      : `<div class="tools"><span></span><span>${fridgeBtn} <button class="link" data-act="history-open">${this._icon("history")}${esc(t.history)}</button></span></div>`;
+      : `<div class="tools"><span></span><span>${fridgeBtn} ${homeBtns} <button class="link" data-act="history-open">${this._icon("history")}${esc(t.history)}</button></span></div>`;
     const bar = this._selecting
       ? `<div class="bar"><input data-wish="__many" placeholder="${esc(t.wishPlaceholder)}" value="${esc(this._wish.__many || "")}">
            <button class="btn orange" data-act="swap-selected" ${this._picked.size && !this._busy ? "" : "disabled"}>${esc(t.swapSelected)} (${this._picked.size})</button></div>`
@@ -3145,12 +3193,14 @@ class MenuMateCard extends HTMLElement {
         <div class="line"><span>${esc(t.wishesNext)}</span>
           <input data-input="wishes" data-enter="wishes-save" placeholder="${esc(t.wishesPlaceholder)}" value="${esc(wish)}">
           <button class="btn primary" data-act="wishes-save" ${this._busy ? "disabled" : ""}>${esc(t.save)}</button></div>
+        ${this._batchLine(prefs, names)}
         ${this._timeLine(prefs)}
         ${this._moreLines(prefs, names)}
         ${this._favoritesLine(prefs)}
         <div class="line"><span>🚫 ${esc(t.avoid)}</span>${avoid}
           <input data-input="avoid" data-enter="avoid-add" placeholder="${esc(t.avoidPlaceholder)}" value="${esc(this._in.avoid || "")}">
           <button class="btn" data-act="avoid-add" ${this._busy ? "disabled" : ""}>${esc(t.avoidAdd)}</button></div>
+        ${this._allergyLine(prefs)}
         ${this._learnedLine(prefs)}
         ${this._dinnerLine(prefs)}
         ${this._cooksPrefs()}
@@ -3400,7 +3450,7 @@ class MenuMateCard extends HTMLElement {
   _bookSync(prefs) {
     const rev = prefs.recipe_rev;
     // Undgå-listen giver advarsler på opskrifterne, så de hentes igen, når den er ændret.
-    const avoid = JSON.stringify(prefs.avoid || []);
+    const avoid = JSON.stringify([prefs.avoid, prefs.allergies]);
     if (rev === undefined || this._bookLoading || (this._book && this._book.rev === rev && this._bookAvoid === avoid)) return;
     if (this._bookFailed === rev) return;
     this._bookLoading = true;
@@ -3790,7 +3840,7 @@ class MenuMateCard extends HTMLElement {
     return `${this._backHead(r.name)}
         ${r.picture ? `<img class="hero-pic" src="${esc(this._pic(r.picture))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}
         <p>${esc([`${this._kindIcon(r.kind)} ${this._kindNames(r)}`, this._time(r.minutes), this._forN(r.servings, r.makes), ...r.tags.map((x) => this._tagName(x))].join(" · "))}</p>
-        ${this._avoidNote(r)}
+        ${this._allergyBox(r.allergy)}${this._avoidNote(r)}
         ${r.description ? `<p>${esc(r.description)}</p>` : ""}
         ${this._rb.plan ? this._bookPlan(r, dinners) : actions}
         <h4>${esc(b.ing)}</h4><ul>${this._listLines(this._shownParts(r))}</ul>
@@ -4115,7 +4165,7 @@ class MenuMateCard extends HTMLElement {
           <div class="acts" style="margin-top:8px"><button class="btn ${x.done ? "on" : ""}" data-act="rb-x-done" data-id="${esc(x.id)}" data-on="${x.done ? "0" : "1"}" ${off}>${this._icon("pot-steam-outline")}${esc(x.done ? b.unmade : b.made)}</button>
           <button class="btn" data-act="rb-x-off" data-id="${esc(x.id)}" ${off}>${this._icon("calendar-remove-outline")}${esc(b.off)}</button></div></div>`
       : "";
-    return `<div class="day xday ${x.done ? "done" : ""}"><button data-act="rb-x-open" data-id="${esc(x.id)}" aria-expanded="${open}"><span class="xi">${this._kindIcon(x.kind)}</span><span><b>${esc(x.dish)}</b><small>${esc(this._longDay(x.date))} · ${esc(b.forN.replace("{n}", this._forN(x.people, x.makes)))}${esc(cost)}</small></span></button>${x.done || !(x.avoid || []).length ? "" : `<div class="xwarn">${this._avoidNote(x)}</div>`}${ask}${detail}</div>`;
+    return `<div class="day xday ${x.done ? "done" : ""}"><button data-act="rb-x-open" data-id="${esc(x.id)}" aria-expanded="${open}"><span class="xi">${this._kindIcon(x.kind)}</span><span><b>${esc(x.dish)}</b><small>${esc(this._longDay(x.date))} · ${esc(b.forN.replace("{n}", this._forN(x.people, x.makes)))}${esc(cost)}</small></span></button>${x.done || !(x.avoid || []).length ? "" : `<div class="xwarn">${this._avoidNote(x)}</div>`}${x.done || !(x.allergy || []).length ? "" : `<div class="xwarn">${this._allergyBox(x.allergy)}</div>`}${ask}${detail}</div>`;
   }
 
   _day(d, today) {
@@ -4131,9 +4181,12 @@ class MenuMateCard extends HTMLElement {
       d.cook && !d.cooked ? `<span class="pill">👩‍🍳 ${esc(d.cook)}</span>` : "",
       (d.thaw || []).length && !d.cooked && d.date >= today ? `<span class="pill warn">🧊 ${esc(t.thaw)}</span>` : "",
       this._voteCount(d.date) ? `<span class="pill">🗳️ ${this._voteCount(d.date)}</span>` : "",
+      (d.allergy || []).length ? `<span class="pill warn">⛔ ${esc(d.allergy.map((x) => x.item).join(", "))}</span>` : "",
+      this._partyOn(d.date) ? `<span class="pill">🎉 ${esc(this.h.party)}</span>` : "",
+      d.freeze && !d.cooked ? `<span class="pill">🧊 +${d.freeze}</span>` : "",
       d.cold ? `<span class="pill">❄️ ${esc(t.cold)}</span>` : "",
       d.leftovers_from
-        ? `<span class="pill deal">${this._icon("food-variant")}${esc(t.leftovers)}</span>`
+        ? `<span class="pill deal">${d.frozen ? "🧊 " : this._icon("food-variant")}${esc(d.frozen ? this.h.frozen : t.leftovers)}</span>`
         : `<span class="pill">${this._icon("clock-outline")}${d.minutes} ${esc(t.minutes)}</span>`,
       d.leftovers_for ? `<span class="pill">${this._icon("food-variant")}×2</span>` : "",
       d.estimated_cost !== null && d.estimated_cost !== undefined
@@ -4223,7 +4276,9 @@ class MenuMateCard extends HTMLElement {
     const all = this._hass.states[this._ids().menu].attributes.dinners || [];
     const next = all.find((x) => x.date === this._addDay(d.date));
     let leftovers = "";
-    if (d.leftovers_from) {
+    if (d.frozen) {
+      leftovers = `<p><b>🧊 ${esc(this.h.frozenMade.replace("{day}", this._hmDay(d.leftovers_from)))}</b></p>`;
+    } else if (d.leftovers_from) {
       const from = this._fmtDate(d.leftovers_from);
       leftovers = `<p><b>${esc(t.leftoversFrom)} ${esc(from.weekday)} ${from.day}.</b></p>
         <div class="acts"><button class="btn" data-act="leftovers-off" data-date="${esc(d.leftovers_from)}" ${this._busy ? "disabled" : ""}>${this._icon("swap-horizontal")}${esc(t.noLeftovers)}</button></div>`;
@@ -4231,7 +4286,7 @@ class MenuMateCard extends HTMLElement {
       leftovers = `<div class="acts"><button class="btn ${d.leftovers_for ? "on" : ""}" data-act="${d.leftovers_for ? "leftovers-off" : "leftovers-on"}" data-date="${esc(d.date)}" ${this._busy ? "disabled" : ""}>${this._icon("food-variant")}${esc(t.cookDouble)}</button></div>`;
     }
     if (d.leftovers_from) {
-      return `<div class="detail">${this._cookLine(d)}${leftovers}${this._eatPanel(d)}${this._barBox(d)}
+      return `<div class="detail">${this._allergyBox(d.allergy, d.date)}${this._cookLine(d)}${leftovers}${this._eatPanel(d)}${this._barBox(d)}
         <h4>${esc(t.rate)}</h4>
         <div class="acts">${verdictBtn("hit", "thumb-up-outline")}${verdictBtn("fine", "emoticon-neutral-outline")}${verdictBtn("dislike", "thumb-down-outline", "warn")}</div>${who}${this._feedbackBox(d)}
         <div class="acts" style="margin-top:8px">
@@ -4252,12 +4307,12 @@ class MenuMateCard extends HTMLElement {
       ? `<div class="milkbox warnbox">⚠️ ${esc(t.stepsMissing.replace("{items}", d.steps_missing.join(", ")))}${d.date >= this._todayIso() ? d.steps_missing.map((x) => `<div class="missrow"><b>${esc(x)}</b><button class="btn" data-act="miss-have" data-date="${esc(d.date)}" data-name="${esc(x)}" ${this._busy ? "disabled" : ""}>${this._icon("check")}${esc(t.missHave)}</button><button class="btn orange" data-act="miss-buy" data-date="${esc(d.date)}" data-name="${esc(x)}" ${this._busy ? "disabled" : ""}>${this._icon("cart-plus")}${esc(t.missBuy)}</button></div>`).join("") : ""}</div>`
       : "";
     return `<div class="detail">
-        ${mismatch}${stepsMissing}${own}${start}${this._cookLine(d)}
+        ${this._allergyBox(d.allergy, d.cooked ? "" : d.date)}${mismatch}${stepsMissing}${own}${start}${this._cookLine(d)}
         ${this._thawBox(d)}
         ${d.description ? `<p>${esc(d.description)}</p>` : ""}
         ${this._adjustedBox(d)}
         ${this._whyBox(d)}
-        ${this._eatPanel(d)}${leftovers}
+        ${this._eatPanel(d)}${leftovers}${this._freezeBox(d)}
         ${this._milkNotice(d)}
         ${this._barBox(d)}
         ${this._nutrition(d)}
@@ -4395,6 +4450,248 @@ class MenuMateCard extends HTMLElement {
     return `<div class="milkbox">🧊 ${esc(t.thawText.replace("{day}", this._dayName(out)).replace("{items}", this._thawItems(rows)))}</div>`;
   }
 
+  // --- allergier, fryseren, madpakker og gæster ---
+  get h() {
+    return HOME[this._lang()];
+  }
+
+  _hmBtn(act, label, on, data = {}) {
+    const extra = Object.entries(data).map(([k, v]) => `data-${k}="${esc(v)}"`).join(" ");
+    return `<button class="btn ${on ? "on" : ""}" data-act="${act}" ${extra} aria-pressed="${!!on}" ${this._busy ? "disabled" : ""}>${esc(label)}</button>`;
+  }
+
+  _hmDay(iso) {
+    const d = this._fmtDate(iso);
+    return `${d.weekday} ${d.day}. ${d.month}`;
+  }
+
+  _allergyLine(prefs) {
+    const h = this.h;
+    const all = prefs.allergies;
+    if (!all || !all.people.length) return "";
+    const off = this._busy ? "disabled" : "";
+    const chips = all.people
+      .flatMap((p) => p.items.map((i) => `<span class="staple"><span>${esc(p.name)}: ${esc(i.name)}</span><button class="x" data-act="hm-allergy-off" data-name="${esc(p.name)}" data-key="${esc(i.key)}" aria-label="${esc(this.t.pantryRemove)}: ${esc(p.name)} ${esc(i.name)}">×</button></span>`))
+      .join("");
+    const who = this._in.hmWho || all.people[0].name;
+    const people = all.people.map((p) => `<option ${p.name === who ? "selected" : ""}>${esc(p.name)}</option>`).join("");
+    const known = `<option value="">${esc(h.allergyWhat)}…</option>${all.known.map((k) => `<option value="${esc(k.key)}">${esc(k.name)}</option>`).join("")}`;
+    return `<div class="line"><span>⛔ ${esc(h.allergy)}</span>${chips}
+          <select data-select="hm-who" aria-label="${esc(h.allergyWho)}" ${off}>${people}</select>
+          <select data-select="hm-known" aria-label="${esc(h.allergyWhat)}" ${off}>${known}</select>
+          ${this._input("hmAllergy", h.allergyOwn, 'data-enter="hm-allergy-add" maxlength="40"')}
+          <button class="btn" data-act="hm-allergy-add" ${off}>${esc(h.allergyAdd)}</button>
+          <small class="sub">${esc(h.allergyHint)}</small></div>`;
+  }
+
+  _partyOn(date) {
+    const menu = this._hass.states[this._ids().menu];
+    return !!((menu && menu.attributes.parties) || {})[date];
+  }
+
+  _allergySave(name, change) {
+    const person = ((this._prefs().allergies || {}).people || []).find((p) => p.name === name);
+    if (!person) return Promise.resolve(false);
+    const items = change(person.items.map((i) => i.key));
+    return this._call("menumate", "set_allergies", { person: name, items }, items.length > person.items.length ? this.h.allergyAdded : null);
+  }
+
+  _allergyBox(hits, date) {
+    if (!(hits || []).length) return "";
+    const h = this.h;
+    const rows = hits.map((x) => `<div>⛔ ${esc(h.allergyRow.replace("{who}", x.who.join(", ")).replace("{item}", x.item).replace("{word}", x.word))}</div>`).join("");
+    const swap = date ? `<div class="acts"><button class="btn orange" data-act="swap" data-date="${esc(date)}" ${this._busy ? "disabled" : ""}>${this._icon("swap-horizontal")}${esc(h.allergySwap)}</button></div>` : "";
+    return `<div class="milkbox warnbox">${rows}${swap}</div>`;
+  }
+
+  _batchLine(prefs, names) {
+    const h = this.h;
+    const off = this._busy ? "disabled" : "";
+    const keys = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+    const day = prefs.freezer_day || "off";
+    const meals = Number(prefs.freezer_meals) || 2;
+    const days = [["off", h.batchOff], ...keys.map((k, i) => [k, names[i]])].map(([v, n]) => `<option value="${v}" ${v === day ? "selected" : ""}>${esc(n)}</option>`).join("");
+    const many = [1, 2, 3, 4].map((n) => `<option value="${n}" ${n === meals ? "selected" : ""}>${esc(n === 1 ? h.batchOne : h.batchMeals.replace("{n}", n))}</option>`).join("");
+    return `<div class="line"><span>🧊 ${esc(h.batch)}</span><select data-select="hm-batch" aria-label="${esc(h.batch)}" ${off}>${days}</select>
+          ${day === "off" ? "" : `<select data-select="hm-batch-meals" aria-label="${esc(h.freeze)}" ${off}>${many}</select>`}</div>`;
+  }
+
+  _freezeBox(d) {
+    if (d.cooked || d.skipped || d.leftovers_from || d.freeze === undefined || d.date < this._todayIso()) return "";
+    const h = this.h;
+    const buttons = [0, 1, 2, 3, 4].map((n) => this._hmBtn("hm-freeze", n ? `+${n}` : h.freezeNone, d.freeze === n, { date: d.date, n })).join("");
+    return `<h4>🧊 ${esc(h.freeze)}</h4><p class="althint">${esc(h.freezeHint)}</p><div class="acts">${buttons}</div>`;
+  }
+
+  _mealsBox() {
+    const h = this.h;
+    const menu = this._hass.states[this._ids().menu];
+    const meals = (menu && menu.attributes.freezer_meals) || [];
+    if (!meals.length) return "";
+    const today = this._todayIso();
+    const rows = meals
+      .map((m) => {
+        const info = [h.mealsLeft.replace("{n}", m.left), h.mealsMade.replace("{day}", this._hmDay(m.made))];
+        if (m.old) info.push(h.mealsOld);
+        if (m.planned.length) info.push(h.mealsPlanned.replace("{days}", m.planned.map((x) => this._hmDay(x)).join(", ")));
+        const key = `hmMeal${m.id}`;
+        const min = m.made >= today ? this._addDay(today) : today;
+        const put = m.left
+          ? `<div class="mini"><input type="date" min="${min}" data-input="${esc(key)}" aria-label="${esc(h.mealsPut)}: ${esc(m.dish)}" value="${esc(this._in[key] || min)}">
+              <button class="btn primary" data-act="hm-meal-put" data-key="${esc(m.id)}" data-min="${min}" ${this._busy ? "disabled" : ""}>${esc(h.mealsPut)}</button>
+              <button class="btn" data-act="hm-meal-gone" data-key="${esc(m.id)}" ${this._busy ? "disabled" : ""}>${esc(h.mealsGone)}</button></div>`
+          : "";
+        return `<div class="hm-meal"><b>${esc(m.dish)}</b><small>${esc(info.join(" · "))}</small>${put}</div>`;
+      })
+      .join("");
+    return `<div class="hm-meals"><b>🧊 ${esc(h.meals)}</b><p>${esc(h.mealsHint)}</p>${rows}</div>`;
+  }
+
+  _nextDays(n) {
+    const days = [];
+    for (let iso = this._todayIso(), i = 0; i < n; i++, iso = this._addDay(iso)) days.push(iso);
+    return days;
+  }
+
+  _lunchPanel(prefs, generating) {
+    const h = this.h;
+    const off = this._busy || generating ? "disabled" : "";
+    const menu = this._hass.states[this._ids().menu].attributes;
+    const people = menu.household || [];
+    const L = (this._lunch = this._lunch || {
+      // Uden et valg fra sidst: børnene, og ellers alle. Dagene er de kommende hverdage.
+      people: new Set((prefs.lunch_people || []).length ? prefs.lunch_people : (people.some((p) => !p.adult) ? people.filter((p) => !p.adult) : people).map((p) => p.name)),
+      days: new Set(this._nextDays(8).slice(1).filter((iso) => ![0, 6].includes(new Date(`${iso}T12:00:00`).getDay()))),
+    });
+    const names = people.map((p) => this._hmBtn("hm-lunch-who", p.name, L.people.has(p.name), { name: p.name })).join("");
+    const days = this._nextDays(8).map((iso) => this._hmBtn("hm-lunch-day", this._hmDay(iso), L.days.has(iso), { date: iso })).join("");
+    const ready = [...L.days].length && [...L.days].length <= 7 && L.people.size;
+    return `<div class="fridge"><h3><span>🥪 ${esc(h.lunch)}</span><button class="link" data-act="hm-open" data-key="lunch">${esc(h.close)}</button></h3>
+        <p>${esc(h.lunchHint)}</p>
+        <div class="frow"><small>${esc(h.lunchWho)}</small></div><div class="acts">${names}</div>
+        <div class="frow"><small>${esc(h.lunchDays)}</small></div><div class="acts">${days}</div>
+        <div class="form" style="margin-top:10px">${this._input("hmLunch", h.lunchWish, 'maxlength="300"')}</div>
+        <button class="btn primary" style="margin-top:10px" data-act="hm-lunch-go" ${ready ? off : "disabled"}>${generating ? `<span class="spin"></span>` : this._icon("auto-fix")}${esc(h.lunchGo)}</button></div>`;
+  }
+
+  _partyPanel(a, generating) {
+    const h = this.h;
+    const off = this._busy || generating ? "disabled" : "";
+    const helpers = (a.preferences || {}).helpers || {};
+    const today = this._todayIso();
+    const P = (this._party = this._party || { adults: 2, children: 0, drinks: 2, starter: false, dessert: true, keep: false, lights: true });
+    // Den første lørdag fra i dag, til man vælger en anden dag
+    const saturday = this._nextDays(7).find((iso) => new Date(`${iso}T12:00:00`).getDay() === 6);
+    const date = this._in.hmDate || saturday;
+    const step = (field, label, max) => `<div class="step"><span>${esc(label)}</span><span class="n">
+        <button class="round" data-act="hm-step" data-field="${field}" data-delta="-1" data-max="${max}" ${P[field] <= 0 ? "disabled" : ""} aria-label="${esc(label)}: −">−</button><b>${P[field]}</b>
+        <button class="round" data-act="hm-step" data-field="${field}" data-delta="1" data-max="${max}" ${P[field] >= max ? "disabled" : ""} aria-label="${esc(label)}: +">+</button></span></div>`;
+    const toggle = (field, label) => this._hmBtn("hm-toggle", label, P[field], { field });
+    const dinner = (a.dinners || []).find((d) => d.date === date);
+    const planned = Object.values(a.parties || {}).map((p) => this._partyCard(p)).join("");
+    return `<div class="fridge"><h3><span>🎉 ${esc(h.party)}</span><button class="link" data-act="hm-open" data-key="party">${esc(h.close)}</button></h3>
+        <p>${esc(h.partyHint)}${helpers.barmate ? "" : ` ${esc(h.partyNoBar)}`}</p>${planned}
+        <div class="hm-two"><label>${esc(h.partyDate)}<input type="date" min="${today}" data-input="hmDate" value="${esc(date)}"></label>
+          <label>${esc(h.partyTime)}<input type="time" data-input="hmTime" value="${esc(this._in.hmTime || "18:00")}"></label></div>
+        <div class="eat">${step("adults", h.partyAdults, 20)}${step("children", h.partyKids, 20)}${helpers.barmate ? step("drinks", h.partyDrinks, 8) : ""}</div>
+        <div class="acts" style="margin:8px 0">${toggle("starter", h.partyStarter)}${toggle("dessert", h.partyDessert)}${helpers.roommate ? toggle("lights", h.partyLights) : ""}${dinner && !dinner.leftovers_from ? toggle("keep", `${h.partyKeep}: ${dinner.dish}`) : ""}</div>
+        <div class="form">${this._input("hmParty", h.partyWish, 'maxlength="300"')}${this._input("hmCannot", h.partyAllergy, 'maxlength="300"')}</div>
+        <button class="btn primary" style="margin-top:10px" data-act="hm-party-go" ${off}>${generating ? `<span class="spin"></span>` : this._icon("auto-fix")}${esc(h.partyGo)}</button></div>`;
+  }
+
+  _partyCard(p) {
+    const h = this.h;
+    const armed = this._partyArm === p.date;
+    const rows = [p.dish, ...p.sides].filter(Boolean).map((x) => `<div>🍽️ ${esc(x)}</div>`);
+    for (const d of p.drinks) rows.push(`<div>🍹 ${esc(`${d.count} ${d.name}`)}</div>`);
+    if (p.ice) rows.push(`<div>🧊 ${esc(h.partyIce.replace("{n}", p.ice))}</div>`);
+    if (p.allergies.length) rows.push(`<div>⛔ ${esc(p.allergies.join(", "))}</div>`);
+    if (p.lights && p.time && (this._prefs().helpers || {}).roommate) rows.push(`<div>💡 ${esc(h.partyLit.replace("{time}", p.time))}</div>`);
+    for (const n of p.notes || []) rows.push(`<div>⚠️ ${esc(n)}</div>`);
+    const who = [p.adults ? `${p.adults} ${p.adults === 1 ? this.t.adult : this.t.adults}` : "", p.children ? `${p.children} ${p.children === 1 ? this.t.child : this.t.children}` : ""].filter(Boolean).join(` ${h.and} `);
+    return `<div class="got"><b>${esc(this._hmDay(p.date))}</b> <span class="pill">${esc(who)}</span>${rows.join("")}
+        <div class="acts" style="margin-top:8px"><button class="btn ${armed ? "red" : ""}" data-act="hm-party-off" data-date="${esc(p.date)}" ${this._busy ? "disabled" : ""}>${esc(armed ? h.partySure : h.partyCancel)}</button></div></div>`;
+  }
+
+  /** AI'en kan være længe om det, så kortet følger med via statusteksten og venter ikke. */
+  _hmStart(service, data) {
+    if (this.shadowRoot.activeElement) this.shadowRoot.activeElement.blur();
+    this._say(this.t.started);
+    return this._hass.callService("menumate", service, data).then(() => true).catch((err) => {
+      this._say(`${this.t.failed}: ${(err && err.message) || err}`, true);
+      return false;
+    });
+  }
+
+  _hmAct(act, el) {
+    const h = this.h;
+    const { date, name, key, field, delta, n } = el.dataset;
+    const flip = (set, x) => (set.has(x) ? set.delete(x) : set.add(x));
+    if (act === "hm-open") this._homeOpen = this._homeOpen === key ? "" : key;
+    else if (act === "hm-allergy-add") {
+      const who = this._in.hmWho || ((this._prefs().allergies || {}).people || [{}])[0].name;
+      const text = this._take("hmAllergy");
+      if (this.shadowRoot.activeElement) this.shadowRoot.activeElement.blur();
+      if (text) this._allergySave(who, (now) => [...now, ...text.split(",").map((x) => x.trim()).filter(Boolean)]).then((ok) => {
+        if (!ok) this._in.hmAllergy = text;
+      });
+    } else if (act === "hm-allergy-off") this._allergySave(name, (now) => now.filter((x) => x !== key));
+    else if (act === "hm-freeze") this._call("menumate", "set_freezer_meals", { date, meals: Number(n) }, h.freezeSaved);
+    else if (act === "hm-meal-put") {
+      const day = this._in[`hmMeal${key}`] || el.dataset.min;
+      delete this._in[`hmMeal${key}`];
+      this._call("menumate", "eat_from_freezer", { meal: key, date: day }, h.mealsDone);
+    } else if (act === "hm-meal-gone") this._call("menumate", "remove_freezer_meal", { meal: key }, null);
+    else if (act === "hm-lunch-who") flip(this._lunch.people, name);
+    else if (act === "hm-lunch-day") flip(this._lunch.days, date);
+    else if (act === "hm-lunch-go") {
+      const L = this._lunch;
+      this._hmStart("make_lunches", { dates: [...L.days].sort(), people: [...L.people], wishes: (this._in.hmLunch || "").trim() }).then((ok) => {
+        if (!ok) return;
+        this._homeOpen = "";
+        this._lunch = null;
+        delete this._in.hmLunch;
+        this._render();
+      });
+    } else if (act === "hm-step") {
+      this._party[field] = Math.max(0, Math.min(Number(el.dataset.max), this._party[field] + Number(delta)));
+    } else if (act === "hm-toggle") this._party[field] = !this._party[field];
+    else if (act === "hm-party-go") {
+      const P = this._party;
+      if (!(P.adults + P.children)) return this._say(h.partyNone, true);
+      const input = (k) => (this.shadowRoot.querySelector(`[data-input="${k}"]`) || {}).value || "";
+      const on = input("hmDate");
+      const dinner = (this._hass.states[this._ids().menu].attributes.dinners || []).find((d) => d.date === on);
+      const data = {
+        date: on, adults: P.adults, children: P.children, drinks_per_guest: P.drinks, starter: P.starter, dessert: P.dessert, lights: P.lights,
+        keep_dish: P.keep && !!dinner && !dinner.leftovers_from, wishes: (this._in.hmParty || "").trim(), allergies: (this._in.hmCannot || "").trim(),
+      };
+      if (input("hmTime")) data.time = input("hmTime");
+      if (!on) return undefined;
+      this._hmStart("plan_party", data).then((ok) => {
+        if (!ok) return;
+        this._party = null;
+        for (const k of ["hmParty", "hmCannot", "hmDate", "hmTime"]) delete this._in[k];
+        this._render();
+      });
+    } else if (act === "hm-party-off") {
+      if (this._partyArm === date) {
+        this._partyArm = null;
+        this._call("menumate", "cancel_party", { date }, h.partyCancelled);
+      } else this._partyArm = date;
+    }
+    this._render();
+    return undefined;
+  }
+
+  _hmSelect(key, value) {
+    const prefs = this._prefs();
+    if (key === "hm-who") this._in.hmWho = value;
+    else if (key === "hm-known" && value) this._allergySave(this._in.hmWho || prefs.allergies.people[0].name, (now) => [...now, value]);
+    else if (key === "hm-batch") this._call("menumate", "set_freezer_day", { day: value, meals: Number(prefs.freezer_meals) || 2 }, null);
+    else if (key === "hm-batch-meals") this._call("menumate", "set_freezer_day", { day: prefs.freezer_day, meals: Number(value) }, null);
+  }
+
   _fridgePanel(f, generating) {
     const t = this.t;
     const off = this._busy || generating ? "disabled" : "";
@@ -4412,7 +4709,7 @@ class MenuMateCard extends HTMLElement {
         ? `<h4>${esc(t.fridgeMissing)}</h4><div class="rlist">${f.missing.map((m) => `<div class="rrow"><span>${esc(m.text)}</span>${m.price != null ? `<b>~${esc(this._fmtPrice(m.price))}</b>` : ""}</div>`).join("")}</div>`
         : `<p>✅ ${esc(t.fridgeAll)}</p>`;
       got = `<div class="got"><b>${esc(f.dish)}</b> <span class="pill">${this._icon("clock-outline")}${f.minutes} ${esc(t.minutes)}</span>
-          ${f.description ? `<p style="margin-top:6px">${esc(f.description)}</p>` : ""}${this._fridgeThawBox(f.thaw || [])}${missing}
+          ${f.description ? `<p style="margin-top:6px">${esc(f.description)}</p>` : ""}${this._allergyBox(f.allergy)}${this._fridgeThawBox(f.thaw || [])}${missing}
           <h4>${esc(t.ingredients)}</h4><ul class="ing">${rows}</ul>
           ${(f.steps || []).length ? `<h4>${esc(t.steps)}</h4><ol class="steps">${f.steps.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}
           <div class="acts" style="margin-top:10px">
@@ -5174,6 +5471,7 @@ class MenuMateCard extends HTMLElement {
     return `<div class="pantry">
         ${this._stockBox(state.attributes.stock_due || [])}
         ${expiring ? `<div class="expiring"><b>⏰ ${esc(t.expiringTitle)}</b>${expiring}</div>` : ""}
+        ${this._mealsBox()}
         <h3><span>${esc(t.pantry)} · ${items.length}</span></h3>
         <p>${esc(t.pantryHint)}</p>
         <div class="add"><input data-pantry placeholder="${esc(t.pantryPlaceholder)}" value="${esc(this._pantryText || "")}">
@@ -5666,6 +5964,10 @@ class MenuMateCard extends HTMLElement {
           this._bookSelect(sel);
           return;
         }
+        if (sel.dataset.select.startsWith("hm-")) {
+          this._hmSelect(sel.dataset.select, sel.value);
+          return;
+        }
         if (sel.dataset.select === "history-days") {
           this._histCache = {};
           this._call("menumate", "set_history_days", { days: Number(sel.value) }, this.t.keepSaved).then(() =>
@@ -5785,6 +6087,7 @@ class MenuMateCard extends HTMLElement {
 
   _act(el) {
     if (String(el.dataset.act).startsWith("rb-")) return this._bookAct(el);
+    if (String(el.dataset.act).startsWith("hm-")) return this._hmAct(el.dataset.act, el);
     const { act, date, verdict, name, field, delta } = el.dataset;
     const ids = this._ids();
     switch (act) {

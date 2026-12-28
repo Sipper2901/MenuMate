@@ -568,6 +568,7 @@ class CookbookMixin(_Base):
                     "shown": self._shown(r.ingredients, 1.0),
                     "steps": list(r.steps),
                     "avoid": self.avoided(r),
+                    "allergy": self.allergy_hits(r),
                     "nutrition": dish_nutrition(r),
                     "not_counted": not_counted(r),
                     "on_menu": self.info_for(r.name).is_dinner and not self.info_for(r.name).makes,
@@ -790,6 +791,7 @@ class CookbookMixin(_Base):
             raise ServiceValidationError(self.tr("extra_day", n=MAX_AHEAD_DAYS))
         if not 0 < people <= MAX_PEOPLE:
             raise ServiceValidationError(self.tr("extra_people", n=MAX_PEOPLE))
+        self.refuse_unsafe(recipe, day)
         replaced = replace_dinner and any(d.day == day for d in self.dinners)
         if replaced and self._lock.locked():
             raise ServiceValidationError(self.tr("busy"))
@@ -970,6 +972,7 @@ class CookbookMixin(_Base):
             "ingredients": self._shown(extra.dish.ingredients, extra.factor),
             "steps": scaled_steps(extra.dish, extra.factor, self.language, exact_amount),
             "avoid": self.avoided(extra.dish),
+            "allergy": self.allergy_hits(extra.dish, extra.day),
             "nutrition": dish_nutrition(extra.dish),
             "estimated_cost": cost.estimated if cost else None,
             "check": [] if extra.done else check,

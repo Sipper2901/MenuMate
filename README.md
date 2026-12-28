@@ -26,6 +26,23 @@ tilbud i butikkerne i nærheden.
 
 ## Hvad den kan
 
+- **Allergier pr. person:** skriv, hvad hver person ikke tåler, under *Allergier* på kortet: de 14
+  allergener fra EU, laktose eller jeres eget, fx *kiwi*. Retter med det bliver altid afvist, uanset om
+  de kommer fra AI'en, jeres egne opskrifter, et bytte eller *Ret retten*. Koden læser navn,
+  ingredienser og trin og afviser hellere en ret for meget. Står der allerede noget farligt på
+  menuen, kommer der en advarsel. **Læs altid varedeklarationen:** MenuMate kan ikke se spor af
+  allergener eller indholdet i færdigvarer.
+- **Lav én gang, spis tre:** vælg *Ekstra til fryseren* på en ret, og lav 1-4 ekstra måltider til jer alle.
+  De kommer med på indkøbslisten. Når retten er lavet, ligger måltiderne under *Lager* og kan lægges
+  på en anden dag. Så skal der hverken købes ind eller laves mad. Med *Fast dag til fryseren* sker det
+  fx hver søndag, og kokken vælger en ret, der er god at fryse.
+- **Madpakker:** kokken laver én til hver dag ud fra aftensmaden dagen før og det, I har hjemme.
+  Mængden følger, hvem der skal have den, og varerne kommer på indkøbslisten.
+- **Aften med gæster:** skriv dato, hvor mange der kommer, og hvad de ikke tåler. Kokken laver hovedret og
+  gerne forret og dessert. Har I [BarMate](https://github.com/Sipper2901/BarMate) (0.7.0 eller nyere),
+  vælger den drinks, og alt kommer på den samme indkøbsliste. Har I
+  [RoomMate](https://github.com/Sipper2901/RoomMate) (0.8.0 eller nyere), tændes hyggelyset, når
+  gæsterne kommer. En ny menu rører ikke aftenen.
 - **Kogetilstand:** tryk *Kogetilstand* på en ret, og se ét stort trin ad gangen på hele skærmen.
   Står der "kog i 12 min", starter ét tryk uret. Skærmen holdes tændt, når Home Assistant åbnes med
   https. Urene kører i Home Assistant, så de ringer på telefonen, selvom kortet er lukket.
@@ -588,6 +605,11 @@ opsætning, entitets-id'er og en testguide.
 | `menumate.set_menu_days` | `days` (fx `[mon, tue, wed, thu, fri]`) og/eller `leftovers` (`off`, `random` eller en ugedag) |
 | `menumate.set_wishes` | `next_menu` (kun næste menu) og/eller `always` (faste ønsker) |
 | `menumate.stop_generation` | Stop kokken. Den gamle menu bliver stående |
+| `menumate.set_allergies` | Det, en person ikke tåler: `person` og `items` (gerne flere med komma). Tom = fjern det hele |
+| `menumate.set_freezer_meals` / `set_freezer_day` | Lav ekstra måltider til fryseren: `date` og `meals` (0-4). Eller hver uge: `day` (`mon`-`sun` eller `off`) og `meals` |
+| `menumate.eat_from_freezer` / `remove_freezer_meal` | Læg et færdigt måltid på en dag: `meal` (id fra attributten `freezer_meals` på *Ugens menu*) og `date`. Eller fjern ét måltid |
+| `menumate.make_lunches` | Madpakker til `dates` (op til 7), evt. `people` og `wishes` |
+| `menumate.plan_party` / `cancel_party` | Aften med gæster: `date`, `adults`, `children`, `time`, `wishes`, `allergies`, `starter`, `dessert`, `drinks_per_guest`, `lights` og `keep_dish`. Aflys med `date` |
 | `menumate.add_avoid_item` / `remove_avoid_item` | Ting, der ikke må være i maden (`name`, gerne flere med komma) |
 | `menumate.set_chef_name` | Kokkens navn (`name`; tomt = Kokken). Findes også som tekstfeltet *Kokkens navn* og i kortet |
 | `menumate.set_budget` | Madbudget pr. måned (`amount` i kr.; 0 = intet budget) |
@@ -684,6 +706,7 @@ data:
   indkøbslistens varer uden priser (kun ved *Gennemgå med AI*), nogle billige varer fra ugens tilbud og hvilke retter der ikke må foreslås,
   jeres køkkenmaskiner og jeres feedback på retter. **Aldrig** navne eller køn, medmindre I selv skriver
   et navn i en kommentar eller et ønske.
+- **Allergier:** AI'en får at vide, hvad maden ikke må indeholde, men **aldrig** hvem det gælder.
 - **Til AI'en, når du beder om det:** billeder af kvitteringer og kogebøger, og teksten fra en opskriftsside, der
   ikke har opskriften som data. Med en AI i skyen forlader de dit hjem.
 - **Billeder, I selv lægger på opskrifter,** bliver i Home Assistant (mappen `menumate/pictures`) og er med i
@@ -700,6 +723,9 @@ data:
 
 ## Begrænsninger
 
+- **Allergier kontrolleres ud fra teksten i opskriften.** MenuMate kan overse et usædvanligt navn og kan ikke
+  se, hvad der er i en færdigvare. Allergierne gælder alle retter, også når personen ikke spiser med. Drinks
+  bliver kun kontrolleret i *Aften med gæster*.
 - **Portionstabellen er en tilnærmelse** – en forenklet tabel over energibehov efter alder og
   køn, ikke de officielle nordiske anbefalinger (NNR 2023). Brug den som rettesnor.
 - **Varematchning er et kvalificeret gæt.** MenuMate undgår hellere en vare end en forkert vare,

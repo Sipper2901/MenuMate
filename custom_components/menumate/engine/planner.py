@@ -10,6 +10,8 @@ from datetime import date, timedelta
 from typing import Any
 
 from .ai_output import BASE_SERVINGS, Dish, parse_dishes
+from .allergy import prompt_line as allergy_line
+from .allergy import violation as allergy_violation
 from .avoid import avoided_in
 from .cold import is_cold
 from .diet import Diet, prompt_lines
@@ -63,6 +65,7 @@ class PlanRequest:
     time_limits: tuple[tuple[int, int], ...] = ()
     kitchen: tuple[str, ...] = ()  # køkkenmaskiner; tom = ingen kontrol
     feedback: tuple[str, ...] = ()  # færdige linjer om tidligere retter
+    allergies: tuple[str, ...] = ()  # må aldrig være i maden, se ``allergy``
     must: str = ""  # alle retterne skal være dette, fx "pizza" (en fast dag) eller "fisk"
 
 
@@ -77,6 +80,10 @@ class PlannedDinner:
     # Rester: dagen, retten blev lavet. Så laves der ikke mad, og der købes ikke ind til dagen,
     # men der laves mere den dag, retten blev lavet.
     leftovers_from: date | None = None
+    # Så mange ekstra måltider til hele husstanden laves der til fryseren den dag
+    freeze: int = 0
+    # Et færdigt måltid fra fryseren (id). Så er ``leftovers_from`` dagen, det blev lavet.
+    frozen: str = ""
 
     @property
     def has_changes(self) -> bool:
@@ -94,7 +101,15 @@ class PlannedDinner:
             data["absent"] = list(self.absent)
         if self.leftovers_from is not None:
             data["leftovers_from"] = self.leftovers_from.isoformat()
+        if self.freeze:
+            data["freeze"] = self.freeze
+        if self.frozen:
+            data["frozen"] = self.frozen
         return data
+
+    def eats_from(self, day: date) -> bool:
+        """Er det rester fra ``day``? Et måltid fra fryseren er allerede lavet og tæller ikke."""
+        return self.leftovers_from == day and not self.frozen
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> PlannedDinner:
@@ -105,6 +120,8 @@ class PlannedDinner:
             int(data.get("extra_children", 0)),
             tuple(str(a) for a in data.get("absent", ())),
             date.fromisoformat(data["leftovers_from"]) if data.get("leftovers_from") else None,
+            max(0, int(data.get("freeze") or 0)),
+            str(data.get("frozen") or ""),
         )
 
 
@@ -161,6 +178,8 @@ def build_prompt(
             request.diets, request.spice, has_children=bool(request.children_ages), language=lang
         )
     )
+    if allergy := allergy_line(request.allergies, lang):
+        lines.append(allergy)
     lines.extend(kitchen_lines(request.kitchen, lang))
     if request.must:
         lines.append(msg(lang, "prompt_must", text=request.must))
@@ -336,7 +355,9 @@ async def generate_dishes(
             ):
                 result.rejected.append((dish.name, msg(request.language, "rej_too_cold")))
                 continue
-            problem = diet_violation(dish, request.diets, request.language)
+            problem = allergy_violation(
+                dish, request.allergies, request.language
+            ) or diet_violation(dish, request.diets, request.language)
             unwanted = avoided_in(dish, request.avoid) if not problem else None
             if unwanted:
                 problem = msg(request.language, "rej_avoid", item=unwanted)

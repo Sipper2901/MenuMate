@@ -13,6 +13,7 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 from .ai_output import Dish, parse_dishes
+from .allergy import prompt_line as allergy_line
 from .avoid import avoided_in
 from .diet import prompt_lines as diet_lines
 from .diet import violation as diet_violation
@@ -116,6 +117,8 @@ def build_prompt(dish: Dish, change: str, settings: PlanSettings, problem: str =
     ]
     if settings.avoid:
         lines.append(msg(lang, "prompt_avoid_items", items=", ".join(settings.avoid)))
+    if allergy := allergy_line(settings.allergies, lang):
+        lines.append(allergy)
     if problem:
         lines.append(msg(lang, "adjust_again", problem=problem))
     lines.append(msg(lang, "prompt_json"))
@@ -125,6 +128,8 @@ def build_prompt(dish: Dish, change: str, settings: PlanSettings, problem: str =
 def check(old: Dish, new: Dish, change: str, settings: PlanSettings) -> str | None:
     """Hvorfor forslaget ikke kan bruges, ellers None."""
     lang = settings.language
+    if unsafe := settings.unsafe(new):
+        return unsafe
     for item in without(change):
         texts = [*(s.casefold() for s in new.steps), normalise_name(new.name)]
         if avoided_in(new, (item,)) or any(_mentions(item, t) for t in texts):

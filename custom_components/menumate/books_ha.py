@@ -104,6 +104,7 @@ class BooksMixin(_Base):
         når priserne ikke kan hentes; så viser kortet, at listen skal regnes om."""
         if self._lock.locked():
             raise ServiceValidationError(self.tr("busy"))
+        self.check_new_dishes(dinners)
         if self.has_plan and not self.shopping.items and self.list_stale:
             self.dinners = sorted(dinners, key=lambda d: d.day)
             self.list_stale = bool(dinners or self.open_extras())
@@ -138,7 +139,7 @@ class BooksMixin(_Base):
         for d in self.dinners:
             if d.day == day:
                 affected.insert(0, d)
-            elif d.leftovers_from == day:
+            elif d.eats_from(day):
                 affected.append(d)
                 dinners.append(replace(d, leftovers_from=None))
             else:
@@ -169,6 +170,9 @@ class BooksMixin(_Base):
         if dinner is None:
             known = ", ".join(d.day.isoformat() for d in self.dinners) or "-"
             raise ServiceValidationError(self.tr("no_such_day", day=key, known=known))
+        self.check_unstash(day)
+        self.unstash(day)
+        self.note_eaten(dinner, False)
         returned = self.cooked.pop(key, [])
         for item in returned:
             self.pantry.add(item)
@@ -200,6 +204,8 @@ class BooksMixin(_Base):
             same = back is not None and back.dish == d.dish and d.day.isoformat() not in self.cooked
             dinners.append(back if same else d)
         dinners.append(first)
+        self.check_frozen(rows)
+        self.check_new_dishes(dinners)
         self.dropped = {}
         self.eating_out.pop(first.day.isoformat(), None)
         if not first.is_leftovers:
@@ -232,7 +238,7 @@ class BooksMixin(_Base):
         result = []
         for d in self.dinners:
             if d.day == following and key not in self.cooked and key not in self.skipped:
-                if skipped and d.leftovers_from == day:
+                if skipped and d.eats_from(day):
                     d = replace(d, leftovers_from=None)
                     self.shifted.add(key)
                 elif not skipped and key in self.shifted:

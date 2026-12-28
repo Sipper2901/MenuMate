@@ -1575,3 +1575,120 @@ voice_command:
       selector:
         text:
           multiline: true
+set_allergies:
+  fields:
+    person:
+      required: true
+      selector:
+        text:
+    items:
+      selector:
+        text:
+set_freezer_meals:
+  fields:
+    date:
+      required: true
+      selector:
+        date:
+    meals:
+      default: 2
+      selector:
+        number:
+          min: 0
+          max: 4
+set_freezer_day:
+  fields:
+    day:
+      required: true
+      selector:
+        select:
+          options: ["off", mon, tue, wed, thu, fri, sat, sun]
+    meals:
+      default: 2
+      selector:
+        number:
+          min: 1
+          max: 4
+eat_from_freezer:
+  fields:
+    meal:
+      required: true
+      selector:
+        text:
+    date:
+      required: true
+      selector:
+        date:
+remove_freezer_meal:
+  fields:
+    meal:
+      required: true
+      selector:
+        text:
+make_lunches:
+  fields:
+    dates:
+      required: true
+      selector:
+        object:
+    people:
+      selector:
+        text:
+    wishes:
+      selector:
+        text:
+plan_party:
+  fields:
+    date:
+      required: true
+      selector:
+        date:
+    adults:
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 20
+    children:
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 20
+    time:
+      selector:
+        time:
+    wishes:
+      selector:
+        text:
+    allergies:
+      selector:
+        text:
+    starter:
+      default: false
+      selector:
+        boolean:
+    dessert:
+      default: true
+      selector:
+        boolean:
+    drinks_per_guest:
+      default: 2
+      selector:
+        number:
+          min: 0
+          max: 8
+    lights:
+      default: true
+      selector:
+        boolean:
+    keep_dish:
+      default: false
+      selector:
+        boolean:
+cancel_party:
+  fields:
+    date:
+      required: true
+      selector:
+        date:
