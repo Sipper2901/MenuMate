@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry", "economy", "recipes" eller "wall": vis kun den ene fane, fx et rent lagerkort eller en vægskærm). */
 
-const CARD_VERSION = "0.50.0";
+const CARD_VERSION = "0.50.1";
 const MAX_BON = 8; // billeder ad gangen
 const MAX_PAGES = 6; // billeder af den samme opskrift
 
@@ -2097,6 +2097,9 @@ async function callMenu(hass, service, data, answer = false) {
 
 const SIMPLE_KEY = "menumate-simple";
 const SIMPLE_TABS = ["today", "shopping", "pantry"];
+// Home Assistant laver kortet forfra, når det har været væk. Så skal det blive på den samme fane
+const LOST = new Map();
+const LOST_FOR = 10 * 60 * 1000;
 
 class MenuMateCard extends HTMLElement {
   constructor() {
@@ -2159,6 +2162,8 @@ class MenuMateCard extends HTMLElement {
   setConfig(config) {
     this._config = { show_shopping: true, show_pantry: true, show_steps: true, ...(config || {}) };
     this._seen = null;
+    const lost = LOST.get(JSON.stringify(this._config));
+    if (lost && !this._tab && Date.now() - lost.at < LOST_FOR) this._tab = lost.tab;
     if (this._hass) this._render();
   }
 
@@ -2184,6 +2189,7 @@ class MenuMateCard extends HTMLElement {
     const net = hass.connected !== false;
     if (net && OUT && this._net !== net) this._flush();
     this._net = net;
+    if (!net) this._keepTab();
     // Home Assistant laver et nyt objekt, når en tilstand ændrer sig. Det er nok at sammenligne
     // objekterne, i stedet for at lave JSON af alle attributter ved hver eneste opdatering.
     const lang = this._lang();
@@ -2203,6 +2209,10 @@ class MenuMateCard extends HTMLElement {
       this._seen = { states, lang, net };
       this._render();
     }
+  }
+
+  _keepTab() {
+    LOST.set(JSON.stringify(this._config), { tab: this._tab, at: Date.now() });
   }
 
   /** Er det blevet en ny dag, siden kortet blev tegnet? Så er «i dag» en anden ret. */
@@ -6441,6 +6451,7 @@ class MenuMateCard extends HTMLElement {
       case "tab":
         if (this._camera) this._scanStop(); // kameraet må ikke stå tændt bag en anden fane
         this._tab = el.dataset.tab || "menu";
+        if (LOST.size) this._keepTab();
         this._bookFailed = null; // prøv igen, hvis opskrifterne ikke kunne hentes
         this._armClear = false;
         this._armReset = false;

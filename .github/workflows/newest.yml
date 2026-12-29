@@ -1,0 +1,34 @@
+name: Nyeste Home Assistant
+
+# De andre tests kører på den version, testpakken følger med til, og den er ofte et par måneder bagud.
+# Her prøves appen hver uge på den Home Assistant, som folk opdaterer til
+on:
+  schedule:
+    - cron: "25 3 * * 2"
+  push:
+    paths: [".github/browser/**", ".github/workflows/newest.yml"]
+  workflow_dispatch:
+
+jobs:
+  newest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          check-latest: true
+      # Home Assistant vil kun køre i et virtuelt miljø
+      - run: python -m venv ~/ha && echo ~/ha/bin >> "$GITHUB_PATH" && echo "VIRTUAL_ENV=$HOME/ha" >> "$GITHUB_ENV"
+      - run: pip install homeassistant
+      - run: python .github/requirements.py > ha.txt && pip install -r ha.txt playwright aiohttp
+      - run: pip list | grep -i "^homeassistant "
+      - run: playwright install --with-deps chromium
+      - run: python .github/browser/run.py 30
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-fejl
+          path: browser-fejl.png
+          if-no-files-found: ignore
