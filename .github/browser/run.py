@@ -114,10 +114,6 @@ class House:
             "access_token"
         ]
         self.head = {"Authorization": f"Bearer {self.token}"}
-        await self.post("/api/onboarding/core_config", json={})
-        await self.post("/api/onboarding/analytics", json={})
-        back = {"client_id": BASE + "/", "redirect_uri": BASE + "/?done=1"}
-        await self.post("/api/onboarding/integration", json=back)
         self.ws = await self.session.ws_connect(BASE + "/api/websocket")
         await self.ws.receive_json()
         await self.ws.send_json({"type": "auth", "access_token": self.token})
@@ -132,6 +128,14 @@ class House:
             pass
         assert answer["success"], f"{message}: {answer['error']}"
         return answer["result"]
+
+    async def ready(self) -> None:
+        """Vent, til Home Assistant er helt startet og har hentet sine pakker."""
+        for _ in range(360):
+            if (await self.ask({"type": "get_config"}))["state"] == "RUNNING":
+                return
+            await asyncio.sleep(0.5)
+        raise AssertionError("Home Assistant blev aldrig startet helt")
 
     async def install(self, fields: dict[str, Any]) -> None:
         url = "/api/config/config_entries/flow"
@@ -188,16 +192,23 @@ async def play(
 
     await page.add_init_script(REFUSED)
 
-    async def visit() -> None:
-        await page.goto(BASE + path)
-        for _ in range(80):
+    async def visit() -> float:
+        """Åbn siden, og svar med, hvor længe der gik. GitHubs maskiner er langsomme den første gang."""
+        clock = asyncio.get_running_loop().time
+        start = clock()
+        await page.goto(BASE + path, timeout=90000)
+        while clock() - start < 90:
             if await page.evaluate(FIND, name):
-                return
+                return clock() - start
             await asyncio.sleep(0.25)
         await page.screenshot(path=str(ROOT / "browser-fejl.png"))
-        raise AssertionError(f"{where}: {name} blev aldrig vist (se browser-fejl.png)")
+        seen = await page.evaluate("document.body.innerText.slice(0, 500)")
+        known = await page.evaluate("(name) => !!customElements.get(name)", name)
+        raise AssertionError(
+            f"{where}: {name} blev aldrig vist. Hentet: {known}. {seen!r} {bad[:3]}"
+        )
 
-    await visit()
+    print(f"{where}: åbnet på {await visit():.0f} s", flush=True)
     end = asyncio.get_running_loop().time() + seconds
     while asyncio.get_running_loop().time() < end:
         if BASE + path not in page.url:
@@ -243,6 +254,7 @@ async def test(folder: Path, luck: Any) -> list[str]:
             await asyncio.sleep(0.5)
         house = House(session)
         await house.begin()
+        await house.ready()
         await house.install(data.get("setup") or {})
         for message in data["fill"]:
             await house.ask(message)
@@ -261,9 +273,11 @@ async def test(folder: Path, luck: Any) -> list[str]:
                 "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"
             )  # intet internet
             browser = await p.chromium.launch(args=args, executable_path=os.environ.get("CHROMIUM"))
-            found = await asyncio.gather(
-                *(play(browser, house, *x, width, luck) for x in places for width in (390, 1200))
-            )
+            found = []
+            for x in places:  # to sider ad gangen, så maskinen kan følge med
+                found += await asyncio.gather(
+                    *(play(browser, house, *x, width, luck) for width in (390, 1200))
+                )
             await browser.close()
     return list(dict.fromkeys(line for rows in found for line in rows))
 
@@ -273,6 +287,12 @@ async def main() -> int:
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as name:
         folder = Path(name)
         (folder / "configuration.yaml").write_text(CONFIG + f"http: {{server_port: {PORT}}}\n")
+        # Resten af velkomsten henter vejr, tale og radio, som testen ikke skal bruge
+        done = {"done": ["core_config", "analytics", "integration"]}
+        (folder / ".storage").mkdir()
+        (folder / ".storage/onboarding").write_text(
+            json.dumps({"version": 4, "minor_version": 1, "key": "onboarding", "data": done})
+        )
         (folder / "custom_components").mkdir()
         (folder / "custom_components" / APP).symlink_to(ROOT / "custom_components" / APP)
         with (folder / "log.txt").open("w") as log:
