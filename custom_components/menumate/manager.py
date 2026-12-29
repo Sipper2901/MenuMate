@@ -229,6 +229,7 @@ from .smart_ha import SmartMixin
 from .spare_ha import SpareMixin
 from .stock_ha import StockMixin
 from .targets import notify_targets
+from .undo_ha import UndoMixin
 from .voice_ha import VoiceMixin
 
 MAX_FAVORITE_ITEMS = 30
@@ -272,6 +273,7 @@ class MenuMateManager(
     OwnPurchaseMixin,
     ReceiptMixin,
     MatesMixin,
+    UndoMixin,
     BackupMixin,
     AiLogMixin,
     CookbookMixin,
@@ -323,6 +325,7 @@ class MenuMateManager(
         self.setup_freezer()
         self.setup_party()
         self.setup_mates()
+        self.setup_undo()
 
         self.pantry = Pantry()
         self.history = History()

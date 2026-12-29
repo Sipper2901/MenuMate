@@ -582,3 +582,118 @@ async def test_a_file_from_before_1980_does_not_stop_the_backup(hass, tmp_path):
         assert "fixmate.zip" in box.namelist()
     for path in (made, whole):
         copies.clean(path.parent)
+
+
+async def test_search_in_all_apps(hass, menu):
+    rows = [
+        {"icon": "📦", "text": "Pakke fra GLS", "note": "I dag", "words": "GLS-123", "url": "/a"},
+        {"icon": "🧾", "text": "GLS kvittering", "secret": "x"},
+        {"text": ""},
+    ]
+    mates.join(hass, "aaa", "Appen", "/a", find=lambda: rows)
+    mates.join(hass, "bbb", "B", "/b", find=lambda: 1 / 0)  # må ikke vælte de andre
+    found = menu.find("gls")
+    assert [r["text"] for r in found] == ["GLS kvittering", "Pakke fra GLS"]
+    assert found[1]["app"] == "Appen" and found[1]["url"] == "/a"
+    assert "secret" not in found[0] and "words" not in found[1]
+    assert [r["text"] for r in menu.find("  I DAG  gls-1 ")] == ["Pakke fra GLS"]
+    for nothing in ("", "   ", None, "gls findesikke"):
+        assert menu.find(nothing) == []
+    assert menu.public(True)["can_find"]
+
+
+async def test_the_week_is_sent_once_and_only_to_the_chosen(hass, menu, sent, monkeypatch):
+    monkeypatch.setattr(post, "phones", lambda _h: {"person.anna": PHONE})
+    today = dt_util.now().date()
+    days = [(today + timedelta(days=n)).isoformat() for n in (-3, 0, 2)]
+    rows = [
+        {"icon": "🗑️", "text": "Rest", "day": days[2]},
+        {"icon": "☑️", "text": "Gammel", "day": days[0]},
+        {"icon": "🍝", "text": "Lasagne", "day": days[1]},
+        {"text": "Uden dag"},
+        {"text": "Forkert", "day": "i morgen"},
+    ]
+    mates.join(hass, "aaa", "A", "/a", week=lambda: rows)
+    assert [r["text"] for r in menu.coming()] == ["Gammel", "Lasagne", "Rest"]
+    await menu.tell_week(today)
+    assert sent == []  # ingen har bedt om den
+    await menu.set_week({"phones": [PHONE, "ukendt"], "day": 6, "hour": 18})
+    assert menu.week["phones"] == [PHONE]
+    await menu.tell_week(today)
+    await menu.tell_week(today)
+    assert len(sent) == 1
+    lines = sent[0].data["message"].split("\n")
+    assert len(lines) == 2 and "Gammel" in lines[0] and "Lasagne" in lines[0]
+    for bad in ({"day": 7}, {"hour": 24}, {"hour": "x"}):
+        with pytest.raises(ValueError):
+            await menu.set_week({"phones": [], **bad})
+    assert menu.public(False)["week_to"] is None and menu.public(False)["phones"] == []
+
+
+async def test_weekly_backup_is_checked_and_the_latest_four_are_kept(
+    hass, menu, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(hass.config, "config_dir", str(tmp_path))
+    good = [True]
+
+    async def make():
+        return await copies.save(hass, "aaa", 1, {"n": 1})
+
+    async def look(path):
+        if not good[0]:
+            raise copies.CopyError("backup")
+        return "1 ting"
+
+    monkeypatch.setitem(hub.NAMES, "aaa", "A")
+    mates.join(hass, "aaa", "A", "/a", backup=make, look_backup=look)
+    folder = tmp_path / copies.KEPT
+    folder.mkdir()
+    mine = folder / "min-egen.zip"
+    mine.write_bytes(b"x")
+    for n in range(1, 6):
+        (folder / f"mate-backup-2025-01-0{n}.zip").write_bytes(b"x")
+    assert menu._due(dt_util.now().date())
+    await menu.weekly()
+    assert menu.bad == "" and len(menu.kept) == copies.MOST and mine.exists()
+    assert menu.kept[0]["day"] == dt_util.now().date().isoformat()
+    assert not menu._due(dt_util.now().date())
+    assert menu._due(dt_util.now().date() + timedelta(days=7))
+    # Prøv den: den bliver læst, og intet er ændret
+    seen = await menu.use_kept(menu.kept[0]["name"])
+    assert seen["apps"][0]["state"] == "ok"
+    before = sorted(f.name for f in folder.iterdir())
+    with pytest.raises(hub.HubError, match="backup"):
+        await menu.use_kept(menu.kept[-1]["name"])  # den er i stykker
+    for wrong in ("../../secrets.yaml", "min-egen.zip", "mate-backup-1999-01-01.zip"):
+        with pytest.raises(hub.HubError, match="again"):
+            await menu.use_kept(wrong)
+    # En, der ikke kan læses, tæller ikke og skubber ingen ud
+    good[0] = False
+    await menu.weekly()
+    assert menu.bad == "backup" and menu.public(True)["auto_bad"] == "backup"
+    assert sorted(f.name for f in folder.iterdir()) == before
+    monkeypatch.setattr(copies, "ROOM", 10**18)
+    good[0] = True
+    await menu.weekly()
+    assert menu.bad == "disk"
+
+
+async def test_undo_goes_to_the_right_app(hass, menu):
+    mates.join(hass, "aaa", "A", "/a", undo=lambda key: key == "rigtig")
+    assert await hub._act(menu, "undo", {"app": "aaa", "key": "rigtig"}) is None
+    for app, key in (("aaa", "forkert"), ("zzz", "rigtig")):
+        with pytest.raises(hub.HubError, match="undo"):
+            await hub._act(menu, "undo", {"app": app, "key": key})
+
+
+def test_the_page_hears_it_when_someone_else_ends_its_subscription():
+    """Numrene begynder forfra efter en genstart, så et gammelt nummer kan ramme vores."""
+    told, left = [], []
+    line = SimpleNamespace(subscriptions={}, send_message=told.append)
+    mates.watch(line, 7, lambda: left.append(1), lambda: left.append(2))
+    line.subscriptions.pop(7)()  # sådan melder Home Assistant fra
+    assert left == [1, 2]
+    assert [m["id"] for m in told] == [7] and told[0]["event"] is None
+    mates.watch(line, 8, lambda: left.append(3))
+    line.subscriptions[8]()  # og sådan, når forbindelsen lukker
+    assert left == [1, 2, 3] and len(told) == 1

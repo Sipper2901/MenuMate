@@ -26,7 +26,8 @@ if TYPE_CHECKING:
 else:
     _Base = object
 
-FIXMATE, WATTMATE = "fixmate", "wattmate"
+FIXMATE, POSTMATE, WATTMATE = "fixmate", "postmate", "wattmate"
+CAKE_DAYS = 3  # så tæt på en fødselsdag bliver kagen foreslået
 MAX_PICTURES = 5
 DAYS_AHEAD = 7  # så langt frem ser de andre apps aftensmaden
 MAX_PICTURE = 15 * 1024 * 1024
@@ -78,6 +79,9 @@ class MatesMixin(_Base):
                 backup=self.async_save_backup,
                 look_backup=self.async_look_backup,
                 use_backup=self.async_use_backup,
+                find=self.mate_find,
+                week=self.mate_week,
+                undo=self.async_undo,
             )
         )
 
@@ -132,7 +136,65 @@ class MatesMixin(_Base):
                     "level": "today",
                 }
             )
+        for row in mates.ask(self.hass, "birthdays").get(POSTMATE, []):
+            if row["days"] <= CAKE_DAYS:
+                text = {"text": row["text"], "note": self.tr("mate_cake"), "level": "today"}
+                rows.append({"id": f"birthday-{row['id']}", "icon": "🎂", **text})
         return [{**row, "entity": entity} for row in rows]
+
+    def mate_find(self) -> list[dict[str, Any]]:
+        """Alt, man kan søge i fra ✨-menuen: menuen, opskrifter, lager, fryser og kvitteringer."""
+        rows = [
+            {"icon": "🍽️", "text": d.dish.name, "note": f"{d.day:%d.%m.%Y}"} for d in self.dinners
+        ]
+        rows += [
+            {"icon": "📖", "text": r.name, "note": self.tr("mate_recipe"),
+             "words": " ".join(i.name for i in r.ingredients)}
+            for r in self.recipes
+        ]  # fmt: skip
+        rows += [
+            {"icon": "❄️" if i.frozen else "🥫", "text": i.text(self.language),
+             "note": f"{i.expires:%d.%m.%Y}" if i.expires else self.tr("mate_pantry")}
+            for i in self.pantry.items
+        ]  # fmt: skip
+        rows += [
+            {"icon": "❄️", "text": m["dish"].name, "note": f"{m['meals']} × {m['made']:%d.%m.%Y}"}
+            for m in self.meals
+        ]
+        for receipt in reversed(self.ledger.receipts):
+            store = receipt.store or self.tr("mate_receipt", store="").strip()
+            amount = f"{receipt.amount:.2f}"
+            if self.language == "da":
+                amount = amount.replace(".", ",")
+            words = " ".join(f"{x.name} {x.text}" for x in receipt.lines)
+            note = f"{receipt.day:%d.%m.%Y} · {amount}"
+            rows.append({"icon": "🧾", "text": store, "note": note, "words": words})
+        return rows
+
+    def mate_week(self) -> list[dict[str, Any]]:
+        """Aftensmad, gæster og mad, der udløber, de næste syv dage."""
+        today = dt_util.now().date()
+        last = today + timedelta(days=DAYS_AHEAD)
+        rows = [
+            {"icon": "🍽️", "text": d.dish.name, "day": d.day.isoformat()}
+            for d in self.dinners
+            if today <= d.day <= last and d.day.isoformat() not in self.skipped
+        ]
+        for day, party in self.parties.items():
+            if today.isoformat() <= day <= last.isoformat():
+                guests = self._guest_text(party["adults"], party["children"])
+                text = self.tr("mate_guests", guests=guests, time="").strip()
+                rows.append({"icon": "🎉", "text": text, "day": day, "time": party["time"] or ""})
+        rows += [
+            {
+                "icon": "⏳",
+                "text": self.tr("mate_expires", name=i.name),
+                "day": i.expires.isoformat(),
+            }
+            for i in self.pantry.items
+            if i.expires and not i.frozen and today <= i.expires <= last
+        ]
+        return rows
 
     def mate_dinner(self) -> list[dict[str, Any]]:
         """Den næste uges aftensmad, hvem der laver den, og hvad den kan skiftes til."""

@@ -47,6 +47,11 @@ const missing = {
       "ClassDeclaration:exit"() {
         now = null;
       },
+      // const Base = withGame(Plain): resten af klassen står i en anden fil, så den kan ikke tjekkes
+      VariableDeclarator(node) {
+        const from = node.init && node.init.type === "CallExpression" && node.init.arguments[0];
+        if (from && from.type === "Identifier" && classes.has(from.name)) classes.set(node.id.name, { base: from.name, own: new Set(), calls: [], split: true });
+      },
       AssignmentExpression(node) {
         const to = node.left;
         if (now && to.type === "MemberExpression" && to.object.type === "ThisExpression" && !to.computed) now.own.add(to.property.name);
@@ -59,11 +64,11 @@ const missing = {
         const parents = new Set([...classes.values()].map((c) => c.base));
         const somewhere = (name) => [...classes.values()].some((c) => c.own.has(name));
         for (const [title, c] of classes) {
-          if (parents.has(title)) continue; // en grundklasse bliver prøvet gennem dem, der bygger på den
+          if (parents.has(title) || c.split) continue; // en grundklasse bliver prøvet gennem dem, der bygger på den
           const line = [];
           for (let x = c; x; x = classes.get(x.base)) line.push(x);
           for (const [name, node] of line.flatMap((x) => x.calls)) {
-            if (somewhere(name) && !line.some((x) => x.own.has(name))) context.report({ node, message: `${title} har ikke ${name}, som bliver kaldt her` });
+            if (somewhere(name) && !line.some((x) => x.split || x.own.has(name))) context.report({ node, message: `${title} har ikke ${name}, som bliver kaldt her` });
           }
         }
       },

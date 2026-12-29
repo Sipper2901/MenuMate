@@ -171,6 +171,26 @@ class House:
 
 
 # Appens første spørgsmål når aldrig frem, som når forbindelsen går lige i det øjeblik
+# Husk, hvilke numre appen følger med under, så prøven kan melde dem fra bag om ryggen på den
+OURS = """(() => {
+  const send = WebSocket.prototype.send;
+  WebSocket.prototype.send = function (text) {
+    for (const m of typeof text === "string" ? [JSON.parse(text)].flat() : []) {
+      if (!/^\\w+mate\\/.*subscribe$/.test(m.type || "")) continue;
+      if (window.vores?.socket !== this) window.vores = { socket: this, ids: [] };
+      window.vores.ids.push(m.id);
+    }
+    return send.call(this, text);
+  };
+})()"""
+# Numrene begynder forfra efter en genstart, så Home Assistant kan komme til at melde vores fra
+MIXED = """async () => {
+  const { connection } = document.querySelector("home-assistant").hass;
+  for (const subscription of [...window.vores.ids]) {
+    await connection.sendMessagePromise({ type: "unsubscribe_events", subscription }).catch(() => {});
+    connection.commands.delete(subscription);
+  }
+}"""
 LOST = f"""(() => {{
   const send = WebSocket.prototype.send;
   let first;
@@ -268,6 +288,7 @@ async def restart(
     press, pages = after.get("press"), []
     for where in ("under en genstart", "midt i en genstart"):
         page = await new_page(browser, house, 390, f"{path} {where}", bad, [])
+        await page.add_init_script(OURS)
         if pages:
             await page.add_init_script(LOST)
         await page.goto(BASE + path, timeout=90000)
@@ -283,6 +304,10 @@ async def restart(
     await answers(house.session)
     await house.connect()
     await house.ready()
+    if APP != "menumate":  # den følger sine sensorer og har ikke en forbindelse for sig selv
+        for page in pages:
+            await page.wait_for_function("window.vores?.socket.readyState === 1", timeout=60000)
+            await page.evaluate(MIXED)
     for message in after["send"]:
         await house.ask(message)
     for page, where in zip(pages, ("under", "midt i"), strict=True):

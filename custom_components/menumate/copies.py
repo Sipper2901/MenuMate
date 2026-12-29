@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import lzma
+import re
 import shutil
 import tempfile
 import time
@@ -28,6 +29,9 @@ NAME = "mates.json"
 VERSION = 1
 MAX_JSON = 100 * 1024 * 1024
 MAX_ALL = 4 * 1024 * 1024 * 1024
+KEPT = "mates_backup"  # mappen i Home Assistant med de ugentlige
+MOST, ROOM = 4, 500 * 1024 * 1024  # så mange bliver gemt, og så meget må de fylde i alt
+NAMED = re.compile(r"mate-backup-(\d{4}-\d\d-\d\d)\.zip")
 STEP = 1024 * 1024
 BROKEN = (zipfile.BadZipFile, zlib.error, lzma.LZMAError, EOFError, LookupError, TypeError,
           ValueError, RuntimeError, OverflowError)  # fmt: skip
@@ -238,3 +242,67 @@ def _copy(box: zipfile.ZipFile, info: zipfile.ZipInfo, target: Path, left: int) 
                 raise CopyError("backup")
             file.write(chunk)
     return left
+
+
+# --- den ugentlige -------------------------------------------------------------------------
+
+
+async def kept(hass: HomeAssistant) -> list[dict[str, Any]]:
+    """De ugentlige, der ligger her, den nyeste først."""
+
+    def read() -> list[dict[str, Any]]:
+        folder = Path(hass.config.path(KEPT))
+        files = [f for f in folder.glob("mate-backup-*.zip") if NAMED.fullmatch(f.name)]
+        rows = [
+            {"name": f.name, "day": NAMED.fullmatch(f.name)[1], "size": f.stat().st_size}
+            for f in files
+        ]
+        return sorted(rows, key=lambda r: r["day"], reverse=True)
+
+    return await _run(hass, read)
+
+
+async def keep(hass: HomeAssistant, path: Path) -> None:
+    """Gem den, og smid de ældste ud. Den nyeste bliver altid."""
+    name = f"mate-backup-{dt_util.now():%Y-%m-%d}.zip"
+
+    def write() -> None:
+        folder = Path(hass.config.path(KEPT))
+        folder.mkdir(exist_ok=True)
+        size = path.stat().st_size
+        if shutil.disk_usage(folder).free < 2 * size + ROOM:
+            raise CopyError("disk")  # Home Assistant selv skal også have plads
+        part = folder / f"{name}.part"
+        try:
+            shutil.copyfile(path, part)
+            part.replace(folder / name)
+        finally:
+            part.unlink(missing_ok=True)
+        files = sorted((f for f in folder.glob("*.zip") if NAMED.fullmatch(f.name)), reverse=True)
+        total = 0
+        for i, file in enumerate(files):
+            total += file.stat().st_size
+            if i and (i >= MOST or total > ROOM):
+                file.unlink()
+
+    await _run(hass, write)
+
+
+async def borrow(hass: HomeAssistant, name: str) -> Path:
+    """En kopi af en af de ugentlige i sin egen mappe, så den selv ikke bliver rørt."""
+
+    def write() -> Path:
+        if not NAMED.fullmatch(name):
+            raise CopyError("again")
+        file = Path(hass.config.path(KEPT)) / name
+        if not file.is_file():
+            raise CopyError("again")
+        folder = Path(tempfile.mkdtemp(prefix="mates-"))
+        try:
+            shutil.copyfile(file, folder / "all.zip")
+        except BaseException:
+            clean(folder)
+            raise
+        return folder / "all.zip"
+
+    return await _run(hass, write)
