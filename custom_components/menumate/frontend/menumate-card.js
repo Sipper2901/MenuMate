@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry", "economy", "recipes" eller "wall": vis kun den ene fane, fx et rent lagerkort eller en vægskærm). */
 
-const CARD_VERSION = "0.48.0";
+const CARD_VERSION = "0.49.0";
 const MAX_BON = 8; // billeder ad gangen
 const MAX_PAGES = 6; // billeder af den samme opskrift
 
@@ -1369,6 +1369,18 @@ const THEME_KEY = "menumate-theme";
 // Udseendet, der er fælles for alle Mate-apps. Kan filen ikke hentes, virker kortet som før.
 let LOOK = null;
 const lookReady = import(`/menumate_static/look.js?v=${CARD_VERSION}`).then((m) => (LOOK = m), () => null);
+// Kan en af de andre filer ikke hentes, mangler kun det, den bruges til.
+let HUB = null; // ✨-menuen, fælles for alle Mate-apps
+let QR = null;
+let OFF = null; // indkøbslisten uden forbindelse
+let OUT = null;
+const part = (file) => import(`/menumate_static/${file}?v=${CARD_VERSION}`).catch(() => null);
+const partsReady = Promise.all([part("hub.js"), part("qr.js"), part("offline.js")]).then(([hub, qr, off]) => {
+  HUB = hub;
+  QR = qr;
+  OFF = off;
+  if (off) OUT = new off.Outbox(window.localStorage);
+}).catch(() => null);
 const LOOK_CSS = `
 :host([data-look]) { --mm-radius: 14px; }
 :host([data-look=soft]) { --mm-radius: 24px; }
@@ -1786,6 +1798,11 @@ ol.steps.tick li.done > span:last-child { text-decoration: line-through; color: 
 .pantry .it small { color: var(--secondary-text-color); }
 .pantry .it button { width: 24px; height: 24px; border-radius: 50%; border: 0; background: transparent; color: var(--secondary-text-color); font-size: 1.05rem; line-height: 1; cursor: pointer; }
 .pantry .it button:hover { background: var(--mm-line); }
+@container (max-width: 480px) { .took { display: none; } }
+.offbar { margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--mm-orange) 16%, transparent); font-size: .88rem; }
+.viewlink { text-align: center; margin-top: 14px; }
+.share .qr { width: min(220px, 70vw); margin: 10px auto; padding: 10px; border-radius: 14px; background: #fff; }
+.share .qr svg { display: block; width: 100%; height: auto; }
 .pantry .stale, .shop .stale { margin-top: 10px; padding: 8px 10px; border-radius: 12px; background: var(--mm-soft); font-size: .82rem; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: .8rem; color: var(--secondary-text-color); }
 .legend span::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--c); margin-right: 5px; }
@@ -2010,6 +2027,7 @@ function untilText(iso, now = Date.now()) {
 
 const TAB_ICONS = { menu: "silverware-fork-knife", shopping: "cart-outline", pantry: "fridge-outline", economy: "cash-register", recipes: "book-open-variant" };
 const TAB_KEYS = Object.keys(TAB_ICONS);
+TAB_ICONS.today = "silverware-fork-knife"; // kun i den enkle visning
 const ORDER_KEY = "menumate-tabs";
 /** Kendte faner én gang hver; dem, der mangler, står til sidst. */
 function tabList(value) {
@@ -2051,6 +2069,24 @@ const HOME = {
   },
 };
 
+// Enkel visning, listen uden forbindelse, delte opskrifter og ✨-menuen.
+const MORE = {
+  da: {
+    tonight: "I aften", simple: "Enkel visning", full: "Vis det hele", hub: "Alle Mate-apps",
+    off: "📴 Uden forbindelse. I kan stadig krydse af og skrive varer på.", offWait: "{n} ændringer bliver sendt, når I er på nettet igen.", offWait1: "1 ændring bliver sendt, når I er på nettet igen.", offKept: "Gemt på telefonen. Den kommer på listen, når I er på nettet igen", offSent: "Listen er opdateret", waits: "venter på nettet",
+    share: "Del", shareTitle: "Del opskriften", shareHint: "Linket virker i 7 dage og viser kun den her opskrift.", shareWifi: "Virker kun på jeres eget wi-fi.", shareAny: "Virker alle steder.", shareIn: "På wi-fi", shareOut: "Alle steder", shareSend: "Send opskriften", shareCopy: "Kopiér linket", shareCopied: "Kopieret", shareStop: "Stop deling", shareStopped: "Linket virker ikke længere", shareNoLink: "Home Assistant kender ikke sin egen adresse, så der er kun teksten at sende.", shareQr: "Scan koden med kameraet",
+    fromText: "Fra en besked", textHint: "Indsæt teksten med opskriften", textRead: "Læs teksten",
+  },
+  en: {
+    tonight: "Tonight", simple: "Simple view", full: "Show everything", hub: "All Mate apps",
+    off: "📴 No connection. You can still tick items off and add new ones.", offWait: "{n} changes will be sent when you are online again.", offWait1: "1 change will be sent when you are online again.", offKept: "Saved on the phone. It goes on the list when you are online again", offSent: "The list is up to date", waits: "waiting for a connection",
+    share: "Share", shareTitle: "Share the recipe", shareHint: "The link works for 7 days and only shows this recipe.", shareWifi: "Only works on your own Wi-Fi.", shareAny: "Works everywhere.", shareIn: "On Wi-Fi", shareOut: "Everywhere", shareSend: "Send the recipe", shareCopy: "Copy the link", shareCopied: "Copied", shareStop: "Stop sharing", shareStopped: "The link no longer works", shareNoLink: "Home Assistant doesn't know its own address, so there is only the text to send.", shareQr: "Scan the code with the camera",
+    fromText: "From a message", textHint: "Paste the text with the recipe", textRead: "Read the text",
+  },
+};
+const SIMPLE_KEY = "menumate-simple";
+const SIMPLE_TABS = ["today", "shopping", "pantry"];
+
 class MenuMateCard extends HTMLElement {
   constructor() {
     super();
@@ -2082,6 +2118,7 @@ class MenuMateCard extends HTMLElement {
     this._drag = null; // træk i gang: { date, x, y, moving, over }
     this._paletteOpen = false;
     this._theme = this._loadTheme(); // farver valgt på denne skærm
+    this._simpleOn = this._loadSimple(); // enkel visning valgt på denne skærm
     this._armClear = false; // "Ryd indkøbslisten" venter på et tryk mere
     this._armReset = false;
     this._resetParts = new Set();
@@ -2133,14 +2170,17 @@ class MenuMateCard extends HTMLElement {
     const ids = this._ids();
     const states = [ids.menu, ids.price, ids.todo, ids.pantry, ids.economy].map((id) => (id && hass.states[id]) || null);
     states.push(this._hasBar()); // knappen til BarMate kommer og går med BarMate
+    const net = hass.connected !== false;
+    if (net && OUT && this._net !== net) this._flush();
+    this._net = net;
     // Home Assistant laver et nyt objekt, når en tilstand ændrer sig. Det er nok at sammenligne
     // objekterne, i stedet for at lave JSON af alle attributter ved hver eneste opdatering.
     const lang = this._lang();
     const prev = this._seen;
-    const same = prev && prev.lang === lang && prev.states.every((s, i) => s === states[i]);
-    if (!same && prev && prev.lang === lang && this._onlyProgress(prev.states, states)) {
+    const same = prev && prev.lang === lang && prev.net === net && prev.states.every((s, i) => s === states[i]);
+    if (!same && prev && prev.lang === lang && prev.net === net && this._onlyProgress(prev.states, states)) {
       // Kokken har bare fået en ny statustekst: skift teksten, tegn ikke hele kortet om.
-      this._seen = { states, lang };
+      this._seen = { states, lang, net };
       const box = this.shadowRoot.querySelector(".progress-text [data-progress]");
       if (box) {
         box.textContent = states[0].attributes.progress || this.t.making;
@@ -2149,7 +2189,7 @@ class MenuMateCard extends HTMLElement {
       }
     }
     if (!same || this._stale()) {
-      this._seen = { states, lang };
+      this._seen = { states, lang, net };
       this._render();
     }
   }
@@ -2228,6 +2268,13 @@ class MenuMateCard extends HTMLElement {
   _dress() {
     if (!this._hass || !this.isConnected) return;
     const hass = this._hass;
+    if (!this._parts) {
+      this._parts = true;
+      partsReady.then(() => {
+        this._flush();
+        if (this._config) this._render();
+      });
+    }
     lookReady.then(() => {
       if (!LOOK || !this.isConnected) return;
       LOOK.wear(this, "menumate", hass, (look) => {
@@ -2479,7 +2526,7 @@ class MenuMateCard extends HTMLElement {
     const sub = generating
       ? `${esc(chef)} ${esc(t.inKitchen)}…${clock}`
       : first
-        ? esc(`${t.week} ${this._weekNumber(first.date)} · ${dinners.length} ${t.dinners.toLowerCase()}${took}`)
+        ? `${esc(`${t.week} ${this._weekNumber(first.date)} · ${dinners.length} ${t.dinners.toLowerCase()}`)}<span class="took">${esc(took)}</span>`
         : esc(t.empty.split(".")[0]);
     const wall = this._config.view === "wall";
     this._timer((generating && !!a.started_at) || !!(a.timers || []).length || wall);
@@ -2566,21 +2613,23 @@ class MenuMateCard extends HTMLElement {
     const moneyOn = this._config.show_economy !== false && !!economyState;
     const fixed = ["menu", "today", "shopping", "pantry", "economy", "recipes"].includes(this._config.view) ? this._config.view : null;
     const bookOn = this._config.show_recipes !== false;
-    const shown = { menu: true, shopping: shopOn, pantry: pantryOn, economy: moneyOn, recipes: bookOn };
-    const order = this._tabOrder().filter((key) => shown[key]);
+    const simple = this._simple();
+    const shown = simple ? { today: true, shopping: shopOn, pantry: pantryOn } : { menu: true, shopping: shopOn, pantry: pantryOn, economy: moneyOn, recipes: bookOn };
+    const order = (simple ? SIMPLE_TABS : this._tabOrder()).filter((key) => shown[key]);
     let tab = fixed || this._tab || order[0];
     if (shown[tab] === false && !(fixed && tab === "recipes")) tab = "menu";
     const openItems = todo ? Number(todo.state) : NaN;
+    if (simple && !SIMPLE_TABS.includes(tab)) tab = "today";
     const tabBtn = (key, icon, label, count) =>
       `<button class="${tab === key ? "on" : ""}" data-act="tab" data-tab="${key}">${this._icon(icon)}${esc(label)}${
         count !== null && !Number.isNaN(count) ? `<span class="count">${count}</span>` : ""}</button>`;
     const extras = a.extras || [];
-    const counts = { menu: dinners.length, shopping: openItems, pantry: pantryCount, economy: null, recipes: null };
+    const counts = { menu: dinners.length, shopping: openItems, pantry: pantryCount, economy: null, recipes: null, today: null };
     const tabs = fixed || order.length < 2
       ? ""
       : `<div class="tabs ${order.length > 4 ? "many" : ""}">${order.map((key) => tabBtn(key, TAB_ICONS[key], this._tabLabel(key), counts[key])).join("")}</div>`;
-    const shopping = (price && price.attributes.lists) || [];
-    const shop = tab === "shopping" && (dinners.length || extras.length || total || shopping.length) ? this._shop(price, todo, pantryState) : tab === "shopping" ? `<div class="shop">${this._quickAdd()}${this._storePrefs()}</div>` : "";
+    const shopping = this._lists(price);
+    const shop = tab === "shopping" && (dinners.length || extras.length || total || shopping.length) ? this._shop(price, todo, pantryState) : tab === "shopping" ? `<div class="shop">${this._offBar()}${this._quickAdd()}${simple ? "" : this._storePrefs()}</div>` : "";
     const pantry = tab === "pantry" ? this._pantry(pantryState) : "";
     const money = tab === "economy" && moneyOn ? this._money(economyState) : "";
     const book = tab === "recipes" ? this._bookView(prefs, dinners) : "";
@@ -2593,7 +2642,7 @@ class MenuMateCard extends HTMLElement {
       .map((l) => `<button class="${seasonLevel === l ? "on" : ""}" data-act="seasoning" data-level="${l}" ${this._busy ? "disabled" : ""}>${esc(t.seasoningLevels[l])}</button>`)
       .join("")}</div>`;
     const menuPart = tab === "today"
-      ? `${error}${this._approveBar(a)}${this._todayView(dinners, today)}${extras.filter((x) => x.date === today).map((x) => this._extraTile(x)).join("")}`
+      ? `${simple && prefs.new_here ? empty : ""}${error}${this._approveBar(a)}${this._todayView(dinners, today)}${extras.filter((x) => x.date === today).map((x) => this._extraTile(x)).join("")}`
       : tab === "menu" && this._historyOpen ? this._historyView() : tab === "menu" ? `${prefs.new_here ? empty : ""}${chips.length ? `<div class="chips">${chips.join("")}</div>` : ""}${chili}${seasoning}${this._prefsPanel(prefs)}${error}${this._approveBar(a)}${notes ? `<div class="notes">${notes}</div>` : ""}${prefs.new_here ? "" : empty}${dinners.length ? this._sayBox() : ""}${tools}${fridge}<div class="days">${days}</div>${bar}${dinners.length ? this._tellBox() : ""}` : "";
     const toast = this._toast ? `<div class="toast ${this._toast.bad ? "bad" : ""}">${esc(this._toast.text)}</div>` : "";
 
@@ -2603,26 +2652,30 @@ class MenuMateCard extends HTMLElement {
       this._bind();
       return;
     }
-    const palette = this._paletteOpen ? this._palette() + (fixed || order.length < 2 ? "" : this._orderPanel(order)) : "";
+    const palette = this._paletteOpen ? this._palette() + (fixed || simple || order.length < 2 ? "" : this._orderPanel(order)) : "";
+    // Den enkle visning viser kun knappen, når der ikke er flere retter tilbage
+    const makeBtn = simple && !generating && dinners.some((d) => d.date >= today) ? "" : `<button class="make ${this._armStop ? "arm" : ""}" data-act="${generating ? "stop" : "make"}">${makeIcon}${esc(makeLabel)}</button>`;
+    const viewLink = fixed || this._config.view === "simple" ? "" : `<div class="viewlink"><button class="link" data-act="simple">${esc(simple ? this.m.full : `👌 ${this.m.simple}`)}</button></div>`;
     this.shadowRoot.innerHTML = `<style>${STYLE}${LOOK_CSS}</style>
       <ha-card style="--mm-a:${theme.a};--mm-b:${theme.b};--mm-on:${theme.text};--mm-title:${theme.title};--mm-title-2:${theme.title2};--mm-on-a:${theme.onA};--mm-on-b:${theme.onB}">
         <div class="hero ${theme.mono ? "mono" : ""}">
           <div class="top">
             ${LOGO}
             <div class="name"><h2><span>${this._titleHtml()}</span>${this._versionBadge(prefs.version)}</h2><div class="sub">${sub}</div></div>
+            ${HUB ? `<button class="paint" data-act="hub" title="${esc(this.m.hub)}" aria-label="${esc(this.m.hub)}">✨</button>` : ""}
             ${this._config.show_palette === false ? "" : `<button class="paint" data-act="palette" title="${esc(t.colors)}" aria-label="${esc(t.colors)}">${this._icon("palette-outline")}</button>`}
-            <button class="make ${this._armStop ? "arm" : ""}" data-act="${generating ? "stop" : "make"}">${makeIcon}${esc(makeLabel)}</button>
+            ${makeBtn}
           </div>
-          <div class="stats">
+          ${simple ? "" : `<div class="stats">
             <div class="stat"><b>${dinners.length}</b><span>${esc(t.dinners)}</span></div>
             <div class="stat"><b>${esc(this._fmtPrice(total))}</b><span>${esc(t.price)}</span></div>
             <div class="stat"><b>${dealCount}</b><span>${esc(t.deals)}</span></div>
             <div class="stat ${pantryOn ? "click" : ""}" ${pantryOn ? 'data-act="tab" data-tab="pantry"' : ""}><b>${pantryCount}</b><span>${esc(t.tabPantry)}</span></div>
-          </div>
+          </div>`}
           ${progress}${palette}
         </div>
         <div class="body">
-          ${this._askStart && !generating ? this._startPanel(dinners, prefs, today) : ""}${this._timersBar(a.timers)}${tabs}${menuPart}${shop}${pantry}${money}${book}${toast}
+          ${this._askStart && !generating ? this._startPanel(dinners, prefs, today) : ""}${this._timersBar(a.timers)}${tabs}${menuPart}${shop}${pantry}${money}${book}${viewLink}${toast}
         </div>
       </ha-card>`;
     this._bind();
@@ -2768,13 +2821,160 @@ class MenuMateCard extends HTMLElement {
     }
   }
 
+  _loadSimple() {
+    try {
+      return window.localStorage.getItem(SIMPLE_KEY) === "1";
+    } catch (err) {
+      return false;
+    }
+  }
+
+  /** Kun aftensmaden, indkøbslisten og lageret. Vælges på hver skærm eller med view: simple. */
+  _simple() {
+    const view = this._config.view;
+    return view === "simple" || (!view && this._simpleOn);
+  }
+
+  // --- indkøbslisten uden forbindelse -------------------------------------------------------
+
+  _offline() {
+    return !!this._hass && this._hass.connected === false;
+  }
+
+  /** Listerne, som de er lige nu: også de krydser og varer, der ikke er sendt endnu. */
+  _lists(price) {
+    let lists = price && price.attributes.lists;
+    if (!OUT) return lists || [];
+    if (lists) {
+      if (lists !== this._keptLists) OUT.keep(this._keptLists = lists);
+    } else if (this._offline() || !price || price.state === "unavailable") lists = OUT.kept();
+    return OUT.over(lists || [], this.t.shopping);
+  }
+
+  _offBar() {
+    if (!this._offline() || !OUT) return "";
+    const n = OUT.rows().length;
+    const wait = n === 1 ? this.m.offWait1 : n ? this.m.offWait.replace("{n}", n) : "";
+    return `<div class="offbar" role="status">${esc(this.m.off)}${wait ? ` <b>${esc(wait)}</b>` : ""}</div>`;
+  }
+
+  /** Send det, der venter. Sker af sig selv, når forbindelsen er tilbage. */
+  async _flush() {
+    if (!OUT || !this._hass || this._offline() || !OUT.rows().length) return;
+    const waited = this._waited;
+    const todoId = this._ids().todo;
+    const got = await OUT.send((row) => {
+      if (row.kind === "add") return this._hass.callService("menumate", "add_shopping_item", { item: row.text, store: row.store });
+      return this._hass.callService("todo", "update_item", { entity_id: todoId, item: row.key, status: row.done ? "completed" : "needs_action" });
+    });
+    if (!got) return; // et andet kort på siden er i gang
+    if (got.failed.length) this._say(`${this.t.failed}: ${(got.failed[0].err && got.failed[0].err.message) || got.failed[0].err}`, true);
+    else if (got.lost) this._waited = true;
+    else if (waited) this._say(this.m.offSent);
+    if (!got.lost) this._waited = false;
+    this._render();
+  }
+
+  async _addItem(text, store) {
+    const key = `add:${store}`;
+    const later = () => {
+      OUT.add(text, store);
+      this._waited = true;
+      this._say(this.m.offKept);
+    };
+    if (OUT && this._offline()) return later();
+    this._busy = true;
+    this._render();
+    try {
+      await this._hass.callService("menumate", "add_shopping_item", { item: text, store });
+      this._say(this.t.itemAdded);
+    } catch (err) {
+      if (OUT && OFF.lost(err)) later();
+      else {
+        if (!this._in[key]) this._in[key] = text;
+        this._say(`${this.t.failed}: ${(err && err.message) || err}`, true);
+      }
+    } finally {
+      this._busy = false;
+      this._render();
+    }
+  }
+
+  // --- del en opskrift ----------------------------------------------------------------------
+
+  async _shareOpen(name) {
+    if (this._busy) return;
+    this._busy = true;
+    this._render();
+    try {
+      const got = await this._service("share_recipe", { name });
+      this._rb = { ...this._rb, share: { ...got, link: 0 } };
+    } catch (err) {
+      this._say(`${this.t.failed}: ${(err && err.message) || err}`, true);
+    } finally {
+      this._busy = false;
+      this._render();
+    }
+  }
+
+  _sharePanel(s) {
+    const m = this.m;
+    const link = s.links[s.link];
+    let code = "";
+    try {
+      if (link && QR) code = QR.qrSvg(link.url, esc(m.shareQr));
+    } catch (err) {
+      /* adressen er for lang til en kode: linket er der stadig */
+    }
+    const pick = s.links.length > 1
+      ? `<div class="seg" role="group">${s.links.map((x, i) => `<button class="${i === s.link ? "on" : ""}" data-act="rb-share-link" data-i="${i}" aria-pressed="${i === s.link}">${esc(x.kind === "internal" ? m.shareIn : m.shareOut)}</button>`).join("")}</div>`
+      : "";
+    return `<div class="panel share"><h4 style="margin-top:0">🔗 ${esc(m.shareTitle)}</h4>
+        ${link ? `${pick}${code ? `<div class="qr">${code}</div>` : ""}<p>${esc(link.kind === "internal" ? m.shareWifi : m.shareAny)} ${esc(m.shareHint)}</p>` : `<p>${esc(m.shareNoLink)}</p>`}
+        <div class="acts"><button class="btn primary" data-act="rb-share-send">${this._icon("share-variant-outline")}${esc(m.shareSend)}</button>
+        ${link ? `<button class="btn" data-act="rb-share-copy">${this._icon("content-copy")}${esc(m.shareCopy)}</button><button class="btn" data-act="rb-share-stop">${esc(m.shareStop)}</button>` : ""}
+        <button class="link" data-act="rb-share-close">${esc(this.h.close)}</button></div></div>`;
+  }
+
+  async _copy(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (err) {
+      // Uden https er der ingen udklipsholder, så teksten markeres og kopieres på den gamle måde
+      const box = document.createElement("textarea");
+      box.value = text;
+      box.style.cssText = "position:fixed;opacity:0";
+      document.body.append(box);
+      box.select();
+      const ok = document.execCommand("copy");
+      box.remove();
+      return ok;
+    }
+  }
+
+  async _shareSend(s) {
+    const link = s.links.find((x) => x.kind === "external");
+    const text = link ? `${s.text}\n\n${link.url}` : s.text;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: s.name, text });
+        return;
+      } catch (err) {
+        if (err && err.name === "AbortError") return; // man fortrød selv
+      }
+    }
+    if (await this._copy(text)) this._say(this.m.shareCopied);
+    else this._say(this.t.failed, true);
+  }
+
   _tabOrder() {
     return this._order || tabList(this._config && this._config.tabs);
   }
 
   _tabLabel(key) {
     const t = this.t;
-    return { menu: t.tabMenu, shopping: t.tabShop, pantry: t.tabPantry, economy: t.tabMoney, recipes: t.tabBook }[key];
+    return { today: this.m.tonight, menu: t.tabMenu, shopping: t.tabShop, pantry: t.tabPantry, economy: t.tabMoney, recipes: t.tabBook }[key];
   }
 
   /** Byt fanen med den synlige nabo. Skjulte faner bliver, hvor de er. */
@@ -3722,6 +3922,9 @@ class MenuMateCard extends HTMLElement {
         <div class="panel"><h4 style="margin-top:0">🔗 ${esc(b.fromLink)}</h4>
           <input data-input="rburl" data-enter="rb-fetch" type="url" inputmode="url" autocapitalize="off" autocorrect="off" placeholder="${esc(b.linkHint)}" aria-label="${esc(b.linkHint)}" value="${esc(this._in.rburl || "")}">
           <div class="acts"><button class="btn primary" data-act="rb-fetch" ${off}>${esc(b.fetch)}</button></div></div>
+        <div class="panel"><h4 style="margin-top:0">💬 ${esc(this.m.fromText)}</h4>
+          <textarea data-input="rbtext" rows="3" placeholder="${esc(this.m.textHint)}" aria-label="${esc(this.m.textHint)}">${esc(this._in.rbtext || "")}</textarea>
+          <div class="acts"><button class="btn primary" data-act="rb-text" ${off}>${esc(this.m.textRead)}</button></div></div>
         <div class="panel"><h4 style="margin-top:0">📷 ${esc(b.fromPhoto)}</h4><p>${esc(b.photoHint.replace("{max}", MAX_PAGES))}</p>
           ${pics ? `<div class="bons">${pics}</div>` : ""}
           <div class="acts">${file("camera", b.camera, 'capture="environment"')}${file("image-multiple-outline", b.pick, "multiple")}
@@ -3942,6 +4145,7 @@ class MenuMateCard extends HTMLElement {
     const off = this._busy ? "disabled" : "";
     const link = /^https?:\/\//i.test(r.source);
     const actions = `<div class="acts"><button class="btn primary" data-act="rb-plan" ${off}>${this._icon("cart-plus")}${esc(b.plan)}</button>
+        ${this._prefs().version ? `<button class="btn" data-act="rb-share" ${off}>${this._icon("share-variant-outline")}${esc(this.m.share)}</button>` : ""}
         <button class="btn" data-act="rb-edit" ${off}>${this._icon("pencil-outline")}${esc(b.edit)}</button>
         ${this._book.recipes.length > 1 ? `<button class="btn" data-act="rb-mix" ${off}>${this._icon("blender-outline")}${esc(b.mix)}</button>` : ""}
         <button class="btn ${this._rb.sure ? "on warn" : ""}" data-act="rb-remove" ${off}>${this._icon("trash-can-outline")}${esc(this._rb.sure ? b.sure : b.remove)}</button></div>`;
@@ -3950,7 +4154,7 @@ class MenuMateCard extends HTMLElement {
         <p>${esc([`${this._kindIcon(r.kind)} ${this._kindNames(r)}`, this._time(r.minutes), this._forN(r.servings, r.makes), ...r.tags.map((x) => this._tagName(x))].join(" · "))}</p>
         ${this._allergyBox(r.allergy)}${this._avoidNote(r)}
         ${r.description ? `<p>${esc(r.description)}</p>` : ""}
-        ${this._rb.plan ? this._bookPlan(r, dinners) : actions}
+        ${this._rb.share && this._rb.share.name === r.name ? this._sharePanel(this._rb.share) : this._rb.plan ? this._bookPlan(r, dinners) : actions}
         <h4>${esc(b.ing)}</h4><ul>${this._listLines(this._shownParts(r))}</ul>
         ${r.steps.length ? `<h4>${esc(b.how)}</h4><ol>${this._listLines(r.steps)}</ol>` : ""}
         ${this._bookNutrition(r)}
@@ -4169,7 +4373,7 @@ class MenuMateCard extends HTMLElement {
       case "rb-kind": return go({ kind, fav: false, tags: new Set() });
       case "rb-favs": return go({ fav: !this._rb.fav });
       case "rb-tag": return go({ tags: toggle(this._rb.tags, tag) });
-      case "rb-open": return go({ view: "open", name, plan: null });
+      case "rb-open": return go({ view: "open", name, plan: null, share: null });
       case "rb-reopen": return go({ view: "open", plan: null, form: null });
       case "rb-remix": return go({ view: "mix", form: null });
       case "rb-star": {
@@ -4182,6 +4386,18 @@ class MenuMateCard extends HTMLElement {
         delete this._in.rburl;
         return this._import({ url });
       }
+      case "rb-text": {
+        const text = (this._in.rbtext || "").trim();
+        if (!text) return this._say(this.m.textHint, true);
+        delete this._in.rbtext;
+        return this._import({ text: text.slice(0, 14000) });
+      }
+      case "rb-share": return this._shareOpen(this._rb.name);
+      case "rb-share-link": return go({ share: { ...this._rb.share, link: Number(el.dataset.i) } });
+      case "rb-share-send": return this._shareSend(this._rb.share);
+      case "rb-share-copy": return this._copy(this._rb.share.links[this._rb.share.link].url).then((ok) => this._say(ok ? this.m.shareCopied : this.t.failed, !ok));
+      case "rb-share-stop": return this._call("menumate", "stop_sharing_recipe", { name: this._rb.share.name }, this.m.shareStopped).then((ok) => ok && go({ share: null }));
+      case "rb-share-close": return go({ share: null });
       case "rb-read": return this._readPages();
       case "rb-page-drop":
         this._pageDrop(Number(el.dataset.i));
@@ -4559,6 +4775,10 @@ class MenuMateCard extends HTMLElement {
   }
 
   // --- allergier, fryseren, madpakker og gæster ---
+  get m() {
+    return MORE[this._lang()];
+  }
+
   get h() {
     return HOME[this._lang()];
   }
@@ -5656,7 +5876,8 @@ class MenuMateCard extends HTMLElement {
       .map(([name, v], i) => `<span style="--c:${STORE_COLORS[i % STORE_COLORS.length]}">${esc(name)} ${esc(this._fmtPrice(v))}</span>`)
       .join("");
     const missing = price && price.attributes.items_without_price;
-    const all = (price && price.attributes.lists) || [];
+    const all = this._lists(price);
+    const simple = this._simple();
     const ticked = all.reduce((n, l) => n + l.items.filter((i) => i.done).length, 0);
     const waiting = all.filter((l) => l.pending).map((l) => this._storeList(l, "#9e9e9e")).join("");
     const lists = all
@@ -5666,15 +5887,16 @@ class MenuMateCard extends HTMLElement {
     const open = todo ? Number(todo.state) : null;
     return `<div class="shop">
         <h3><span>${esc(t.shopping)}${open !== null && !Number.isNaN(open) ? ` · ${open}` : ""}</span><b>${esc(this._fmtPrice(price ? price.state : null))}</b></h3>
-        ${entries.length ? `<div class="split">${bar}</div><div class="legend">${legend}</div>` : ""}
-        ${price && price.attributes.own_total ? `<div class="legend"><span style="--c:#8e6bbf">+ ${esc(this._fmtPrice(price.attributes.own_total))} ${esc(t.ownItems)}</span></div>` : ""}
-        ${missing ? `<div class="legend"><span style="--c:#9e9e9e">${missing} ${esc(t.noPrice)}</span></div>` : ""}
+        ${this._offBar()}
+        ${entries.length && !simple ? `<div class="split">${bar}</div><div class="legend">${legend}</div>` : ""}
+        ${price && price.attributes.own_total && !simple ? `<div class="legend"><span style="--c:#8e6bbf">+ ${esc(this._fmtPrice(price.attributes.own_total))} ${esc(t.ownItems)}</span></div>` : ""}
+        ${missing && !simple ? `<div class="legend"><span style="--c:#9e9e9e">${missing} ${esc(t.noPrice)}</span></div>` : ""}
         ${stale ? `<div class="stale"><span>${esc(t.listStale)}</span></div>` : ""}
-        ${this._reviewBox((price && price.attributes.review) || {})}
+        ${simple ? "" : this._reviewBox((price && price.attributes.review) || {})}
         ${this._quickAdd()}
         ${waiting}
         <div class="stores">${lists}</div>
-        ${this._remaBox()}
+        ${simple ? (ticked ? `<div class="shopbar"><button class="btn" data-act="clear-ticked" ${this._busy ? "disabled" : ""}>${this._icon("check-all")}${esc(t.clearTicked.replace("{n}", ticked))}</button></div>` : "") : `${this._remaBox()}
         ${this._tellBox()}
         ${this._bargainBox((price && price.attributes.bargains) || [])}
         ${this._wasteBox((price && price.attributes.food_waste) || [])}
@@ -5686,7 +5908,7 @@ class MenuMateCard extends HTMLElement {
           ${ticked ? `<button class="btn" data-act="clear-ticked" ${this._busy ? "disabled" : ""}>${this._icon("check-all")}${esc(t.clearTicked.replace("{n}", ticked))}</button>` : ""}
           <button class="btn ${this._armClear ? "red" : ""}" data-act="clear-list" ${this._busy ? "disabled" : ""}>${this._icon("broom")}${esc(this._armClear ? t.clearConfirm : t.clearList)}</button>
         </div>
-        ${this._storePrefs()}
+        ${this._storePrefs()}`}
       </div>`;
   }
 
@@ -5772,7 +5994,7 @@ class MenuMateCard extends HTMLElement {
         const aisle = item.aisle ? `<small>${esc(item.aisle)}</small>` : "";
         return `<div class="li ${item.done ? "done" : ""}" data-act="tick" data-key="${esc(item.key)}" data-done="${item.done ? "1" : ""}">
             <span class="n">${n + 1}</span><span class="box">${item.done ? "✓" : ""}</span>
-            <span class="txt">${esc(item.text)}${aisle}${item.uses ? `<span class="ptxt">${esc(item.uses)}</span>` : ""}${item.price_text ? `<span class="ptxt">${esc(item.price_text)}</span>` : ""}${item.wrote ? `<span class="ptxt">${esc(t.youWrote.replace("{name}", item.wrote))}</span>` : ""}${item.check && !item.done ? `<span class="chk ${esc(item.check)}">${esc(t.checks[item.check] || "")}</span>` : ""}${!item.done ? (item.alerts || []).map((x) => `<span class="alertline">⚠️ ${esc(x)}</span>`).join("") : ""}${item.was ? `<span class="wasline">💭 ${esc(t.firstThought.replace("{item}", item.was))}<button class="link" data-act="undo-swap" data-name="${esc(item.name)}" ${this._busy ? "disabled" : ""}>${esc(t.undoSwap)}</button></span>` : ""}${item.waste ? `<span class="waste">♻️ ${esc(item.waste)}</span>` : ""}${ends}</span>${cost}</div>`;
+            <span class="txt">${esc(item.text)}${aisle}${item.waiting ? `<span class="ptxt">📴 ${esc(this.m.waits)}</span>` : ""}${item.uses ? `<span class="ptxt">${esc(item.uses)}</span>` : ""}${item.price_text ? `<span class="ptxt">${esc(item.price_text)}</span>` : ""}${item.wrote ? `<span class="ptxt">${esc(t.youWrote.replace("{name}", item.wrote))}</span>` : ""}${item.check && !item.done ? `<span class="chk ${esc(item.check)}">${esc(t.checks[item.check] || "")}</span>` : ""}${!item.done ? (item.alerts || []).map((x) => `<span class="alertline">⚠️ ${esc(x)}</span>`).join("") : ""}${item.was ? `<span class="wasline">💭 ${esc(t.firstThought.replace("{item}", item.was))}<button class="link" data-act="undo-swap" data-name="${esc(item.name)}" ${this._busy ? "disabled" : ""}>${esc(t.undoSwap)}</button></span>` : ""}${item.waste ? `<span class="waste">♻️ ${esc(item.waste)}</span>` : ""}${ends}</span>${cost}</div>`;
       })
       .join("");
     const total = list.total ? `${esc(this._fmtPrice(list.total))} · ` : "";
@@ -6217,6 +6439,19 @@ class MenuMateCard extends HTMLElement {
         this._armReset = false;
         this._render();
         break;
+      case "simple":
+        this._simpleOn = !this._simpleOn;
+        this._tab = "";
+        try {
+          window.localStorage.setItem(SIMPLE_KEY, this._simpleOn ? "1" : "0");
+        } catch (err) {
+          /* fx privat vindue: valget gælder så kun, til siden genindlæses */
+        }
+        this._render();
+        break;
+      case "hub":
+        HUB.openHub(this._hass);
+        break;
       case "tab-move":
         this._moveTab(el.dataset.tab, Number(el.dataset.step));
         break;
@@ -6618,6 +6853,14 @@ class MenuMateCard extends HTMLElement {
         break;
       case "tick": {
         const todoId = ids.todo;
+        if (OUT && (todoId || this._offline())) {
+          // Krydset vises med det samme og bliver sendt nu, eller når der er forbindelse igen
+          OUT.tick(el.dataset.key, !el.dataset.done);
+          if (this._offline()) this._waited = true;
+          this._render();
+          this._flush();
+          return;
+        }
         if (!todoId) return;
         const done = !el.dataset.done;
         this._hass
@@ -7128,7 +7371,7 @@ class MenuMateCard extends HTMLElement {
         const store = el.dataset.store;
         const text = this._take(`add:${store}`);
         this._anchor = { key: `add:${store}`, until: Date.now() + 8000 };
-        if (text) this._callKeep("add_shopping_item", { item: text, store }, this.t.itemAdded, { [`add:${store}`]: text });
+        if (text) this._addItem(text, store);
         break;
       }
       case "list":

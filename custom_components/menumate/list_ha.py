@@ -15,6 +15,7 @@ from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.util import dt as dt_util
 
+from . import post
 from .const import CONF_CHANGE_NOTICE, DOMAIN
 from .engine.changes import changes, overview
 from .engine.ingredients import normalise_name
@@ -411,7 +412,7 @@ class NoticeMixin(_Base):
                 data: dict[str, Any] = {"title": title, "message": message}
                 if name.startswith("mobile_app"):
                     data["data"] = {"tag": TAG}
-                await self.hass.services.async_call("notify", name, data, blocking=True)
+                await post.send(self.hass, name, data, "now")
             else:
                 await self.hass.services.async_call(
                     "notify",

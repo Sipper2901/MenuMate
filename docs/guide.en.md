@@ -51,8 +51,8 @@ of answering are covered by tests, but they have not been tried with real accoun
 1. Press the button and confirm in Marketplace. The first time, you connect a free GitHub account.
 2. Press **Download**, and **restart Home Assistant**.
 3. *Settings → Devices & services → Add integration → MenuMate*.
-4. Follow the guide: who is eating, stores, food, days, messages and AI. Everything except the first
-   person can be skipped and changed later.
+4. Enter who is eating and press *Submit*. The rest is already chosen and can be changed later. Tick
+   *Show more choices* to pick stores, budget, diet, days and lists right away.
 
 If the button does not work, see [Installation](../README.en.md#installation).
 

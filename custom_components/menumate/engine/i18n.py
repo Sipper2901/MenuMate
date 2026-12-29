@@ -474,6 +474,18 @@ MESSAGES: dict[str, dict[str, str]] = {
         "mate_guests": "Gæster: {guests} {time}",
         "mate_receipt": "Kvittering {store}",
         "mate_failed": "{app} kunne ikke gemme den. Prøv igen.",
+        "mate_reading": "MenuMate læser kvitteringen. Den kommer under Økonomi om lidt.",
+        "mate_week": "Fortæl hver søndag, hvad vi brugte og sparede på mad",
+        "mate_saved": "Sparet på tilbud",
+        "mate_rescued": "Mad reddet fra skraldespanden",
+        "mate_away": "Madplanen holder pause: {n} aftener er taget af menuen og indkøbslisten",
+        "mate_away_none": "Madplanen holder pause, mens I er væk",
+        "mate_back": "Madplanen er i gang igen",
+        "share_people": "personer",
+        "share_ingredients": "Ingredienser",
+        "share_steps": "Fremgangsmåde",
+        "share_source": "Åbn den rigtige opskrift",
+        "share_footer": "Delt fra MenuMate. Linket virker i en uge.",
         "party_wish": (
             "Der kommer gæster ({guests}), så lav noget lidt festligt, der er nemt at lave til "
             "mange, og hvor det meste kan gøres klar i forvejen."
@@ -1333,6 +1345,18 @@ MESSAGES: dict[str, dict[str, str]] = {
         "mate_guests": "Guests: {guests} {time}",
         "mate_receipt": "Receipt {store}",
         "mate_failed": "{app} could not save it. Try again.",
+        "mate_reading": "MenuMate is reading the receipt. It will be under Economy in a moment.",
+        "mate_week": "Tell us every Sunday what we spent and saved on food",
+        "mate_saved": "Saved on offers",
+        "mate_rescued": "Food saved from the bin",
+        "mate_away": "The meal plan is paused: {n} evenings are off the menu and the shopping list",
+        "mate_away_none": "The meal plan is paused while you are away",
+        "mate_back": "The meal plan is running again",
+        "share_people": "people",
+        "share_ingredients": "Ingredients",
+        "share_steps": "Method",
+        "share_source": "Open the original recipe",
+        "share_footer": "Shared from MenuMate. The link works for a week.",
         "party_wish": (
             "Guests are coming ({guests}), so make something a little festive that is easy to "
             "make for many, and where most can be prepared ahead."

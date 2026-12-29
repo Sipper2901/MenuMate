@@ -37,6 +37,14 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
   the chef picks a dish that freezes well.
 - **Packed lunches:** the chef makes one for each day from the dinner the evening before and what you have at
   home. The amount follows who it is for, and the items go on the shopping list.
+- **The shopping list without a connection:** if you lose the connection in the store, you can still
+  tick items off and add new ones. They are sent when you are online again. The page or app must
+  already be open, because Home Assistant can't be opened with no connection at all.
+- **Share a recipe:** tap *Share* on a recipe and send it as text, a link or a QR code. The link works
+  for 7 days, only shows that recipe and can be stopped again. If you get a recipe in a message,
+  paste the text under *From a message*.
+- **Simple view:** tap *Simple view* at the bottom of the card, and only dinner, the shopping list and
+  the pantry are left. It is chosen on each screen or with `view: simple`.
 - **Evening with guests:** enter the date, how many are coming and what they can't have. The chef makes a main
   course, and a starter and dessert if you like. With [BarMate](https://github.com/Sipper2901/BarMate) (0.7.0 or
   later) it picks drinks, and everything goes on the same shopping list. With
@@ -62,7 +70,7 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
   meat, 5 for bread, 7 for vegetables, 10 for milk, 21 for potatoes, onions, eggs and cheese and 90 for
   dry goods and frozen food. Answer on the phone or the card. The times can be changed, and each item
   can have its own date (tap it under *Pantry*). They do not say how long the food keeps.
-- **A guide when you set it up:** six short steps, and then the card shows what is missing before the
+- **Ready in a minute:** one page with names and a tap. The rest has good defaults, and then the card shows what is missing before the
   first menu.
 - **Deleted by mistake?** When MenuMate is set up again, it can bring back the old settings, pantry and
   economy. Passwords and keys are not kept. An update never changes your settings.
@@ -440,6 +448,17 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
 - Everything runs in Home Assistant. The AI part uses Home Assistant's **AI Task**, so it can be
   a local model such as Ollama.
 
+## ✨ All Mate apps in one
+
+Tap ✨ at the top. The menu is the same in all seven apps and only shows what your apps can use.
+
+- ☀️ **Today.** The most important things from every app in one place. In the evening it also shows what is open or on before you go to bed.
+- 📷 **Scan anything.** Take a photo of a receipt, a bottle, a filament spool, a parcel message or a rating plate, and the right app opens with the fields filled in. It needs an AI that can read photos. The photo is only sent to the one you have chosen in Home Assistant.
+- 🎉 **Guests** and 🧳 **We're going away.** One tap gets every app ready for your guests, or puts the home on pause until you are back.
+- 💰 **Saved.** What the apps have saved you this month and this year. Estimates are marked.
+- 🔔 **Notifications.** Quiet at night, wait until I'm home, and several messages gathered into one. Smoke, water, timers and other urgent things always get through.
+- 🚀 **Get started.** See what the app has found in your Home Assistant and set it up with one tap.
+
 ## Together with the other Mate apps
 
 - 📋 **Paste a whole message** into the shopping list. MenuMate splits it into one item per line and removes greetings, bullets and smileys. Write *Netto:* above some items and they go to Netto. This works without the other apps.
@@ -622,7 +641,8 @@ walkthrough are in [`docs/dashboard.md`](docs/dashboard.md) (Danish).
 | `menumate.set_paid_price` | Write what a menu item (`key`) cost (`price`); without `price` it is forgotten |
 | `menumate.add_recipe` | Save a recipe: `name`, `minutes`, `ingredients` (one per line, `Cream:` is a heading), `steps`, `servings`, `makes` (e.g. `pieces`), `kind`, `tags`, `favorite`, `source`, `picture`. `replaces` edits an existing one |
 | `menumate.get_recipes` | Returns all recipes |
-| `menumate.import_recipe` | Fetch a recipe from `url` or `image` (up to 6 pictures). It is not saved until you have looked it through |
+| `menumate.share_recipe` / `stop_sharing_recipe` | Share a recipe (`name`). Answers with the text and a link that works for 7 days. `stop_sharing_recipe` stops the link |
+| `menumate.import_recipe` | Fetch a recipe from `url`, `text` or `image` (up to 6 pictures). It is not saved until you have looked it through |
 | `menumate.restore_recipe` / `menumate.delete_binned_recipe` | Bring a deleted recipe back, or delete it for good (`id` from `bin` in `get_recipes`) |
 | `menumate.load_recipes` | Load recipes from a file saved from the card (`text` = the content of the file) |
 | `menumate.clear_recipe_draft` | Discard the fetched recipe |
@@ -697,6 +717,7 @@ data:
   have the recipe as data. With an AI in the cloud they leave your home.
 - **Pictures you add to recipes** stay in Home Assistant (the folder `menumate/pictures`) and are part of the
   backup. The address is random and cannot be guessed, but anyone who gets it can see the picture without logging in.
+- **Shared recipes:** anyone with the link can see the recipe without logging in for 7 days. The link is long and random.
 - **To recipe sites:** only the link you paste yourself is fetched.
 - **To eTilbudsavis:** your town or postcode (or Home Assistant's coordinates), the radius and
   the names of the ingredients being searched.

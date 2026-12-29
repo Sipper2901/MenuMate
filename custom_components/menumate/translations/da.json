@@ -10,18 +10,25 @@
         }
       },
       "people": {
-        "title": "Trin 1 af 6: Hvem spiser med?",
-        "description": "Tilføj én ad gangen. Alder og køn bruges til at regne portionerne ud.\n\nTilføjet indtil nu: {persons}",
+        "title": "Hvem spiser med?",
+        "description": "Skriv navnene, og tryk Send. Resten er allerede valgt, og alt kan ændres senere under Konfigurér.{status}",
         "data": {
-          "name": "Navn",
-          "kind": "Voksen eller barn",
-          "sex": "Køn (bruges kun til at regne portionsstørrelse)",
-          "age": "Alder",
-          "add_more": "Tilføj en person mere bagefter"
+          "adults": "Voksne",
+          "children": "Børn og deres alder",
+          "avoid_items": "Det vil vi ikke have i maden",
+          "notify_target": "Send beskeder til",
+          "ai_task_entity": "AI, der finder på retterne",
+          "more": "Vis flere valg: butikker, budget, kost, dage og lister"
+        },
+        "data_description": {
+          "adults": "Fx Mette, Jonas",
+          "children": "Fx Alma 6, Karl 3. Alderen bruges til at regne portionerne ud.",
+          "avoid_items": "Adskilt med komma, fx svampe, koriander. MenuMate er ikke en sikkerhed ved allergi: læs altid opskrift og varer igennem selv.",
+          "notify_target": "Vælger du ingen, står beskederne under Notifikationer i Home Assistant."
         }
       },
       "shop": {
-        "title": "Trin 2 af 6: Hvor handler I?",
+        "title": "Flere valg 1 af 4: Hvor handler I?",
         "description": "MenuMate finder ugens tilbud i nærheden. Du behøver ikke vælge faste butikker: så vælger MenuMate de billigste.",
         "data": {
           "town": "By eller postnummer (tom = Home Assistants hjemmeplacering)",
@@ -36,21 +43,17 @@
         }
       },
       "food": {
-        "title": "Trin 3 af 6: Hvad kan I lide?",
-        "description": "Alt her kan springes over. MenuMate er ikke en sikkerhed ved allergi: læs altid opskrift og varer igennem selv.",
+        "title": "Flere valg 2 af 4: Hvad kan I lide?",
+        "description": "Alt her kan springes over.",
         "data": {
-          "avoid_items": "Det vil vi ikke have i maden",
           "diets": "Hvad skal maden være?",
           "spice": "Hvor stærk (chili) må maden være?",
           "organic": "Økologi",
           "milk": "Den mælk, I plejer at bruge"
-        },
-        "data_description": {
-          "avoid_items": "Adskilt med komma, fx svampe, koriander, rosiner. AI'en får det at vide, og MenuMate afviser selv retter med det (svampe dækker også champignon osv.). Kan også rettes i kortet."
         }
       },
       "menu": {
-        "title": "Trin 4 af 6: Hvornår skal der laves mad?",
+        "title": "Flere valg 3 af 4: Hvornår skal der laves mad?",
         "description": "Vælg dagene, og om MenuMate selv skal lave en ny menu hver uge.",
         "data": {
           "menu_days": "Dage med aftensmad",
@@ -61,25 +64,16 @@
         }
       },
       "phone": {
-        "title": "Trin 5 af 6: Beskeder og lister",
+        "title": "Flere valg 4 af 4: Lager og lister",
         "description": "Alt her kan springes over.",
         "data": {
-          "notify_target": "Send beskeder til",
           "stock_check": "Spørg, om varerne på lageret stadig er der",
-          "external_list": "Din almindelige indkøbsliste"
+          "external_list": "Din almindelige indkøbsliste",
+          "staples": "Basisvarer (adskilt med komma)"
         },
         "data_description": {
-          "notify_target": "Vælg jeres telefoner med Home Assistant-appen. Vælger du ingen, står beskederne under Notifikationer i Home Assistant.",
           "stock_check": "Fx efter 3 dage for fersk kød og 90 dage for pasta og frost. Tiderne kan ændres senere.",
           "external_list": "Vælg jeres almindelige indkøbsliste, så skriver MenuMate menuens varer på den. Tom = kun MenuMates egen liste."
-        }
-      },
-      "ai": {
-        "title": "Trin 6 af 6: AI og basisvarer",
-        "description": "AI’en finder på retterne.\n\n{status}",
-        "data": {
-          "ai_task_entity": "AI-opgave",
-          "staples": "Basisvarer (adskilt med komma)"
         }
       }
     },
@@ -87,7 +81,8 @@
       "name_required": "Skriv et navn",
       "name_exists": "Der er allerede en med det navn i husstanden",
       "too_many_favorites": "Vælg højst to faste butikker",
-      "max_below_favorites": "Du har valgt flere faste butikker, end der må handles i. Hæv grænsen, eller fjern en fast butik"
+      "max_below_favorites": "Du har valgt flere faste butikker, end der må handles i. Hæv grænsen, eller fjern en fast butik",
+      "child_age": "Skriv barnets alder efter navnet, fx Alma 6"
     },
     "create_entry": {
       "default": "MenuMate er klar. Tre ting mere, så har du den første madplan:\n\n1. **Sæt kortet på dit dashboard:** blyanten → Tilføj kort → MenuMate. Kan du ikke finde det, så luk appen helt, og åbn den igen.\n2. **Skriv, hvad I har hjemme,** under fanen Lager.\n3. **Tryk Lav menu.**\n\nKortet viser de samme trin, til den første menu er lavet. Alt kan ændres under Konfigurér.",
@@ -1376,6 +1371,26 @@
       "name": "Hent opskrifter",
       "description": "Hele opskriftssamlingen med typer, mærker og et udkast, der venter."
     },
+    "share_recipe": {
+      "name": "Del en opskrift",
+      "description": "Giver opskriften som tekst og et link, der virker i 7 dage. Kun dem, der har linket, kan se den.",
+      "fields": {
+        "name": {
+          "name": "Navn",
+          "description": "Opskriftens navn."
+        }
+      }
+    },
+    "stop_sharing_recipe": {
+      "name": "Stop deling af en opskrift",
+      "description": "Linket til opskriften holder op med at virke.",
+      "fields": {
+        "name": {
+          "name": "Navn",
+          "description": "Opskriftens navn."
+        }
+      }
+    },
     "import_recipe": {
       "name": "Hent en opskrift",
       "description": "Læs en opskrift fra et link eller et billede. Den bliver et udkast, som du selv ser igennem og gemmer.",
@@ -1387,6 +1402,10 @@
         "image": {
           "name": "Billede",
           "description": "Et eller flere billeder af den samme opskrift, fx fra en kogebog. Kræver en AI-model, der kan se billeder."
+        },
+        "text": {
+          "name": "Tekst",
+          "description": "En opskrift som tekst, fx fra en besked."
         }
       }
     },

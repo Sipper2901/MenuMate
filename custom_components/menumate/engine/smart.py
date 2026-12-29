@@ -23,7 +23,7 @@ CHEAP = 0.7  # så stor en del af normalprisen må et usædvanligt godt tilbud h
 TOO_CHEAP = 0.15  # derunder er pakken nok læst forkert
 MAX_BARGAINS = 8
 RESCUE_DAYS = 2  # brugt så tæt på udløb (eller efter) tæller som reddet
-KEEP_RESCUED = 60
+KEEP_RESCUED = 400
 
 
 # --- prisvagt ---------------------------------------------------------------------------------

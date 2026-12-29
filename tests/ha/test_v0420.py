@@ -99,12 +99,12 @@ async def test_sections_that_are_not_sent_keep_what_was_saved(hass, setup) -> No
 # --- guiden -----------------------------------------------------------------------------------
 
 
-async def _guide(hass, flow_id: str, **changes) -> dict[str, Any]:
+async def _guide(hass, flow_id: str, adults: str = "Simon", **changes) -> dict[str, Any]:
     """Tryk Næste på hvert trin med det, siden selv har udfyldt, og ``changes``."""
     result = await hass.config_entries.flow.async_configure(
-        flow_id, {"name": "Simon", "kind": "auto", "sex": "male", "age": 24}
+        flow_id, {"adults": adults, "more": True, **changes.get("people", {})}
     )
-    for step in ("shop", "food", "menu", "phone", "ai"):
+    for step in ("shop", "food", "menu", "phone"):
         assert result["type"] is FlowResultType.FORM and result["step_id"] == step, result
         fields = _serialize(result["data_schema"])
         data = {**_frontend(fields), **changes.get(step, {})}
@@ -117,18 +117,14 @@ async def test_the_guide_goes_all_the_way(hass) -> None:
     hass.states.async_set("ai_task.ollama", "unknown")
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
     assert result["step_id"] == "people"
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"],
-        {"name": "Simone", "kind": "auto", "sex": "female", "age": 25, "add_more": True},
-    )
-    assert result["step_id"] == "people"
-    assert result["description_placeholders"]["persons"] == "Simone"
     result = await _guide(
         hass,
         result["flow_id"],
+        adults="Simone 25 og Simon",
+        people={"notify_target": ["notify.x"], "ai_task_entity": "ai_task.ollama"},
         shop={"town": "8000 Aarhus"},
         menu={"menu_days": ["0", "1", "2"]},
-        phone={"notify_target": ["notify.x"], "external_list": "todo.indkob"},
+        phone={"external_list": "todo.indkob"},
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     options = result["options"]
@@ -143,10 +139,47 @@ async def test_the_guide_goes_all_the_way(hass) -> None:
     assert prefs["new_here"] is True and prefs["ai_ready"] is True
 
 
+async def test_one_page_is_enough(hass) -> None:
+    """Kom i gang på ét minut: navne og et tryk. Det hele er de samme valg som i de lange trin."""
+    hass.states.async_set("person.simon", "home", {"friendly_name": "Simon"})
+    hass.states.async_set("ai_task.ollama", "unknown")
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    fields = {str(k): k for k in result["data_schema"].schema}
+    assert fields["adults"].description == {"suggested_value": "Simon"}
+    assert fields["ai_task_entity"].description == {"suggested_value": "ai_task.ollama"}
+    flow = result["flow_id"]
+    for given, wrong in (
+        ({"adults": " , "}, {"adults": "name_required"}),
+        ({"adults": "Simon", "children": "Emil"}, {"children": "child_age"}),
+        ({"adults": "Simon", "children": "simon 7"}, {"children": "name_exists"}),
+        ({"adults": "12"}, {"adults": "name_required"}),
+    ):
+        result = await hass.config_entries.flow.async_configure(flow, given)
+        assert result["errors"] == wrong, given
+    result = await hass.config_entries.flow.async_configure(
+        flow, {"adults": "Simon, Simone 25", "children": "Emil 7 år; Maja (3)"}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    short = dict(result["options"])
+    people = [(p["name"], p["age"], p["kind"]) for p in short.pop("persons")]
+    assert people == [
+        ("Simon", 30, "adult"), ("Simone", 25, "adult"), ("Emil", 7, "child"), ("Maja", 3, "child"),
+    ]  # fmt: skip
+    await hass.async_block_till_done()
+    await hass.config_entries.async_remove(result["result"].entry_id)
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"next_step_id": "people"}
+    )
+    result = await _guide(hass, result["flow_id"])
+    long = {k: v for k, v in result["options"].items() if k != "persons"}
+    assert long == short
+
+
 async def test_a_wrong_choice_of_stores_is_told(hass) -> None:
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {"name": "Simon", "kind": "auto", "sex": "male", "age": 24}
+        result["flow_id"], {"adults": "Simon", "more": True}
     )
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"],

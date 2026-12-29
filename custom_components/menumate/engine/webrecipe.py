@@ -15,7 +15,7 @@ from html.parser import HTMLParser
 from typing import Any
 from urllib.parse import urljoin
 
-from .ai_output import Ingredient, extract_json, step_text
+from .ai_output import Dish, Ingredient, extract_json, step_text
 from .cookbook import RecipeInfo, clean_tags, guess_kind, guess_tags, valid_kind
 from .ingredients import PIECE_UNITS, clean_name
 from .pantry import parse_pantry_text, split_pantry_text, without_thousands
@@ -519,6 +519,71 @@ def _around(text: str) -> str:
     m = re.search(r"ingrediens|du skal bruge|ingredients", text, re.I)
     start = max(0, (m.start() if m else 0) - 2500)
     return text[start : start + MAX_TEXT]
+
+
+_SHARE = {
+    "da": ("Ingredienser", "Fremgangsmåde", "personer", "Kilde"),
+    "en": ("Ingredients", "Method", "people", "Source"),
+}
+_INGREDIENTS_LINE = re.compile(r"^\W*(?:ingredienser|ingredients|du skal bruge)\W*$", re.I)
+_STEPS_LINE = re.compile(
+    r"^\W*(?:fremgangsmåde|sådan gør du|method|instructions|directions|steps)\W*$", re.I
+)
+_SOURCE_LINE = re.compile(r"^(?:kilde|source):\s*(.+)$", re.I)
+
+
+def share_text(recipe: Dish, info: RecipeInfo, language: str) -> str:
+    """Opskriften som en besked. Kan læses af alle og hentes ind igen med ``read_shared``."""
+    ingredients, method, people, source = _SHARE.get(language, _SHARE["en"])
+    lines = [
+        f"🍽️ {recipe.name}",
+        f"{recipe.minutes} min · {recipe.base_servings:g} {info.makes or people}",
+    ]
+    if recipe.description:
+        lines += ["", recipe.description]
+    rows = ingredient_lines(recipe.ingredients, info.sections)
+    lines += ["", ingredients, *(x if x.endswith(":") else f"- {x}" for x in rows)]
+    if recipe.steps:
+        lines += ["", method]
+        n = 0
+        for step in recipe.steps:
+            n += not step.endswith(":")
+            lines.append(step if step.endswith(":") else f"{n}. {step}")
+    if info.source:
+        lines += ["", f"{source}: {info.source}"]
+    return "\n".join(lines)
+
+
+def read_shared(text: str) -> Draft | None:
+    """Læs en opskrift, der er delt som tekst. None, hvis overskrifterne ikke er der."""
+    lines = [" ".join(x.split()) for x in text.strip().splitlines()]
+    start = next((n for n, x in enumerate(lines) if _INGREDIENTS_LINE.match(x)), None)
+    if not start:  # ingen overskrift, eller intet navn over den
+        return None
+    end = next((n for n in range(start, len(lines)) if _STEPS_LINE.match(lines[n])), len(lines))
+    head = [x for x in lines[:start] if x]
+    if not head:
+        return None
+    draft = Draft(name=re.sub(r"^\W+", "", head[0])[:120])
+    about = []
+    for line in head[1:]:
+        found = re.match(r"^(\d{1,4}) min\b\W*(.*)$", line)
+        if found and draft.minutes is None:
+            draft.minutes = int(found.group(1)) or None
+            draft.servings, draft.makes = read_yield(found.group(2))
+        else:
+            about.append(line)
+    draft.description = " ".join(about)[:300]
+    steps = lines[end + 1 :]
+    last = next((x for x in reversed(lines[start:]) if x), "")
+    if found := _SOURCE_LINE.match(last):
+        draft.source = found.group(1)[:500]
+        steps = [x for x in steps if x != last]
+        end = min(end, lines.index(last))
+    rows = (_BULLET.sub("", x) for x in lines[start + 1 : end])
+    draft.ingredients, draft.sections, draft.unread = read_lines(rows)
+    draft.steps = [x for x in (_BULLET.sub("", s) for s in steps) if x]
+    return _finish(draft) if draft.ingredients else None
 
 
 def recipe_prompt(language: str, *, text: str = "", images: int = 0) -> str:

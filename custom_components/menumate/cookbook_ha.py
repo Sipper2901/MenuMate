@@ -69,6 +69,7 @@ from .engine.webrecipe import (
     ingredient_lines,
     parse_recipe,
     read_page,
+    read_shared,
     recipe_prompt,
     typed_lines,
 )
@@ -109,6 +110,7 @@ class CookbookMixin(_Base):
         # Det, opskrifterne og "ret fra køl" har brugt af lageret: "dato|id" -> varerne
         self.side_used: dict[str, list[PantryItem]] = {}
         self.extra_rows: dict[str, str] = {}  # vare -> teksten, der står på listen for den
+        self.shares: dict[str, dict[str, str]] = {}
         self.recipe_draft: Draft | None = None
         self.recipe_job: dict[str, Any] | None = None
         # Stiger, når samlingen ændres, så kortet ved, det skal hente igen (også efter en genstart).
@@ -137,6 +139,7 @@ class CookbookMixin(_Base):
                     self.recipe_bin.append(Binned(str(raw["id"]), recipe, info_, deleted))
             except (KeyError, TypeError, ValueError):
                 continue
+        self.load_shares(data)
         self._pictures = self._used_pictures()
         self._tidy_bin(dt_util.now().date())
         self.extras = []
@@ -164,6 +167,7 @@ class CookbookMixin(_Base):
                 }
                 for b in self.recipe_bin
             ],
+            "shares": self.shares,
             "extras": [e.to_dict() for e in self.extras],
             "extra_rows": self.extra_rows,
             "side_used": {k: [i.to_dict() for i in v] for k, v in self.side_used.items()},
@@ -603,9 +607,9 @@ class CookbookMixin(_Base):
         self._push()
 
     async def async_import_recipe(
-        self, *, url: str = "", images: list[str] | None = None
+        self, *, url: str = "", images: list[str] | None = None, text: str = ""
     ) -> dict[str, Any]:
-        """Læs en opskrift fra et link eller fra billeder, og læg den klar som udkast.
+        """Læs en opskrift fra et link, billeder eller tekst, og læg den klar som udkast.
 
         Intet gemmes i samlingen, før man selv har set udkastet igennem."""
         if self._recipe_lock.locked():
@@ -615,7 +619,12 @@ class CookbookMixin(_Base):
         async with self._recipe_lock:
             try:
                 self._recipe_step("reading", self.tr("recipe_reading"))
-                draft = await self._read_images(images) if images else await self._read_link(url)
+                if images:
+                    draft = await self._read_images(images)
+                elif text:
+                    draft = await self._read_text(text)
+                else:
+                    draft = await self._read_link(url)
             except HomeAssistantError as err:
                 self._recipe_step("failed", str(err))
                 raise
@@ -655,6 +664,19 @@ class CookbookMixin(_Base):
                 await self._remove_media(image)
         draft = self._parse_answer(answer)
         if draft is None:
+            raise ServiceValidationError(self.tr("recipe_unreadable"))
+        return draft
+
+    async def _read_text(self, text: str) -> Draft:
+        """En opskrift fra en besked. Er den delt fra MenuMate, skal der ingen AI til."""
+        if draft := read_shared(text):
+            return draft
+        self._recipe_step("reading", self.tr("recipe_reading_ai"))
+        try:
+            answer = await self.ask_ai(recipe_prompt(self.language, text=text))
+        except PlanError as err:
+            raise ServiceValidationError(self.tr("recipe_ai_failed", err=err)) from err
+        if (draft := self._parse_answer(answer)) is None:
             raise ServiceValidationError(self.tr("recipe_unreadable"))
         return draft
 

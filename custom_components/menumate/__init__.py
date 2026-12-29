@@ -29,6 +29,7 @@ from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
 
+from . import hub
 from .const import (
     ACTION_APPROVE,
     ACTION_STOCK_GONE,
@@ -147,11 +148,13 @@ from .const import (
     SERVICE_SET_COOK,
     SERVICE_SET_PAID,
     SERVICE_SET_PREFERRED,
+    SERVICE_SHARE_RECIPE,
     SERVICE_SKIP,
     SERVICE_SPICE,
     SERVICE_STAPLE_MISSING,
     SERVICE_START_TIMER,
     SERVICE_STOCK_DATE,
+    SERVICE_STOP_SHARING,
     SERVICE_STOP_TIMER,
     SERVICE_STORE_LINE,
     SERVICE_STORE_NOTICE,
@@ -192,6 +195,7 @@ from .engine.stores import MAX_FAVORITES
 from .home_services import register as register_home
 from .manager import MenuMateManager, default_start
 from .saved import async_remember, async_restore_data
+from .share_ha import ShareView
 from .smart_ha import REPORT_HOUR, WATCH_HOUR
 
 _LOGGER = logging.getLogger(__name__)
@@ -383,9 +387,10 @@ IMPORT_RECIPE_SCHEMA = vol.All(
             vol.Exclusive("image", "from"): vol.All(
                 cv.ensure_list, vol.Length(min=1, max=MAX_RECIPE_IMAGES), [vol.Any(cv.string, dict)]
             ),
+            vol.Exclusive("text", "from"): vol.All(cv.string, vol.Length(min=1, max=14_000)),
         }
     ),
-    cv.has_at_least_one_key("url", "image"),
+    cv.has_at_least_one_key("url", "image", "text"),
 )
 MARK_RECIPE_SCHEMA = vol.Schema(
     {
@@ -626,12 +631,12 @@ async def _register_card(hass: HomeAssistant) -> None:
     try:
         from homeassistant.components.http import StaticPathConfig
 
-        look = CARD_FILE.with_name("look.js")
+        files = [
+            CARD_FILE,
+            *(CARD_FILE.with_name(x) for x in ("look.js", "hub.js", "qr.js", "offline.js")),
+        ]
         await http.async_register_static_paths(
-            [
-                StaticPathConfig(CARD_URL, str(CARD_FILE), False),
-                StaticPathConfig("/menumate_static/look.js", str(look), False),
-            ]
+            [StaticPathConfig(f"/menumate_static/{x.name}", str(x), False) for x in files]
         )
         if "frontend" in hass.config.components:
             from homeassistant.components.frontend import add_extra_js_url
@@ -732,7 +737,7 @@ class PictureView(HomeAssistantView):
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     if getattr(hass, "http", None) is not None:
-        for view in (RecipesView(), PictureUploadView(), PictureView()):
+        for view in (RecipesView(), PictureUploadView(), PictureView(), ShareView()):
             hass.http.register_view(view)
 
     async def generate(call: ServiceCall) -> None:
@@ -959,8 +964,14 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             for x in call.data.get("image", [])
         ]
         return await _manager(hass).async_import_recipe(
-            url=call.data.get("url", ""), images=images or None
+            url=call.data.get("url", ""), images=images or None, text=call.data.get("text", "")
         )
+
+    async def share_recipe(call: ServiceCall) -> ServiceResponse:
+        return await _manager(hass).async_share_recipe(call.data["name"])
+
+    async def stop_sharing(call: ServiceCall) -> None:
+        await _manager(hass).async_stop_sharing(call.data["name"])
 
     async def clear_draft(call: ServiceCall) -> None:
         await _manager(hass).async_clear_draft()
@@ -1510,6 +1521,18 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         ),
         (SERVICE_GET_RECIPES, get_recipes, vol.Schema({}), SupportsResponse.ONLY),
         (
+            SERVICE_SHARE_RECIPE,
+            share_recipe,
+            vol.Schema({vol.Required("name"): cv.string}),
+            SupportsResponse.ONLY,
+        ),
+        (
+            SERVICE_STOP_SHARING,
+            stop_sharing,
+            vol.Schema({vol.Required("name"): cv.string}),
+            SupportsResponse.NONE,
+        ),
+        (
             SERVICE_LOAD_RECIPES,
             load_recipes,
             vol.Schema({vol.Required("text"): vol.All(cv.string, vol.Length(max=4_000_000))}),
@@ -1554,6 +1577,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: MenuMateConfigEntry) -> 
     await async_restore_data(hass, entry)
     manager = MenuMateManager(hass, entry)
     await manager.async_load()
+    await hub.attach(hass, entry)
     await manager.async_archive_past()  # dage, der er gået, mens Home Assistant var slukket
     await manager.async_new_day_extras(recount=False)
     entry.runtime_data = manager
@@ -1701,7 +1725,9 @@ async def _phone(manager: MenuMateManager, action: str) -> None:
         await manager.async_notification_action(action)
     except (ServiceValidationError, PlanError) as err:
         _LOGGER.warning("Knappen på beskeden kunne ikke udføres: %s", err)
-        await manager.async_send_notification(manager.tr("phone_action_failed"), str(err))
+        await manager.async_send_notification(
+            manager.tr("phone_action_failed"), str(err), level="now"
+        )
     except Exception:
         _LOGGER.exception("Uventet fejl ved knappen på beskeden")
 

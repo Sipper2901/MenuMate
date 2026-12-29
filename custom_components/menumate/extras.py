@@ -142,7 +142,11 @@ class ExtrasMixin(_Base):
         self.thaw_told = told
         await self.async_save()
         await self.async_send_notification(
-            self.tr("thaw_title"), "\n".join(lines), notification_id=THAW_ID, targets=targets
+            self.tr("thaw_title"),
+            "\n".join(lines),
+            notification_id=THAW_ID,
+            targets=targets,
+            level="now",
         )
         return items
 

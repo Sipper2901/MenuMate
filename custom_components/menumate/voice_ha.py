@@ -134,7 +134,7 @@ class VoiceMixin(_Base):
                 _LOGGER.exception("Uventet fejl ved en stemmekommando")
                 reply = self.tr("voice_failed")
             await self.async_send_notification(
-                self.tr("voice_title"), reply, notification_id=f"{DOMAIN}_voice"
+                self.tr("voice_title"), reply, notification_id=f"{DOMAIN}_voice", level="now"
             )
 
         self.hass.async_create_background_task(later(), name="menumate voice reply")
@@ -167,7 +167,7 @@ class VoiceMixin(_Base):
                 await self._slow(command)
             except (HomeAssistantError, PlanError) as err:
                 await self.async_send_notification(
-                    self.tr("voice_title"), str(err), notification_id=f"{DOMAIN}_voice"
+                    self.tr("voice_title"), str(err), notification_id=f"{DOMAIN}_voice", level="now"
                 )
 
     async def _slow(self, c: Command) -> None:

@@ -38,6 +38,14 @@ tilbud i butikkerne i nærheden.
   fx hver søndag, og kokken vælger en ret, der er god at fryse.
 - **Madpakker:** kokken laver én til hver dag ud fra aftensmaden dagen før og det, I har hjemme.
   Mængden følger, hvem der skal have den, og varerne kommer på indkøbslisten.
+- **Indkøbslisten uden forbindelse:** ryger nettet i butikken, kan I stadig krydse af og skrive varer
+  på. Det bliver sendt, når I er på nettet igen. Siden eller appen skal være åben, når forbindelsen
+  ryger, for Home Assistant kan ikke åbnes helt uden net.
+- **Del en opskrift:** tryk *Del* på en opskrift, og send den som tekst, link eller QR-kode. Linket
+  virker i 7 dage, viser kun den ene opskrift og kan stoppes igen. Får du en opskrift i en besked, så
+  sæt teksten ind under *Fra en besked*.
+- **Enkel visning:** tryk *Enkel visning* nederst på kortet, så er der kun aftensmaden, indkøbslisten
+  og lageret. Den vælges på hver skærm eller med `view: simple`.
 - **Aften med gæster:** skriv dato, hvor mange der kommer, og hvad de ikke tåler. Kokken laver hovedret og
   gerne forret og dessert. Har I [BarMate](https://github.com/Sipper2901/BarMate) (0.7.0 eller nyere),
   vælger den drinks, og alt kommer på den samme indkøbsliste. Har I
@@ -61,7 +69,7 @@ tilbud i butikkerne i nærheden.
   5 for brød, 7 for grønt, 10 for mælk, 21 for kartofler, løg, æg og ost og 90 for tørvarer og frost.
   Svar på telefonen eller kortet. Tiderne kan ændres, og hver vare kan få sin egen dato (tryk på den
   under *Lager*). De siger ikke, hvor længe maden kan holde sig.
-- **Guide ved opsætningen:** seks korte trin, og bagefter viser kortet, hvad der mangler til den
+- **Klar på ét minut:** én side med navne og et tryk. Resten har gode standardvalg, og bagefter viser kortet, hvad der mangler til den
   første menu.
 - **Slettet ved en fejl?** Sættes MenuMate op igen, kan den hente de gamle indstillinger, lager og
   økonomi. Adgangskoder og nøgler gemmes ikke. En opdatering ændrer aldrig jeres indstillinger.
@@ -452,6 +460,17 @@ tilbud i butikkerne i nærheden.
 - Alt kører i Home Assistant. AI-delen bruger Home Assistants **AI-opgave**, så den kan
   være en lokal model (fx Ollama) – ingen sky nødvendig.
 
+## ✨ Alle Mate-apps under ét
+
+Tryk på ✨ øverst. Menuen er den samme i alle syv apps og viser kun det, dine apps kan bruge.
+
+- ☀️ **I dag.** Det vigtigste fra alle apps ét sted. Om aftenen viser den også, hvad der er åbent eller tændt, før I går i seng.
+- 📷 **Scan hvad som helst.** Tag et billede af en kvittering, en flaske, en rulle filament, en pakkebesked eller et typeskilt, så åbner den rigtige app med felterne udfyldt. Det kræver en AI, der kan se billeder. Billedet sendes kun til den, du har valgt i Home Assistant.
+- 🎉 **Gæster** og 🧳 **Vi rejser.** Ét tryk gør alle apps klar til gæsterne eller sætter hjemmet på pause, til I er hjemme igen.
+- 💰 **Sparet.** Hvad apps'ene har sparet dig for denne måned og i år. Skøn er markeret.
+- 🔔 **Beskeder.** Ro om natten, vent til jeg er hjemme, og flere beskeder samlet til én. Røg, vand, ure og andet, der haster, kommer altid igennem.
+- 🚀 **Kom i gang.** Se, hvad appen selv har fundet i dit Home Assistant, og sæt det op med ét tryk.
+
 ## Sammen med de andre Mate-apps
 
 - 📋 **Indsæt en hel besked** på indkøbslisten. MenuMate deler den i én vare pr. linje og fjerner hilsner, punkttegn og smileys. Skriver du *Netto:* over nogle varer, kommer de i Netto. Det virker uden de andre apps.
@@ -634,7 +653,8 @@ opsætning, entitets-id'er og en testguide.
 | `menumate.set_paid_price` | Skriv, hvad en vare (`key`) fra menuen kostede (`price`); uden `price` glemmes den |
 | `menumate.add_recipe` | Gem en opskrift: `name`, `minutes`, `ingredients` (én pr. linje, `Creme:` er en overskrift), `steps`, `servings`, `makes` (fx `stykker`), `kind`, `tags`, `favorite`, `source`, `picture`. `replaces` retter en, der findes |
 | `menumate.get_recipes` | Giver alle opskrifter som svar |
-| `menumate.import_recipe` | Hent en opskrift fra `url` eller `image` (op til 6 billeder). Den gemmes ikke, før du har set den igennem |
+| `menumate.share_recipe` / `stop_sharing_recipe` | Del en opskrift (`name`). Svarer med teksten og et link, der virker i 7 dage. `stop_sharing_recipe` stopper linket |
+| `menumate.import_recipe` | Hent en opskrift fra `url`, `text` eller `image` (op til 6 billeder). Den gemmes ikke, før du har set den igennem |
 | `menumate.restore_recipe` / `menumate.delete_binned_recipe` | Hent en slettet opskrift tilbage, eller slet den helt (`id` fra `bin` i `get_recipes`) |
 | `menumate.load_recipes` | Hent opskrifter fra en fil, der er gemt fra kortet (`text` = filens indhold) |
 | `menumate.clear_recipe_draft` | Smid den hentede opskrift væk |
@@ -727,6 +747,7 @@ data:
   ikke har opskriften som data. Med en AI i skyen forlader de dit hjem.
 - **Billeder, I selv lægger på opskrifter,** bliver i Home Assistant (mappen `menumate/pictures`) og er med i
   sikkerhedskopien. Adressen er tilfældig og kan ikke gættes, men den, der får den, kan se billedet uden login.
+- **Delte opskrifter:** den, der har linket, kan se opskriften uden login i 7 dage. Linket er langt og tilfældigt.
 - **Til opskriftssider:** kun det link, du selv indsætter, bliver hentet.
 - **Til eTilbudsavis:** din by/postnummer (eller Home Assistants koordinater), radius og
   navne på de varer, der søges tilbud på.

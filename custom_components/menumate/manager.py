@@ -26,7 +26,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.loader import IntegrationNotLoaded, async_get_loaded_integration
 from homeassistant.util import dt as dt_util
 
-from . import mates
+from . import mates, post
 from .adjust_ha import AdjustMixin
 from .ailog_ha import AiLogMixin
 from .allergy_ha import AllergyMixin
@@ -223,6 +223,7 @@ from .rema_app import RemaAppMixin
 from .retry_ha import RetryMixin
 from .review_ha import ReviewMixin
 from .salling_ha import SallingMixin
+from .share_ha import ShareMixin
 from .smart_ha import SmartMixin
 from .spare_ha import SpareMixin
 from .stock_ha import StockMixin
@@ -272,6 +273,7 @@ class MenuMateManager(
     MatesMixin,
     AiLogMixin,
     CookbookMixin,
+    ShareMixin,
     RetryMixin,
     SpareMixin,
     SmartMixin,
@@ -830,6 +832,7 @@ class MenuMateManager(
         self.fridge = FridgeDish.from_dict(data.get("fridge"))
         self.load_review(data.get("review") or {})
         self.load_smart(data)
+        self.load_mates(data)
         self.load_barmate(data)
         self.load_stock(data)
         self.load_freezer(data)
@@ -906,6 +909,7 @@ class MenuMateManager(
                 **self.save_stock(),
                 **self.save_freezer(),
                 **self.save_party(),
+                **self.save_mates(),
                 "milk_ok": self.milk_ok,
                 "consume_from": self.consume_from.isoformat() if self.consume_from else None,
                 "prices": self.prices.to_dict(),
@@ -1461,6 +1465,7 @@ class MenuMateManager(
         notification_id: str = DOMAIN,
         actions: list[dict[str, str]] | None = None,
         targets: list[str] | None = None,
+        level: str = "normal",
     ) -> None:
         """Send en besked. Uden valgt modtager vises den som notifikation i Home Assistant.
 
@@ -1481,7 +1486,7 @@ class MenuMateManager(
                 _LOGGER.warning("Beskeden kunne ikke vises i Home Assistant: %s", err)
             return
         for target in targets:
-            await self._send_to(target, title, message, actions, tag=notification_id)
+            await self._send_to(target, title, message, actions, tag=notification_id, level=level)
 
     async def _send_to(
         self,
@@ -1491,6 +1496,7 @@ class MenuMateManager(
         actions: list[dict[str, str]] | None = None,
         url: str = "",
         tag: str = DOMAIN,
+        level: str = "now",
     ) -> None:
         """Send til én modtager. En fejl hos én stopper ikke de andre."""
         name = target.removeprefix("notify.")
@@ -1502,7 +1508,7 @@ class MenuMateManager(
                     data["data"] = {"actions": actions, "tag": tag}
                 elif url and name.startswith("mobile_app"):
                     data["data"] = {"url": url, "clickAction": url}  # iPhone og Android
-                await self.hass.services.async_call("notify", name, data, blocking=True)
+                await post.send(self.hass, name, data, level)
             elif self.hass.states.get(f"notify.{name}") is not None:
                 # En notify-entitet
                 await self.hass.services.async_call(
@@ -2641,6 +2647,7 @@ class MenuMateManager(
             body,
             notification_id=f"{DOMAIN}_start",
             targets=self.cook_targets(today),
+            level="now",
         )
         return True
 
@@ -3243,6 +3250,7 @@ class MenuMateManager(
             await self.async_send_notification(
                 self.tr("notify_approved_title"),
                 self.tr("notify_approved", total=f"{self.shopping.total_with_guess:.0f}"),
+                level="now",
             )
 
     def priciest_day(self) -> PlannedDinner | None:
@@ -3279,6 +3287,7 @@ class MenuMateManager(
                 self.tr("notify_swapped_title", old=old, new=new or "-"),
                 self.menu_summary(),
                 actions=self.ready_actions(),
+                level="now",
             )
         return new
 

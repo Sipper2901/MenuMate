@@ -163,6 +163,7 @@ class SmartMixin(_Base):
             name or self.tr("timer_done_text"),
             notification_id=f"{DOMAIN}_timer_{timer['id']}",
             targets=self.cook_targets(dt_util.now().date()),
+            level="now",
         )
 
     async def _blink(self) -> None:

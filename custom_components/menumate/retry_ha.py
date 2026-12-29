@@ -81,6 +81,8 @@ class RetryMixin(_Base):
 
     async def async_auto_menu(self, start: date) -> bool:
         """Tidsplanens menu fra ``start``. True, når den er lavet."""
+        if self.away_all_week(start):
+            return False  # I er på rejse hele ugen, så der er ingen at lave mad til
         self.async_stop_retry()
         before = self.generated_at.isoformat() if self.generated_at else None
         self.retry = {"start": start.isoformat(), "before": before, "tries": 0, "told": None}

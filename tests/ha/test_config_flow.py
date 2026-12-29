@@ -15,11 +15,9 @@ from custom_components.menumate.manager import default_start
 
 async def test_user_flow_requires_name(hass: HomeAssistant) -> None:
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {"name": "  ", "kind": "auto", "sex": "other", "age": 30}
-    )
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"adults": "  "})
     assert result["type"] is FlowResultType.FORM
-    assert result["errors"] == {"name": "name_required"}
+    assert result["errors"] == {"adults": "name_required"}
 
 
 async def test_only_one_entry_allowed(hass: HomeAssistant, entry: MockConfigEntry) -> None:
