@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from run import APP, BASE, CONFIG, PORT, ROOT, House, Server, answers, traces  # noqa: E402
+from run import APP, BASE, CONFIG, PORT, ROOT, House, Server, answers, traces
 
 CODE = ROOT / "custom_components" / APP
 SKIP = {"restore", "clear", "import", "reset_memory"}  # nulstiller alt, så der intet er at prøve på
@@ -81,12 +81,20 @@ class Luck:
         """Noget rigtigt, hvor lidt af det er blevet forkert."""
         rnd = self.random
         if isinstance(old, dict):
-            new = {k: self.twist(v) if rnd.random() < 0.5 else v for k, v in old.items() if rnd.random() > 0.08}
+            new = {
+                k: self.twist(v) if rnd.random() < 0.5 else v
+                for k, v in old.items()
+                if rnd.random() > 0.08
+            }
             if rnd.random() < 0.3:
                 new[rnd.choice(self.keys)] = self.value()
             return new
         if isinstance(old, list):
-            return [self.twist(v) for v in old] * rnd.choice([1, 1, 1, 2]) if rnd.random() < 0.8 else self.value()
+            return (
+                [self.twist(v) for v in old] * rnd.choice([1, 1, 1, 2])
+                if rnd.random() < 0.8
+                else self.value()
+            )
         return self.value() if rnd.random() < 0.5 else old
 
     def learn(self, seen: Any) -> None:
@@ -160,7 +168,9 @@ class Stress:
         for name in ("ACTIONS", "ADMIN_ACTIONS"):
             table = re.search(rf"^{name}[^=]*= \{{(.*?)^\}}", code, re.MULTILINE | re.DOTALL)
             for key, made in re.findall(r'"([a-z_]+)": ([\w.]+)', table[1]) if table else []:
-                body = re.search(rf"^(?:async )?def {made}\(.*?(?=^\S)", code, re.MULTILINE | re.DOTALL)
+                body = re.search(
+                    rf"^(?:async )?def {made}\(.*?(?=^\S)", code, re.MULTILINE | re.DOTALL
+                )
                 fields = re.findall(r'data(?:\.get\(|\[)"(\w+)"', body[0]) if body else []
                 if key not in SKIP:
                     out[key] = sorted(set(fields))
@@ -170,10 +180,17 @@ class Stress:
         luck, rnd = self.luck, self.luck.random
         if rnd.random() < 0.04:
             action = rnd.choice(sorted(HUB))
-            return {"type": "mates/do", "action": action, "data": {k: luck.value() for k in HUB[action]}}
+            return {
+                "type": "mates/do",
+                "action": action,
+                "data": {k: luck.value() for k in HUB[action]},
+            }
         if self.real and rnd.random() < 0.3:
             old = json.loads(json.dumps(rnd.choice(self.real)))
-            return {k: v if k in ("type", "action", "domain", "service") else luck.twist(v) for k, v in old.items()}
+            return {
+                k: v if k in ("type", "action", "domain", "service") else luck.twist(v)
+                for k, v in old.items()
+            }
         if APP == "roommate" and rnd.random() < 0.9:
             return self.home()
         if self.services and (not self.actions or rnd.random() < 0.25):
@@ -190,7 +207,20 @@ class Stress:
         """RoomMate har et opkald til hver ting."""
         luck, rnd = self.luck, self.luck.random
         plans = [m["plan"] for m in self.real if m.get("plan")] or [{}]
-        kind = rnd.choice(["save", "create", "update", "delete", "get", "restore", "undelete", "alerts", "insurance", "site"])
+        kind = rnd.choice(
+            [
+                "save",
+                "create",
+                "update",
+                "delete",
+                "get",
+                "restore",
+                "undelete",
+                "alerts",
+                "insurance",
+                "site",
+            ]
+        )
         out: dict[str, Any] = {"type": f"roommate/homes/{kind}"}
         if kind not in ("alerts", "create"):
             out["home"] = rnd.choice(["main", "main", rnd.choice(luck.ids), luck.value()])
@@ -205,7 +235,11 @@ class Stress:
     def service(self) -> dict[str, Any]:
         luck, rnd = self.luck, self.luck.random
         name = rnd.choice(sorted(self.services))
-        data = {k: self.fits(f) for k, f in (self.services[name].get("fields") or {}).items() if rnd.random() < 0.7}
+        data = {
+            k: self.fits(f)
+            for k, f in (self.services[name].get("fields") or {}).items()
+            if rnd.random() < 0.7
+        }
         out = {"type": "call_service", "domain": APP, "service": name, "service_data": data}
         if rnd.random() < 0.05:
             data |= luck.table()
@@ -216,7 +250,9 @@ class Stress:
         rnd, kind = self.luck.random, field.get("selector") or {}
         if rnd.random() < 0.8:
             if "number" in kind:
-                low, high = (float((kind["number"] or {}).get(k) or d) for k, d in (("min", 0), ("max", 100)))
+                low, high = (
+                    float((kind["number"] or {}).get(k) or d) for k, d in (("min", 0), ("max", 100))
+                )
                 return rnd.choice([rnd.uniform(low, high), round(rnd.uniform(low, high))])
             if "select" in kind:
                 rows = (kind["select"] or {}).get("options") or ["x"]
@@ -226,9 +262,15 @@ class Stress:
                 return f"2026-12-{rnd.randint(1, 31):02}"
             if "boolean" in kind:
                 return rnd.random() < 0.5
-            if (usual := field.get("example", field.get("default"))) is not None and rnd.random() < 0.7:
+            if (
+                usual := field.get("example", field.get("default"))
+            ) is not None and rnd.random() < 0.7:
                 return usual
-        return rnd.choice(self.luck.live) if self.luck.live and rnd.random() < 0.5 else self.luck.value()
+        return (
+            rnd.choice(self.luck.live)
+            if self.luck.live and rnd.random() < 0.5
+            else self.luck.value()
+        )
 
     async def send(self, line: Line, message: dict[str, Any]) -> None:
         name = message.get("action") or message.get("service") or message["type"]
@@ -247,7 +289,9 @@ class Stress:
         code = answer["error"]["code"]
         self.count[code] += 1
         if code == "unknown_error":  # er det appens skyld, står det også som et fejlspor i loggen
-            self.unknown[f"{name}: {answer['error']['message'][:80]} {json.dumps(message)[:300]}"] += 1
+            self.unknown[
+                f"{name}: {answer['error']['message'][:80]} {json.dumps(message)[:300]}"
+            ] += 1
 
     async def burst(self, line: Line, size: int, seconds: float) -> None:
         end = time.monotonic() + seconds
@@ -283,7 +327,9 @@ class Stress:
 
     def compare(self, what: str, old: dict[str, Any], new: dict[str, Any]) -> None:
         # Det, der er regnet ud, kan nå at skifte. Det gemte må ikke
-        moves = {"away", "paused"} if what == "efter backup" else set()  # er man på rejse, er det nu
+        moves = (
+            {"away", "paused"} if what == "efter backup" else set()
+        )  # er man på rejse, er det nu
         moves |= {"found", "mates", "today", "news", "hours", "guess", "late", "slow", "now"}
         lost = {k: (v, new.get(k)) for k, v in old.items() if k not in moves and v != new.get(k)}
         print(f"{what}: {lost or 'alt er der'}", flush=True)
@@ -302,19 +348,23 @@ class Stress:
             data = await answer.read()
         print(f"backup: {len(data) // 1000} kB", flush=True)
         await self.burst(line, 25, 3)
-        async with house.session.post(BASE + "/api/mates/backup", headers=head, data=data) as answer:
+        async with house.session.post(
+            BASE + "/api/mates/backup", headers=head, data=data
+        ) as answer:
             seen = await answer.json()
         if answer.status != 200 or [a["state"] for a in seen["apps"]] != ["ok"]:
             self.bad.append(f"Appen kan ikke læse sin egen backup: {seen}")
             return
-        did = await line.ask({"type": "mates/do", "action": "restore", "data": {"apps": [APP], "settings": True}})
+        did = await line.ask(
+            {"type": "mates/do", "action": "restore", "data": {"apps": [APP], "settings": True}}
+        )
         if not did["success"] or len(did["result"]["did"]) != 2:
             self.bad.append(f"Backuppen kunne ikke hentes ind: {did}")
         await asyncio.sleep(2)
         self.compare("efter backup", before, await self.state(house))
 
     async def run(self, server: Server, folder: Path, seconds: float) -> None:
-        import aiohttp  # noqa: PLC0415
+        import aiohttp
 
         data = json.loads((ROOT / ".github/browser/data.json").read_text(encoding="utf-8"))
         async with aiohttp.ClientSession() as session:
@@ -325,7 +375,7 @@ class Stress:
             await house.install(data.get("setup") or {})
             await asyncio.sleep(2)
             for message in data["fill"]:
-                self.luck.learn((await house.ask(message)))
+                self.luck.learn(await house.ask(message))
                 self.real.append(message)
             line = await Line().open(house, self.luck)
             if APP != "menumate":
