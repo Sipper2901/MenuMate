@@ -29,7 +29,7 @@ from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
 
-from . import hub
+from . import calls, hub
 from .const import (
     ACTION_APPROVE,
     ACTION_STOCK_GONE,
@@ -739,6 +739,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     if getattr(hass, "http", None) is not None:
         for view in (RecipesView(), PictureUploadView(), PictureView(), ShareView()):
             hass.http.register_view(view)
+    calls.async_setup(hass)
 
     async def generate(call: ServiceCall) -> None:
         await _manager(hass).async_generate(

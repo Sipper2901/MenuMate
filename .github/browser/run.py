@@ -1,0 +1,302 @@
+"""Prøver appen i et rigtigt Home Assistant med en rigtig browser. Filen er ens i alle Mate-apps.
+
+Den installerer appen, som man selv gør det, lægger lidt i den (data.json), åbner siden og kortet på
+en telefon og en stor skærm og trykker tilfældigt på alt. Den fejler, hvis appen giver en fejl i
+browseren eller et fejlspor i loggen. Home Assistant må kun tale med sig selv imens.
+
+    pip install playwright && playwright install chromium
+    python .github/browser/run.py [sekunder] [frø]
+"""
+
+# ruff: noqa: E501
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import random
+import re
+import signal
+import socket
+import sys
+import tempfile
+from pathlib import Path
+from typing import Any
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+APP = next((ROOT / "custom_components").glob("*/manifest.json")).parent.name
+with socket.socket() as _free:
+    _free.bind(("127.0.0.1", 0))
+    PORT = _free.getsockname()[1]
+BASE = f"http://127.0.0.1:{PORT}"
+CONFIG = """
+homeassistant: {name: Test, latitude: 55.4, longitude: 10.4, time_zone: Europe/Copenhagen,
+  language: da, country: DK, currency: DKK}
+frontend:
+config:
+lovelace:
+person:
+conversation:
+recorder:
+logger: {default: warning}
+"""
+# Et løfte, der bliver afvist med et objekt, står ellers bare som "Object" i browseren
+REFUSED = """window.addEventListener("unhandledrejection", (e) => {
+  if (!(e.reason instanceof Error)) console.warn("Afvist: " + JSON.stringify(e.reason));
+});"""
+# Tryk på én tilfældig knap, eller skriv i ét tilfældigt felt, i appens egne elementer
+PRESS = """([app, r1, r2]) => {
+  const all = [], mine = (e) => e.localName.startsWith(app + "-") || e.localName.startsWith("mates-");
+  const walk = (root, inside) => root.querySelectorAll("*").forEach((e) => {
+    const ours = inside || mine(e);
+    if (ours) all.push(e);
+    if (e.shadowRoot) walk(e.shadowRoot, ours);
+  });
+  walk(document, false);
+  const can = "button,a[href],select,summary,input,textarea,[data-act],[role=button]";
+  let list = all.filter((e) => e.matches(can) && !e.disabled && e.checkVisibility({ checkVisibilityCSS: true }));
+  const top = list.filter((e) => e.closest("dialog[open]"));
+  if (top.length && r2 < 0.95) list = top;
+  if (!list.length) return null;
+  const e = list[Math.floor(r1 * list.length)], tell = (t) => e.dispatchEvent(new Event(t, { bubbles: true, composed: true }));
+  if (e.type === "file") return "file";
+  if (e.localName === "select") { e.selectedIndex = Math.floor(r2 * e.options.length); tell("change"); }
+  else if (e.matches("textarea,input:not([type=checkbox],[type=radio],[type=range],[type=button],[type=submit])")) {
+    const some = { number: ["", "0", "-1", "12.5", "99999"], date: ["", "2028-02-29"], time: ["", "07:30"], color: ["#ff0000"], month: ["", "2026-12"] };
+    const from = some[e.type] || ["", "Æble", "<b>x</b>", "12,5", "a".repeat(300)];
+    e.value = from[Math.floor(r2 * from.length)]; tell("input"); tell("change");
+  } else e.click();
+  return `${e.localName}.${e.dataset.act || e.name || e.id || (e.textContent || "").trim().slice(0, 20)}`;
+}"""
+FIND = """(name) => {
+  const find = (root) => { for (const e of root.querySelectorAll("*")) {
+    if (e.localName === name) return e;
+    const inner = e.shadowRoot && find(e.shadowRoot);
+    if (inner) return inner; } };
+  const e = find(document);
+  return !!e && ((e.shadowRoot || e).childElementCount > 0) && e.getBoundingClientRect().height > 40;
+}"""
+
+
+def serve(folder: str) -> None:
+    """Home Assistant, der ikke kan nå ud på nettet, så en test aldrig rammer andres tjenester."""
+    real = socket.socket.connect
+
+    def connect(self: socket.socket, address: Any) -> None:
+        if isinstance(address, tuple) and str(address[0]) not in ("127.0.0.1", "::1"):
+            raise OSError("Testen må ikke gå på nettet")
+        return real(self, address)
+
+    socket.socket.connect = connect  # type: ignore[method-assign]
+    from homeassistant.__main__ import main
+
+    sys.argv = ["hass", "-c", folder]
+    sys.exit(main())
+
+
+class House:
+    """Forbindelsen til Home Assistant, som den, der er logget ind."""
+
+    def __init__(self, session: Any) -> None:
+        self.session, self.head, self.token, self.last = session, {}, "", 0
+
+    async def post(self, path: str, **more: Any) -> dict[str, Any]:
+        async with self.session.post(BASE + path, headers=self.head, **more) as answer:
+            assert answer.status < 300, f"{path}: {answer.status} {await answer.text()}"
+            return await answer.json()
+
+    async def begin(self) -> None:
+        user = {"client_id": BASE + "/", "name": "Test", "username": "test", "password": "test1234"}
+        code = await self.post("/api/onboarding/users", json={**user, "language": "da"})
+        form = {"grant_type": "authorization_code", "code": code["auth_code"]}
+        self.token = (await self.post("/auth/token", data={**form, "client_id": BASE + "/"}))[
+            "access_token"
+        ]
+        self.head = {"Authorization": f"Bearer {self.token}"}
+        await self.post("/api/onboarding/core_config", json={})
+        await self.post("/api/onboarding/analytics", json={})
+        back = {"client_id": BASE + "/", "redirect_uri": BASE + "/?done=1"}
+        await self.post("/api/onboarding/integration", json=back)
+        self.ws = await self.session.ws_connect(BASE + "/api/websocket")
+        await self.ws.receive_json()
+        await self.ws.send_json({"type": "auth", "access_token": self.token})
+        await self.ws.receive_json()
+
+    async def ask(self, message: dict[str, Any]) -> Any:
+        self.last += 1
+        await self.ws.send_json({"id": self.last, **message})
+        while (answer := await self.ws.receive_json(timeout=30)).get("id") != self.last or answer[
+            "type"
+        ] != "result":
+            pass
+        assert answer["success"], f"{message}: {answer['error']}"
+        return answer["result"]
+
+    async def install(self, fields: dict[str, Any]) -> None:
+        url = "/api/config/config_entries/flow"
+        step = await self.post(url, json={"handler": APP})
+        for _ in range(5):
+            if step["type"] != "form":
+                break
+            names = [f["name"] for f in step["data_schema"]]
+            data = {k: v for k, v in fields.items() if k in names}
+            step = await self.post(f"{url}/{step['flow_id']}", json=data)
+            assert not step.get("errors"), step["errors"]
+        assert step["type"] == "create_entry", step
+
+
+async def play(
+    browser: Any, house: House, path: str, name: str, width: int, luck: Any
+) -> list[str]:
+    """Åbn siden, se at appen er der, og tryk løs. Svarer med fejlene."""
+    seconds, seed = luck
+    pick, bad, done = random.Random(f"{seed}{path}{width}"), [], []
+    page = await browser.new_page(viewport={"width": width, "height": 850}, locale="da-DK")
+    page.set_default_timeout(20000)
+    where = f"{path} ({width} px)"
+
+    async def local(route: Any) -> None:
+        await (
+            route.continue_()
+            if route.request.url.startswith((BASE, "data:", "blob:"))
+            else route.abort()
+        )
+
+    def crashed(err: Any) -> None:
+        stack = err.stack or ""
+        if APP in stack or (
+            stack and "http" not in stack and stack != "Object"
+        ):  # en fejl i Home Assistant selv er ikke vores
+            bad.append(f"{where} efter {done[-3:]}: {stack[:600]}")
+
+    def wrote(line: Any) -> None:
+        ours = line.type == "error" and APP in (line.location or {}).get("url", "")
+        if ours or line.text.startswith("Afvist: "):
+            bad.append(f"{where} efter {done[-3:]}: {line.text[:600]}")
+
+    await page.route(re.compile("^http"), local)
+    page.on("pageerror", crashed)
+    page.on("console", wrote)
+    page.on("popup", lambda tab: asyncio.ensure_future(tab.close()))
+    page.on("dialog", lambda box: asyncio.ensure_future(box.dismiss()))
+    login = {"access_token": house.token, "token_type": "Bearer", "expires_in": 1800, "hassUrl": BASE,
+             "clientId": BASE + "/", "expires": 4e12, "refresh_token": ""}  # fmt: skip
+    await page.add_init_script(
+        f"localStorage.setItem('hassTokens', {json.dumps(json.dumps(login))})"
+    )
+
+    await page.add_init_script(REFUSED)
+
+    async def visit() -> None:
+        await page.goto(BASE + path)
+        for _ in range(80):
+            if await page.evaluate(FIND, name):
+                return
+            await asyncio.sleep(0.25)
+        await page.screenshot(path=str(ROOT / "browser-fejl.png"))
+        raise AssertionError(f"{where}: {name} blev aldrig vist (se browser-fejl.png)")
+
+    await visit()
+    end = asyncio.get_running_loop().time() + seconds
+    while asyncio.get_running_loop().time() < end:
+        if BASE + path not in page.url:
+            await visit()
+        try:
+            did = await page.evaluate(PRESS, [APP, pick.random(), pick.random()])
+        except Exception as err:  # siden skiftede midt i trykket
+            if "context was destroyed" not in str(err) and "navigation" not in str(err):
+                bad.append(f"{where} efter {done[-3:]}: {str(err)[:600]}")
+            did = None
+        if did:
+            done.append(did)
+        if pick.random() < 0.06:
+            await page.keyboard.press("Escape")
+        await asyncio.sleep(0.05 + pick.random() * 0.08)
+    await visit()  # den skal stadig kunne åbnes bagefter
+    print(f"{where}: {len(done)} tryk, {len(set(done))} forskellige", flush=True)
+    await page.close()
+    if not done:
+        bad.append(f"{where}: der var intet at trykke på")
+    return bad
+
+
+def traces(log: str) -> list[str]:
+    """Fejlspor i loggen, der går gennem appen."""
+    blocks = re.split(r"^(?=\d{4}-\d\d-\d\d )", log, flags=re.MULTILINE)
+    return [b[-1500:] for b in blocks if "Traceback" in b and f"custom_components/{APP}/" in b]
+
+
+async def test(folder: Path, luck: Any) -> list[str]:
+    import aiohttp
+    from playwright.async_api import async_playwright
+
+    data = json.loads((HERE / "data.json").read_text())
+    async with aiohttp.ClientSession() as session:
+        for _ in range(240):  # første gang henter Home Assistant selv sine pakker
+            try:
+                async with session.get(BASE + "/api/onboarding") as answer:
+                    if answer.status == 200:
+                        break
+            except aiohttp.ClientError:
+                pass
+            await asyncio.sleep(0.5)
+        house = House(session)
+        await house.begin()
+        await house.install(data.get("setup") or {})
+        for message in data["fill"]:
+            await house.ask(message)
+        dash = {"type": "lovelace/dashboards/create", "url_path": "mate-test", "title": "Test"}
+        await house.ask({**dash, "mode": "storage"})
+        view = {"title": "Test", "cards": [{"type": f"custom:{APP}-card"}]}
+        await house.ask(
+            {"type": "lovelace/config/save", "url_path": "mate-test", "config": {"views": [view]}}
+        )
+        places = [("/mate-test", f"{APP}-card")]
+        if APP in await house.ask({"type": "get_panels"}):
+            places.append((f"/{APP}", f"{APP}-panel"))
+        async with async_playwright() as p:
+            args = ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--no-proxy-server"]
+            args.append(
+                "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"
+            )  # intet internet
+            browser = await p.chromium.launch(args=args, executable_path=os.environ.get("CHROMIUM"))
+            found = await asyncio.gather(
+                *(play(browser, house, *x, width, luck) for x in places for width in (390, 1200))
+            )
+            await browser.close()
+    return list(dict.fromkeys(line for rows in found for line in rows))
+
+
+async def main() -> int:
+    luck = [int(x) for x in sys.argv[1:3]] + [30, 1][len(sys.argv) - 1 :]
+    with tempfile.TemporaryDirectory() as name:
+        folder = Path(name)
+        (folder / "configuration.yaml").write_text(CONFIG + f"http: {{server_port: {PORT}}}\n")
+        (folder / "custom_components").mkdir()
+        (folder / "custom_components" / APP).symlink_to(ROOT / "custom_components" / APP)
+        with (folder / "log.txt").open("w") as log:
+            hass = await asyncio.create_subprocess_exec(
+                sys.executable, __file__, "--hass", name, stdout=log, stderr=log
+            )
+        try:
+            bad = await test(folder, luck)
+        except Exception:
+            print((folder / "log.txt").read_text()[-4000:])
+            raise
+        finally:
+            if hass.returncode is None:
+                hass.send_signal(signal.SIGTERM)
+            try:
+                await asyncio.wait_for(hass.wait(), 40)
+            except TimeoutError:
+                hass.kill()
+        bad += traces((folder / "log.txt").read_text())
+    print("\n\n".join(bad) or f"{APP}: ingen fejl")
+    return bool(bad)
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["--hass"]:
+        serve(sys.argv[2])
+    sys.exit(asyncio.run(main()))

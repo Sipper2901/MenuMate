@@ -2380,11 +2380,22 @@ class MenuMateCard extends HTMLElement {
     return `<ha-icon class="icon" icon="mdi:${name}"></ha-icon>`;
   }
 
+  /** MenuMates egne tjenester. Gennem vores eget kald bliver et nej til brugeren ikke en fejl i loggen. */
+  async _menu(service, data, answer = false) {
+    try {
+      return await this._hass.callWS({ type: "menumate/call", service, data: data || {}, answer });
+    } catch (err) {
+      if (!err || err.code !== "unknown_command") throw err;
+      // Opdateret, men Home Assistant er ikke genstartet endnu
+      return this._hass.callWS({ type: "call_service", domain: "menumate", service, service_data: data || {}, return_response: answer });
+    }
+  }
+
   async _call(domain, service, data, okText) {
     this._busy = true;
     this._render();
     try {
-      await this._hass.callService(domain, service, data);
+      await (domain === "menumate" ? this._menu(service, data) : this._hass.callService(domain, service, data));
       if (okText) this._say(okText);
       return true;
     } catch (err) {
@@ -2705,13 +2716,7 @@ class MenuMateCard extends HTMLElement {
     this._histLoading = monday;
     this._render();
     try {
-      const res = await this._hass.callWS({
-        type: "call_service",
-        domain: "menumate",
-        service: "get_history",
-        service_data: { start_date: monday, end_date: this._shiftDays(monday, 6) },
-        return_response: true,
-      });
+      const res = await this._menu("get_history", { start_date: monday, end_date: this._shiftDays(monday, 6) }, true);
       this._histCache[monday] = (res && res.response) || { days: [] };
     } catch (err) {
       this._histCache[monday] = { days: [], error: (err && err.message) || String(err) };
@@ -2864,7 +2869,7 @@ class MenuMateCard extends HTMLElement {
     const waited = this._waited;
     const todoId = this._ids().todo;
     const got = await OUT.send((row) => {
-      if (row.kind === "add") return this._hass.callService("menumate", "add_shopping_item", { item: row.text, store: row.store });
+      if (row.kind === "add") return this._menu("add_shopping_item", { item: row.text, store: row.store });
       return this._hass.callService("todo", "update_item", { entity_id: todoId, item: row.key, status: row.done ? "completed" : "needs_action" });
     });
     if (!got) return; // et andet kort på siden er i gang
@@ -2886,7 +2891,7 @@ class MenuMateCard extends HTMLElement {
     this._busy = true;
     this._render();
     try {
-      await this._hass.callService("menumate", "add_shopping_item", { item: text, store });
+      await this._menu("add_shopping_item", { item: text, store });
       this._say(this.t.itemAdded);
     } catch (err) {
       if (OUT && OFF.lost(err)) later();
@@ -3286,7 +3291,7 @@ class MenuMateCard extends HTMLElement {
     this._checkArm = false;
     this._render();
     try {
-      const res = await this._hass.callWS({ type: "call_service", domain: "menumate", service, service_data: data, return_response: true });
+      const res = await this._menu(service, data, true);
       this._check = (res && res.response) || null;
       if (service === "fix_economy") this._say(this.t.checkDone);
     } catch (err) {
@@ -3304,7 +3309,7 @@ class MenuMateCard extends HTMLElement {
     this._dropArm = null;
     this._render();
     try {
-      const res = await this._hass.callWS({ type: "call_service", domain: "menumate", service: "remove_dish", service_data: { date, remove }, return_response: true });
+      const res = await this._menu("remove_dish", { date, remove }, true);
       const out = (res && res.response) || {};
       this._say(out.list_updated === false ? this.t.droppedStale : remove ? this.t.dropped : this.t.dropBack, out.list_updated === false);
     } catch (err) {
@@ -3345,13 +3350,7 @@ class MenuMateCard extends HTMLElement {
     this._boughtLoading = key;
     let data;
     try {
-      const res = await this._hass.callWS({
-        type: "call_service",
-        domain: "menumate",
-        service: "get_purchases",
-        service_data: { start_date: range[0], end_date: range[1] },
-        return_response: true,
-      });
+      const res = await this._menu("get_purchases", { start_date: range[0], end_date: range[1] }, true);
       data = (res && res.response) || {};
     } catch (err) {
       data = { error: (err && err.message) || String(err) };
@@ -3458,7 +3457,7 @@ class MenuMateCard extends HTMLElement {
     this._oven = this._oven || {};
     if (!(key in this._oven)) {
       this._oven = { [key]: null };
-      this._hass.callWS({ type: "call_service", domain: "menumate", service: "cheap_oven", service_data: { date: d.date }, return_response: true })
+      this._menu("cheap_oven", { date: d.date }, true)
         .then((res) => {
           this._oven[key] = (res && res.response) || null;
           if (this._oven[key] && this._oven[key].start) this._render();
@@ -3682,7 +3681,7 @@ class MenuMateCard extends HTMLElement {
     this._render();
     try {
       const account = accounts.includes(this._remaAccount) ? this._remaAccount : accounts[0];
-      const out = await this._hass.callService("menumate", "send_to_rema_app", { account, everything: !!this._remaAll }, undefined, false, true);
+      const out = await this._menu("send_to_rema_app", { account, everything: !!this._remaAll }, true);
       const x = (out && out.response) || {};
       this._say(t.remaSent.replace("{account}", x.account).replace("{n}", (x.added || 0) + (x.changed || 0)).replace("{list}", x.list || t.remaTitle).replace("{same}", x.already_there || 0));
     } catch (err) {
@@ -3750,7 +3749,7 @@ class MenuMateCard extends HTMLElement {
   }
 
   async _service(service, data = {}) {
-    const res = await this._hass.callWS({ type: "call_service", domain: "menumate", service, service_data: data, return_response: true });
+    const res = await this._menu(service, data, true);
     return (res && res.response) || {};
   }
 
@@ -3946,7 +3945,7 @@ class MenuMateCard extends HTMLElement {
 
   _import(data) {
     // AI'en kan være minutter om det. Sensoren viser, hvor langt den er, så kortet venter ikke.
-    this._hass.callService("menumate", "import_recipe", data, undefined, false, true).catch((err) => {
+    this._menu("import_recipe", data, true).catch((err) => {
       if (err && err.code === 3) return; // forbindelsen røg, men Home Assistant læser videre
       this._say(`${this.t.failed}: ${(err && err.message) || err}`, true);
     });
@@ -4946,7 +4945,7 @@ class MenuMateCard extends HTMLElement {
   _hmStart(service, data) {
     if (this.shadowRoot.activeElement) this.shadowRoot.activeElement.blur();
     this._say(this.t.started);
-    return this._hass.callService("menumate", service, data).then(() => true).catch((err) => {
+    return this._menu(service, data).then(() => true).catch((err) => {
       this._say(`${this.t.failed}: ${(err && err.message) || err}`, true);
       return false;
     });
@@ -5141,7 +5140,7 @@ class MenuMateCard extends HTMLElement {
     this._render();
     let got;
     try {
-      const res = await this._hass.callWS({ type: "call_service", domain: "menumate", service: "get_receipt", service_data: { id }, return_response: true });
+      const res = await this._menu("get_receipt", { id }, true);
       got = (res && res.response) || {};
     } catch (err) {
       got = { error: (err && err.message) || String(err) };
@@ -5201,7 +5200,7 @@ class MenuMateCard extends HTMLElement {
     this._busy = true;
     this._render();
     try {
-      const res = await this._hass.callWS({ type: "call_service", domain: "menumate", service, service_data: data, return_response: true });
+      const res = await this._menu(service, data, true);
       const out = (res && res.response) || {};
       if (service === "recheck_receipt") this._say(out.changed.length ? t.lineChanged.replace("{n}", out.changed.length) : t.lineSame);
       else if (service === "store_receipt_line") this._say(`${t.putBackDone}: ${out.item || ""}`);
@@ -5306,7 +5305,7 @@ class MenuMateCard extends HTMLElement {
       // Flere kvitteringer læses én ad gangen; Home Assistant holder selv rækkefølgen.
       for (const image of separate ? ids.map((id) => [id]) : [ids]) {
         const data = picked && !separate ? { image, store: picked } : { image };
-        this._hass.callService("menumate", "read_receipt", data, undefined, false, true).catch((err) => {
+        this._menu("read_receipt", data, true).catch((err) => {
           if (err && err.code === 3) return; // forbindelsen røg, men Home Assistant læser videre
           this._say(`${t.failed}: ${(err && err.message) || err}`, true);
         });
@@ -6845,7 +6844,7 @@ class MenuMateCard extends HTMLElement {
       case "make-from":
         this._askStart = false;
         this._say(this.t.started);
-        this._hass.callService("menumate", "generate_plan", { period: el.dataset.period }).catch((err) => {
+        this._menu("generate_plan", { period: el.dataset.period }).catch((err) => {
           this._say(`${this.t.failed}: ${(err && err.message) || err}`, true);
           this._render();
         });
@@ -7169,7 +7168,7 @@ class MenuMateCard extends HTMLElement {
       case "review":
         // AI'en kan være længe om det. Kortet følger med via sensoren og venter ikke her.
         this._say(this.t.started);
-        this._hass.callService("menumate", "review_shopping_list", {}).then(() => {
+        this._menu("review_shopping_list", {}).then(() => {
           // Svaret står øverst på listen, og knappen nederst: vis det.
           this._render();
           const box = this.shadowRoot.querySelector(".review");
@@ -7277,7 +7276,7 @@ class MenuMateCard extends HTMLElement {
         };
         // AI'en kan være længe om det. Kortet følger med via statusteksten og venter ikke her.
         this._say(this.t.started);
-        this._hass.callService("menumate", "fridge_dish", data).catch((err) => {
+        this._menu("fridge_dish", data).catch((err) => {
           this._say(`${this.t.failed}: ${(err && err.message) || err}`, true);
           this._render();
         });
@@ -7417,7 +7416,7 @@ class MenuMateCard extends HTMLElement {
     this._busy = true;
     this._render();
     try {
-      const out = await this._hass.callService("menumate", "answer_missing_item", { date, item, have }, undefined, false, true);
+      const out = await this._menu("answer_missing_item", { date, item, have }, true);
       const x = (out && out.response) || {};
       this._say(have ? t.missOk : (x.guessed ? t.missGuessed : t.missAdded).replace("{text}", x.text || item));
     } catch (err) {
@@ -7618,7 +7617,7 @@ class MenuMateCook extends HTMLElement {
     const d = this._dinner();
     this._error = "";
     try {
-      await this._card._hass.callService("menumate", "start_timer", { minutes, name: `${d.dish}: ${d.steps[Math.min(this._i, d.steps.length - 1)]}`.slice(0, 80) });
+      await this._card._menu("start_timer", { minutes, name: `${d.dish}: ${d.steps[Math.min(this._i, d.steps.length - 1)]}`.slice(0, 80) });
     } catch (err) {
       this._error = (err && err.message) || String(err);
     }
@@ -7629,7 +7628,7 @@ class MenuMateCook extends HTMLElement {
     if (this._ringing.delete(id)) return this._draw();
     this._known.delete(id);
     try {
-      await this._card._hass.callService("menumate", "stop_timer", { id });
+      await this._card._menu("stop_timer", { id });
     } catch (err) {
       this._error = (err && err.message) || String(err);
     }
@@ -7765,7 +7764,7 @@ class MenuMateLogCard extends HTMLElement {
     this._loading = true;
     try {
       const data = this._log && !force ? { rev: this._log.rev } : {};
-      const out = await this._hass.callService("menumate", "get_ai_log", data, undefined, false, true);
+      const out = await this._menu("get_ai_log", data, true);
       const got = (out && out.response) || {};
       if (!got.same) this._log = got;
       this._error = "";
@@ -7851,7 +7850,7 @@ class MenuMateLogCard extends HTMLElement {
     const root = this.shadowRoot;
     root.querySelector("[data-toggle]").addEventListener("click", async () => {
       try {
-        await this._hass.callService("menumate", "set_ai_log", { enabled: !log.on });
+        await this._menu("set_ai_log", { enabled: !log.on });
       } catch (err) {
         this._error = (err && err.message) || String(err);
         this._render();

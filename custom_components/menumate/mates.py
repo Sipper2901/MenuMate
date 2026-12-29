@@ -37,6 +37,7 @@ from collections.abc import Callable
 from typing import Any
 
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
 _LOGGER = logging.getLogger(__name__)
@@ -107,6 +108,11 @@ async def call(hass: HomeAssistant, domain: str, offer: str, *args: Any) -> Any:
     try:
         answer = func(*args)
         return await answer if inspect.isawaitable(answer) else answer
+    except (
+        ServiceValidationError
+    ) as err:  # den sagde nej med en grund, så der er ingen fejl at finde
+        _LOGGER.info("%s sagde nej til %s: %s", domain, offer, err)
+        return None
     except Exception:  # en andens fejl må ikke vælte os
         _LOGGER.warning("%s kunne ikke udføre %s", domain, offer, exc_info=True)
         return None

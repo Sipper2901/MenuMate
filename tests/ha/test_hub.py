@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 from homeassistant.core import CoreState
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
 
@@ -170,6 +171,18 @@ async def test_a_trip_needs_a_day_ahead(hass, menu):
         with pytest.raises(hub.HubError):
             await menu.leave_home(wrong)
     assert menu.trip is None
+
+
+async def test_a_no_with_a_reason_is_not_an_error(hass, menu, caplog):
+    def no():
+        raise ServiceValidationError("Der er ingen AI")
+
+    def broken():
+        raise RuntimeError("i stykker")
+
+    mates.join(hass, "aaa", "A", "/a", no=no, broken=broken)
+    assert await mates.call(hass, "aaa", "no") is None and "Traceback" not in caplog.text
+    assert await mates.call(hass, "aaa", "broken") is None and "Traceback" in caplog.text
 
 
 async def test_guests_reach_everyone(hass, menu):
