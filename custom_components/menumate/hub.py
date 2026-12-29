@@ -26,7 +26,7 @@ from homeassistant.components.http import HomeAssistantView
 from homeassistant.components.http.const import KEY_HASS_USER
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import CALLBACK_TYPE, CoreState, HomeAssistant, callback
-from homeassistant.exceptions import HomeAssistantError, Unauthorized
+from homeassistant.exceptions import Unauthorized
 from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.http import KEY_HASS
 from homeassistant.helpers.storage import Store
@@ -423,7 +423,10 @@ class Hub:
 
         media = f"media-source://media_source/{folder}/{file.name}"
         try:
-            await self.hass.async_add_executor_job(write)
+            try:
+                await self.hass.async_add_executor_job(write)
+            except OSError as err:
+                raise HubError("media") from err
             result = await ai_task.async_generate_data(
                 self.hass,
                 task_name="Mate scan",
@@ -431,9 +434,9 @@ class Hub:
                 instructions=PROMPT,
                 attachments=[{"media_content_id": media, "media_content_type": mime}],
             )
-        except OSError as err:
-            raise HubError("media") from err
-        except HomeAssistantError as err:
+        except HubError:
+            raise
+        except Exception as err:  # AI'en er en andens, og en timeout ligner en fejl på disken
             raise HubError("ai") from err
         finally:
             await self.hass.async_add_executor_job(lambda: file.unlink(missing_ok=True))

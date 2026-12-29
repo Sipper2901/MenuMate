@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, ServiceRegistry
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -194,3 +194,42 @@ async def test_lost_menumate_items_are_cleaned_up(
     assert "Toiletpapir" in summaries
     keys = [r.key for r in manager.rows()]
     assert len(keys) == len(set(keys))
+
+
+async def test_a_list_that_times_out_halfway_gets_nothing_twice(
+    hass: HomeAssistant, setup: MockConfigEntry, regular: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """En liste i skyen kan fejle på sin egen måde, og resten skal stadig passe sammen."""
+    manager = await _turn_on(hass, setup)
+    real, asked = ServiceRegistry.async_call, []
+
+    async def shaky(self: ServiceRegistry, domain: str, service: str, *rest: Any, **more: Any):
+        if (domain, service) == ("todo", "add_item"):
+            asked.append(service)
+            if len(asked) == 3:
+                raise TimeoutError
+        return await real(self, domain, service, *rest, **more)
+
+    monkeypatch.setattr(ServiceRegistry, "async_call", shaky)
+    await hass.services.async_call(DOMAIN, "generate_plan", {}, blocking=True)
+    await _settle(hass, manager)
+    await manager.async_refresh_external()
+    await _settle(hass, manager)
+    summaries = [i["summary"] for i in await _items(hass)]
+    assert len(asked) > 3 and len(summaries) == len(set(summaries))
+    assert len(summaries) == len(manager.mirror) + 1
+
+
+async def test_the_list_is_cleaned_even_when_one_of_our_items_is_gone(
+    hass: HomeAssistant, setup: MockConfigEntry, regular: str
+) -> None:
+    manager = await _turn_on(hass, setup)
+    await hass.services.async_call(DOMAIN, "generate_plan", {}, blocking=True)
+    await _settle(hass, manager)
+    assert len(await _items(hass)) > 2
+    key = next(iter(manager.mirror))
+    manager.mirror[key].uid = "slettet i appen"  # mens Home Assistant var slukket
+    await manager.async_save()
+    await _turn_on(hass, setup, write=False)
+    left = [i["summary"] for i in await _items(hass)]
+    assert len(left) == 2 and "Toiletpapir" in left  # kun den, vi ikke længere kender

@@ -1516,7 +1516,7 @@ class MenuMateManager(
                 )
             else:
                 _LOGGER.warning("Fandt ikke %s, så beskeden blev ikke sendt", target)
-        except HomeAssistantError as err:
+        except Exception as err:  # en andens integration må ikke stoppe os
             _LOGGER.warning("Beskeden kunne ikke sendes til %s: %s", target, err)
 
     async def async_replace(
@@ -3205,7 +3205,7 @@ class MenuMateManager(
                 blocking=True,
                 return_response=True,
             )
-        except (HomeAssistantError, ValueError) as err:
+        except Exception as err:  # en andens integration må ikke stoppe os
             _LOGGER.warning("Kalenderen kunne ikke læses: %s", err)
             return self.busy
         self.busy = busy_days(result or {}, self.busy_window)
@@ -3634,8 +3634,8 @@ class MenuMateManager(
             if self.mirror and self.mirror_entity != entity:
                 # Der er valgt en anden liste (eller ingen): ryd op på den gamle.
                 if self.mirror_entity and self.hass.states.get(self.mirror_entity):
-                    await self._remove_external(
-                        self.mirror_entity, [m.uid for m in self.mirror.values()]
+                    await self._remove_mirror(
+                        self.mirror_entity, await self._read_external(self.mirror_entity)
                     )
                 self.mirror = {}
                 self.mirror_entity = None
@@ -3653,7 +3653,7 @@ class MenuMateManager(
                 return
             if self.mirror:
                 # Skrivningen er slået fra: tag MenuMates egne varer af listen igen.
-                await self._remove_external(entity, [m.uid for m in self.mirror.values()])
+                await self._remove_mirror(entity, items)
                 self.mirror = {}
                 self.mirror_entity = None
                 await self.async_save()
@@ -3668,7 +3668,7 @@ class MenuMateManager(
                 blocking=True,
                 return_response=True,
             )
-        except HomeAssistantError as err:
+        except Exception as err:  # en andens integration må ikke stoppe os
             _LOGGER.debug("Kunne ikke læse %s: %s", entity, err)
             return None
         raw = ((result or {}).get(entity) or {}).get("items") or []
@@ -3829,10 +3829,16 @@ class MenuMateManager(
     async def _call_external(self, service: str, data: dict[str, Any]) -> bool:
         try:
             await self.hass.services.async_call("todo", service, data, blocking=True)
-        except HomeAssistantError as err:
+        except Exception as err:  # en andens integration må ikke stoppe os
             _LOGGER.warning("Kunne ikke skrive på %s: %s", data.get("entity_id"), err)
             return False
         return True
+
+    async def _remove_mirror(self, entity: str, items: list[ListItem] | None) -> None:
+        """Tag MenuMates egne varer af listen. Mangler én af dem, ville Home Assistant ellers
+        sige nej til dem alle."""
+        here = {i.uid for i in items or []}
+        await self._remove_external(entity, [m.uid for m in self.mirror.values() if m.uid in here])
 
     async def _remove_external(self, entity: str, uids: list[str]) -> bool:
         if not uids:
@@ -3854,7 +3860,7 @@ class MenuMateManager(
                 },
                 blocking=True,
             )
-        except HomeAssistantError as err:
+        except Exception as err:  # en andens integration må ikke stoppe os
             _LOGGER.warning("Kunne ikke opdatere %s: %s", entity, err)
 
     @property

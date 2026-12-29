@@ -17,7 +17,6 @@ from collections.abc import Mapping
 from datetime import datetime, timedelta
 from typing import Any
 
-import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
@@ -187,7 +186,7 @@ class Post:
             for data in (*([self.gather(plain)] if len(plain) > 1 else plain), *alone):
                 try:
                     await self._call(phone, data)
-                except (HomeAssistantError, vol.Invalid) as err:
+                except Exception as err:  # én telefon må ikke stoppe de andre
                     _LOGGER.warning("Beskeden til %s kunne ikke sendes: %s", phone, err)
 
     def gather(self, rows: list[dict[str, Any]]) -> dict[str, Any]:
@@ -218,8 +217,14 @@ async def attach(hass: HomeAssistant, entry: ConfigEntry) -> Post:
 async def send(
     hass: HomeAssistant, phone: str, data: dict[str, Any], level: str = "normal"
 ) -> None:
-    """Send en besked. Fejler telefonen, får appen fejlen, som hvis den selv havde sendt."""
-    if (post := hass.data.get(KEY)) is not None and post.users > 0:
-        await post.send(phone, data, level)
-    else:
-        await hass.services.async_call("notify", phone, data, blocking=True)
+    """Send en besked. Fejler telefonen, får appen altid en HomeAssistantError, så én telefon
+    aldrig kan stoppe beskederne til de andre."""
+    try:
+        if (post := hass.data.get(KEY)) is not None and post.users > 0:
+            await post.send(phone, data, level)
+        else:
+            await hass.services.async_call("notify", phone, data, blocking=True)
+    except HomeAssistantError:
+        raise
+    except Exception as err:
+        raise HomeAssistantError(f"{type(err).__name__}: {err}") from err
