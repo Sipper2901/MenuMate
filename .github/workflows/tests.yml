@@ -17,3 +17,24 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: python -m pytest tests -q
+  # Et rigtigt Home Assistant og en rigtig browser, der trykker løs på siden og kortet
+  browser:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      # Home Assistant henter selv resten af sine pakker, og det kan det kun i et virtuelt miljø
+      - run: python -m venv ~/ha && echo ~/ha/bin >> "$GITHUB_PATH" && echo "VIRTUAL_ENV=$HOME/ha" >> "$GITHUB_ENV"
+      - run: pip install -r requirements_test.txt home-assistant-frontend playwright
+      - run: playwright install --with-deps chromium
+      - run: python .github/browser/run.py 30
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-fejl
+          path: browser-fejl.png
+          if-no-files-found: ignore

@@ -1,10 +1,13 @@
 """Beskedhjernen og ✨-menuen. Filen er ens i alle syv apps."""
 
+import asyncio
 from datetime import timedelta
 from importlib import import_module
 from pathlib import Path
 
 import pytest
+from homeassistant.core import CoreState
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
 
@@ -118,11 +121,68 @@ async def test_a_trip_pauses_every_app_and_starts_them_again(hass, menu):
     assert asked == [(True, back), (False, None)]
 
 
+async def test_the_trip_ends_after_the_start_so_no_app_is_forgotten(hass, menu):
+    asked = []
+    mates.join(hass, "aaa", "A", "/a", trip=lambda on, back: asked.append(on))
+    await menu.leave_home(None)
+    menu.trip["back"] = dt_util.now().date().isoformat()
+    hass.set_state(CoreState.starting)
+    await menu._minute(dt_util.now())
+    assert menu.trip and asked == [True]
+    hass.set_state(CoreState.running)
+    await menu._minute(dt_util.now())
+    assert menu.trip is None and asked == [True, False]
+
+
+async def test_coming_home_while_the_apps_are_pausing(hass, menu, hass_storage):
+    begun, go, asked = asyncio.Event(), asyncio.Event(), []
+
+    async def trip(on, back):
+        asked.append(on)
+        if on:
+            begun.set()
+            await go.wait()
+        return ["Ja"]
+
+    mates.join(hass, "aaa", "A", "/a", trip=trip)
+    leaving = hass.async_create_task(menu.leave_home(None))
+    await begun.wait()
+    assert hass_storage[hub.KEY]["data"]["trip"]  # gemt, før alle er færdige
+    home = hass.async_create_task(menu.home())
+    await asyncio.sleep(0)
+    go.set()
+    assert await leaving == ["Ja"] and await home == ["Ja"]
+    assert menu.trip is None and asked == [True, False]
+
+
+async def test_messages_wait_for_a_phone_that_is_not_here_yet(hass, menu):
+    await menu.brain.change(quiet_now())
+    await post.send(hass, PHONE, say("Vasken er færdig"))
+    await menu.brain.change({"quiet": False})  # efter en genstart kommer telefonen lidt senere
+    assert menu.brain.waiting[PHONE]
+    sent = async_mock_service(hass, "notify", PHONE)
+    await menu.brain.flush()
+    assert [c.data["message"] for c in sent] == ["Vasken er færdig"]
+    assert not menu.brain.waiting
+
+
 async def test_a_trip_needs_a_day_ahead(hass, menu):
     for wrong in ("2020-01-01", "i morgen"):
         with pytest.raises(hub.HubError):
             await menu.leave_home(wrong)
     assert menu.trip is None
+
+
+async def test_a_no_with_a_reason_is_not_an_error(hass, menu, caplog):
+    def no():
+        raise ServiceValidationError("Der er ingen AI")
+
+    def broken():
+        raise RuntimeError("i stykker")
+
+    mates.join(hass, "aaa", "A", "/a", no=no, broken=broken)
+    assert await mates.call(hass, "aaa", "no") is None and "Traceback" not in caplog.text
+    assert await mates.call(hass, "aaa", "broken") is None and "Traceback" in caplog.text
 
 
 async def test_guests_reach_everyone(hass, menu):

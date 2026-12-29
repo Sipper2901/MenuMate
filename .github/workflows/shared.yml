@@ -1,0 +1,17 @@
+name: Fælles filer
+
+# Kører ikke på main, for en fælles ændring bliver flettet ind i ét repo ad gangen
+on:
+  pull_request:
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+
+jobs:
+  shared:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 .github/shared.py "$BRANCH"
+        env:
+          BRANCH: ${{ github.head_ref }}

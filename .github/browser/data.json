@@ -1,0 +1,35 @@
+{
+  "setup": {
+    "adults": "Anna, Bo",
+    "children": "Emil 7"
+  },
+  "fill": [
+    {
+      "type": "call_service",
+      "domain": "menumate",
+      "service": "add_pantry_item",
+      "service_data": {
+        "name": "2 kg kartofler, 6 æg"
+      }
+    },
+    {
+      "type": "call_service",
+      "domain": "menumate",
+      "service": "add_shopping_item",
+      "service_data": {
+        "item": "Mælk & \"brød\" <b>"
+      }
+    },
+    {
+      "type": "call_service",
+      "domain": "menumate",
+      "service": "add_recipe",
+      "service_data": {
+        "name": "Kartoffelsuppe",
+        "minutes": 30,
+        "ingredients": "1 kg kartofler\n2 løg",
+        "steps": "Kog det"
+      }
+    }
+  ]
+}

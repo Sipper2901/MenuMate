@@ -1038,11 +1038,10 @@ class MenuMateManager(
         """AI'en og dens model, fx Ollamas, som står på enheden. Bruges til at se et skift."""
         entity = entity or self._ai_entity()
         entry = er.async_get(self.hass).async_get(entity) if entity else None
-        device = (
-            dr.async_get(self.hass).async_get(entry.device_id)
-            if entry is not None and entry.device_id
-            else None
-        )
+        registry = dr.async_get(self.hass)
+        device = registry.async_get(entry.device_id) if entry and entry.device_id else None
+        if parent := getattr(device, "parent_device_id", None):
+            device = registry.async_get(parent)  # en underenhed har ikke selv en model
         parts = (entity, device.model, device.sw_version) if device else (entity,)
         return "|".join(p or "" for p in parts)
 
