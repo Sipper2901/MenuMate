@@ -53,7 +53,10 @@ _MEAT = (
     "guanciale", "mortadella", "coppa", "tournedos", "cuvette", "hamburgerryg", "karbonade",
     "nakkesteg", "kamsteg", "andesteg", "gåsesteg", "gåsebryst", "roastbeef", "brisket",
     "vagtler", "perlehøne", "poussin", "rådyr", "dådyr", "krondyr", "hønsefrik", "marvben",
-    "vildsvin", "ribeye", "oxtail",
+    "vildsvin", "ribeye", "oxtail", "cervelat", "vagtel", "rensdyr", "kænguru", "struds",
+    "bratwurst", "frankfurter", "fedtegrever", "kråse", "kødfars", "farsbrød", "jamon", "andouille",
+    "cabanossi", "kabanos", "striploin", "fjerkræ", "porchetta", "culatello", "kassler",
+    "carnitas",
 )  # fmt: skip
 _FISH = (
     "fisk", "laks", "torsk", "rødspætte", "makrel", "sild", "reje", "krebs", "hummer",
@@ -61,14 +64,18 @@ _FISH = (
     "ørred", "hellefisk", "tunfisk", "krabbe", "surimi", "scampi", "havtaske", "kuller", "havbars",
     "havaborre", "pighvar", "kulmule", "brosme", "jomfruhummer", "sardel", "sejfilet", "mørksej",
     "helleflynder", "stenbider", "pangasius", "tilapia", "slethvar", "rødtunge", "søtunge",
-    "langust", "calamari", "bonito", "dashi", "worcester",
+    "langust", "calamari", "bonito", "dashi", "worcester", "gedde", "aborre", "sandart",
+    "hvilling", "brisling", "dorade", "knurhane", "tunsalat", "tunmousse", "vinbjergsnegl",
+    "caesardressing", "escargot",
 )  # fmt: skip
 _PORK = (
     "svine", "gris", "bacon", "skinke", "flæsk", "medister", "pølse", "hamburgerryg",
     "leverpostej", "spegepølse", "ribben", "chorizo", "salami", "pepperoni", "pancetta",
     "prosciutto", "serrano", "spareribs", "revelsben", "nakkefilet", "nduja", "guanciale",
     "mortadella", "coppa", "kotelet", "karbonade", "mørbradbøf", "nakkesteg", "kamsteg",
-    "fedtegrever", "vildsvin",
+    "fedtegrever", "vildsvin", "mørbrad", "schnitzel", "bratwurst", "frankfurter", "jamon",
+    "andouille", "cabanossi", "kabanos", "porchetta", "culatello", "kassler", "carnitas",
+    "gelatine", "husblas", "cervelat",
 )  # fmt: skip
 _DAIRY_EGG = (
     "mælk", "fløde", "smør", "yoghurt", "skyr", "kvark", "parmesan", "mozzarella", "feta",
@@ -76,7 +83,11 @@ _DAIRY_EGG = (
     "gedeost", "flødeost", "revet ost", "friskost", "skimmel", "gorgonzola", "camembert",
     "halloumi", "pecorino", "manchego", "gruyere", "gruyère", "emmental", "burrata", "paneer",
     "havarti", "danbo", "gouda", "philadelphia", "tzatziki", "koldskål", "mayo", "remoulade",
-    "bearnaise", "hollandaise", "vaniljeis", "marengs", "vallepulver",
+    "bearnaise", "hollandaise", "vaniljeis", "marengs", "vallepulver", "valleprotein", "kefir",
+    "labne", "quark", "kasein", "edamer", "raclette", "danablu", "fromage", "brioche", "kærgården",
+    "lurpak", "cheasy", "custard", "cremefine", "bechamel", "béchamel", "panna", "taleggio",
+    "stilton", "appenzeller", "esrom", "roquefort", "provolone", "pesto", "aioli", "ægnud",
+    "béarnaise", "tiramisu",
 )  # fmt: skip
 
 # Skal stå som et helt ord eller være enden på et sammensat ord (fx "svinekød", "hønseæg").
@@ -84,11 +95,24 @@ _MEAT_TAIL = ("kød",)
 _MEAT_EXACT = (
     "and", "ænder", "gås", "gæs", "lam", "høne", "høns", "lever", "fars", "kebab", "shawarma",
     "gyros", "beef", "pork", "due", "duer", "hare", "elg", "tunge", "nyrer", "lardo", "spæk",
+    "sylte", "speck", "fuet", "marv", "hotdog", "hotdogs",
 )  # fmt: skip
 _FISH_EXACT = ("sej", "tun", "ål", "ising", "skrubbe", "skrubber", "havkat", "multe", "lubbe")
 _FISH_TAIL = ("rogn",)
-_PORK_EXACT = ("pork", "lardo", "spæk")
-_DAIRY_EXACT = ("æg", "ost", "brie", "ghee", "ymer", "valle", "a38")
+_PORK_EXACT = ("pork", "lardo", "spæk", "svin", "sylte", "speck", "fuet")
+_DAIRY_EXACT = (
+    "æg",
+    "ost",
+    "brie",
+    "ghee",
+    "ymer",
+    "valle",
+    "a38",
+    "is",
+    "latte",
+    "grana",
+    "comté",
+)
 _DAIRY_TAIL = ("æg",)
 # Ord, der ligger inde i et grønt ord: "tørrede tomater" er ikke ørred, og grissini er ikke gris.
 _HIDDEN = re.compile(r"tørred|østershat|grissini")
@@ -96,8 +120,8 @@ _HIDDEN = re.compile(r"tørred|østershat|grissini")
 _PIG = ("svine", "gris", "flæsk")
 _OTHER_MEAT = ("kylling", "kalkun", "okse", "kalve", "lamme", "hønse", "fiske", "vildt")
 # En kotelet og en karbonade er svinekød, medmindre der står andet.
-_CHOP = ("kotelet", "karbonade", "mørbradbøf")
-_OTHER_CHOP = ("lam", "kalv", "okse", "vildt", "hjort", "rådyr")
+_CHOP = ("kotelet", "karbonade", "mørbrad", "schnitzel")
+_OTHER_CHOP = ("lam", "kalv", "okse", "vildt", "hjort", "rådyr", "kylling", "kalkun", "fisk")
 _NOT_DAIRY = ("smørbønne", "honningmelon", "kakaosmør")
 _NOT_CHEESE = ("frost", "kost", "rost", "post", "most", "lost", "cost")
 _PLANT = (
@@ -125,21 +149,33 @@ _EN_MEAT = _words(
     "chicken turkey beef pork veal lamb mutton bacon ham sausage meatball meatballs salami "
     "pepperoni chorizo steak ribs rib cutlet schnitzel venison rabbit duck goose mince minced "
     "burger patty prosciutto pancetta meat liver gammon sirloin ribeye brisket oxtail gelatin "
-    "gelatine lard spareribs pastrami"
+    "gelatine lard spareribs pastrami frankfurter bratwurst wiener hotdog dog chuck tenderloin "
+    "lardon speck pâté pate quail pheasant kebab suet tallow elk bison bone kielbasa andouille "
+    "mortadella guanciale coppa jamon nduja"
 )
 _EN_FISH = _words(
     "fish salmon cod plaice mackerel herring shrimp prawn crab lobster mussel oyster squid "
     "surimi scampi monkfish hake turbot calamari "
     "anchovy anchovies tuna sardine trout halibut haddock pollock seafood shellfish caviar "
-    "scallop clam octopus sole bass seabass"
+    "scallop clam octopus sole bass seabass tilapia pangasius bream perch eel crayfish langoustine "
+    "cuttlefish snail escargot dashi bonito roe worcestershire"
 )
 _EN_PORK = _words(
-    "pork bacon ham sausage gammon prosciutto pancetta chorizo salami pepperoni spareribs lard"
+    "pork bacon ham sausage gammon prosciutto pancetta chorizo salami pepperoni spareribs lard "
+    "rib hotdog dog frankfurter bratwurst wiener lardon speck guanciale mortadella coppa jamon "
+    "nduja crackling kielbasa andouille gelatin gelatine"
 )
 _EN_DAIRY_EGG = _words(
     "milk cream butter yoghurt yogurt cheese egg eggs honey parmesan mozzarella feta cheddar "
-    "ricotta mascarpone buttermilk skyr quark brie halloumi gouda camembert"
+    "ricotta mascarpone buttermilk skyr quark brie halloumi gouda camembert mayonnaise mayo "
+    "fraiche fraîche ghee custard pesto aioli gruyere gruyère pecorino manchego paneer whey "
+    "casein kefir tzatziki emmental provolone brioche gorgonzola stilton roquefort curd burrata "
+    "hollandaise edam comté"
 )
+# "Beef ribs" og "turkey bacon" er ikke svinekød.
+_EN_OTHER_MEAT = _words("beef chicken turkey lamb veal venison duck fish short")
+# "Burger buns" og "hot dog buns" er brød: ordet tæller kun, når det står sidst.
+_EN_LAST = _words("burger burgers dog dogs")
 # Ord, der viser, at varen er plantebaseret ("coconut milk", "peanut butter", "bean burger").
 _EN_PLANT = _words(
     "vegan vegetarian veggie plant-based coconut oat oats soy soya almond peanut cashew nut nuts "
@@ -147,7 +183,7 @@ _EN_PLANT = _words(
     "vegetables seitan quorn cocoa sesame sunflower"
 )
 
-_WORD = re.compile(r"[a-zæøåéèü-]+", re.IGNORECASE)
+_WORD = re.compile(r"[a-zæøåéèüâîñó-]+", re.IGNORECASE)
 
 
 def _tokens(text: str) -> list[str]:
@@ -197,8 +233,10 @@ def _text_has_pork(tokens: list[str]) -> str | None:
     before = ""
     for token in tokens:
         previous, before = before, token
+        if token == "fars" and previous == "blandet":  # gris og kalv
+            return "blandet fars"
         chop = any(x in token for x in _CHOP)
-        if chop and any(x in f"{previous} {token}" for x in _OTHER_CHOP):
+        if chop and any(x in " ".join(tokens) for x in _OTHER_CHOP):
             continue
         other = token.startswith(_OTHER_MEAT) and not any(x in token for x in _PIG)
         if other or _plant_based(token, previous):
@@ -216,6 +254,8 @@ def _text_has_dairy_egg(tokens: list[str]) -> str | None:
             continue  # fx kokosmælk, havredrik, peanutsmør
         if previous.startswith(_VEGAN_WORDS) or previous == "uden":
             continue  # "vegansk smør" og "plantebaseret fløde"
+        if token == "pasta" and previous == "frisk":  # lavet med æg
+            return "frisk pasta"
         if token in _DAIRY_EXACT or _cheese(token) or _has(token, _DAIRY_EGG, _DAIRY_TAIL):
             return token
     return None
@@ -225,7 +265,9 @@ def _en_hit(tokens: list[str], words: frozenset[str]) -> str | None:
     """Første engelske ord i ``words`` (også i flertal), hvis navnet ikke er plantebaseret."""
     if any(t in _EN_PLANT for t in tokens):
         return None
-    for token in tokens:
+    for i, token in enumerate(tokens):
+        if token in _EN_LAST and i < len(tokens) - 1:
+            continue
         if token in words or token.rstrip("s") in words:
             return token
     return None
@@ -257,7 +299,8 @@ def _check_english(tokens: list[str], wanted: set[Diet]) -> tuple[str, str] | No
         if found:
             return "diet_not_vegan", found
     if Diet.NO_PORK in wanted:
-        found = _en_hit(tokens, _EN_PORK)
+        own = [t for i, t in enumerate(tokens) if i == 0 or tokens[i - 1] not in _EN_OTHER_MEAT]
+        found = _en_hit(own, _EN_PORK)
         if found:
             return "diet_has_pork", found
     return None

@@ -71,12 +71,22 @@ _DAIRY = (
     "panna cotta", "risalamande", "vaniljeis", "softice", "nutella", "nougat", "milk",
     "cream", "butter", "cheese", "whey", "custard", "grana padano", "taleggio", "provolone",
     "stracciatella", "kærnemælk", "ymer", "crème", "raita", "tzaziki", "philadelphia",
+    "kefir", "labne", "quark", "kvarg", "fromage", "cappuccino", "dulce de leche", "queso",
+    "appenzeller", "edamer", "tilsiter", "boursin", "raclette", "esrom", "mozarella", "mascapone",
+    "vaniljecreme", "kagecreme", "bagecreme", "cremefine", "iscreme", "karamelsauce",
+    "caramel sauce", "kulfi", "ayran", "stilton", "asiago", "jarlsberg", "västerbotten",
+    "ranchdressing", "ranch dressing", "half and half", "parmigiano", "reblochon", "port salut",
+    "danablu", "mimolette", "scamorza", "caciotta", "fontina", "wensleydale", "cotija",
+    "béarnaise", "proteinpulver", "protein powder", "lurpak", "kærgården", "tiramisu",
+    "creme brulee", "brûlée",
 )  # fmt: skip
+
+_DAIRY_WORDS = ("latte", "lassi", "grana", "comté", "comte")
 
 # allergen -> (dele af ord, hele ord, sidst i et ord)
 _WORDS: dict[str, tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = {
-    "milk": (_DAIRY, ("ost", "brie", "a38"), ("ost", "osten")),
-    "lactose": (_DAIRY, ("ost", "brie", "a38"), ("ost", "osten")),
+    "milk": (_DAIRY, ("ost", "brie", "a38", *_DAIRY_WORDS), ("ost", "osten")),
+    "lactose": (_DAIRY, ("ost", "brie", "a38", *_DAIRY_WORDS), ("ost", "osten")),
     "gluten": (
         (
             "hvede", "brød", "pasta", "spaghetti", "penne", "lasagne", "makaroni", "macaroni",
@@ -89,12 +99,24 @@ _WORDS: dict[str, tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = {
             "breadcrumb", "byggryn", "perlebyg", "bygmel", "rugmel", "rugkerne",
             "kiks", "cracker", "tærtebund", "pizzabund", "burgerbolle", "melbolle", "teriyaki",
             "hoisin", "vaffel", "pandekage", "pancake", "waffle", "pastry", "gluten", "triticale",
+            "müsli", "muesli", "granola", "cornflakes", "matzo", "matza", "vermicelli",
+            "bucatini", "conchigli", "ditali", "mafald", "capellini", "strozzapreti", "casarecce",
+            "orecchiette", "maniche", "trofie", "paccheri", "tagliolini", "manicotti",
+            "campanelle", "cavatappi", "cavatelli", "gemelli", "fregola", "phyllo", "wonton",
+            "gyoza", "dumpling", "forårsrulleplade", "forårsrulledej", "grissini", "chapati",
+            "freekeh", "bagel", "cookies", "brownie", "lagkagebund", "kagebund", "kringle",
+            "crostini", "bruschetta", "crepe", "crêpe", "tempura", "chow mein",
+            "spätzle", "spaetzle", "einkorn", "enkorn", "svedjerug", "ketjap", "kecap",
+            "malteddike", "maltekstrakt",
+            "maltsirup", "maltøl", "vafler", "pretzel", "tvebak", "yakisoba", "gochujang",
+            "østerssauce", "oyster sauce",
         ),
         (
             "mel", "melet", "rasp", "rug", "byg", "øl", "emmer", "beer", "flour", "rye",
             "oat", "oats", "malt", "dough", "pita", "naan", "boller", "bolle", "bun",
             "buns", "farro", "kamut", "wrap",
-            "wraps", "toast", "sandwich",
+            "wraps", "toast", "sandwich", "mie", "soba", "filo", "flute", "flutes", "roti",
+            "porter",
         ),
         ("mel", "dej", "rasp", "boller"),
     ),
@@ -102,9 +124,13 @@ _WORDS: dict[str, tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = {
         (
             "mayonnaise", "mayo", "remoulade", "aioli", "marengs", "meringue",
             "hollandaise", "bearnaise", "omelet", "pandekage", "pancake", "carbonara", "frittata",
-            "tartarsauce", "tartare sauce",
+            "tartarsauce", "tartare sauce", "tartar sauce", "majonæse", "majonnaise", "brioche",
+            "tiramisu", "brulee", "brûlée", "custard", "citronfromage", "lemon curd", "lemoncurd",
+            "anglaise", "albumin", "spätzle", "spaetzle", "béarnaise", "caesardressing",
+            "caesar dressing", "ranchdressing", "ranch dressing", "vaniljecreme", "kagecreme",
+            "zabaglione", "sabayon", "eggnog", "kransekage", "frisk pasta", "fresh pasta",
         ),
-        ("egg", "eggs", "quiche"),
+        ("egg", "eggs", "quiche", "macaron", "macarons"),
         (),  # "æg" er i så mange andre ord ("læg", "vægt"), at det har sin egen regel
     ),
     "nuts": (
@@ -113,11 +139,14 @@ _WORDS: dict[str, tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = {
             "pistacie", "pistachio", "macadamia", "nougat", "nutella", "pesto", "amaretti",
             "amaretto", "frangipane", "praline", "almond", "walnut", "hazelnut", "brazil nut",
             "pinjekerne", "pine nut", "dukkah", "mazarin", "baklava",
+            "gianduja", "romesco", "kransekage", "müsli", "muesli", "granola", "turron", "turrón",
         ),
-        ("nut", "nuts"),
+        ("nut", "nuts", "macaron", "macarons"),
         (),
     ),
-    "peanut": (("peanut", "jordnød", "groundnut", "satay", "saté", "sate sauce"), (), ()),
+    "peanut": (("peanut", "jordnød", "groundnut", "satay", "saté", "sate sauce", "mixed nuts",
+                "monkey nut",
+                "blandede nødder", "nøddeblanding", "arachis"), (), ()),
     "fish": (
         (
             "fisk", "laks", "torsk", "rødspætte", "makrel", "sardin", "ansjos", "ørred",
@@ -126,15 +155,23 @@ _WORDS: dict[str, tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = {
             "plaice", "mackerel", "herring", "anchov", "tuna", "trout", "halibut", "haddock",
             "pollock", "caviar", "monkfish", "turbot", "worcester", "caesardressing", "surimi",
             "caesar dressing", "dashi", "bonito", "nuoc mam", "sushi", "sildefilet", "skrubbe",
-            "søtunge", "rødtunge", "ålefilet",
+            "søtunge", "rødtunge", "ålefilet", "tungefilet", "tunsteak", "tunbøf", "tunsalat",
+            "tunmousse",
+            "nam pla", "helleflynder", "sejfilet", "havkat", "aborre", "gedde", "sandart",
+            "skærising", "snapper", "seabass", "seabream", "dorade", "guldbrasen", "brisling",
+            "grouper", "mahi", "knurhane", "barramundi", "hvilling", "sardel", "matjes",
+            "rollmops", "bottarga", "tapenade", "kimchi", "bouillabaisse", "langefilet",
         ),
-        ("sej", "tun", "sild", "ål", "cod", "sole", "hake", "bass", "bakskuld"),
-        ("sej", "tun", "sild"),
+        ("sej", "tun", "sild", "ål", "cod", "sole", "hake", "bass", "bakskuld", "rogn", "ising",
+         "multe", "bream", "kipper", "kippers", "sprat", "eel", "eels", "pike", "perch", "rokke"),
+        ("sej", "tun", "sild", "rogn"),
     ),
     "shellfish": (
         (
             "reje", "krabbe", "hummer", "scampi", "languster", "shrimp", "prawn", "lobster",
             "crayfish", "surimi", "krebsehale", "belacan", "skaldyr", "shellfish", "seafood",
+            "langoust", "gambas", "kammerjomfru", "camaron", "crabmeat", "crabstick",
+            "kimchi", "bouillabaisse", "xo sauce",
         ),
         ("krebs", "crab", "crabs", "krill"),
         (),
@@ -143,37 +180,47 @@ _WORDS: dict[str, tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = {
         (
             "musling", "blæksprutte", "squid", "octopus", "mussel", "oyster", "østers", "scallop",
             "vongole", "escargot", "vinbjergsnegl", "calamar", "skaldyr", "shellfish", "seafood",
+            "cuttlefish", "abalone", "bouillabaisse",
         ),
-        ("clam", "clams", "østers"),
+        ("clam", "clams", "østers", "snail", "snails", "conch", "cockle", "cockles", "sepia"),
         (),
     ),
     "soy": (
         (
             "soja", "soya", "tofu", "edamame", "tempeh", "tamari", "teriyaki", "hoisin", "ponzu",
-            "soy sauce", "soybean",
+            "soy sauce", "soybean", "miso", "gochujang", "doubanjiang", "doenjang", "yakisoba",
+            "ketjap", "kecap", "bønnesauce", "black bean sauce", "sukiyaki", "aburaage", "shoyu",
+            "østerssauce", "oyster sauce", "lecithin",
         ),
-        ("miso", "soy", "natto"),
+        ("soy", "natto", "yuba"),
         (),
     ),
     "sesame": (
-        ("sesam", "tahin", "hummus", "houmous", "halva", "zaatar", "za'atar", "gomasio", "dukkah"),
-        (),
+        ("sesam", "tahin", "hummus", "houmous", "halva", "zaatar", "za'atar", "gomasio", "dukkah",
+         "furikake", "ganoush", "shichimi", "togarashi", "zatar", "houmus", "bagel"),
+        ("humus",),
         (),
     ),
     # Bouillon og fond er næsten altid kogt på selleri.
     "celery": (
-        ("selleri", "celery", "celeriac", "bouillon", "stock cube", "grøntsagsfond"),
-        ("suppeurter",),
-        (),
+        ("selleri", "celery", "celeriac", "bouillon", "mirepoix", "waldorf", "suppevisk",
+         "suppeterning"),
+        ("suppeurter", "fond", "fonden", "stock", "broth"),
+        ("fond",),
     ),
-    "mustard": (("sennep", "mustard", "dijon", "remoulade", "piccalilli"), (), ()),
+    "mustard": (("sennep", "mustard", "dijon", "remoulade", "piccalilli", "mostarda",
+                 "mayonnaise", "mayo", "majonæse", "majonnaise", "vinaigrette",
+                 "fransk dressing"), (), ()),
     "sulphite": (
         (
             "hvidvin", "rødvin", "vineddike", "balsamic", "portvin", "sherry", "champagne",
             "prosecco", "madeira", "marsala", "tørrede abrikoser", "tørret frugt", "rosin",
             "raisin", "dried fruit", "sultana", "wine", "sulfit", "sulphite", "sulfite",
+            "tørrede figner", "tørrede tranebær", "tørrede dadler", "svesk", "dried apricot",
+            "dried cranberr", "dried fig", "dried date", "prunes", "vermouth", "vermut",
+            "sauternes", "cremant", "crémant", "cidereddike",
         ),
-        ("vin", "vinen", "cider"),
+        ("vin", "vinen", "cider", "cava"),
         (),
     ),
     "lupin": (("lupin",), (), ()),
@@ -188,7 +235,8 @@ _PLANT_MILK = (
 )  # fmt: skip
 _NOT: dict[str, tuple[str, ...]] = {
     "gluten": (
-        "boghvede", "majs", "rismel", "risnud", "glasnud", "kartoffelmel", "mandelmel",
+        "boghvede", "majs", "rismel", "risnud", "risvermicelli", "glasnud", "kartoffelmel",
+        "mandelmel",
         "kikærtemel", "kokosmel", "tapiokamel", "quinoamel", "karamel", "tomatpasta",
         "chilipasta", "karrypasta", "misopasta", "sesampasta", "peberpasta", "paprikapasta",
         "kødbolle", "fiskebolle", "antipasta", "sukkerbrød", "linsepasta", "buckwheat",
@@ -202,7 +250,8 @@ _NOT: dict[str, tuple[str, ...]] = {
 # Dem, man bruger i stedet: står "majsmel" i ingredienserne, må der stå "mel" i trinene.
 _INSTEAD = {
     "gluten": (
-        "boghvede", "majs", "rismel", "risnud", "glasnud", "kartoffelmel", "mandelmel",
+        "boghvede", "majs", "rismel", "risnud", "risvermicelli", "glasnud", "kartoffelmel",
+        "mandelmel",
         "kikærtemel", "kokosmel", "tapiokamel", "quinoamel", "linsepasta", "buckwheat",
     ),
     "milk": _PLANT_MILK,
@@ -232,7 +281,8 @@ _PHRASES_OK: dict[str, tuple[str, ...]] = {
         "apple butter", "plant butter", "plant cream", "plant milk", "sesame butter",
     ),
     "gluten": (
-        "rice noodle", "rice noodles", "glass noodles", "rice flour", "corn flour", "corn starch",
+        "rice noodle", "rice noodles", "rice vermicelli", "ris vermicelli", "glass noodles",
+        "rice flour", "corn flour", "corn starch",
         "almond flour", "coconut flour", "potato flour", "buckwheat flour", "chickpea flour",
         "corn tortilla", "corn tortillas", "tomato pasta", "ris nudler", "corn bread",
     ),
@@ -340,6 +390,8 @@ def _hits(text: str, key: str) -> list[str]:
             found.append(word)
         elif hit := next((p for p in parts if p in word), None):
             found.append(hit if " " in hit else word)
+    if dairy and text.strip() == "is":  # varen "is". I en engelsk sætning er ordet noget andet
+        found.append("is")
     joined = " ".join(kept)
     found += [p for p in parts if " " in p and p in joined]
     return found
