@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry", "economy", "recipes" eller "wall": vis kun den ene fane, fx et rent lagerkort eller en vægskærm). */
 
-const CARD_VERSION = "0.49.2";
+const CARD_VERSION = "0.50.0";
 const MAX_BON = 8; // billeder ad gangen
 const MAX_PAGES = 6; // billeder af den samme opskrift
 
@@ -7508,6 +7508,7 @@ class MenuMateCook extends HTMLElement {
   open(card, date) {
     this._card = card;
     this._date = date;
+    this._last = null;
     const d = this._dinner();
     if (!d) return;
     const done = new Set(card._steps[`${date}|${d.dish}`] || []);
@@ -7569,20 +7570,32 @@ class MenuMateCook extends HTMLElement {
     return (menu && menu.attributes) || {};
   }
 
+  /** Er Home Assistant eller MenuMate væk lige nu, fx midt i en genstart? */
+  _away() {
+    const card = this._card;
+    const menu = card._hass && card._hass.states[card._ids().menu];
+    return !menu || menu.state === "unavailable" || card._hass.connected === false;
+  }
+
+  /** Retten, der laves. Under en genstart huskes den, så opskriften bliver på skærmen. */
   _dinner() {
-    return (this._menu().dinners || []).find((d) => d.date === this._date && (d.steps || []).length);
+    const found = (this._menu().dinners || []).find((d) => d.date === this._date && (d.steps || []).length);
+    if (found) this._last = found;
+    else if (!this._away()) this._last = null;
+    return this._last;
   }
 
   /** Urene på serveren og dem, der lige er løbet ud. */
   _timers() {
     const now = Date.now();
     for (const x of this._menu().timers || []) this._known.set(x.id, x);
+    const away = this._away(); // så er listen tom, men urene går stadig
     const live = new Set((this._menu().timers || []).map((x) => x.id));
     for (const [id, x] of this._known) {
       if (Date.parse(x.ends) <= now) {
         if (!this._ringing.has(id) && now - Date.parse(x.ends) < 60000) this._ringing.set(id, x);
         this._known.delete(id);
-      } else if (!live.has(id) && Date.parse(x.ends) - now > 3000) this._known.delete(id); // stoppet et andet sted
+      } else if (!away && !live.has(id) && Date.parse(x.ends) - now > 3000) this._known.delete(id); // stoppet et andet sted
     }
     return [...this._ringing.values(), ...[...this._known.values()].filter((x) => !this._ringing.has(x.id))];
   }
