@@ -138,6 +138,8 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
   prices (e.g. Coop) can only be compared on their offers.
 - **Prices of own items:** what you write on the list yourselves gets a price by itself: an offer, the
   store's own price or an estimate (shown with ~). No AI is used.
+- **Own items in the economy:** when you tick off an item you added yourselves, it counts too, also when
+  it happens on your regular shopping list. If the item has no price, you can enter what it cost.
 - **Tell about changes:** choose one or more phones on the card and press *Send message*. Changes are
   also shown under *Notifications* in Home Assistant, without push (can be turned off).
 - **Message in the store (off by default):** at the bottom of the shopping list, choose one or
@@ -409,6 +411,7 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
   menu. Receipts are also shown per store.
 - **Food budget:** enter your budget per month and the card shows what is left, what you can
   spend per day for the rest of the month, and whether the rest of the shopping list fits.
+  You are told when 80% is spent, and when the budget is used up.
 - **What the dish cost:** tap **Cooked** on a dish and MenuMate remembers what it cost to make
   (including what came from the pantry), and per portion. It is shown on the dish and in
   *Economy*.
@@ -665,6 +668,13 @@ walkthrough are in [`docs/dashboard.md`](docs/dashboard.md) (Danish).
 | `menumate.reset_memory` | Forget `what`: `dishes` (dishes, history and ratings), `prices` (price memory) and/or `economy` |
 | `menumate.check_expiring` | Send the reminder about pantry items that expire soon now |
 | `menumate.get_history` | The dishes in a period (`start_date`, `end_date`; at most a year). Responds with the days |
+| `menumate.adjust_dish` | Change the dish: `date` and `change`, e.g. *without red cabbage* |
+| `menumate.undo_adjustment` | Undo the change: `date` |
+| `menumate.set_theme` | Theme for the next menu: `theme` |
+| `menumate.set_fixed_days` | Fixed days: `enabled`, or `days` and `text` |
+| `menumate.set_weekly_dish` | Every week: `name` and `times` (0 = remove) |
+| `menumate.add_kitchen_item` / `remove_kitchen_item` | Kitchen machines: `name` |
+| `menumate.send_to_rema_app` | Send the list to the REMA app: `account`, `everything` |
 | `menumate.set_history_days` | How long meal plans are kept: `days` 90, 182, 365 or 730 |
 | `menumate.set_milk` | Your milk: `none`, `soedmaelk`, `letmaelk`, `minimaelk` or `skummaelk` |
 | `menumate.use_alternative` | Put one of the other suggestions on a day: `date` and `dish`. The AI is not used |
@@ -769,6 +779,14 @@ data:
 - **Saving mode takes longer**, because the AI makes more dishes. On a local model without a
   graphics card a menu can take a few minutes. Set *Save money on offers* to *Off* under
   *Configure* if that is too slow.
+- **The message in the store is only as good as the phone's position.** An iPhone often doesn't report it
+  until after about 500 metres. MenuMate asks the phone for a new position near a store, but that can
+  fail. Create a zone in Home Assistant around the stores you use most, and the phone reports when you
+  arrive.
+- **Sending to the REMA app is unofficial** and may stop working. The email and password are stored
+  unencrypted in your own Home Assistant (like other integrations) and are part of its backups. They
+  are only sent to REMA's own login. REMA has no known call for receipts, so Scan & Go receipts are
+  read from screenshots.
 - **REMA's API is unofficial.** REMA 1000 has not documented it and may change it without notice;
   MenuMate then goes back to estimates. The price is REMA's own, but the product is chosen by
   name, so check the list. MenuMate is not affiliated with REMA 1000.

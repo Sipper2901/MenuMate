@@ -6,6 +6,11 @@ som bliver hentet ind igen, Home Assistant bliver genstartet, og strømmen går 
 bliver gemt. Den fejler, hvis appen giver et fejlspor i loggen, hænger, glemmer noget eller ødelægger
 sin fil. At appen siger nej til forkerte data, er ikke en fejl.
 
+Halvdelen af opkaldene er rigtige: right.json har dem, appen skal sige ja til, og de peger på det, der
+er i appen lige nu. Så bliver det også prøvet, når mange retter og sletter det samme på én gang, og
+disken er langsom. I teksterne er "$tasks" en af opgaverne, "$parts^" den ting, reservedelen hører
+til, "$day" en dag tæt på, "$n" et tal og "$[a|b]" et af ordene. "first" bliver kaldt én gang.
+
     python .github/browser/stress.py [sekunder] [frø]
 
 Uden et frø er det nyt hver gang. Det bliver skrevet ud, så en fejl kan prøves igen.
@@ -16,12 +21,14 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import random
 import re
 import sys
 import tempfile
 import time
-from collections import Counter, deque
+from collections import Counter, defaultdict, deque
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -57,6 +64,7 @@ class Luck:
         self.words = sorted(set(re.findall(r'"([a-z_]{2,16})"', code)))
         self.ids = ["findes_ikke"]
         self.live: deque[str] = deque(maxlen=150)
+        self.shelves: dict[str, list[tuple[str, str]]] = {}  # tasks -> (id, det, den hører til)
 
     def value(self, depth: int = 0) -> Any:
         rnd, x = self.random, self.random.random()
@@ -99,6 +107,64 @@ class Luck:
             )
         return self.value() if rnd.random() < 0.5 else old
 
+    def shelve(self, seen: Any) -> None:
+        """Husk, hvad der er i appen lige nu, efter hvad det hedder dér."""
+        found: dict[str, list[tuple[str, str]]] = defaultdict(list)
+
+        def look(value: Any, name: str, owner: str) -> None:
+            if isinstance(value, list):
+                for one in value:
+                    look(one, name, owner)
+            elif isinstance(value, dict):
+                if isinstance(own := value.get("id"), str):
+                    found[name].append((own, owner))
+                if value.get("own") and isinstance(value["own"], str):  # en egen pakke hos PostMate
+                    found["own"].append((value["own"], owner))
+                for key, one in value.items():
+                    look(one, str(key), own if isinstance(own, str) else owner)
+
+        look(seen, "", "")
+        self.shelves.update({k: found.get(k, []) for k in {*self.shelves, *found}})
+
+    def right(self, raw: Any) -> Any:
+        """Et opkald fra right.json med noget rigtigt på de tomme pladser."""
+        rnd, picked = self.random, {}
+
+        def fill(value: Any) -> Any:
+            if isinstance(value, dict):
+                return {k: fill(v) for k, v in value.items()}
+            if isinstance(value, list):
+                return [fill(v) for v in value]
+            if not isinstance(value, str) or not value.startswith("$"):
+                return value
+            word = value[1:]
+            if word.startswith("["):
+                return rnd.choice(word[1:-1].split("|"))
+            if word == "n":
+                return rnd.choice([1, 2, 3, 5, 10, 20])
+            if word == "day":
+                return (date.today() + timedelta(days=rnd.randint(-3, 10))).isoformat()
+            if word == "soon":
+                return (
+                    datetime.now().astimezone() + timedelta(hours=rnd.randint(1, 40))
+                ).isoformat()
+            if word in ("past", "now"):  # tre timer siden og nu
+                back = timedelta(hours=3 if word == "past" else 0)
+                return (datetime.now().astimezone() - back).isoformat()
+            if word == "hours":
+                first = (
+                    datetime.now().astimezone().replace(hour=0, minute=0, second=0, microsecond=0)
+                )
+                return [{"start": (first + timedelta(hours=h)).isoformat(),
+                         "end": (first + timedelta(hours=h + 1)).isoformat(),
+                         "value": round(rnd.uniform(-0.2, 4), 3)} for h in range(48)]  # fmt: skip
+            name, owner = word.rstrip("^"), word.endswith("^")
+            if name not in picked:
+                picked[name] = rnd.choice(self.shelves.get(name) or [("findes_ikke", "")])
+            return picked[name][owner]
+
+        return fill(raw)
+
     def learn(self, seen: Any) -> None:
         if isinstance(seen, list):
             for one in seen[:50]:
@@ -139,6 +205,7 @@ class Line:
                     wait.set_result(row)
                 elif row.get("type") == "event":
                     self.luck.learn(row["event"])
+                    self.luck.shelve(row["event"])
                     if not self.event.done():
                         self.event.set_result(row["event"])
         for wait in self.waits.values():
@@ -162,6 +229,20 @@ class Stress:
         self.real: list[dict[str, Any]] = []
         self.services: dict[str, Any] = {}
         self.actions = self.find_actions()
+        path = ROOT / ".github/browser/right.json"
+        self.right = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+        self.calls = self.right.get("calls") or []
+        self.sure: Counter[str] = Counter()  # de rigtige opkald, og hvor mange gange de lykkedes
+        self.refused: dict[str, Counter[str]] = defaultdict(Counter)
+
+    def call(self, raw: dict[str, Any]) -> dict[str, Any]:
+        """Kort skrevet i right.json: {"action", "data"} til skærmen, {"service", "data"} eller alt."""
+        raw = self.luck.right(raw)
+        if "service" in raw and "type" not in raw:
+            answer = {"return_response": True} if raw.get("answer") else {}
+            return {"type": "call_service", "domain": APP, "service": raw["service"],
+                    "service_data": raw.get("data", {}), **answer}  # fmt: skip
+        return raw if "type" in raw else {"type": f"{APP}/do", "data": {}, **raw}
 
     @staticmethod
     def find_actions() -> dict[str, list[str]]:
@@ -274,7 +355,21 @@ class Stress:
             else self.luck.value()
         )
 
-    async def send(self, line: Line, message: dict[str, Any]) -> None:
+    async def one(self, line: Line) -> None:
+        """Et opkald: et rigtigt, et næsten rigtigt eller noget helt skævt."""
+        rnd = self.luck.random
+        if not self.calls or rnd.random() < 0.5:
+            await self.send(line, self.message())
+            return
+        at = rnd.randrange(len(self.calls))
+        message = self.call(self.calls[at])
+        if rnd.random() < 0.15:
+            data = "service_data" if "service_data" in message else "data"
+            await self.send(line, {**message, data: self.luck.twist(message.get(data) or {})})
+            return
+        await self.send(line, message, json.dumps(self.calls[at], ensure_ascii=False)[:160])
+
+    async def send(self, line: Line, message: dict[str, Any], sure: str = "") -> None:
         name = message.get("action") or message.get("service") or message["type"]
         begun = time.monotonic()
         try:
@@ -286,10 +381,13 @@ class Stress:
         if answer["success"]:
             self.count["ok"] += 1
             self.worked.add(name)
+            self.sure[sure] += 1
             self.luck.learn(answer.get("result"))
             return
         code = answer["error"]["code"]
         self.count[code] += 1
+        if sure:
+            self.refused[sure][code if code != "bar" else answer["error"]["message"]] += 1
         if code == "unknown_error":  # er det appens skyld, står det også som et fejlspor i loggen
             self.unknown[
                 f"{name}: {answer['error']['message'][:80]} {json.dumps(message)[:300]}"
@@ -298,7 +396,12 @@ class Stress:
     async def burst(self, line: Line, size: int, seconds: float) -> None:
         end = time.monotonic() + seconds
         while time.monotonic() < end and len(self.bad) < 10:
-            await asyncio.gather(*(self.send(line, self.message()) for _ in range(size)))
+            await asyncio.gather(*(self.one(line) for _ in range(size)))
+            if APP == "menumate" and self.calls:
+                rows = (await line.ask({"type": "get_states"}))["result"]
+                book = await line.ask(self.call({"service": "get_recipes", "answer": True}))
+                seen = [r["attributes"] for r in rows if APP in r["entity_id"]]
+                self.luck.shelve([*seen, book.get("result")])
 
     async def state(self, house: House) -> dict[str, Any]:
         """Så mange af hver ting er der i appen."""
@@ -329,9 +432,8 @@ class Stress:
 
     def compare(self, what: str, old: dict[str, Any], new: dict[str, Any]) -> None:
         # Det, der er regnet ud, kan nå at skifte. Det gemte må ikke
-        moves = (
-            {"away", "paused"} if what == "efter backup" else set()
-        )  # er man på rejse, er det nu
+        # En rejse og en smagning er nu, så de kommer ikke med i en backup
+        moves = {"away", "paused", "tasting"} if what == "efter backup" else set()
         moves |= {"found", "mates", "today", "news", "hours", "guess", "late", "slow", "now"}
         lost = {k: (v, new.get(k)) for k, v in old.items() if k not in moves and v != new.get(k)}
         print(f"{what}: {lost or 'alt er der'}", flush=True)
@@ -379,6 +481,15 @@ class Stress:
             for message in data["fill"]:
                 self.luck.learn(await house.ask(message))
                 self.real.append(message)
+            for entity, state in self.luck.right(self.right.get("states") or {}).items():
+                async with session.post(
+                    f"{BASE}/api/states/{entity}",
+                    json=state,
+                    headers={"Authorization": f"Bearer {house.token}"},
+                ) as answer:
+                    assert answer.ok, (entity, answer.status)
+            for message in self.right.get("first") or []:
+                await house.ask(self.call(message))
             line = await Line().open(house, self.luck)
             if APP != "menumate":
                 await line.ask({"type": SUBSCRIBE})
@@ -422,6 +533,7 @@ async def main() -> int:
         )
         (folder / "custom_components").mkdir()
         (folder / "custom_components" / APP).symlink_to(CODE)
+        os.environ["SLOW_DISK"] = "0.2"  # så andre når noget, mens der bliver gemt
         server = Server(folder)
         await server.start()
         try:
@@ -436,6 +548,9 @@ async def main() -> int:
     names = [*test.actions, *test.services]
     if never := [n for n in names if n not in test.worked]:
         print("aldrig lykkedes:", ", ".join(never))
+    if never := [json.dumps(c, ensure_ascii=False)[:160] for c in test.calls]:
+        never = [f"{c} {dict(test.refused[c])}" for c in never if not test.sure[c]]
+        print(f"{len(test.calls)} rigtige opkald, {len(never)} lykkedes aldrig", *never, sep="\n  ")
     for text, times in test.unknown.most_common(8):
         print(f"ukendt fejl {times} gange: {text}")
     bad = [*test.bad, *found.values()]

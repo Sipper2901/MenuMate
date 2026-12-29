@@ -787,6 +787,7 @@ class MenuMateManager(
         self.pushed = data.get("pushed")
         self.load_store_notice(data.get("store_notice") or {})
         self.rema_sent = dict(data.get("rema_sent") or {})
+        self.budget_told = dict(data.get("budget_told") or {})
         self.cooked = {
             str(day): [PantryItem.from_dict(i) for i in items]
             for day, items in (data.get("cooked") or {}).items()
@@ -900,6 +901,7 @@ class MenuMateManager(
             "pushed": self.pushed,
             "store_notice": self.save_store_notice(),
             "rema_sent": self.rema_sent,
+            "budget_told": self.budget_told,
             "cooked": {day: [i.to_dict() for i in items] for day, items in self.cooked.items()},
             "bought": {k: i.to_dict() for k, i in self.bought.items()},
             "skipped": sorted(self.skipped),

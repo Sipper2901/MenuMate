@@ -627,6 +627,12 @@ MESSAGES: dict[str, dict[str, str]] = {
         "check_do_back": "Læg på lageret",
         "check_do_recalc": "Regn listen om",
         "clear_failed": "Varerne kunne ikke slettes på jeres egen liste. Prøv igen lidt senere",
+        "budget_near": "Madbudgettet er snart brugt",
+        "budget_near_text": "Der er {amount} kr. tilbage af {budget} kr. "
+        "Det er ca. {day} kr. om dagen resten af måneden.",
+        "budget_spent": "Madbudgettet er brugt",
+        "budget_spent_text": "I har brugt {amount} kr. mere end budgettet på {budget} kr. "
+        "Dage tilbage i måneden: {days}.",
         "budget_over": "Obs: listen er ca. {amount} kr. over det, der er tilbage af budgettet",
         "busy_note": "{day}: {event} i kalenderen, så retten tager højst {minutes} min.",
         "action_swap_priciest": "Byt dyreste ret",
@@ -1507,6 +1513,12 @@ MESSAGES: dict[str, dict[str, str]] = {
         "check_do_back": "Put in the pantry",
         "check_do_recalc": "Recalculate the list",
         "clear_failed": "The items could not be deleted on your own list. Try again a little later",
+        "budget_near": "The food budget is nearly spent",
+        "budget_near_text": "{amount} kr. of {budget} kr. is left. "
+        "That is about {day} kr. a day for the rest of the month.",
+        "budget_spent": "The food budget is spent",
+        "budget_spent_text": "You have spent {amount} kr. more than the budget of {budget} kr. "
+        "Days left in the month: {days}.",
         "budget_over": "Note: the list is about {amount} kr. over what is left of the budget",
         "busy_note": "{day}: {event} in the calendar, so the dish takes at most {minutes} min.",
         "action_swap_priciest": "Swap priciest dish",

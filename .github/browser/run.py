@@ -107,6 +107,16 @@ def serve(folder: str) -> None:
     socket.socket.connect = connect  # type: ignore[method-assign]
     from homeassistant.__main__ import main
 
+    if wait := float(os.environ.get("SLOW_DISK") or 0):
+        from homeassistant.helpers.storage import Store
+
+        save = Store.async_save
+
+        async def slow(self: Any, data: Any) -> None:
+            await save(self, data)
+            await asyncio.sleep(random.uniform(0, wait))
+
+        Store.async_save = slow  # type: ignore[method-assign]
     sys.argv = ["hass", "-c", folder]
     sys.exit(main())
 

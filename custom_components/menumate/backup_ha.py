@@ -26,7 +26,7 @@ BACKUP = 1  # udgaven af indholdet i en backup
 # Det, der passer til de andre lister og beskeder lige nu. Gamle svar ville slette eller skrive
 # forkerte varer på dem, så her gælder det nuværende
 LIVE = ("mirror", "mirror_entity", "external_done", "rema_sent", "told", "pushed", "store_notice",
-        "shares", "away")  # fmt: skip
+        "shares", "away", "budget_told")  # fmt: skip
 ONCE = ("retry",)  # var ved at ske dengang
 
 

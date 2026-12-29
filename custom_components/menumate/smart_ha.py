@@ -61,6 +61,7 @@ OFF_URL = "https://world.openfoodfacts.org/api/v2/product/{code}.json"
 OFF_FIELDS = "product_name,product_name_da,quantity"
 WATCH_HOUR = 9
 REPORT_HOUR = 19  # søndag
+BUDGET_NEAR = 0.8  # så stor en del af madbudgettet må være brugt, før der kommer besked
 
 
 class SmartMixin(_Base):
@@ -70,6 +71,7 @@ class SmartMixin(_Base):
         self.votes: dict[str, dict[str, dict[str, int]]] = {}  # dato -> ret -> person -> 1/-1
         self.barcodes: dict[str, dict[str, str]] = {}  # det, I selv har kaldt en stregkode
         self.rescued: list[dict[str, Any]] = []
+        self.budget_told: dict[str, Any] = {}  # {month, level}: det, der er sagt om madbudgettet
         self.bargains: list[dict[str, Any]] = []
         self.bargains_told: list[str] = []
 
@@ -428,6 +430,40 @@ class SmartMixin(_Base):
 
     def week_report(self) -> dict[str, Any]:
         return week_report(self.ledger, self.rescued, dt_util.now().date())
+
+    async def async_check_budget(self) -> None:
+        """Sig til, når der er brugt 80 % af madbudgettet, og når det er brugt op.
+
+        Hver besked kommer én gang om måneden, medmindre budgettet bliver sat op imens."""
+        if self.budget <= 0:
+            return
+        now = self.economy()
+        share = now["spent"] / self.budget
+        level = 100 if share >= 1 else 80 if share >= BUDGET_NEAR else 0
+        told = self.budget_told
+        if told.get("month") != now["month"]:
+            told = {"month": now["month"], "level": 0}
+        if level == told["level"]:
+            return
+        tell = level > told["level"]
+        self.budget_told = {**told, "level": level}
+        await self.async_save()
+        if not tell:
+            return
+        left = now["remaining"]
+        if level == 100:
+            key, amount = ("budget_spent_text", abs(left))
+        else:
+            key, amount = ("budget_near_text", left)
+        text = self.tr(
+            key,
+            amount=f"{amount:.0f}",
+            budget=f"{self.budget:.0f}",
+            days=now["days_left"],
+            day=f"{max(0, now['per_day_left'] or 0):.0f}",
+        )
+        title = self.tr("budget_spent" if level == 100 else "budget_near")
+        await self.async_send_notification(title, text, notification_id=f"{DOMAIN}_budget")
 
     async def async_send_report(self) -> None:
         if not self.options.get(CONF_WEEK_REPORT, False):
