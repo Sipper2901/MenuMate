@@ -13,6 +13,9 @@ const TEXT = {
   saved: ["Sparet", "Saved"], savedMonth: ["Denne måned", "This month"], savedYear: ["I år", "This year"], savedNone: ["Her kommer det, apps'ene har sparet dig for: billig strøm, tilbud på maden og reparationer på garantien.", "This will show what the apps have saved you: cheap power, food offers and repairs under warranty."], guess: ["ca.", "about"], guessHint: ["Tal med ca. er skøn.", "Figures marked about are estimates."],
   post: ["Beskeder", "Notifications"], postHint: ["Gælder for alle Mate-apps. Røg, vand, ure og andet, der haster, kommer altid igennem.", "Applies to all Mate apps. Smoke, water, timers and other urgent things always get through."], quiet: ["Ro om natten", "Quiet at night"], from: ["Fra", "From"], to: ["Til", "To"], homeOnly: ["Vent, til jeg er hjemme", "Wait until I'm home"], gather: ["Saml beskeder", "Group notifications"], g0: ["Send med det samme", "Send right away"], gn: ["Én besked hvert {n}. minut", "One every {n} minutes"], aiPick: ["AI til billeder", "AI for photos"], aiAuto: ["Vælg selv for mig", "Choose for me"], savedOk: ["Gemt", "Saved"],
   setup: ["Kom i gang", "Get started"], setupHint: ["Det her fandt jeg i dit Home Assistant. Fjern hakket ved det, der ikke passer.", "I found this in your Home Assistant. Untick anything that isn't right."], use: ["Brug det", "Use this"], setupDone: ["Alt, jeg kunne finde, er sat op.", "Everything I could find is set up."], calmNights: ["Ro om natten fra 22 til 7", "Quiet at night from 22 to 7"],
+  backup: ["Backup", "Backup"], backupHint: ["Alt fra alle Mate-apps i én fil: indhold, billeder og indstillinger. Adgangskoder og nøgler er ikke med.", "Everything from all the Mate apps in one file: content, photos and settings. Passwords and keys are not included."], backupMake: ["Lav og hent en backup", "Make and download a backup"], backupMaking: ["Laver backuppen …", "Making the backup …"], backupDone: ["Backuppen er hentet. Med er {apps}.", "The backup is downloaded. It includes {apps}."], backupWithout: ["{apps} er ikke med, for appen skal opdateres først.", "{apps} is not included, because the app must be updated first."],
+  backupUse: ["Brug en backup", "Use a backup"], backupPick: ["Vælg filen", "Choose the file"], backupLook: ["Ser i filen …", "Looking in the file …"], backupFrom: ["Lavet {day}", "Made {day}"], backupWarn: ["Det, der er i de valgte apps nu, bliver slettet og skiftet ud med det fra filen.", "What is in the chosen apps now will be deleted and replaced with what is in the file."], backupGo: ["Skift ud med backuppen", "Replace with the backup"], backupBad: ["Kan ikke læses", "Can't be read"], backupMissing: ["Ikke installeret, eller skal opdateres", "Not installed, or must be updated"], backupRestoring: ["Henter det ind …", "Restoring …"],
+  e_backup: ["Filen er ikke en Mate-backup, eller den er gået i stykker.", "The file isn't a Mate backup, or it is damaged."], e_newer: ["Backuppen er lavet med en nyere udgave. Opdatér apps'ene først.", "The backup was made with a newer version. Update the apps first."], e_disk: ["Der er ikke plads nok i Home Assistant.", "There isn't enough space in Home Assistant."], e_make: ["En af apps'ene kunne ikke lave sin del, så der er ingen backup lavet. Se i loggen.", "One of the apps couldn't make its part, so no backup was made. See the log."], e_again: ["Der er gået for lang tid. Prøv igen.", "Too much time has passed. Try again."], e_none: ["Vælg mindst én app.", "Choose at least one app."],
   failed: ["Det lykkedes ikke. Prøv igen.", "That didn't work. Try again."], e_read: ["AI'en kunne ikke læse billedet.", "The AI couldn't read the photo."], e_ai: ["AI'en svarede ikke. Prøv igen om lidt.", "The AI didn't answer. Try again shortly."], e_media: ["Home Assistant har ingen mediemappe, billedet kan ligge i.", "Home Assistant has no media folder for the photo."], e_photo: ["Billedet kan ikke bruges. Prøv et andet.", "This photo can't be used. Try another."], e_date: ["Vælg en dag efter i dag.", "Choose a day after today."], e_people: ["Skriv, hvor mange der kommer.", "Enter how many are coming."], e_not_loaded: ["Appen er ved at starte. Prøv igen om lidt.", "The app is starting. Try again shortly."], e_guests: ["MenuMate kunne ikke lave menuen.", "MenuMate couldn't make the menu."],
 };
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -94,12 +97,13 @@ class Hub {
     this.data = null;
     this.found = null;
     this.did = null;
+    this.box = null; // en backup, der er set, men ikke brugt endnu
     root.addEventListener("click", (e) => {
       const b = e.target.closest("[data-a]");
       if (b) this.act(b.dataset.a, b.dataset.v);
     });
     root.addEventListener("change", (e) => {
-      if (e.target.type === "file" && e.target.files[0]) this.scan(e.target.files[0]);
+      if (e.target.type === "file" && e.target.files[0]) this[this.page === "backup" ? "lookIn" : "scan"](e.target.files[0]);
       else if (this.page === "post") this.savePost();
     });
   }
@@ -150,7 +154,7 @@ class Hub {
       ${mine.map((r) => this.row(r)).join("") || `<p>✅ ${this.t("calm")}</p>`}
       ${night ? `<h3>🌙 ${this.t("before")}</h3>${d.night.map((r) => `<div class="row"><i aria-hidden="true">${esc(r.icon || "•")}</i><span>${esc(r.text)}</span></div>`).join("") || `<p>${this.t("locked")}</p>`}${d.night.length ? `<button type="button" class="wide go" data-a="shut">${this.t("shut")}</button>` : ""}` : ""}
       ${rest.length && !card ? `<h3>${this.t("also")}</h3>${rest.map((r) => this.row(r)).join("")}` : ""}
-      <div class="tiles">${tile("scan", "📷")}${d.can_guests ? tile("guests", "🎉") : ""}${d.trip ? "" : tile("trip", "🧳")}${tile("saved", "💰")}${d.admin ? tile("post", "🔔") : ""}${d.admin && d.setup.length ? tile("setup", "🚀", true) : ""}</div>`;
+      <div class="tiles">${tile("scan", "📷")}${d.can_guests ? tile("guests", "🎉") : ""}${d.trip ? "" : tile("trip", "🧳")}${tile("saved", "💰")}${d.admin ? tile("post", "🔔") : ""}${d.admin && d.setup.length ? tile("setup", "🚀", true) : ""}${d.can_backup ? tile("backup", "💾") : ""}</div>`;
   }
 
   scanPage() {
@@ -207,6 +211,15 @@ class Hub {
       ${d.post.quiet ? "" : `<h3>${this.t("post")}</h3>${tick("_quiet", "1", "🌙", this.t("calmNights"))}`}</form><button type="button" class="wide go" data-a="setup" ${this.busy ? "disabled" : ""}>${this.t("use")}</button>`;
   }
 
+  backupPage() {
+    if (this.busy) return `<p class="wait" role="status">💾 ${this.t(this.busyWith)}</p>`;
+    if (!this.box) return `<p>${this.t("backupHint")}</p><button type="button" class="wide go" data-a="backup">💾 ${this.t("backupMake")}</button>${this.note ? `<p role="status" style="margin-top:10px">✓ ${esc(this.note)}</p>` : ""}
+      <h3>${this.t("backupUse")}</h3><label class="pickfile wide">📂 ${this.t("backupPick")}<input type="file" accept=".zip,application/zip"></label>`;
+    const tick = (name, value, text, note, ok) => `<label class="row"><input type="checkbox" name="${name}" value="${esc(value)}" ${ok ? "checked" : "disabled"}><span>${esc(text)}${note ? `<small>${esc(note)}</small>` : ""}</span></label>`;
+    return `<p>${this.t("backupFrom", { day: day(this.hass, this.box.made.slice(0, 10)) })}</p><form>${this.box.apps.map((a) => tick("app", a.app, a.name, a.state === "ok" ? a.text : this.t(a.state === "bad" ? "backupBad" : "backupMissing"), a.state === "ok")).join("")}
+      ${this.box.settings ? tick("settings", "1", this.t("post"), "", true) : ""}</form><p style="margin-top:12px">⚠️ ${this.t("backupWarn")}</p><button type="button" class="wide go" data-a="restore">${this.t("backupGo")}</button>`;
+  }
+
   draw() {
     const inside = !this.data ? `<p role="status">${this.error || this.t("loading")}</p>` : this.did ? `<ul>${this.did.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : this[`${this.page}Page`]();
     const name = this.did ? this.t("ready") : this.page === "home" ? this.t(this.data ? this.data.part : "title") : this.t(this.page);
@@ -253,6 +266,38 @@ class Hub {
     return job;
   }
 
+  /** Gør noget med en backup. Det kan tage tid, så siden siger imens, hvad der sker. */
+  slow(text, work) {
+    this.note = "";
+    const job = this.run(work);
+    this.busyWith = text;
+    this.draw();
+    return job;
+  }
+
+  lookIn(file) {
+    return this.slow("backupLook", async () => {
+      const res = await this.hass.fetchWithAuth("/api/mates/backup", { method: "POST", body: file });
+      const answer = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(answer.message);
+      this.box = answer;
+    });
+  }
+
+  makeBackup() {
+    return this.slow("backupMaking", async () => {
+      const { apps, without } = await this.send("backup");
+      const { path } = await this.hass.callWS({ type: "auth/sign_path", path: "/api/mates/backup", expires: 600 });
+      const a = document.createElement("a");
+      a.href = this.hass.hassUrl ? this.hass.hassUrl(path) : path;
+      a.download = "";
+      document.body.append(a);
+      a.click();
+      a.remove();
+      this.note = [this.t("backupDone", { apps: apps.join(", ") }), without.length ? this.t("backupWithout", { apps: without.join(", ") }) : ""].filter(Boolean).join(" ");
+    });
+  }
+
   async savePost() {
     const f = this.form();
     const post = { quiet: f.has("quiet"), from: f.get("from"), to: f.get("to"), home: f.has("home"), gather: Number(f.get("gather")) };
@@ -275,7 +320,7 @@ class Hub {
   act(a, v) {
     if (a === "close") return this.close();
     if (a === "go") {
-      Object.assign(this, { page: v, did: null, found: null, error: "" });
+      Object.assign(this, { page: v, did: null, found: null, box: null, note: "", error: "" });
       if (this.onpage && v !== "home") return this.onpage(v); // kortet åbner vinduet
       return this.draw();
     }
@@ -301,6 +346,15 @@ class Hub {
       const { did } = await this.send("guests", { adults: Number(f.get("adults")), children: Number(f.get("children")), tidy: f.has("tidy") });
       await this.refresh(did);
     });
+    if (a === "backup") return this.makeBackup();
+    if (a === "restore") {
+      const f = this.form();
+      return this.slow("backupRestoring", async () => {
+        const { did } = await this.send("restore", { apps: f.getAll("app"), settings: f.has("settings") });
+        this.box = null;
+        await this.refresh(did);
+      });
+    }
     if (a === "leave") return this.run(async () => this.refresh((await this.send("trip", { on: true, back: this.form().get("back") })).did));
     if (a === "home") return this.run(async () => this.refresh((await this.send("trip", { on: false })).did));
     if (a === "setup") return this.run(async () => {
@@ -314,7 +368,7 @@ class Hub {
   }
 }
 
-/** Åbn vinduet. `page` kan være scan, guests, trip, saved, post eller setup. */
+/** Åbn vinduet. `page` kan være scan, guests, trip, saved, post, setup eller backup. */
 export function openHub(hass, page = "home") {
   const host = document.createElement("div");
   host.attachShadow({ mode: "open" }).innerHTML = `<style>${CSS}</style><dialog aria-label="${hubTitle(hass)}"></dialog>`;

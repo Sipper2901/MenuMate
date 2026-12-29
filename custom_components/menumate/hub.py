@@ -1,8 +1,8 @@
 """✨-menuen: det, Mate-apps'ene kan sammen. Filen er ens i alle syv apps.
 
-I dag, scan hvad som helst, gæster, rejse, det sparede, beskeder og kom i gang. Hver app melder
-selv, hvad den kan være med til (se mates.py), og her bliver det kun samlet. Den app, der starter
-først, laver menuen, og den lever, til den sidste app er stoppet.
+I dag, scan hvad som helst, gæster, rejse, det sparede, beskeder, kom i gang og backup. Hver app
+melder selv, hvad den kan være med til (se mates.py), og her bliver det kun samlet. Den app, der
+starter først, laver menuen, og den lever, til den sidste app er stoppet.
 """
 
 from __future__ import annotations
@@ -12,8 +12,9 @@ import json
 import logging
 import re
 import secrets
+import tempfile
 from collections.abc import Mapping
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote, urlencode
@@ -22,21 +23,23 @@ import voluptuous as vol
 from aiohttp import web
 from homeassistant.components import websocket_api
 from homeassistant.components.http import HomeAssistantView
+from homeassistant.components.http.const import KEY_HASS_USER
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import CALLBACK_TYPE, CoreState, HomeAssistant, callback
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, Unauthorized
 from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.http import KEY_HASS
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from . import mates, post
+from . import copies, mates, post
 
 _LOGGER = logging.getLogger(__name__)
 KEY = "mates_hub"
 READY = "mates_hub_ready"  # kommandoer og adresser kan kun meldes til én gang
 ATTACHMENTS = 2  # en AI, der kan se billeder (AITaskEntityFeature.SUPPORT_ATTACHMENTS)
 MAX_PHOTO = 12 * 1024 * 1024
+KEEP = timedelta(hours=1)  # så længe ligger en backup klar til at blive hentet eller brugt
 LEVELS = {"now": 0, "today": 1, "running": 2, "info": 3}
 MAGIC = ((b"\xff\xd8\xff", "image/jpeg", "jpg"), (b"\x89PNG", "image/png", "png"))
 # Hvad billedet viser -> appen, der kan bruge det
@@ -50,7 +53,8 @@ KINDS = {
     "thing": "fixmate",
 }
 NAMES = {"barmate": "BarMate", "fixmate": "FixMate", "menumate": "MenuMate",
-         "postmate": "PostMate", "printmate": "PrintMate"}  # fmt: skip
+         "postmate": "PostMate", "printmate": "PrintMate", "roommate": "RoomMate",
+         "wattmate": "WattMate"}  # fmt: skip
 PROMPT = """Look at the photo and decide what it shows. Answer with one JSON object, no other text:
 {"kind":"bottle","name":"Aperol 70 cl","brand":"Aperol","model":null,"serial":null,"shop":null,
 "text":null}
@@ -145,6 +149,9 @@ class Hub:
         self._loaded = False
         self._stop: CALLBACK_TYPE | None = None
         self.photo: tuple[bytes, str] | None = None  # det seneste billede, til appen har fået det
+        self.made: tuple[Path, datetime] | None = None  # en backup, der er klar til at blive hentet
+        self.box: tuple[copies.Box, datetime] | None = None  # en, der er set, men ikke brugt endnu
+        self._copying = asyncio.Lock()
 
     async def load(self) -> None:
         async with self._lock:
@@ -175,15 +182,20 @@ class Hub:
         if self.users <= 0 and self._stop:
             self._stop()
             self._stop = None
+            self.hass.async_create_task(self._drop_old(dt_util.utcnow() + KEEP))
 
     async def _save(self) -> None:
         await self._store.async_save({"trip": self.trip, "ai": self.ai})
 
-    async def _minute(self, _now: datetime) -> None:
+    async def _minute(self, now: datetime) -> None:
         # Mens Home Assistant starter, er alle apps her ikke endnu, og så ville nogle blive glemt
         back = self.hass.state is CoreState.running and self.trip and self.trip["back"]
         if back and back <= dt_util.now().date().isoformat():
             await self.home()
+        if not self._copying.locked():
+            await self._drop_old(dt_util.utcnow())
+            if now.minute == 0:
+                await self.hass.async_add_executor_job(copies.sweep)
 
     # --- det samlede billede ---------------------------------------------------------------
 
@@ -230,6 +242,7 @@ class Hub:
             "post": self.brain.settings,
             "ais": found,
             "ai": self.ai if any(a["id"] == self.ai for a in found) else "",
+            "can_backup": admin,
         }
 
     # --- det, man kan gøre -----------------------------------------------------------------
@@ -297,6 +310,93 @@ class Hub:
         for app, ids in picked.items():
             if isinstance(ids, list) and ids:
                 await mates.call(self.hass, str(app), "use_setup", [str(i) for i in ids])
+
+    # --- én backup af det hele -------------------------------------------------------------
+
+    async def _drop_old(self, now: datetime) -> None:
+        """Backuppen kan fylde meget, så den ligger der kun, så længe den skal bruges."""
+        old = []
+        if self.made and now - self.made[1] >= KEEP:
+            old, self.made = [*old, self.made[0].parent], None
+        if self.box and now - self.box[1] >= KEEP:
+            old, self.box = [*old, self.box[0].folder], None
+        for folder in old:
+            await self.hass.async_add_executor_job(copies.clean, folder)
+
+    async def backup(self) -> dict[str, Any]:
+        """Lav filen. Kan én app ikke være med, bliver der ingen, for så ville den mangle noget."""
+        async with self._copying:
+            here = mates.apps(self.hass)
+            parts: dict[str, Path] = {}
+            able = [a for a in here if mates.has(self.hass, a, "backup")]
+            try:
+                for app in able:
+                    if (path := await mates.call(self.hass, app, "backup")) is None:
+                        raise HubError("make")
+                    parts[app] = path
+                await self._drop_made()
+                settings = {"post": self.brain.settings, "ai": self.ai}
+                self.made = (await copies.pack(self.hass, parts, settings), dt_util.utcnow())
+            except copies.CopyError as err:
+                raise HubError(str(err)) from err
+            finally:
+                for path in parts.values():
+                    await self.hass.async_add_executor_job(copies.clean, path.parent)
+        # En app, der ikke er opdateret endnu, kan ikke være med. Det skal man vide
+        return {"apps": [here[a]["name"] for a in able],
+                "without": [here[a]["name"] for a in here if a not in able]}  # fmt: skip
+
+    async def _drop_made(self) -> None:
+        if self.made:
+            path, self.made = self.made[0], None
+            await self.hass.async_add_executor_job(copies.clean, path.parent)
+
+    async def look(self, path: Path) -> dict[str, Any]:
+        """Hvad er der i filen? Intet bliver ændret endnu. Mappen med filen hører nu til her."""
+        async with self._copying:
+            try:
+                box = await copies.look(self.hass, path, NAMES)
+            except copies.CopyError as err:
+                await self.hass.async_add_executor_job(copies.clean, path.parent)
+                raise HubError(str(err)) from err
+            old, self.box = self.box, (box, dt_util.utcnow())
+            if old:
+                await self.hass.async_add_executor_job(copies.clean, old[0].folder)
+            rows, here = [], mates.apps(self.hass)
+            for app, part in box.parts.items():
+                text = None
+                if can := mates.has(self.hass, app, "look_backup"):
+                    text = await mates.call(self.hass, app, "look_backup", part)
+                state = "ok" if text is not None else "bad" if can else "missing"
+                rows.append({"app": app, "name": here[app]["name"] if app in here else NAMES[app],
+                             "text": text or "", "state": state})  # fmt: skip
+        return {"made": box.made, "apps": rows, "settings": bool(box.settings)}
+
+    async def restore(self, wanted: list[str], settings: bool) -> list[str]:
+        """Skift det, der er i de valgte apps, ud med det fra filen. En app, der siger nej,
+        bliver, som den var."""
+        async with self._copying:
+            if self.box is None:
+                raise HubError("again")
+            box, did = self.box[0], []
+            for app, part in box.parts.items():
+                if app not in wanted or not mates.has(self.hass, app, "use_backup"):
+                    continue
+                good = await mates.call(self.hass, app, "use_backup", part)
+                says = ("er hentet", "is restored") if good else (
+                    "kunne ikke hentes og er, som den var", "couldn't be restored and is unchanged"
+                )  # fmt: skip
+                did.append(f"{NAMES[app]} {says[0 if self.danish else 1]}")
+            if settings and box.settings:
+                await self.brain.change(box.settings.get("post"))
+                self.ai = str(box.settings.get("ai") or "")[:255]
+                await self._save()
+                did.append("Beskeder er hentet" if self.danish else "Notifications are restored")
+            if not did:
+                raise HubError("none")
+            self.box = None
+            await self.hass.async_add_executor_job(copies.clean, box.folder)
+            return did
 
     # --- scan hvad som helst ---------------------------------------------------------------
 
@@ -415,14 +515,19 @@ async def _act(hub: Hub, action: str, data: dict[str, Any]) -> Any:
         return await hub.place(data)
     if action == "post":
         return await hub.brain.change(data)
+    if action == "backup":
+        return await hub.backup()
+    if action == "restore":
+        apps = [str(a) for a in data["apps"]]
+        return {"did": await hub.restore(apps, data.get("settings") is True)}
     if action == "ai":
         hub.ai = str(data["ai"])[:255]
         return await hub._save()
     return await hub.use_setup(data["picked"])
 
 
-ACTIONS = ("trip", "guests", "night", "place", "post", "ai", "setup")
-ADMIN = ("post", "ai", "setup")
+ACTIONS = ("trip", "guests", "night", "place", "post", "ai", "setup", "backup", "restore")
+ADMIN = ("post", "ai", "setup", "backup", "restore")
 
 
 @websocket_api.websocket_command(
@@ -472,6 +577,60 @@ class ScanView(HomeAssistantView):
             return self.json_message(str(err), 400)
 
 
+class BackupView(HomeAssistantView):
+    """Hent den samlede backup, der lige er lavet, eller se, hvad der er i en."""
+
+    url = "/api/mates/backup"
+    name = "api:mates:backup"
+
+    async def get(self, request: web.Request) -> web.StreamResponse:
+        if not request[KEY_HASS_USER].is_admin:
+            raise Unauthorized
+        hub = _hub(request.app[KEY_HASS])
+        if hub is None or hub.made is None:
+            return self.json_message("again", 404)
+        path, made = hub.made
+        name = f"mate-backup-{dt_util.as_local(made):%Y-%m-%d}.zip"
+        return web.FileResponse(
+            path,
+            headers={
+                "Content-Type": "application/zip",
+                "Content-Disposition": f'attachment; filename="{name}"',
+                "Cache-Control": "no-store",
+            },
+        )
+
+    async def post(self, request: web.Request) -> web.Response:
+        hass = request.app[KEY_HASS]
+        if not request[KEY_HASS_USER].is_admin:
+            raise Unauthorized
+        if (hub := _hub(hass)) is None:
+            return self.json_message("not_loaded", 404)
+        run = hass.async_add_executor_job
+        folder, kept = None, False
+        try:
+            folder = Path(await run(tempfile.mkdtemp, "", "mates-"))
+            path, size = folder / "all.zip", 0
+            file = await run(path.open, "wb")
+            try:
+                async for chunk in request.content.iter_chunked(262144):
+                    size += len(chunk)
+                    if size > copies.MAX_ALL:
+                        return self.json_message("backup", 413)
+                    await run(file.write, chunk)
+            finally:
+                await run(file.close)
+            kept = True  # fra nu af rydder menuen selv op
+            return self.json(await hub.look(path))
+        except HubError as err:
+            return self.json_message(str(err), 400)
+        except OSError:
+            return self.json_message("disk", 500)
+        finally:
+            if folder and not kept:
+                await run(copies.clean, folder)
+
+
 async def attach(hass: HomeAssistant, entry: ConfigEntry) -> Hub:
     """Hver app kalder den, når den starter. Beskedhjernen følger med."""
     await post.attach(hass, entry)
@@ -483,6 +642,7 @@ async def attach(hass: HomeAssistant, entry: ConfigEntry) -> Hub:
     if "scan" not in ready and getattr(hass, "http", None):
         ready.add("scan")
         hass.http.register_view(ScanView())
+        hass.http.register_view(BackupView())
     hub = hass.data.setdefault(KEY, Hub(hass))
     await hub.load()
     hub.start()

@@ -7,8 +7,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 from datetime import date, timedelta
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import CALLBACK_TYPE, Context, callback
@@ -214,6 +215,20 @@ class VoiceMixin(_Base):
         text = self.tr(f"{key}_one" if len(items) == 1 else key, items=self._spoken(items))
         return text[:1].upper() + text[1:]
 
+    async def _each(
+        self, key: str, items: Iterable[str], work: Callable[[str], Awaitable[Any]]
+    ) -> str:
+        """Gør det for hver vare. Går det galt med den ene, bliver de andre lavet alligevel."""
+        done, wrong = [], []
+        for text in items:
+            try:
+                await work(text)
+            except (HomeAssistantError, PlanError) as err:
+                wrong.append(f"{str(err).rstrip('.')}.")
+            else:
+                done.append(text)
+        return " ".join([*([self._done(key, done)] if done else []), *dict.fromkeys(wrong)])
+
     def _in_pantry(self, name: str) -> PantryItem | None:
         for form in name_forms(name, self.language):
             if item := self.pantry.get(form) or self.pantry.find(form):
@@ -345,9 +360,7 @@ class VoiceMixin(_Base):
     # --- lister og lager ------------------------------------------------------------------------
 
     async def _say_add(self, c: Command) -> str:
-        for text in c.items:
-            await self.async_add_shopping(text)
-        return self._done("voice_added", list(c.items))
+        return await self._each("voice_added", c.items, self.async_add_shopping)
 
     async def _say_remove(self, c: Command) -> str:
         gone, missing = [], []
@@ -367,13 +380,13 @@ class VoiceMixin(_Base):
         return " ".join(parts)
 
     async def _say_stock_add(self, c: Command) -> str:
-        for text in c.items:
-            await self.async_add_pantry_text(text, frozen=c.frozen)
-        return self._done("voice_frozen" if c.frozen else "voice_stocked", list(c.items))
+        add = partial(self.async_add_pantry_text, frozen=c.frozen)
+        return await self._each("voice_frozen" if c.frozen else "voice_stocked", c.items, add)
 
     async def _say_bought(self, c: Command) -> str:
         """Står varen på listen, krydses den af. Ellers lægges den på lageret."""
-        for text in c.items:
+
+        async def bought(text: str) -> None:
             try:
                 name = parse_pantry_text(text).name
             except ValueError:
@@ -383,25 +396,35 @@ class VoiceMixin(_Base):
                 await self.async_set_done([row.key], True)
             if row is None or row.item is None:
                 await self.async_add_pantry_text(text)
-        return self._done("voice_bought", list(c.items))
+
+        return await self._each("voice_bought", c.items, bought)
 
     async def _say_used(self, c: Command) -> str:
-        gone, missing = [], []
+        here, missing = [], []
         for text in c.items:
+            try:
+                name = parse_pantry_text(text).name
+            except ValueError:
+                name = text
+            if self._in_pantry(name) is None:
+                missing.append(name)
+            else:
+                here.append(text)
+
+        async def used(text: str) -> None:
             try:
                 said = parse_pantry_text(text)
             except ValueError:
                 said = PantryItem(name=text)
-            item = self._in_pantry(said.name)
-            if item is None:
-                missing.append(said.name)
-                continue
+            if (item := self._in_pantry(said.name)) is None:
+                return  # sagt to gange
             if said.amount and said.unit and item.amount is not None:
                 await self.async_update_pantry(item.name, delta=-said.amount, unit=said.unit)
             else:
                 await self.async_remove_pantry(item.name)
-            gone.append(text)
-        return self._both("voice_used", gone, "voice_not_stocked", missing)
+
+        told = await self._each("voice_used", here, used)
+        return " ".join(x for x in (told, self._both("", [], "voice_not_stocked", missing)) if x)
 
     async def _say_still(self, c: Command) -> str:
         found = [(name, self._in_pantry(name)) for name in c.items]
@@ -493,14 +516,10 @@ class VoiceMixin(_Base):
         return self.tr("voice_rated", dish=name)
 
     async def _say_avoid(self, c: Command) -> str:
-        for name in c.items:
-            await self.async_add_avoid(name)
-        return self._done("voice_avoid", list(c.items))
+        return await self._each("voice_avoid", c.items, self.async_add_avoid)
 
     async def _say_favorite(self, c: Command) -> str:
-        for name in c.items:
-            await self.async_add_favorite(name)
-        return self._done("voice_favorite", list(c.items))
+        return await self._each("voice_favorite", c.items, self.async_add_favorite)
 
     async def _say_wish(self, c: Command) -> str:
         wishes = ", ".join(x for x in (self.next_wishes, c.text) if x)

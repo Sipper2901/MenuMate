@@ -2473,5 +2473,19 @@
         }
       }
     }
+  },
+  "issues": {
+    "phone": {
+      "title": "MenuMate kan ikke sende til {phone}",
+      "description": "Telefonen \"{phone}\" er valgt i MenuMate, men den findes ikke i Home Assistant mere, så dens beskeder bliver ikke sendt. Åbn appen Home Assistant på telefonen, eller vælg en anden telefon i MenuMates indstillinger."
+    },
+    "ai": {
+      "title": "MenuMate mangler sin AI",
+      "description": "{entity} er valgt som AI i MenuMate, men den findes ikke mere. Vælg en anden i MenuMates indstillinger."
+    },
+    "rema": {
+      "title": "MenuMate kan ikke hente REMA 1000's priser",
+      "description": "REMA 1000 har ikke svaret i to døgn, så prisen på deres varer bliver skønnet. Det går som regel over af sig selv."
+    }
   }
 }

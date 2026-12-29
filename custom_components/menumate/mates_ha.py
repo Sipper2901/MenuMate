@@ -17,7 +17,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.util import dt as dt_util
 
-from . import hub, mates
+from . import hub, mates, problems
 from .const import CONF_AI_ENTITY, CONF_FAIL_TARGET, CONF_NOTIFY_TARGET, CONF_WEEK_REPORT, DOMAIN
 from .targets import notify_targets
 
@@ -57,6 +57,7 @@ class MatesMixin(_Base):
 
     @callback
     def join_mates(self, entry: ConfigEntry) -> None:
+        problems.Problems(self.hass, entry, self.problems)
         entry.async_on_unload(async_dispatcher_connect(self.hass, mates.APPS, self._mates_changed))
         entry.async_on_unload(
             mates.join(
@@ -74,8 +75,23 @@ class MatesMixin(_Base):
                 saved=self.mate_saved,
                 trip=self.async_mate_trip,
                 receipt=self.async_mate_receipt,
+                backup=self.async_save_backup,
+                look_backup=self.async_look_backup,
+                use_backup=self.async_use_backup,
             )
         )
+
+    @callback
+    def problems(self) -> problems.Found:
+        """Det, der er galt lige nu, til Reparationer."""
+        chosen: list[str] = []
+        for key in (CONF_NOTIFY_TARGET, CONF_FAIL_TARGET):
+            chosen += notify_targets(self.options.get(key))
+        out = problems.phones(self.hass, chosen)
+        out |= problems.entity(self.hass, "ai", "AI", self.options.get(CONF_AI_ENTITY) or "")
+        if self.rema.error:
+            out["rema"] = (2 * problems.DAY, {})
+        return out
 
     @callback
     def _mates_changed(self) -> None:

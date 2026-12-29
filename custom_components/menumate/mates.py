@@ -27,6 +27,9 @@ Til ✨-menuen (se hub.py):
   night()          -> det, der mangler, før man går i seng: {icon, text}
   shut_down()      -> sluk og lås
   receipt(foto, endelse) -> læg en kvittering klar. Svarer med {url} eller {did}
+  backup()         -> alt i appen som en fil i sin egen mappe (se copies.py)
+  look_backup(fil) -> tjek filen, og sig kort, hvad der er i den. Intet bliver ændret
+  use_backup(fil)  -> skift alt i appen ud med det fra filen. Svarer med True
 """
 
 from __future__ import annotations

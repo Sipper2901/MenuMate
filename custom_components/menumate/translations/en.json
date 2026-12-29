@@ -2473,5 +2473,19 @@
         }
       }
     }
+  },
+  "issues": {
+    "phone": {
+      "title": "MenuMate can't send to {phone}",
+      "description": "The phone \"{phone}\" is chosen in MenuMate, but it no longer exists in Home Assistant, so its notifications aren't sent. Open the Home Assistant app on the phone, or choose another phone in MenuMate's settings."
+    },
+    "ai": {
+      "title": "MenuMate is missing its AI",
+      "description": "{entity} is chosen as the AI in MenuMate, but it no longer exists. Choose another one in MenuMate's settings."
+    },
+    "rema": {
+      "title": "MenuMate can't fetch REMA 1000's prices",
+      "description": "REMA 1000 hasn't answered for two days, so the prices of its items are estimates. It usually fixes itself."
+    }
   }
 }

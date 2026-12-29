@@ -1,19 +1,29 @@
 """Beskedhjernen og ✨-menuen. Filen er ens i alle syv apps."""
 
 import asyncio
+import json
+import os
+import shutil
+import tempfile
+import zipfile
 from datetime import timedelta
 from importlib import import_module
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 from homeassistant.core import CoreState
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
 
 ROOT = next(p for p in Path(__file__).parents if (p / "custom_components").is_dir())
 APP = next((ROOT / "custom_components").glob("*/hub.py")).parent.name
-hub, mates, post = (import_module(f"custom_components.{APP}.{x}") for x in ("hub", "mates", "post"))
+copies, hub, mates, post = (
+    import_module(f"custom_components.{APP}.{x}") for x in ("copies", "hub", "mates", "post")
+)
 PHONE = "mobile_app_anna"
 JPG = b"\xff\xd8\xff\xe0 foto"
 
@@ -258,3 +268,285 @@ async def test_scan_says_why_when_it_can_not(hass, menu):
         await menu.scan(b"GIF89a")
     with pytest.raises(hub.HubError, match="no_ai"):
         await menu.scan(JPG)
+
+
+async def test_a_photo_is_read_by_the_ai_and_the_copy_is_removed(
+    hass, hass_ws_client, hass_client, tmp_path, monkeypatch
+):
+    for name in ("homeassistant", "http", "ai_task"):
+        assert await async_setup_component(hass, name, {})
+    entry = MockConfigEntry(domain="test")
+    entry.add_to_hass(hass)
+    menu = await hub.attach(hass, entry)
+    asked, reply = [], {"kind": "bottle", "name": "Aperol"}
+
+    async def answer(_hass, **question):
+        asked.append(question)
+        assert [f.read_bytes() for f in tmp_path.iterdir()] == [JPG]
+        if reply is None:
+            raise HomeAssistantError("AI'en sover")
+        return SimpleNamespace(data=json.dumps(reply))
+
+    monkeypatch.setattr("homeassistant.components.ai_task.async_generate_data", answer)
+    for name, can in (("blind", 1), ("min", 3), ("anden", 3)):
+        hass.states.async_set(f"ai_task.{name}", "unknown", {"supported_features": can})
+    mates.join(hass, "barmate", "BarMate", "/barmate")
+    ws, client = await hass_ws_client(hass), await hass_client()
+
+    async def do(action, **data):
+        await ws.send_json_auto_id({"type": "mates/do", "action": action, "data": data})
+        return await ws.receive_json()
+
+    hass.config.media_dirs = {"local": str(tmp_path)}
+    assert (await do("ai", ai="ai_task.min"))["success"]
+    seen = await (await client.post("/api/mates/scan", data=JPG)).json()
+    assert seen["kind"] == "bottle" and seen["goes"][0]["app"] == "barmate"
+    assert asked[0]["entity_id"] == "ai_task.min" and not list(tmp_path.iterdir())
+    assert (await do("place", **seen))["result"]["url"] == "/barmate?new=Aperol"
+    await do("ai", ai="ai_task.blind")  # den kan ikke se billeder, så en anden bliver spurgt
+    await menu.scan(JPG)
+    assert asked[1]["entity_id"] == "ai_task.anden"
+    reply = None
+    failed = await client.post("/api/mates/scan", data=JPG)
+    assert failed.status == 400 and (await failed.json())["message"] == "ai"
+    assert not list(tmp_path.iterdir())
+    big = await client.post("/api/mates/scan", data=b"\xff\xd8\xff" + b"x" * hub.MAX_PHOTO)
+    assert big.status == 413
+    hass.config.media_dirs = {}
+    assert (await (await client.post("/api/mates/scan", data=JPG)).json())["message"] == "media"
+    for unload in entry._on_unload or []:
+        unload()
+
+
+async def test_menumate_makes_the_food_for_the_guests(hass, menu):
+    got, slow = [], asyncio.Event()
+
+    async def guests(want):
+        got.append(want)
+        await slow.wait()
+        return True
+
+    mates.join(hass, "menumate", "MenuMate", "", guests=guests)
+    before = asyncio.wait
+    with patch.object(hub.asyncio, "wait", lambda jobs, timeout: before(jobs, timeout=0.05)):
+        assert await menu.guests({"adults": 2}) == ["MenuMate is making the menu"]  # venter ikke
+        assert got == [{"adults": 2, "children": 0}]
+        slow.set()
+        await hass.async_block_till_done()
+
+        async def no(want):
+            raise ServiceValidationError("Der er ingen AI")
+
+        mates.join(hass, "menumate", "MenuMate", "", guests=no)
+        with pytest.raises(hub.HubError, match="guests"):
+            await menu.guests({"adults": 2})
+
+
+# ---- én backup af det hele ----
+
+A, B, OLD = "barmate", "fixmate", "wattmate"
+
+
+def with_copies(hass, app, data):
+    """En app, der kan være med i backuppen. data er det, den har i sig."""
+
+    async def backup():
+        return await copies.save(hass, app, 1, dict(data))
+
+    async def look(path):
+        return f"{len(await copies.load(hass, path, app, 1))} ting"
+
+    async def use(path):
+        new = await copies.load(hass, path, app, 1)
+        data.clear()
+        data.update(new)
+        return True
+
+    offers = {"backup": backup, "look_backup": look, "use_backup": use}
+    return mates.join(hass, app, hub.NAMES[app], f"/{app}", **offers)
+
+
+async def upload(hass, menu, source):
+    """Som når filen kommer fra skærmen: i sin egen mappe, som menuen selv rydder op i."""
+    folder = Path(await hass.async_add_executor_job(tempfile.mkdtemp, "", "mates-"))
+    target = folder / "all.zip"
+    await hass.async_add_executor_job(shutil.copy, source, target)
+    return target, await menu.look(target)
+
+
+async def test_one_backup_of_every_app(hass, menu):
+    bar, fix = {"gin": 1}, {"ovn": 1, "emhætte": 2}
+    with_copies(hass, A, bar)
+    with_copies(hass, B, fix)
+    mates.join(hass, OLD, "WattMate", "/wattmate")  # er ikke opdateret endnu
+    await menu.brain.change({"gather": 15})
+    menu.ai = "ai_task.min"
+    assert await menu.backup() == {"apps": ["BarMate", "FixMate"], "without": ["WattMate"]}
+    saved = menu.made[0]
+    bar["rom"], fix["støvsuger"] = 1, 3
+    await menu.brain.change({"gather": 0})
+    menu.ai = ""
+
+    path, seen = await upload(hass, menu, saved)
+    assert [(r["app"], r["text"], r["state"]) for r in seen["apps"]] == [
+        (A, "1 ting", "ok"),
+        (B, "2 ting", "ok"),
+    ]
+    assert seen["settings"] and len(bar) == 2  # intet er ændret, før man vælger
+    with pytest.raises(hub.HubError, match="none"):
+        await menu.restore([], False)
+    did = await menu.restore([A, OLD], False)
+    assert len(did) == 1 and "BarMate" in did[0]
+    assert bar == {"gin": 1} and len(fix) == 3 and menu.brain.settings["gather"] == 0
+    assert menu.box is None and not path.parent.exists()
+    with pytest.raises(hub.HubError, match="again"):
+        await menu.restore([B], False)
+
+    await upload(hass, menu, saved)
+    assert len(await menu.restore([A, B], True)) == 3
+    assert len(fix) == 2 and menu.brain.settings["gather"] == 15 and menu.ai == "ai_task.min"
+
+
+async def test_a_backup_that_would_miss_something_is_not_made(hass, menu, caplog):
+    with_copies(hass, A, {"gin": 1})
+
+    async def full():
+        raise OSError("no space")
+
+    mates.join(hass, B, "FixMate", "/fixmate", backup=full)
+    with pytest.raises(hub.HubError, match="make"):
+        await menu.backup()
+    assert menu.made is None and "fixmate" in caplog.text
+
+
+async def test_an_app_that_can_not_read_its_part_is_left_alone(hass, menu, caplog):
+    bar = {"gin": 1}
+    leave = with_copies(hass, A, bar)
+    with_copies(hass, B, {"ovn": 1})
+    await menu.backup()
+    leave()
+
+    async def no(path):
+        raise copies.CopyError("newer")
+
+    mates.join(hass, A, "BarMate", "/barmate", look_backup=no, use_backup=no)
+    _, seen = await upload(hass, menu, menu.made[0])
+    assert [r["state"] for r in seen["apps"]] == ["bad", "ok"]
+    did = await menu.restore([A, B], False)
+    assert "kunne ikke" in did[0] or "couldn't" in did[0]
+    assert "FixMate" in did[1]
+
+
+async def test_a_file_that_is_not_a_backup(hass, menu, tmp_path):
+    def zipped(name, **files):
+        with zipfile.ZipFile(tmp_path / name, "w") as box:
+            for file, text in files.items():
+                box.writestr(file.replace("_", "."), text)
+        return tmp_path / name
+
+    head = {"app": "mates", "version": 1, "made": "2026-12-29T12:00:00+01:00"}
+    text = tmp_path / "tekst.zip"
+    text.write_text("hej")
+    (tmp_path / "tom.zip").write_bytes(b"")
+    half = zipped("hel.zip", mates_json=json.dumps(head), barmate_json="{}" * 500)
+    (tmp_path / "halv.zip").write_bytes(half.read_bytes()[:200])
+    for file, why in (
+        (text, "backup"),
+        (tmp_path / "tom.zip", "backup"),
+        (tmp_path / "halv.zip", "backup"),
+        (zipped("a.zip", noget_json="{}"), "backup"),
+        (zipped("b.zip", mates_json="[]"), "backup"),
+        (zipped("c.zip", mates_json=json.dumps({**head, "made": 5})), "backup"),
+        (zipped("d.zip", mates_json=json.dumps({**head, "app": "andet"})), "backup"),
+        (zipped("e.zip", mates_json=json.dumps({**head, "version": 2})), "newer"),
+    ):
+        with pytest.raises(hub.HubError, match=why):
+            await upload(hass, menu, file)
+        assert menu.box is None
+    # En app fra en nyere udgave, og en, der ikke er her, vælter ikke resten
+    odd = zipped("f.zip", mates_json=json.dumps(head), barmate_json="{}", ukendt_json="{}")
+    _, seen = await upload(hass, menu, odd)
+    assert [(r["app"], r["state"]) for r in seen["apps"]] == [(A, "missing")]
+
+
+async def test_files_in_a_backup_stay_where_they_belong(hass, tmp_path):
+    first, folder = tmp_path / "a.jpg", tmp_path / "ny"
+    first.write_bytes(JPG)
+    path = await copies.save(hass, A, 1, {}, {"a.jpg": first, "væk.jpg": tmp_path / "findes ikke"})
+    wanted = {name: folder / name for name in ("a.jpg", "væk.jpg")}
+    good = lambda raw: raw.startswith(b"\xff\xd8")  # noqa: E731
+    assert await copies.unpack(hass, path, wanted, 5, good) == set()  # for stor
+    assert await copies.unpack(hass, path, wanted, 99, lambda raw: False) == set()
+    assert await copies.unpack(hass, path, wanted, 99, good) == {"a.jpg"}
+    assert (folder / "a.jpg").read_bytes() == JPG
+    assert await copies.unpack(hass, path, wanted, 99, good) == set()  # den er der allerede
+
+    def full(raw):
+        raise OSError("no space")
+
+    (folder / "a.jpg").unlink()
+    with pytest.raises(copies.CopyError, match="disk"):
+        await copies.unpack(hass, path, wanted, 99, full)
+    assert not list(folder.iterdir())
+    copies.clean(path.parent)
+
+
+async def test_an_old_backup_is_cleaned_up(hass, menu):
+    with_copies(hass, A, {"gin": 1})
+    await menu.backup()
+    made = menu.made[0]
+    await upload(hass, menu, made)
+    seen = menu.box[0].folder
+    await menu._drop_old(dt_util.utcnow())
+    assert made.exists() and seen.exists()
+    await menu._drop_old(dt_util.utcnow() + hub.KEEP)
+    assert not made.parent.exists() and not seen.exists() and menu.made is menu.box is None
+
+
+async def test_a_backup_left_by_a_restart_is_cleaned_up(hass, menu, tmp_path, monkeypatch):
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    old, new, other = (tmp_path / n for n in ("mates-old", "mates-new", "andet"))
+    for folder in (old, new, other):
+        folder.mkdir()
+        (folder / "backup.zip").write_bytes(b"x")
+    for folder in (old, other):
+        os.utime(folder, (1, 1))
+    await menu._minute(dt_util.now().replace(minute=5))
+    assert old.exists()
+    await menu._minute(dt_util.now().replace(minute=0))
+    assert not old.exists() and new.exists() and other.exists()
+
+
+async def test_the_backup_over_http(hass, hass_client, hass_ws_client, hass_admin_user):
+    assert await async_setup_component(hass, "http", {})
+    entry = MockConfigEntry(domain="test")
+    entry.add_to_hass(hass)
+    menu = await hub.attach(hass, entry)
+    bar = {"gin": 1}
+    with_copies(hass, A, bar)
+    ws, web = await hass_ws_client(hass), await hass_client()
+    url = "/api/mates/backup"
+
+    async def do(n, action, **data):
+        await ws.send_json({"id": n, "type": "mates/do", "action": action, "data": data})
+        return await ws.receive_json()
+
+    assert (await web.get(url)).status == 404
+    assert (await do(1, "backup"))["result"]["apps"] == ["BarMate"]
+    answer = await web.get(url)
+    file = await answer.read()
+    assert answer.status == 200 and file[:2] == b"PK"
+    assert "mate-backup-" in answer.headers["Content-Disposition"]
+    bar.clear()
+    assert (await web.post(url, data=b"hej")).status == 400
+    seen = await (await web.post(url, data=file)).json()
+    assert seen["apps"][0]["text"] == "1 ting"
+    assert not (await do(2, "restore", apps=5))["success"]
+    assert (await do(3, "restore", apps=[A]))["result"]["did"] and bar == {"gin": 1}
+    assert (await do(4, "restore", apps=[A]))["error"]["code"] == "again"
+    hass_admin_user.groups = []
+    assert (await web.get(url)).status == (await web.post(url, data=file)).status == 401
+    for unload in entry._on_unload or []:
+        unload()
+    await hass.async_block_till_done()
+    assert menu.made is None
