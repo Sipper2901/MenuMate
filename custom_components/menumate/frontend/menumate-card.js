@@ -2366,7 +2366,7 @@ class MenuMateCard extends HTMLElement {
 
   _fmtPrice(value) {
     if (value === null || value === undefined || Number.isNaN(Number(value))) return "–";
-    return `${Math.round(Number(value)).toLocaleString(this._lang() === "da" ? "da-DK" : "en-GB")} kr.`;
+    return `${(Math.round(Number(value)) || 0).toLocaleString(this._lang() === "da" ? "da-DK" : "en-GB")} kr.`;
   }
 
   _fmtDate(iso) {
@@ -3791,10 +3791,17 @@ class MenuMateCard extends HTMLElement {
         this._book = got;
         this._bookAvoid = avoid;
         this._bookFailed = null;
+        this._bookTold = false;
       })
       .catch((err) => {
+        // Prøv selv igen om lidt, ellers står fanen og henter efter et kort udfald. Sig det kun én gang.
         this._bookFailed = rev;
-        this._say(`${this.t.failed}: ${(err && err.message) || err}`, true);
+        if (!this._bookTold) this._say(`${this.t.failed}: ${(err && err.message) || err}`, true);
+        this._bookTold = true;
+        setTimeout(() => {
+          this._bookFailed = null;
+          if (this.isConnected) this._render();
+        }, 10000);
       })
       .finally(() => {
         this._bookLoading = false;
