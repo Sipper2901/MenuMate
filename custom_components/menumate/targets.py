@@ -47,7 +47,7 @@ def notify_options(hass: HomeAssistant, chosen: list[str]) -> list[selector.Sele
             label = f"📱 {label}"
         found[f"notify.{name}"] = label
     for state in sorted(hass.states.async_all("notify"), key=lambda s: s.entity_id):
-        found.setdefault(state.entity_id, state.name or state.entity_id)
+        found.setdefault(state.entity_id, str(state.name or state.entity_id))
     for target in chosen:
         found.setdefault(target, target)
     return [selector.SelectOptionDict(value=k, label=v) for k, v in found.items()]

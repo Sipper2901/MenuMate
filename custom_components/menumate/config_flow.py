@@ -350,7 +350,7 @@ class MenuMateConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         given = user_input
         if given is None:  # gæt på det, Home Assistant allerede ved
-            names = [s.name for s in self.hass.states.async_all("person")]
+            names = [str(s.name) for s in self.hass.states.async_all("person")]
             given = {"adults": ", ".join(n for n in names if "," not in n)}
             given[CONF_NOTIFY_TARGET] = [
                 f"notify.{phone}" for phone in dict.fromkeys(post.phones(self.hass).values())
