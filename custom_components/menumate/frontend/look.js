@@ -245,3 +245,20 @@ export function openLook(hass, app, { accent = "#4a5560", more = [], use = ["col
   draw();
   dialog.showModal();
 }
+
+/** Følg med i noget. Siden åbner selv igen efter en genstart, og så må det gamle ikke blive meldt
+ * fra: numrene begynder forfra på den nye forbindelse, og nummeret kan høre til noget helt andet.
+ * Home Assistants egne sider kan af samme grund komme til at melde os fra. Så sender appen null,
+ * og så følger vi bare med igen. */
+export function follow(link, take, what) {
+  let stop = null, over = false;
+  const open = () => link.subscribeMessage((data) => {
+    if (data !== null) take(data);
+    else if (!over) open().catch(() => {}); // er forbindelsen væk, åbner siden selv igen bagefter
+  }, what, { resubscribe: false }).then((off) => {
+    const socket = link.socket;
+    stop = () => (link.socket === socket ? off() : Promise.resolve());
+    if (over) return stop();
+  });
+  return open().then(() => () => { over = true; return stop(); });
+}

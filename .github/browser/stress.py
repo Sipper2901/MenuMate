@@ -33,7 +33,9 @@ SKIP = {"restore", "clear", "import", "reset_memory"}  # nulstiller alt, så der
 SUBSCRIBE = "roommate/homes/subscribe" if APP == "roommate" else f"{APP}/subscribe"
 WAIT = 60  # sekunder, før et opkald hænger
 HUB = {"place": ("place",), "post": ("quiet", "gather", "home"), "ai": ("ai",), "setup": ("picked",),
-       "night": (), "guests": ("on",), "trip": ("on", "back")}  # fmt: skip
+       "night": (), "guests": ("on",), "trip": ("on", "back"),
+       "find": ("text",), "undo": ("app", "key"), "week": ("phones", "day", "hour"), "auto": ("on",),
+       "try": ("name",)}  # fmt: skip
 # Felter, der peger på noget, som findes
 POINTS = {"id", "task", "thing", "home", "recipe", "machine", "spool", "printer", "parcel", "note", "log",
           "drink", "bottle", "program", "dish", "item", "name", "key", "person", "who", "by"}  # fmt: skip

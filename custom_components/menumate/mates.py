@@ -30,6 +30,10 @@ Til ✨-menuen (se hub.py):
   backup()         -> alt i appen som en fil i sin egen mappe (se copies.py)
   look_backup(fil) -> tjek filen, og sig kort, hvad der er i den. Intet bliver ændret
   use_backup(fil)  -> skift alt i appen ud med det fra filen. Svarer med True
+  find()           -> alt, man kan søge i: {icon, text, note, url, words}. words bliver ikke vist
+  week()           -> det, der sker de næste syv dage: {icon, text, day, time}
+  birthdays()      -> fødselsdage den næste uge: {id, name, age, day, days, text}
+  undo(key)        -> læg det slettede tilbage (se undo.py). Svarer med True
 """
 
 from __future__ import annotations
@@ -39,6 +43,7 @@ import logging
 from collections.abc import Callable
 from typing import Any
 
+from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.dispatcher import async_dispatcher_send
@@ -119,3 +124,24 @@ async def call(hass: HomeAssistant, domain: str, offer: str, *args: Any) -> Any:
     except Exception:  # en andens fejl må ikke vælte os
         _LOGGER.warning("%s kunne ikke udføre %s", domain, offer, exc_info=True)
         return None
+
+
+@callback
+def watch(
+    connection: websocket_api.ActiveConnection, number: int, *stops: Callable[[], None]
+) -> None:
+    """Hold øje med, om siden bliver meldt fra, og sig det til den.
+
+    Numrene begynder forfra efter en genstart. Melder en anden del af Home Assistant et gammelt
+    nummer fra, kan det være vores, og så stod siden stille uden at vide det. Se follow i look.js.
+    """
+
+    @callback
+    def stop() -> None:
+        for leave in stops:
+            leave()
+        # Når forbindelsen lukker, står nummeret der endnu, og så er der ingen at sige det til
+        if number not in connection.subscriptions:
+            connection.send_message(websocket_api.event_message(number, None))
+
+    connection.subscriptions[number] = stop

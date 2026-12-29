@@ -197,6 +197,7 @@ from .manager import MenuMateManager, default_start
 from .saved import async_remember, async_restore_data
 from .share_ha import ShareView
 from .smart_ha import REPORT_HOUR, WATCH_HOUR
+from .undo_ha import regret
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -1327,9 +1328,24 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     hass.services.async_register(DOMAIN, SERVICE_GUESTS, guests, schema=GUESTS_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_REFRESH, refresh, schema=vol.Schema({}))
     hass.services.async_register(DOMAIN, SERVICE_ADD_PANTRY, add_pantry, schema=ADD_PANTRY_SCHEMA)
-    hass.services.async_register(
-        DOMAIN, SERVICE_REMOVE_PANTRY, remove_pantry, schema=REMOVE_PANTRY_SCHEMA
-    )
+    for name, handler, schema in (
+        (SERVICE_REMOVE_PANTRY, remove_pantry, REMOVE_PANTRY_SCHEMA),
+        (SERVICE_REMOVE_FAVORITE, remove_favorite, NAME_SCHEMA),
+        (SERVICE_REMOVE_STAPLE, remove_staple, NAME_SCHEMA),
+        (SERVICE_REMOVE_PREFERRED, remove_preferred, REMOVE_PREFERRED_SCHEMA),
+        (SERVICE_REMOVE_KITCHEN, remove_kitchen, NAME_SCHEMA),
+        (SERVICE_REMOVE_AVOID, remove_avoid, NAME_SCHEMA),
+        (SERVICE_REMOVE_RECEIPT, remove_receipt, REMOVE_RECEIPT_SCHEMA),
+        (SERVICE_REMOVE_RECIPE, remove_recipe, NAME_SCHEMA),
+        (SERVICE_REMOVE_LINE, remove_line, REMOVE_LINE_SCHEMA),
+    ):
+        hass.services.async_register(
+            DOMAIN,
+            name,
+            regret(_manager, handler),
+            schema=schema,
+            supports_response=SupportsResponse.OPTIONAL,
+        )
     hass.services.async_register(DOMAIN, SERVICE_LEFTOVERS, leftovers, schema=LEFTOVERS_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_SPICE, set_spice, schema=SPICE_SCHEMA)
     for name, handler, schema in (
@@ -1339,13 +1355,10 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         (SERVICE_SWAP, swap, SWAP_SCHEMA),
         (SERVICE_TIME, cooking_time, TIME_SCHEMA),
         (SERVICE_ADD_FAVORITE, add_favorite, FAVORITE_SCHEMA),
-        (SERVICE_REMOVE_FAVORITE, remove_favorite, NAME_SCHEMA),
         (SERVICE_SEASONING, set_seasoning, SEASONING_SCHEMA),
         (SERVICE_ADD_STAPLE, add_staple, NAME_SCHEMA),
-        (SERVICE_REMOVE_STAPLE, remove_staple, NAME_SCHEMA),
         (SERVICE_STAPLE_MISSING, staple_missing, STAPLE_MISSING_SCHEMA),
         (SERVICE_SET_PREFERRED, set_preferred, SET_PREFERRED_SCHEMA),
-        (SERVICE_REMOVE_PREFERRED, remove_preferred, REMOVE_PREFERRED_SCHEMA),
         (SERVICE_ADD_SHOPPING, add_shopping, ADD_SHOPPING_SCHEMA),
         (SERVICE_CANCEL, stop, vol.Schema({})),
         (SERVICE_WISHES, set_wishes, WISHES_SCHEMA),
@@ -1353,7 +1366,6 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         (SERVICE_MILK, set_milk, MILK_SCHEMA),
         (SERVICE_ADD_AVOID, add_avoid, NAME_SCHEMA),
         (SERVICE_ADD_KITCHEN, add_kitchen, NAME_SCHEMA),
-        (SERVICE_REMOVE_KITCHEN, remove_kitchen, NAME_SCHEMA),
         (SERVICE_FIXED_DAYS, fixed_days, FIXED_DAYS_SCHEMA),
         (SERVICE_WEEKLY, weekly, WEEKLY_SCHEMA),
         (SERVICE_THEME, set_theme, THEME_SCHEMA),
@@ -1387,12 +1399,10 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         (SERVICE_UNDO_BOTTLE, undo_bottle, UNDO_BOTTLE_SCHEMA),
         (SERVICE_ADD_SCANNED, add_scanned, SCANNED_SCHEMA),
         (SERVICE_UNDO_ADJUST, undo_adjust, vol.Schema({vol.Required("date"): cv.date})),
-        (SERVICE_REMOVE_AVOID, remove_avoid, NAME_SCHEMA),
         (SERVICE_CHEF_NAME, set_chef_name, CHEF_SCHEMA),
         (SERVICE_MILK_CHOICE, milk_choice, MILK_CHOICE_SCHEMA),
         (SERVICE_BUDGET, set_budget, BUDGET_SCHEMA),
         (SERVICE_ADD_RECEIPT, add_receipt, RECEIPT_SCHEMA),
-        (SERVICE_REMOVE_RECEIPT, remove_receipt, REMOVE_RECEIPT_SCHEMA),
         (SERVICE_EASY_EVENING, easy_evening, EASY_SCHEMA),
         (SERVICE_USE_ALTERNATIVE, use_alternative, ALTERNATIVE_SCHEMA),
         (SERVICE_APPROVE, approve, APPROVE_SCHEMA),
@@ -1409,7 +1419,6 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         (SERVICE_UNDO_SWAP, undo_item, vol.Schema({vol.Required("item"): cv.string})),
         (SERVICE_SET_PAID, set_paid, PAID_SCHEMA),
         (SERVICE_ADD_RECIPE, add_recipe, RECIPE_SCHEMA),
-        (SERVICE_REMOVE_RECIPE, remove_recipe, NAME_SCHEMA),
         (SERVICE_RESTORE_RECIPE, restore_recipe, EXTRA_SCHEMA),
         (SERVICE_DELETE_BINNED, delete_binned, EXTRA_SCHEMA),
         (SERVICE_CLEAR_DRAFT, clear_draft, vol.Schema({})),
@@ -1456,7 +1465,6 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         (SERVICE_PLACE, place, vol.Schema({})),
         (SERVICE_UPDATE_LINE, update_line, UPDATE_LINE_SCHEMA),
         (SERVICE_ADD_LINE, add_line, ADD_LINE_SCHEMA),
-        (SERVICE_REMOVE_LINE, remove_line, REMOVE_LINE_SCHEMA),
         (SERVICE_RECHECK, recheck_receipt, REMOVE_RECEIPT_SCHEMA),
         (SERVICE_TEST_STORE, test_store, vol.Schema({})),
         (

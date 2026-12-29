@@ -15,6 +15,10 @@ const TEXT = {
   setup: ["Kom i gang", "Get started"], setupHint: ["Det her fandt jeg i dit Home Assistant. Fjern hakket ved det, der ikke passer.", "I found this in your Home Assistant. Untick anything that isn't right."], use: ["Brug det", "Use this"], setupDone: ["Alt, jeg kunne finde, er sat op.", "Everything I could find is set up."], calmNights: ["Ro om natten fra 22 til 7", "Quiet at night from 22 to 7"],
   backup: ["Backup", "Backup"], backupHint: ["Alt fra alle Mate-apps i én fil: indhold, billeder og indstillinger. Adgangskoder og nøgler er ikke med.", "Everything from all the Mate apps in one file: content, photos and settings. Passwords and keys are not included."], backupMake: ["Lav og hent en backup", "Make and download a backup"], backupMaking: ["Laver backuppen …", "Making the backup …"], backupDone: ["Backuppen er hentet. Med er {apps}.", "The backup is downloaded. It includes {apps}."], backupWithout: ["{apps} er ikke med, for appen skal opdateres først.", "{apps} is not included, because the app must be updated first."],
   backupUse: ["Brug en backup", "Use a backup"], backupPick: ["Vælg filen", "Choose the file"], backupLook: ["Ser i filen …", "Looking in the file …"], backupFrom: ["Lavet {day}", "Made {day}"], backupWarn: ["Det, der er i de valgte apps nu, bliver slettet og skiftet ud med det fra filen.", "What is in the chosen apps now will be deleted and replaced with what is in the file."], backupGo: ["Skift ud med backuppen", "Replace with the backup"], backupBad: ["Kan ikke læses", "Can't be read"], backupMissing: ["Ikke installeret, eller skal opdateres", "Not installed, or must be updated"], backupRestoring: ["Henter det ind …", "Restoring …"],
+  find: ["Søg", "Search"], findHint: ["Søg i alle Mate-apps på én gang", "Search all Mate apps at once"], findNone: ["Intet fundet.", "Nothing found."],
+  week: ["Ugen", "The week"], weekNone: ["Der er ikke noget de næste syv dage.", "Nothing in the next seven days."], late: ["Skulle være gjort", "Overdue"], weekSend: ["Send mig ugens overblik", "Send me the week ahead"], weekHint: ["Én besked om ugen med det, der kommer. Intet bliver sendt, før du vælger en telefon.", "One message a week with what's coming. Nothing is sent until you choose a phone."], weekDay: ["Dag", "Day"], weekHour: ["Klokken", "Time"], noPhones: ["Home Assistant kender ingen telefoner endnu. Log ind i appen på telefonen.", "Home Assistant doesn't know any phones yet. Sign in to the app on the phone."],
+  auto: ["Lav en backup af sig selv hver uge", "Make a backup automatically every week"], autoHint: ["De fire nyeste bliver gemt i Home Assistant. Hent en ned en gang imellem, så du også har den, hvis Home Assistant går i stykker.", "The latest four are kept in Home Assistant. Download one now and then, so you still have it if Home Assistant breaks."], autoNone: ["Den første bliver lavet i nat.", "The first one will be made tonight."], autoBad: ["Den sidste lykkedes ikke:", "The last one failed:"], tryIt: ["Prøv", "Check"], tryItLong: ["Prøv backuppen fra {day}. Intet bliver ændret", "Check the backup from {day}. Nothing is changed"], getIt: ["Hent backuppen fra {day}", "Download the backup from {day}"], tryOk: ["Backuppen er læst igennem og virker. Intet er ændret.", "The backup has been read through and works. Nothing has changed."], tryBad: ["Noget i backuppen kan ikke læses. Intet er ændret.", "Something in the backup can't be read. Nothing has changed."],
+  deleted: ["Slettet", "Deleted"], undo: ["Fortryd", "Undo"], undone: ["Det er lagt tilbage", "It's back"], e_undo: ["Det kan ikke fortrydes mere.", "This can't be undone any more."],
   e_backup: ["Filen er ikke en Mate-backup, eller den er gået i stykker.", "The file isn't a Mate backup, or it is damaged."], e_newer: ["Backuppen er lavet med en nyere udgave. Opdatér apps'ene først.", "The backup was made with a newer version. Update the apps first."], e_disk: ["Der er ikke plads nok i Home Assistant.", "There isn't enough space in Home Assistant."], e_make: ["En af apps'ene kunne ikke lave sin del, så der er ingen backup lavet. Se i loggen.", "One of the apps couldn't make its part, so no backup was made. See the log."], e_again: ["Der er gået for lang tid. Prøv igen.", "Too much time has passed. Try again."], e_none: ["Vælg mindst én app.", "Choose at least one app."],
   failed: ["Det lykkedes ikke. Prøv igen.", "That didn't work. Try again."], e_read: ["AI'en kunne ikke læse billedet.", "The AI couldn't read the photo."], e_ai: ["AI'en svarede ikke. Prøv igen om lidt.", "The AI didn't answer. Try again shortly."], e_media: ["Home Assistant har ingen mediemappe, billedet kan ligge i.", "Home Assistant has no media folder for the photo."], e_photo: ["Billedet kan ikke bruges. Prøv et andet.", "This photo can't be used. Try another."], e_date: ["Vælg en dag efter i dag.", "Choose a day after today."], e_people: ["Skriv, hvor mange der kommer.", "Enter how many are coming."], e_not_loaded: ["Appen er ved at starte. Prøv igen om lidt.", "The app is starting. Try again shortly."], e_guests: ["MenuMate kunne ikke lave menuen.", "MenuMate couldn't make the menu."],
 };
@@ -55,6 +59,7 @@ label.row { cursor: pointer; }
 .field { display: grid; gap: 4px; margin: 10px 0; } .field input, .field select { width: 100%; min-height: 48px; padding: 8px 10px; border: 1px solid var(--divider-color, #bbb); border-radius: 12px; background: var(--card-background-color, #fff); }
 .sum { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .sum div { padding: 14px; border-radius: 16px; background: color-mix(in srgb, var(--primary-color, #03a9f4) 12%, transparent); } .sum b { display: block; font-size: 1.6rem; }
 .err { color: var(--error-color, #b3261e); min-height: 1.4em; margin: 8px 0 0; }
+.pair { display: flex; gap: 8px; } .pair button { padding: 8px 12px; }
 .pickfile input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 ul { margin: 0; padding-left: 20px; } li { margin: 6px 0; }
 .card { padding: 14px 18px 18px; } .card h2 { font-size: 1.2rem; margin-bottom: 6px; }
@@ -105,7 +110,15 @@ class Hub {
     root.addEventListener("change", (e) => {
       if (e.target.type === "file" && e.target.files[0]) this[this.page === "backup" ? "lookIn" : "scan"](e.target.files[0]);
       else if (this.page === "post") this.savePost();
+      else if (this.page === "week") this.saveWeek();
+      else if (e.target.name === "auto") this.saveAuto(e.target.checked);
     });
+    root.addEventListener("input", (e) => {
+      if (e.target.name !== "find") return;
+      clearTimeout(this.typing);
+      this.typing = setTimeout(() => this.search(e.target.value), 250);
+    });
+    root.addEventListener("submit", (e) => e.preventDefault());
   }
 
   t(key, values = {}) {
@@ -154,7 +167,84 @@ class Hub {
       ${mine.map((r) => this.row(r)).join("") || `<p>✅ ${this.t("calm")}</p>`}
       ${night ? `<h3>🌙 ${this.t("before")}</h3>${d.night.map((r) => `<div class="row"><i aria-hidden="true">${esc(r.icon || "•")}</i><span>${esc(r.text)}</span></div>`).join("") || `<p>${this.t("locked")}</p>`}${d.night.length ? `<button type="button" class="wide go" data-a="shut">${this.t("shut")}</button>` : ""}` : ""}
       ${rest.length && !card ? `<h3>${this.t("also")}</h3>${rest.map((r) => this.row(r)).join("")}` : ""}
-      <div class="tiles">${tile("scan", "📷")}${d.can_guests ? tile("guests", "🎉") : ""}${d.trip ? "" : tile("trip", "🧳")}${tile("saved", "💰")}${d.admin ? tile("post", "🔔") : ""}${d.admin && d.setup.length ? tile("setup", "🚀", true) : ""}${d.can_backup ? tile("backup", "💾") : ""}</div>`;
+      <div class="tiles">${d.can_find ? tile("find", "🔎") : ""}${tile("scan", "📷")}${tile("week", "📅")}${d.can_guests ? tile("guests", "🎉") : ""}${d.trip ? "" : tile("trip", "🧳")}${tile("saved", "💰")}${d.admin ? tile("post", "🔔") : ""}${d.admin && d.setup.length ? tile("setup", "🚀", true) : ""}${d.can_backup ? tile("backup", "💾") : ""}</div>`;
+  }
+
+  findPage() {
+    return `<form role="search"><label class="field">${this.t("findHint")}<input name="find" type="search" enterkeyhint="search" autocomplete="off" value="${esc(this.words || "")}"></label></form><div class="found" role="status">${this.foundRows()}</div>`;
+  }
+
+  foundRows() {
+    if (!this.hits || !(this.words || "").trim()) return "";
+    if (!this.hits.length) return `<p>${this.t("findNone")}</p>`;
+    return this.hits.map((r) => {
+      const note = [r.app, r.note].filter(Boolean).join(" · ");
+      const inner = `<i aria-hidden="true">${esc(r.icon)}</i><span>${esc(r.text)}<small>${esc(note)}</small></span>`;
+      return r.url.startsWith("/") ? `<button type="button" class="row" data-a="visit" data-v="${esc(r.url)}">${inner}<b aria-hidden="true">›</b></button>` : `<div class="row">${inner}</div>`;
+    }).join("");
+  }
+
+  async search(words) {
+    this.words = words;
+    const mine = (this.asking = (this.asking || 0) + 1);
+    let hits = [], error = "";
+    try {
+      if (words.trim()) hits = (await this.send("find", { text: words })).found;
+    } catch (err) {
+      error = this.why(err);
+    }
+    if (mine !== this.asking || this.page !== "find") return; // der er skrevet mere imens
+    this.hits = error ? null : hits;
+    const box = this.root.querySelector(".found");
+    if (box) box.innerHTML = this.foundRows();
+    this.root.querySelector(".err").textContent = error;
+  }
+
+  weekPage() {
+    const d = this.data;
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    let last = "";
+    const rows = d.week.map((r) => {
+      const name = r.day < today ? this.t("late") : r.day === today ? this.t("day") : day(this.hass, r.day);
+      const head = name === last ? "" : `<h3>${esc(name)}</h3>`;
+      last = name;
+      return `${head}<div class="row"><i aria-hidden="true">${esc(r.icon)}</i><span>${esc(r.text)}${r.time ? `<small>${esc(r.time)}</small>` : ""}</span></div>`;
+    }).join("");
+    const to = d.week_to;
+    const names = [0, 1, 2, 3, 4, 5, 6].map((n) => new Date(2024, 0, 1 + n).toLocaleDateString(da(this.hass) ? "da" : (this.hass.locale && this.hass.locale.language) || "en", { weekday: "long" }));
+    const pick = (name, list, on) => `<select name="${name}">${list.map((x, i) => `<option value="${i}" ${i === on ? "selected" : ""}>${esc(x)}</option>`).join("")}</select>`;
+    return `${rows || `<p>${this.t("weekNone")}</p>`}${to ? `<h3>🔔 ${this.t("weekSend")}</h3><p>${this.t("weekHint")}</p><form>${d.phones.map((p) => `<label class="row"><input type="checkbox" name="phone" value="${esc(p)}" ${to.phones.includes(p) ? "checked" : ""}><span>📱 ${esc(p.replace(/^mobile_app_/, "").replace(/_/g, " "))}</span></label>`).join("") || `<p>${this.t("noPhones")}</p>`}
+      <div class="two"><label class="field">${this.t("weekDay")}${pick("day", names, to.day)}</label><label class="field">${this.t("weekHour")}${pick("hour", Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, "0")}:00`), to.hour)}</label></div></form><p role="status" class="ok"></p>` : ""}`;
+  }
+
+  async saveWeek() {
+    const f = this.form();
+    const week = { phones: f.getAll("phone"), day: Number(f.get("day")), hour: Number(f.get("hour")) };
+    await this.quietly(async () => {
+      await this.send("week", week);
+      this.data.week_to = week;
+    });
+  }
+
+  async saveAuto(on) {
+    await this.quietly(async () => {
+      await this.send("auto", { on });
+      this.data.auto = on;
+    });
+  }
+
+  /** Gem uden at tegne siden igen, og sig, hvordan det gik. */
+  async quietly(work) {
+    let bad = "";
+    try {
+      await work();
+    } catch (err) {
+      bad = this.why(err);
+    }
+    const ok = this.root.querySelector(".ok"), err = this.root.querySelector(".err");
+    if (ok) ok.textContent = bad ? "" : `✓ ${this.t("savedOk")}`;
+    if (err) err.textContent = bad;
   }
 
   scanPage() {
@@ -214,17 +304,24 @@ class Hub {
   backupPage() {
     if (this.busy) return `<p class="wait" role="status">💾 ${this.t(this.busyWith)}</p>`;
     if (!this.box) return `<p>${this.t("backupHint")}</p><button type="button" class="wide go" data-a="backup">💾 ${this.t("backupMake")}</button>${this.note ? `<p role="status" style="margin-top:10px">✓ ${esc(this.note)}</p>` : ""}
+      <label class="row"><input type="checkbox" name="auto" ${this.data.auto ? "checked" : ""}><span>🔁 ${this.t("auto")}<small>${this.t("autoHint")}</small></span></label><p role="status" class="ok"></p>
+      ${this.data.auto_bad ? `<p>⚠️ ${this.t("autoBad")} ${esc(this.why({ code: this.data.auto_bad }))}</p>` : ""}${this.data.auto && !this.data.kept.length && !this.data.auto_bad ? `<p>${this.t("autoNone")}</p>` : ""}
+      ${this.data.kept.map((k) => { const when = day(this.hass, k.day); return `<div class="row"><i aria-hidden="true">🗄️</i><span>${esc(when)}<small>${this.size(k.size)}</small></span><div class="pair"><button type="button" data-a="try" data-v="${esc(k.name)}" aria-label="${this.t("tryItLong", { day: esc(when) })}">${this.t("tryIt")}</button><button type="button" data-a="get" data-v="${esc(k.name)}" aria-label="${this.t("getIt", { day: esc(when) })}">⬇️</button></div></div>`; }).join("")}
       <h3>${this.t("backupUse")}</h3><label class="pickfile wide">📂 ${this.t("backupPick")}<input type="file" accept=".zip,application/zip"></label>`;
     const tick = (name, value, text, note, ok) => `<label class="row"><input type="checkbox" name="${name}" value="${esc(value)}" ${ok ? "checked" : "disabled"}><span>${esc(text)}${note ? `<small>${esc(note)}</small>` : ""}</span></label>`;
-    return `<p>${this.t("backupFrom", { day: day(this.hass, this.box.made.slice(0, 10)) })}</p><form>${this.box.apps.map((a) => tick("app", a.app, a.name, a.state === "ok" ? a.text : this.t(a.state === "bad" ? "backupBad" : "backupMissing"), a.state === "ok")).join("")}
+    const works = this.box.apps.every((a) => a.state !== "bad");
+    return `<p role="status">${works ? "✅" : "⚠️"} ${this.t(works ? "tryOk" : "tryBad")}</p><h3>${this.t("backupUse")}</h3><p>${this.t("backupFrom", { day: day(this.hass, this.box.made.slice(0, 10)) })}</p><form>${this.box.apps.map((a) => tick("app", a.app, a.name, a.state === "ok" ? a.text : this.t(a.state === "bad" ? "backupBad" : "backupMissing"), a.state === "ok")).join("")}
       ${this.box.settings ? tick("settings", "1", this.t("post"), "", true) : ""}</form><p style="margin-top:12px">⚠️ ${this.t("backupWarn")}</p><button type="button" class="wide go" data-a="restore">${this.t("backupGo")}</button>`;
   }
 
   draw() {
+    const typing = this.page === "find" && this.root.querySelector("[name=find]");
     const inside = !this.data ? `<p role="status">${this.error || this.t("loading")}</p>` : this.did ? `<ul>${this.did.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : this[`${this.page}Page`]();
     const name = this.did ? this.t("ready") : this.page === "home" ? this.t(this.data ? this.data.part : "title") : this.t(this.page);
     const back = this.page !== "home" || this.did;
     this.root.innerHTML = `<div class="head">${back ? `<button type="button" class="icon" data-a="go" data-v="home" aria-label="${this.t("back")}">‹</button>` : ""}<h2>${name}</h2>${this.close ? `<button type="button" class="icon" data-a="close" aria-label="${this.t("close")}">✕</button>` : ""}</div><div class="box">${inside}<p class="err" role="alert">${this.data ? this.error || "" : ""}</p></div>`;
+    const field = this.page === "find" && !typing && this.root.querySelector("[name=find]");
+    if (field) field.focus();
   }
 
   form() {
@@ -251,6 +348,21 @@ class Hub {
     this.data = await this.hass.callWS({ type: "mates/hub" });
     this.did = did && did.length ? did : null;
     this.page = "home";
+  }
+
+  size(bytes) {
+    return `${new Intl.NumberFormat(da(this.hass) ? "da" : (this.hass.locale && this.hass.locale.language) || "en", { maximumFractionDigits: bytes < 1e7 ? 1 : 0 }).format(Math.max(bytes, 1e5) / 1e6)} MB`;
+  }
+
+  /** Hent en fil fra Home Assistant med et underskrevet link, som også virker i telefonens app. */
+  async download(url) {
+    const { path } = await this.hass.callWS({ type: "auth/sign_path", path: url, expires: 600 });
+    const a = document.createElement("a");
+    a.href = this.hass.hassUrl ? this.hass.hassUrl(path) : path;
+    a.download = "";
+    document.body.append(a);
+    a.click();
+    a.remove();
   }
 
   scan(file) {
@@ -287,13 +399,7 @@ class Hub {
   makeBackup() {
     return this.slow("backupMaking", async () => {
       const { apps, without } = await this.send("backup");
-      const { path } = await this.hass.callWS({ type: "auth/sign_path", path: "/api/mates/backup", expires: 600 });
-      const a = document.createElement("a");
-      a.href = this.hass.hassUrl ? this.hass.hassUrl(path) : path;
-      a.download = "";
-      document.body.append(a);
-      a.click();
-      a.remove();
+      await this.download("/api/mates/backup");
       this.note = [this.t("backupDone", { apps: apps.join(", ") }), without.length ? this.t("backupWithout", { apps: without.join(", ") }) : ""].filter(Boolean).join(" ");
     });
   }
@@ -320,7 +426,7 @@ class Hub {
   act(a, v) {
     if (a === "close") return this.close();
     if (a === "go") {
-      Object.assign(this, { page: v, did: null, found: null, box: null, note: "", error: "" });
+      Object.assign(this, { page: v, did: null, found: null, hits: null, words: "", box: null, note: "", error: "" });
       if (this.onpage && v !== "home") return this.onpage(v); // kortet åbner vinduet
       return this.draw();
     }
@@ -330,6 +436,12 @@ class Hub {
       else (document.querySelector("home-assistant") || this.root).dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: row.entity } }));
       return this.close && this.close();
     }
+    if (a === "visit") {
+      visit(v);
+      return this.close && this.close();
+    }
+    if (a === "try") return this.slow("backupLook", async () => { this.box = await this.send("try", { name: v }); });
+    if (a === "get") return this.run(() => this.download(`/api/mates/backup/${v}`));
     if (a === "place") return this.run(async () => {
       const { url, did } = await this.send("place", { ...this.found, kind: v });
       this.found = null;
@@ -368,7 +480,42 @@ class Hub {
   }
 }
 
-/** Åbn vinduet. `page` kan være scan, guests, trip, saved, post, setup eller backup. */
+/** "Slettet · Fortryd" nederst på skærmen, også når et vindue er åbent. */
+export function offerUndo(hass, app, key, said) {
+  const say = (name) => (TEXT[name] || TEXT.failed)[da(hass) ? 0 : 1];
+  document.querySelectorAll("[data-mates-undo]").forEach((old) => old.remove());
+  const host = document.createElement("div");
+  host.dataset.matesUndo = "";
+  host.attachShadow({ mode: "open" }).innerHTML = `<style>:host { all: initial; } div { position: fixed; inset: auto 0 calc(20px + env(safe-area-inset-bottom, 0px)); margin: 0 auto; width: max-content; max-width: calc(100% - 24px); box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 6px 8px 6px 18px; border: 0; border-radius: 16px; background: #1f2124; color: #fff; font: 16px/1.4 Roboto, system-ui, sans-serif; box-shadow: 0 6px 24px #0007; }
+    button { min-height: 48px; padding: 0 16px; border: 0; border-radius: 12px; background: #ffffff24; color: #fff; font: inherit; font-weight: 600; cursor: pointer; } button:focus-visible { outline: 3px solid #fff; }</style><div popover="manual" role="status"><span>${said ? esc(said) : `🗑️ ${say("deleted")}`}</span><button type="button">↩️ ${say("undo")}</button></div>`;
+  document.body.append(host);
+  const bar = host.shadowRoot.querySelector("div"), button = bar.querySelector("button");
+  if (bar.showPopover) bar.showPopover(); // over et åbent vindue
+  let timer = 0;
+  const wait = (ms) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => host.remove(), ms);
+  };
+  bar.addEventListener("pointerenter", () => clearTimeout(timer));
+  bar.addEventListener("pointerleave", () => wait(4000));
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    let text;
+    try {
+      await hass.callWS({ type: "mates/do", action: "undo", data: { app, key } });
+      text = `✓ ${say("undone")}`;
+    } catch (err) {
+      text = say(err && err.code === "undo" ? "e_undo" : "failed");
+    }
+    button.remove();
+    bar.querySelector("span").textContent = text;
+    wait(3000);
+  });
+  wait(9000);
+  return host;
+}
+
+/** Åbn vinduet. `page` kan være find, week, scan, guests, trip, saved, post, setup eller backup. */
 export function openHub(hass, page = "home") {
   const host = document.createElement("div");
   host.attachShadow({ mode: "open" }).innerHTML = `<style>${CSS}</style><dialog aria-label="${hubTitle(hass)}"></dialog>`;

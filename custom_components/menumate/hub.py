@@ -14,6 +14,7 @@ import re
 import secrets
 import tempfile
 from collections.abc import Mapping
+from contextlib import suppress
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -26,7 +27,7 @@ from homeassistant.components.http import HomeAssistantView
 from homeassistant.components.http.const import KEY_HASS_USER
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import CALLBACK_TYPE, CoreState, HomeAssistant, callback
-from homeassistant.exceptions import Unauthorized
+from homeassistant.exceptions import HomeAssistantError, Unauthorized
 from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.http import KEY_HASS
 from homeassistant.helpers.storage import Store
@@ -40,6 +41,9 @@ READY = "mates_hub_ready"  # kommandoer og adresser kan kun meldes til én gang
 ATTACHMENTS = 2  # en AI, der kan se billeder (AITaskEntityFeature.SUPPORT_ATTACHMENTS)
 MAX_PHOTO = 12 * 1024 * 1024
 KEEP = timedelta(hours=1)  # så længe ligger en backup klar til at blive hentet eller brugt
+WEEKLY = 7  # dage mellem de backupper, der kommer af sig selv
+WEEK = {"phones": [], "day": 6, "hour": 18}  # ugens overblik: søndag kl. 18
+MAX_FOUND, MAX_WEEK = 40, 60
 LEVELS = {"now": 0, "today": 1, "running": 2, "info": 3}
 MAGIC = ((b"\xff\xd8\xff", "image/jpeg", "jpg"), (b"\x89PNG", "image/png", "png"))
 # Hvad billedet viser -> appen, der kan bruge det
@@ -152,6 +156,11 @@ class Hub:
         self.made: tuple[Path, datetime] | None = None  # en backup, der er klar til at blive hentet
         self.box: tuple[copies.Box, datetime] | None = None  # en, der er set, men ikke brugt endnu
         self._copying = asyncio.Lock()
+        self.auto = True  # en backup hver uge
+        self.kept: list[dict[str, Any]] = []  # dem, der ligger her
+        self.bad = ""  # hvorfor den sidste ikke lykkedes
+        self.week: dict[str, Any] = dict(WEEK)
+        self.week_told = ""
 
     async def load(self) -> None:
         async with self._lock:
@@ -159,6 +168,11 @@ class Hub:
                 return
             data = await self._store.async_load() or {}
             self.trip, self.ai = data.get("trip"), str(data.get("ai") or "")
+            self.auto, self.bad = data.get("auto") is not False, str(data.get("bad") or "")
+            self.week = {**WEEK, **(data.get("week") or {})}
+            self.week_told = str(data.get("week_told") or "")
+            with suppress(copies.CopyError):
+                self.kept = await copies.kept(self.hass)
             self.brain.away = bool(self.trip)
             self._loaded = True
 
@@ -185,13 +199,22 @@ class Hub:
             self.hass.async_create_task(self._drop_old(dt_util.utcnow() + KEEP))
 
     async def _save(self) -> None:
-        await self._store.async_save({"trip": self.trip, "ai": self.ai})
+        await self._store.async_save(
+            {"trip": self.trip, "ai": self.ai, "auto": self.auto, "bad": self.bad,
+             "week": self.week, "week_told": self.week_told}
+        )  # fmt: skip
 
     async def _minute(self, now: datetime) -> None:
         # Mens Home Assistant starter, er alle apps her ikke endnu, og så ville nogle blive glemt
         back = self.hass.state is CoreState.running and self.trip and self.trip["back"]
         if back and back <= dt_util.now().date().isoformat():
             await self.home()
+        local = dt_util.as_local(now)
+        if self.hass.state is CoreState.running:
+            if (local.weekday(), local.hour) == (self.week["day"], self.week["hour"]):
+                await self.tell_week(local.date())
+            if self.auto and (local.hour, local.minute) == (3, 40) and self._due(local.date()):
+                await self.weekly()
         if not self._copying.locked():
             await self._drop_old(dt_util.utcnow())
             if now.minute == 0:
@@ -210,6 +233,80 @@ class Hub:
                 data = {k: row.get(k) or "" for k in keep}
                 rows.append({**data, "id": f"{app}:{row.get('id')}", "app": app, "level": level})
         return sorted(rows, key=lambda r: (LEVELS[r["level"]], r["when"] or "9999"))[:40]
+
+    def find(self, text: Any) -> list[dict[str, Any]]:
+        """Søg i alle apps på én gang. Alle ordene skal være der."""
+        words = str(text or "").casefold().split()[:8]
+        if not words:
+            return []
+        rows, here = [], mates.apps(self.hass)
+        for app, found in mates.ask(self.hass, "find").items():
+            for row in found:
+                title = str(row.get("text") or "").casefold()
+                inside = f"{title} {row.get('note') or ''} {row.get('words') or ''}".casefold()
+                if not title or not all(w in inside for w in words):
+                    continue
+                # Først det, der begynder med ordet, så det i navnet og til sidst resten
+                rank = 0 if title.startswith(words[0]) else 1 if words[0] in title else 2
+                out = {k: str(row.get(k) or "")[:200] for k in ("icon", "text", "note", "url")}
+                rows.append((rank, {**out, "app": here[app]["name"] if app in here else app}))
+        return [r for _, r in sorted(rows, key=lambda r: (r[0], r[1]["text"]))[:MAX_FOUND]]
+
+    def coming(self) -> list[dict[str, Any]]:
+        """De næste syv dage fra alle apps, i rækkefølge. Det, der skulle være sket, står først."""
+        rows = []
+        for app, found in mates.ask(self.hass, "week").items():
+            for row in found:
+                try:
+                    day = date.fromisoformat(str(row.get("day"))[:10]).isoformat()
+                except ValueError:
+                    continue
+                if text := str(row.get("text") or "")[:120]:
+                    rows.append({"icon": str(row.get("icon") or ""), "text": text, "day": day,
+                                 "time": str(row.get("time") or ""), "app": app})  # fmt: skip
+        return sorted(rows, key=lambda r: (r["day"], r["time"], r["app"]))[:MAX_WEEK]
+
+    def _week_text(self, today: date) -> str:
+        """Én linje for hver dag, der er noget."""
+        names = (
+            ("man", "tir", "ons", "tor", "fre", "lør", "søn"),
+            ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"),
+        )[0 if self.danish else 1]
+        days: dict[str, list[str]] = {}
+        for row in self.coming():
+            days.setdefault(max(row["day"], today.isoformat()), []).append(
+                f"{row['icon']} {row['text']}".strip()
+            )
+        lines = []
+        for day, texts in days.items():
+            more = f" +{len(texts) - 5}" if len(texts) > 5 else ""
+            name = names[date.fromisoformat(day).weekday()]
+            lines.append(f"{name}: {', '.join(texts[:5])}{more}")
+        return "\n".join(lines)
+
+    async def tell_week(self, today: date) -> None:
+        """Ugens overblik, én gang om ugen og kun til dem, der har bedt om det."""
+        if self.week_told == today.isoformat() or not self.week["phones"] or self.trip:
+            return
+        self.week_told = today.isoformat()
+        await self._save()
+        if text := self._week_text(today):
+            await self._tell("Ugen, der kommer" if self.danish else "The week ahead", text)
+
+    async def _tell(self, title: str, text: str) -> None:
+        data = {"title": f"📅 {title}", "message": text, "data": {"tag": "mates-week"}}
+        for phone in self.week["phones"]:
+            with suppress(HomeAssistantError):
+                await post.send(self.hass, phone, data)
+
+    async def set_week(self, data: Mapping[str, Any]) -> None:
+        known = set(post.phones(self.hass).values()) | set(self.week["phones"])
+        phones = [str(p) for p in data["phones"] if str(p) in known]
+        day, hour = int(data.get("day", 6)), int(data.get("hour", 18))
+        if not 0 <= day <= 6 or not 0 <= hour <= 23:
+            raise HubError("failed")
+        self.week = {"phones": phones, "day": day, "hour": hour}
+        await self._save()
 
     def setup(self) -> list[dict[str, Any]]:
         """Det, apps'ene selv har fundet, men som endnu ikke er valgt."""
@@ -243,6 +340,13 @@ class Hub:
             "ais": found,
             "ai": self.ai if any(a["id"] == self.ai for a in found) else "",
             "can_backup": admin,
+            "can_find": any("find" in a["offers"] for a in mates.apps(hass).values()),
+            "week": self.coming(),
+            "week_to": self.week if admin else None,
+            "phones": sorted({*post.phones(hass).values(), *self.week["phones"]}) if admin else [],
+            "auto": self.auto,
+            "kept": self.kept if admin else [],
+            "auto_bad": self.bad if admin else "",
         }
 
     # --- det, man kan gøre -----------------------------------------------------------------
@@ -324,24 +428,63 @@ class Hub:
             await self.hass.async_add_executor_job(copies.clean, folder)
 
     async def backup(self) -> dict[str, Any]:
-        """Lav filen. Kan én app ikke være med, bliver der ingen, for så ville den mangle noget."""
         async with self._copying:
-            here = mates.apps(self.hass)
-            parts: dict[str, Path] = {}
-            able = [a for a in here if mates.has(self.hass, a, "backup")]
+            return await self._pack()
+
+    def _due(self, today: date) -> bool:
+        last = self.kept[0]["day"] if self.kept else ""
+        return not last or last <= (today - timedelta(days=WEEKLY)).isoformat()
+
+    async def weekly(self) -> None:
+        """Den ugentlige. Den bliver læst igennem, før den tæller som en backup."""
+        async with self._copying:
+            why = ""
             try:
-                for app in able:
-                    if (path := await mates.call(self.hass, app, "backup")) is None:
-                        raise HubError("make")
-                    parts[app] = path
-                await self._drop_made()
-                settings = {"post": self.brain.settings, "ai": self.ai}
-                self.made = (await copies.pack(self.hass, parts, settings), dt_util.utcnow())
-            except copies.CopyError as err:
-                raise HubError(str(err)) from err
-            finally:
-                for path in parts.values():
-                    await self.hass.async_add_executor_job(copies.clean, path.parent)
+                path = await self._pack(keep=True)
+                box, rows = await self._look(path)
+                try:
+                    if any(r["state"] == "bad" for r in rows):
+                        raise HubError("backup")
+                    await copies.keep(self.hass, box.folder / path.name)
+                finally:
+                    await self.hass.async_add_executor_job(copies.clean, box.folder)
+                self.kept = await copies.kept(self.hass)
+            except (HubError, copies.CopyError) as err:
+                why = str(err)
+                _LOGGER.warning("Den ugentlige backup blev ikke lavet: %s", why)
+            if why != self.bad:
+                self.bad = why
+                await self._save()
+
+    async def use_kept(self, name: str) -> dict[str, Any]:
+        """Prøv en af de ugentlige: den bliver læst helt igennem, og intet bliver ændret."""
+        try:
+            path = await copies.borrow(self.hass, name)
+        except copies.CopyError as err:
+            raise HubError(str(err)) from err
+        return await self.look(path)
+
+    async def _pack(self, keep: bool = False) -> Any:
+        """Lav filen. Kan én app ikke være med, bliver der ingen, for så ville den mangle noget."""
+        here = mates.apps(self.hass)
+        parts: dict[str, Path] = {}
+        able = [a for a in here if mates.has(self.hass, a, "backup")]
+        try:
+            for app in able:
+                if (path := await mates.call(self.hass, app, "backup")) is None:
+                    raise HubError("make")
+                parts[app] = path
+            settings = {"post": self.brain.settings, "ai": self.ai, "week": self.week}
+            path = await copies.pack(self.hass, parts, settings)
+            if keep:
+                return path
+            await self._drop_made()
+            self.made = (path, dt_util.utcnow())
+        except copies.CopyError as err:
+            raise HubError(str(err)) from err
+        finally:
+            for path in parts.values():
+                await self.hass.async_add_executor_job(copies.clean, path.parent)
         # En app, der ikke er opdateret endnu, kan ikke være med. Det skal man vide
         return {"apps": [here[a]["name"] for a in able],
                 "without": [here[a]["name"] for a in here if a not in able]}  # fmt: skip
@@ -354,23 +497,28 @@ class Hub:
     async def look(self, path: Path) -> dict[str, Any]:
         """Hvad er der i filen? Intet bliver ændret endnu. Mappen med filen hører nu til her."""
         async with self._copying:
-            try:
-                box = await copies.look(self.hass, path, NAMES)
-            except copies.CopyError as err:
-                await self.hass.async_add_executor_job(copies.clean, path.parent)
-                raise HubError(str(err)) from err
+            box, rows = await self._look(path)
             old, self.box = self.box, (box, dt_util.utcnow())
             if old:
                 await self.hass.async_add_executor_job(copies.clean, old[0].folder)
-            rows, here = [], mates.apps(self.hass)
-            for app, part in box.parts.items():
-                text = None
-                if can := mates.has(self.hass, app, "look_backup"):
-                    text = await mates.call(self.hass, app, "look_backup", part)
-                state = "ok" if text is not None else "bad" if can else "missing"
-                rows.append({"app": app, "name": here[app]["name"] if app in here else NAMES[app],
-                             "text": text or "", "state": state})  # fmt: skip
         return {"made": box.made, "apps": rows, "settings": bool(box.settings)}
+
+    async def _look(self, path: Path) -> tuple[copies.Box, list[dict[str, Any]]]:
+        """Pak ud, og lad hver app læse sin del."""
+        try:
+            box = await copies.look(self.hass, path, NAMES)
+        except copies.CopyError as err:
+            await self.hass.async_add_executor_job(copies.clean, path.parent)
+            raise HubError(str(err)) from err
+        rows, here = [], mates.apps(self.hass)
+        for app, part in box.parts.items():
+            text = None
+            if can := mates.has(self.hass, app, "look_backup"):
+                text = await mates.call(self.hass, app, "look_backup", part)
+            state = "ok" if text is not None else "bad" if can else "missing"
+            rows.append({"app": app, "name": here[app]["name"] if app in here else NAMES[app],
+                         "text": text or "", "state": state})  # fmt: skip
+        return box, rows
 
     async def restore(self, wanted: list[str], settings: bool) -> list[str]:
         """Skift det, der er i de valgte apps, ud med det fra filen. En app, der siger nej,
@@ -390,6 +538,8 @@ class Hub:
             if settings and box.settings:
                 await self.brain.change(box.settings.get("post"))
                 self.ai = str(box.settings.get("ai") or "")[:255]
+                with suppress(HubError, KeyError, TypeError, ValueError, AttributeError):
+                    await self.set_week(box.settings["week"])
                 await self._save()
                 did.append("Beskeder er hentet" if self.danish else "Notifications are restored")
             if not did:
@@ -523,14 +673,28 @@ async def _act(hub: Hub, action: str, data: dict[str, Any]) -> Any:
     if action == "restore":
         apps = [str(a) for a in data["apps"]]
         return {"did": await hub.restore(apps, data.get("settings") is True)}
+    if action == "find":
+        return {"found": hub.find(data["text"])}
+    if action == "undo":
+        if not await mates.call(hub.hass, str(data["app"]), "undo", data["key"]):
+            raise HubError("undo")
+        return None
+    if action == "week":
+        return await hub.set_week(data)
+    if action == "auto":
+        hub.auto = data["on"] is True
+        return await hub._save()
+    if action == "try":
+        return await hub.use_kept(str(data["name"]))
     if action == "ai":
         hub.ai = str(data["ai"])[:255]
         return await hub._save()
     return await hub.use_setup(data["picked"])
 
 
-ACTIONS = ("trip", "guests", "night", "place", "post", "ai", "setup", "backup", "restore")
-ADMIN = ("post", "ai", "setup", "backup", "restore")
+ACTIONS = ("trip", "guests", "night", "place", "find", "undo", "post", "ai", "setup", "backup",
+           "restore", "week", "auto", "try")  # fmt: skip
+ADMIN = ("post", "ai", "setup", "backup", "restore", "week", "auto", "try")
 
 
 @websocket_api.websocket_command(
@@ -634,6 +798,29 @@ class BackupView(HomeAssistantView):
                 await run(copies.clean, folder)
 
 
+class KeptView(HomeAssistantView):
+    """Hent en af de ugentlige backupper."""
+
+    url = "/api/mates/backup/{name}"
+    name = "api:mates:kept"
+
+    async def get(self, request: web.Request, name: str) -> web.StreamResponse:
+        if not request[KEY_HASS_USER].is_admin:
+            raise Unauthorized
+        hass = request.app[KEY_HASS]
+        hub = _hub(hass)
+        if hub is None or name not in [r["name"] for r in hub.kept]:
+            return self.json_message("again", 404)
+        return web.FileResponse(
+            Path(hass.config.path(copies.KEPT)) / name,
+            headers={
+                "Content-Type": "application/zip",
+                "Content-Disposition": f'attachment; filename="{name}"',
+                "Cache-Control": "no-store",
+            },
+        )
+
+
 async def attach(hass: HomeAssistant, entry: ConfigEntry) -> Hub:
     """Hver app kalder den, når den starter. Beskedhjernen følger med."""
     await post.attach(hass, entry)
@@ -646,6 +833,7 @@ async def attach(hass: HomeAssistant, entry: ConfigEntry) -> Hub:
         ready.add("scan")
         hass.http.register_view(ScanView())
         hass.http.register_view(BackupView())
+        hass.http.register_view(KeptView())
     hub = hass.data.setdefault(KEY, Hub(hass))
     await hub.load()
     hub.start()

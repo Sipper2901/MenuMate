@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry", "economy", "recipes" eller "wall": vis kun den ene fane, fx et rent lagerkort eller en vægskærm). */
 
-const CARD_VERSION = "0.51.1";
+const CARD_VERSION = "0.52.0";
 const MAX_BON = 8; // billeder ad gangen
 const MAX_PAGES = 6; // billeder af den samme opskrift
 
@@ -1371,6 +1371,8 @@ let LOOK = null;
 const lookReady = import(`/menumate_static/look.js?v=${CARD_VERSION}`).then((m) => (LOOK = m), () => null);
 // Kan en af de andre filer ikke hentes, mangler kun det, den bruges til.
 let HUB = null; // ✨-menuen, fælles for alle Mate-apps
+// Sletninger, der svarer med en nøgle til at fortryde
+const UNDO = new Set(["remove_freezer_meal", "remove_receipt", "remove_favorite_item", "remove_pantry_item", "remove_kitchen_item", "remove_staple", "remove_avoid_item", "remove_preferred_product", "remove_recipe"]);
 let QR = null;
 let OFF = null; // indkøbslisten uden forbindelse
 let OUT = null;
@@ -2409,7 +2411,8 @@ class MenuMateCard extends HTMLElement {
     this._busy = true;
     this._render();
     try {
-      await (domain === "menumate" ? this._menu(service, data) : this._hass.callService(domain, service, data));
+      const res = await (domain === "menumate" ? this._menu(service, data, UNDO.has(service)) : this._hass.callService(domain, service, data));
+      if (UNDO.has(service) && this._undoable(res, okText)) return true;
       if (okText) this._say(okText);
       return true;
     } catch (err) {
@@ -2419,6 +2422,14 @@ class MenuMateCard extends HTMLElement {
       this._busy = false;
       this._render();
     }
+  }
+
+  /** Kan det fortrydes, kommer beskeden med en knap til det. */
+  _undoable(res, text) {
+    const key = res && res.response && res.response.undo;
+    if (!key || !HUB) return false;
+    HUB.offerUndo(this._hass, "menumate", key, text || undefined);
+    return true;
   }
 
   /** Som ``_call``, men gik det galt (fx uden forbindelse i butikken), kommer det skrevne tilbage. */
@@ -5222,7 +5233,7 @@ class MenuMateCard extends HTMLElement {
       if (service === "recheck_receipt") this._say(out.changed.length ? t.lineChanged.replace("{n}", out.changed.length) : t.lineSame);
       else if (service === "store_receipt_line") this._say(`${t.putBackDone}: ${out.item || ""}`);
       else if (service === "save_to_fixmate") this._say(t.inFixmate);
-      else this._say(out.pantry ? t.lineSaved : t.lineSavedOnly);
+      else if (service !== "remove_receipt_line" || !this._undoable(res)) this._say(out.pantry ? t.lineSaved : t.lineSavedOnly);
       this._lineReset(null);
       this._busy = false;
       await this._loadLines(data.id);

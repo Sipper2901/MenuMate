@@ -25,6 +25,7 @@ from .engine.allergy import MAX_NAME, MAX_PER_PERSON
 from .engine.pantry import split_commas
 from .engine.portions import MAX_GUESTS
 from .freezer_ha import MAX_FREEZE
+from .undo_ha import regret
 
 if TYPE_CHECKING:
     from .manager import MenuMateManager
@@ -114,10 +115,16 @@ def register(hass: HomeAssistant, manager: Callable[[HomeAssistant], MenuMateMan
             ),
         ),
         (SERVICE_EAT_FROZEN, eat, _DATE.extend({vol.Required("meal"): cv.string})),
-        (SERVICE_REMOVE_FROZEN, remove, vol.Schema({vol.Required("meal"): cv.string})),
         (SERVICE_CANCEL_PARTY, cancel, _DATE),
     ):
         hass.services.async_register(DOMAIN, name, handler, schema=schema)
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_REMOVE_FROZEN,
+        regret(manager, remove),
+        schema=vol.Schema({vol.Required("meal"): cv.string}),
+        supports_response=SupportsResponse.OPTIONAL,
+    )
     hass.services.async_register(
         DOMAIN,
         SERVICE_LUNCHES,

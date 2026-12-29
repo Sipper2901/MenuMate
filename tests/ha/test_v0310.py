@@ -23,9 +23,8 @@ async def test_price_and_lines_can_be_corrected(hass, setup, ai) -> None:  # noq
     assert manager.ledger.receipts[0].lines[0].price == 12.5
     with pytest.raises(ServiceValidationError):  # listen har ændret sig på en anden telefon
         await _ask(hass, "remove_receipt_line", id=receipt, line=0, text="KVITT NR 7")
-    assert await _ask(hass, "remove_receipt_line", id=receipt, line=1, text="KVITT NR 7") == {
-        "pantry": True
-    }
+    gone = await _ask(hass, "remove_receipt_line", id=receipt, line=1, text="KVITT NR 7")
+    assert gone["pantry"] is True and gone["undo"]
     assert manager.pantry.get("ost") is None
     added = await _ask(hass, "add_receipt_line", id=receipt, name="tun", price=9, amount="185 g")
     assert added == {"pantry": True} and manager.pantry.get("tun").amount == 0.185
