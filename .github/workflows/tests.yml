@@ -23,6 +23,8 @@ jobs:
           # Brug den Python-version, som den nyeste Home Assistant kræver.
           python-version: "3.14"
       - run: pip install -r requirements_test.txt
+      # Brug de udgaver, Home Assistant selv kræver. AI Task bygger på conversation, så dens pakker skal også med.
+      - run: python .github/requirements.py > ha.txt && pip install -r ha.txt
       - run: ruff check .
       - run: ruff format --check .
       - run: python -m pytest ${{ matrix.part }} -q -n auto --dist worksteal

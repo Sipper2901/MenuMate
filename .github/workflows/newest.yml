@@ -26,6 +26,9 @@ jobs:
       - run: pip list | grep -i "^homeassistant "
       - run: playwright install --with-deps chromium
       - run: python .github/browser/run.py 30
+      # Tusindvis af forkerte opkald, backup, genstart og strømafbrydelser. Nyt frø hver uge
+      - if: success() || failure()
+        run: python .github/browser/stress.py 90
       - if: failure()
         uses: actions/upload-artifact@v4
         with:

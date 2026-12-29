@@ -14,7 +14,7 @@ from pytest_homeassistant_custom_component.common import async_mock_service
 
 from custom_components.menumate import voice_ha
 from custom_components.menumate.const import DOMAIN
-from custom_components.menumate.engine.voice import KINDS, SLOW
+from custom_components.menumate.engine.voice import KINDS, SLOW, Command
 
 from .test_v0150 import _do
 
@@ -141,3 +141,61 @@ async def test_the_ai_reads_what_the_rules_do_not_know(hass, setup) -> None:
     # En fejl i én ting stopper ikke de andre
     reply = await _say(hass, "vi spiser ude i dag, byt mandag og mandag og sæt te på listen")
     assert "Te står på listen" in reply
+
+
+async def test_one_wrong_item_does_not_stop_the_rest(hass, setup) -> None:
+    manager = setup.runtime_data
+    await _say(hass, "læg 2 l mælk, 500 g smør og 6 æg på lager")
+    reply = await manager._reply(Command("used", ("3 kg mælk", "smør", "kaviar", "æg", "æg")))
+    assert "kg" in reply and "Smør, æg og æg er trukket fra lageret." in reply
+    assert "Kaviar stod ikke på lageret." in reply
+    assert [i.name for i in manager.pantry.items] == ["mælk"]
+    await manager._reply(Command("avoid", ("koriander",)))
+    reply = await manager._reply(Command("avoid", ("koriander", "oliven")))
+    assert "Oliven bliver ikke brugt mere." in reply and "koriander" in reply.casefold()
+    reply = await manager._reply(Command("favorite", ("oliven", "laks")))
+    assert "Laks bliver brugt oftere." in reply and len(manager.favorites) == 1
+
+
+async def test_every_command_on_a_real_menu(hass, setup) -> None:
+    manager = setup.runtime_data
+    today = dt_util.now().date()
+    one, two, three = (today + timedelta(days=n) for n in (1, 2, 3))
+
+    async def say(kind, *items, **more) -> str:
+        return await manager._reply(Command(kind, items, **more))
+
+    for kind in ("dish", "recipe", "start", "cooked", "skip"):
+        assert "Der er ingen ret" in await say(kind)
+    assert "ikke noget på lageret" in await say("stock")
+    assert "ingen menu" in await say("recalc") and "REMA" in await say("rema")
+    await _do(hass, "generate_plan", start_date=one.isoformat())
+    manager._set_options(monthly_budget=3000, dinner_time="18:00:00", cooks=True)
+    await hass.async_block_till_done()
+    assert "Næste er" in await say("dish") and "Gå i gang kl. 1" in await say("start", day=one)
+    await say("stock_add", "2 l mælk", "500 g kylling", frozen=True)
+    assert await say("stock", frozen=True) == "I har 2 l mælk og 500 g kylling."
+    assert await say("still", "mælk", "guld") == (
+        "Godt, mælk er der stadig. Guld stod ikke på lageret."
+    )
+    assert await say("cook", "simone", day=one) == "Simone laver mad i morgen."
+    assert await say("who_cooks", day=one) == "Simone laver mad i morgen."
+    assert "Der er 3000 kroner tilbage" in await say("budget")
+    assert "regnet om" in await say("recalc")
+    left = await say("list")
+    name = left.removeprefix("På listen står ").split(",")[0].split(" og ")[0].rstrip(".")
+    assert "taget af listen" in await say("remove", name) and name not in await say("list")
+    first, second = manager.dinners[1].dish.name, manager.dinners[2].dish.name
+    assert "byttet plads" in await say("swap_days", day=two, other=three)
+    assert [d.dish.name for d in manager.dinners[1:3]] == [second, first]
+    assert "Velbekomme" in await say("cooked", day=one)
+    assert "kan ikke flyttes" in await say("swap_days", day=one, other=two)
+    assert "ude" in await say("eat_out", day=two) and manager.out_dates() == [two]
+    assert "hjemme" in await say("eat_in", day=two) and not manager.out_dates()
+    assert "sprunget over" in await say("skip", day=two)
+    assert "dagen efter" in await say("double", day=two) and manager.dinners[2].is_leftovers
+    assert second in await say("rate", text="hit", day=two)
+    for command in (Command("easy", day=two), Command("swap", day=two, text="fisk")):
+        before = manager.dinners[1].dish.name
+        await manager._do_slow([command])
+        assert manager.dinners[1].dish.name != before

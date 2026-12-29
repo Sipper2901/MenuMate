@@ -170,6 +170,18 @@ class House:
         assert step["type"] == "create_entry", step
 
 
+# Appens første spørgsmål når aldrig frem, som når forbindelsen går lige i det øjeblik
+LOST = f"""(() => {{
+  const send = WebSocket.prototype.send;
+  let first;
+  WebSocket.prototype.send = function (text) {{
+    const app = typeof text === "string" && /"type":"{APP}\\/(homes\\/)?subscribe"/.test(text);
+    if (app && (first ||= this) === this) {{ window.tabt = true; return; }}
+    return send.call(this, text);
+  }};
+}})()"""
+
+
 class Server:
     """Home Assistant i sit eget program, så det kan genstartes."""
 
@@ -249,14 +261,21 @@ async def new_page(
 async def restart(
     browser: Any, house: House, server: Server, path: str, name: str, after: Any
 ) -> list[str]:
-    """Genstart Home Assistant med siden åben. Noget nyt skal komme frem, uden at den bliver hentet igen."""
+    """Genstart Home Assistant med siden åben. Noget nyt skal komme frem, uden at den bliver hentet igen.
+
+    Den anden side mister forbindelsen, mens den venter på sit allerførste svar."""
     bad: list[str] = []
-    page = await new_page(browser, house, 390, f"{path} under en genstart", bad, [])
-    await page.goto(BASE + path, timeout=90000)
-    await page.wait_for_function(FIND, arg=name, timeout=90000)
-    if press := after.get("press"):
-        await page.locator(press).first.click()
-    await page.evaluate("window.samme = true")
+    press, pages = after.get("press"), []
+    for where in ("under en genstart", "midt i en genstart"):
+        page = await new_page(browser, house, 390, f"{path} {where}", bad, [])
+        if pages:
+            await page.add_init_script(LOST)
+        await page.goto(BASE + path, timeout=90000)
+        await page.wait_for_function(FIND, arg=name, timeout=90000)
+        if press and not pages:
+            await page.locator(press).first.click()
+        await page.evaluate("window.samme = true")
+        pages.append(page)
     await house.ws.close()
     await server.stop()
     await asyncio.sleep(2)
@@ -266,17 +285,24 @@ async def restart(
     await house.ready()
     for message in after["send"]:
         await house.ask(message)
-    try:
-        await page.wait_for_function(
-            f"(text) => ({TEXT})().includes(text)", arg=after["see"], timeout=60000
-        )
-        if not await page.evaluate("window.samme"):
-            bad.append(f"{path}: siden blev hentet igen under genstarten")
-    except Exception:
-        await page.screenshot(path=str(ROOT / "browser-fejl.png"))
-        seen = " ".join((await page.evaluate(TEXT)).split())
-        bad.append(f"{path}: {after['see']!r} kom aldrig frem efter en genstart. {seen[-600:]}")
-    await page.close()
+    for page, where in zip(pages, ("under", "midt i"), strict=True):
+        try:
+            if press and where == "midt i":
+                await page.locator(press).first.click(timeout=60000)
+            await page.wait_for_function(
+                f"(text) => ({TEXT})().includes(text)", arg=after["see"], timeout=60000
+            )
+            if where == "midt i" and APP != "menumate" and not await page.evaluate("window.tabt"):
+                bad.append(f"{path}: prøven tabte ikke noget, så den prøver ikke noget")
+            if not await page.evaluate("window.samme"):
+                bad.append(f"{path}: siden blev hentet igen {where} genstarten")
+        except Exception:
+            await page.screenshot(path=str(ROOT / "browser-fejl.png"))
+            seen = " ".join((await page.evaluate(TEXT)).split())
+            bad.append(
+                f"{path}: {after['see']!r} kom aldrig frem {where} en genstart. {seen[-600:]}"
+            )
+        await page.close()
     print(f"{path}: genstartet", flush=True)
     return bad
 
