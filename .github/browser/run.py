@@ -270,7 +270,7 @@ async def test(folder: Path, luck: Any) -> list[str]:
 
 async def main() -> int:
     luck = [int(x) for x in sys.argv[1:3]] + [30, 1][len(sys.argv) - 1 :]
-    with tempfile.TemporaryDirectory() as name:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as name:
         folder = Path(name)
         (folder / "configuration.yaml").write_text(CONFIG + f"http: {{server_port: {PORT}}}\n")
         (folder / "custom_components").mkdir()
