@@ -423,7 +423,8 @@ tilbud i butikkerne i nærheden.
   ugen med kvitteringernes beløb i stedet for skønnet – også det, der ikke står på menuen.
   Kvitteringerne vises også pr. butik.
 - **Madbudget:** skriv jeres budget pr. måned, så viser kortet, hvad der er tilbage, hvad I kan
-  bruge pr. dag resten af måneden, og om resten af indkøbslisten kan nå at være der.
+  bruge pr. dag resten af måneden, og om resten af indkøbslisten kan nå at være der. I får
+  besked, når 80 % er brugt, og når budgettet er brugt op.
 - **Hvad retten kostede:** tryk **Lavet** på en ret, så husker MenuMate, hvad den kostede at lave
   (også det, der kom fra lageret), og pr. portion. Det står på retten og i *Økonomi*.
 - **Nem aften:** knappen på en ret skifter den ud med noget hurtigt (standard 20 minutter), helst

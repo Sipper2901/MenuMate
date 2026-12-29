@@ -49,7 +49,8 @@ const missing = {
       },
       // const Base = withGame(Plain): resten af klassen står i en anden fil, så den kan ikke tjekkes
       VariableDeclarator(node) {
-        const from = node.init && node.init.type === "CallExpression" && node.init.arguments[0];
+        let from = node.init && node.init.type === "CallExpression" && node.init;
+        while (from && from.type === "CallExpression") [from] = from.arguments; // withMore(withGame(Plain))
         if (from && from.type === "Identifier" && classes.has(from.name)) classes.set(node.id.name, { base: from.name, own: new Set(), calls: [], split: true });
       },
       AssignmentExpression(node) {
