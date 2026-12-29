@@ -950,7 +950,7 @@ const TEXT = {
     lineHint: "Tap a line to correct it. The pantry follows, and the correction is remembered.",
     lineWhat: "What is it?",
     lineFix: "Correct the line",
-    lineName: "Item, e.g. kokosmel",
+    lineName: "Item, e.g. coconut flour",
     lineAmount: "Amount, e.g. 200 g",
     lineCat: "Category",
     lineCancel: "Cancel",
@@ -1033,7 +1033,7 @@ const TEXT = {
     wasteAdd: "Add to the list",
     fridge: "Dish from fridge or freezer",
     fridgeHint: "Write what you have and want to use today, also things not in the pantry. The weekly menu is not changed.",
-    fridgePlaceholder: "E.g. kyllingebryst, porre, fløde",
+    fridgePlaceholder: "E.g. chicken breast, leek, cream",
     fridgeSource: "The food comes from",
     fridgeSources: { both: "Both", fridge: "🥛 Fridge and cupboard", freezer: "❄️ Freezer", typed: "Only what I write" },
     fridgeThaw: "Must thaw in the fridge first: {items}",
@@ -2003,16 +2003,18 @@ function roundDur(seconds, da) {
  * bruges, så man kigger til maden i tide. "Steg 3 min pr. side" er også 3. */
 function stepTimers(text) {
   const found = [];
-  const re = /(\d+(?:[.,]\d+)?|½|\ben halv|\ben|\bet)(?:\s*(?:-|–|til|to)\s*\d+(?:[.,]\d+)?)?\s*(minutter|minutes?|min\b|timer?\b|hours?\b|kvarter\b)/gi;
+  const re = /(\d+(?:[.,]\d+)?|½|\ben halv|\ben|\bet)(?:\s*(?:-|–|til|to)\s*\d+(?:[.,]\d+)?)?\s*(minut(?:ter|es?)?|min\b|time(?:rs?|s)?\b|hours?\b|kvarters?\b)/gi;
   // "1 time og 20 min" er ét ur, ikke to
-  const plain = String(text || "").replace(/(\d+)?\s*½/g, (_, n) => ` ${n || 0}.5`).replace(/\b(\d+)\s+1\/2\b/g, "$1.5").replace(/\bhalvanden\b/gi, "1.5")
+  const plain = String(text || "").replace(/(\d+)?\s*½/g, (_, n) => ` ${n || 0}.5`).replace(/\b(?:(\d+)\s+)?1\/2\b/g, (_, n) => `${n || 0}.5`).replace(/¾|\b3\/4\b/g, "0.75").replace(/¼|\b1\/4\b/g, "0.25").replace(/\bhalvanden\b/gi, "1.5")
+    .replace(/\bhalf an hour\b/gi, "30 min").replace(/\ban? (?=hour|minute)/gi, "1 ")
+    .replace(/\b(to|tre|fire|one|two|three|four)(?=\s+(?:time|minut|hour))/gi, (w) => ({ to: 2, tre: 3, fire: 4, one: 1, two: 2, three: 3, four: 4 })[w.toLowerCase()])
     .replace(/\b(\d+|et|to|tre)\s+kvarter\b/gi, (_, n) => `${({ et: 1, to: 2, tre: 3 }[n.toLowerCase()] || Number(n)) * 15} min`);
-  const joined = plain.replace(/\b(\d+|en)\s*(?:timer?|hours?)\s*(?:og|and)?\s*(\d+)\s*min(?:utter|utes)?\b/gi, (_, h, m) => `${(Number(h) || 1) * 60 + Number(m)} min`);
+  const joined = plain.replace(/\b(\d+|en)\s*(?:timer?|hours?)\s*(?:og|and)?\s*(\d+)\s*min(?:ut(?:ter|es?)?)?\b/gi, (_, h, m) => `${(Number(h) || 1) * 60 + Number(m)} min`);
   for (const m of joined.matchAll(re)) {
     const word = m[1].toLowerCase();
     const n = word === "½" || word === "en halv" ? 0.5 : word === "en" || word === "et" ? 1 : Number(word.replace(",", "."));
     const unit = m[2].toLowerCase();
-    const minutes = n * (unit.startsWith("t") || unit.startsWith("h") ? 60 : unit === "kvarter" ? 15 : 1);
+    const minutes = n * (unit.startsWith("t") || unit.startsWith("h") ? 60 : unit.startsWith("kvarter") ? 15 : 1);
     if (minutes >= 0.5 && minutes <= 1440 && !found.includes(minutes)) found.push(minutes);
   }
   return found.slice(0, 3);
@@ -3464,7 +3466,8 @@ class MenuMateCard extends HTMLElement {
   _amount(text) {
     // "412,50", "412.50", "1.234,50 kr.", "3.400" -> 412.5 / 1234.5 / 3400
     let v = String(text || "").replace(/kr\.?|dkk/gi, "").replace(/\s/g, "");
-    if (v.includes(",") && v.lastIndexOf(".") > v.indexOf(",")) v = v.replace(/,/g, "");
+    if (/^\d{1,3}(,\d{3})+$/.test(v)) v = v.replace(/,/g, ""); // "1,200" på engelsk
+    else if (v.includes(",") && v.lastIndexOf(".") > v.indexOf(",")) v = v.replace(/,/g, "");
     else if (v.includes(",")) v = v.replace(/\./g, "").replace(",", ".");
     else if (/^\d{1,3}(\.\d{3})+$/.test(v)) v = v.replace(/\./g, "");
     const n = Number(v);
@@ -3770,7 +3773,8 @@ class MenuMateCard extends HTMLElement {
   _unitOptions(current) {
     const units = ["stk", "g", "kg", "ml", "dl", "l", "pakke", "dåse"];
     if (current && !units.includes(current)) units.unshift(current);
-    return units.map((u) => `<option value="${esc(u)}" ${u === current ? "selected" : ""}>${esc(u)}</option>`).join("");
+    const names = this._lang() === "da" ? {} : { stk: "pcs", pakke: "pack", dåse: "can" };
+    return units.map((u) => `<option value="${esc(u)}" ${u === current ? "selected" : ""}>${esc(names[u] || u)}</option>`).join("");
   }
 
   async _service(service, data = {}) {
@@ -5217,7 +5221,7 @@ class MenuMateCard extends HTMLElement {
     const fix = !fresh && !x.food && (this._prefs().helpers || {}).fixmate ? `<button class="btn" data-act="line-fixmate" ${off}>🧰 ${esc(t.toFixmate)}</button>` : "";
     return `<div class="lineform">${x.text ? `<small>${esc(t.lineSays)}: ${esc(x.text)}</small>` : ""}
         ${input("line-name", t.lineName, x.name)}
-        <div class="two">${input("line-amount", t.lineAmount, x.amount)}${input("line-price", t.linePrice, x.price === "" ? "" : String(x.price).replace(".", ","), 'inputmode="decimal"')}</div>
+        <div class="two">${input("line-amount", t.lineAmount, x.amount)}${input("line-price", t.linePrice, x.price === "" ? "" : this._num(x.price), 'inputmode="decimal"')}</div>
         <select data-select="line-cat" aria-label="${esc(t.lineCat)}">${opts}</select>
         <div class="acts"><button class="btn primary" data-act="line-save" ${off}>${esc(t.save)}</button><button class="btn" data-act="line-cancel">${esc(t.lineCancel)}</button>${fresh ? "" : `<button class="btn" data-act="line-remove" ${off}>${esc(this._lineArm ? t.lineSure : t.lineRemove)}</button>`}${back}${fix}</div></div>`;
   }
@@ -6687,8 +6691,8 @@ class MenuMateCard extends HTMLElement {
         const fresh = this._lineEdit === "new";
         const x = fresh ? { name: "", amount: "", price: "" } : this._lines && this._lines.lines[this._lineEdit];
         if (!x) break;
-        const raw = String(this._in["line-price"] ?? x.price).trim().replace(/\./g, (m, i, all) => (all.includes(",") ? "" : m)).replace(",", ".");
-        const price = raw === "" ? 0 : Number(raw);
+        const raw = this._in["line-price"];
+        const price = raw === undefined ? Number(x.price) || 0 : raw.trim() === "" ? 0 : this._amount(raw);
         if (!(price >= 0) && (fresh || this._in["line-price"] !== undefined)) {
           this._say(this.t.lineBadPrice, true);
           break;

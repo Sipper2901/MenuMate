@@ -63,11 +63,39 @@ _GROUPS: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
     (("kylling", "chicken"), ("kylling", "chicken")),
     (
         ("oksekød", "okse", "beef"),
-        ("okse", "beef", "hakket kød", "kalv", "culotte", "bøf", "entrecote", "steak", "tyksteg"),
+        (
+            "okse",
+            "beef",
+            "hakket kød",
+            "kalv",
+            "culotte",
+            "bøf",
+            "entrecote",
+            "steak",
+            "tyksteg",
+            "ribeye",
+            "roastbeef",
+            "mørbrad",
+            "højreb",
+        ),
     ),
     (
         ("svinekød", "svin", "flæsk", "pork"),
-        ("svin", "flæsk", "pork", "nakke", "kotelet", "mørbrad"),
+        (
+            "svin",
+            "flæsk",
+            "pork",
+            "nakke",
+            "kotelet",
+            "mørbrad",
+            "ribben",
+            "kamsteg",
+            "skinke",
+            "bacon",
+            "schnitzel",
+            "gris",
+            "medister",
+        ),
     ),
     (("laks", "salmon"), ("laks", "salmon")),
     (("torsk", "cod"), ("torsk", "cod")),
@@ -86,6 +114,19 @@ _NOT_A_PROMISE = ("rispapir", "rice paper")
 _NOT_AFTER = {"ris": r"(?!t)"}
 
 
+# Ord, der kun lige har varens bogstaver i sig: der er ikke ris i "friske tomater" eller
+# "grisekød", og kyllingebouillon er ikke kylling.
+_RICE = re.compile(r"(?<![a-zæøå])ris(?!t)|(?<![gk])ris(?![a-zæøå])")
+_NOT_THE_ITEM = re.compile(
+    r"[a-zæøå]*(?:bouillon|fond|krydderi|kartoffelmel|rispapir)[a-zæøå]*"
+    r"|(?:karry|curry|tomat|miso|chili|tamarind|oliven|sesam)\s?pasta"
+)
+
+
+def _holds(word: str, name: str) -> bool:
+    return _RICE.search(name) is not None if word == "ris" else word in name
+
+
 def _word_start(word: str, title: str) -> bool:
     pattern = rf"(?<![a-zæøå]){re.escape(word)}{_NOT_AFTER.get(word, '')}"
     return re.search(pattern, title) is not None
@@ -96,13 +137,14 @@ def missing_from_title(title: str, ingredient_names: Iterable[str]) -> list[str]
     text = title.lower()
     for skip in _NOT_A_PROMISE:
         text = text.replace(skip, " ")
-    names = [n.lower() for n in ingredient_names if n]
+    text = _NOT_THE_ITEM.sub(" ", text)
+    names = [_NOT_THE_ITEM.sub(" ", n.lower()) for n in ingredient_names if n]
     missing: list[str] = []
     for title_words, ingredient_words in _GROUPS:
         hit = next((w for w in title_words if _word_start(w, text)), None)
         if hit is None:
             continue
-        if not any(word in name for name in names for word in ingredient_words):
+        if not any(_holds(word, name) for name in names for word in ingredient_words):
             missing.append(hit)
     return missing
 

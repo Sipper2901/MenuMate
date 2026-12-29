@@ -16,13 +16,55 @@ from .ingredients import is_staple, normalise_name, to_base
 # Hovedprotein: (gruppe, ord der afslører den). Rækkefølgen betyder noget: "kyllingebryst" er
 # kylling, før det kan blive noget andet.
 PROTEINS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("kylling", ("kylling", "chicken", "høne")),
+    ("kylling", ("kylling", "chicken", "høne", "hønse", "suppehøne", "majskylling", "landkylling")),
     ("kalkun", ("kalkun", "turkey")),
     ("and", ("andebryst", "andelår", "andesteg", "juleand", "duck")),
     ("laks", ("laks", "salmon")),
     ("tun", ("tun", "tuna")),
-    ("rejer", ("reje", "rejer", "shrimp", "prawn")),
-    ("hvid fisk", ("torsk", "sej", "kuller", "rødspætte", "fisk", "cod", "fish")),
+    ("rejer", ("reje", "tigerreje", "kæmpereje", "jomfruhummer", "shrimp", "prawn", "scampi")),
+    (
+        "hvid fisk",
+        (
+            (
+                "torsk",
+                "sej",
+                "mørksej",
+                "kuller",
+                "kulmule",
+                "rødspætte",
+                "helleflynder",
+                "hellefisk",
+                "søtunge",
+                "pangasius",
+                "tilapia",
+                "havtaske",
+                "havkat",
+                "skrubbe",
+                "fisk",
+                "cod",
+                "fish",
+                "haddock",
+                "halibut",
+                "hake",
+                "plaice",
+            )
+        ),
+    ),
+    (
+        "fed fisk",
+        (
+            "ørred",
+            "havørred",
+            "regnbueørred",
+            "fjeldørred",
+            "makrel",
+            "sild",
+            "sardin",
+            "trout",
+            "mackerel",
+            "herring",
+        ),
+    ),
     (
         "svin",
         (
@@ -37,14 +79,69 @@ PROTEINS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "ham",
             "gris",
             "ribben",
+            "spareribs",
+            "kamsteg",
+            "kassler",
+            "pancetta",
+            "stegeflæsk",
+            "frilandsgris",
         ),
     ),
     ("lam", ("lam", "lamb")),
-    ("okse", ("okse", "bøf", "beef", "kalv", "veal")),
-    ("hakket kød", ("hakket", "hakkekød", "hakkebøf", "minced", "ground")),
-    ("pølser", ("pølse", "sausage")),
+    (
+        "okse",
+        (
+            "okse",
+            "bøf",
+            "beef",
+            "kalv",
+            "veal",
+            "entrecote",
+            "entrecôte",
+            "ribeye",
+            "culotte",
+            "flanksteak",
+            "tyksteg",
+            "tykkam",
+            "roastbeef",
+            "hereford",
+            "steak",
+        ),
+    ),
+    ("hakket kød", ("hakket", "hakkekød", "hakkebøf", "kødfars", "minced", "ground")),
+    (
+        "pølser",
+        (
+            "pølse",
+            "grillpølse",
+            "wienerpølse",
+            "wiener",
+            "frankfurter",
+            "cocktailpølse",
+            "ristepølse",
+            "medister",
+            "chorizo",
+            "salsiccia",
+            "bratwurst",
+            "sausage",
+        ),
+    ),
     ("æg", ("æg", "skrabeæg", "egg")),
-    ("bælgfrugter", ("linse", "kikært", "bønne", "lentil", "chickpea", "bean")),
+    (
+        "bælgfrugter",
+        (
+            "linse",
+            "kikært",
+            "bønne",
+            "kidneybønne",
+            "edamame",
+            "smørbønne",
+            "falafel",
+            "lentil",
+            "chickpea",
+            "bean",
+        ),
+    ),
     ("tofu", ("tofu", "tempeh")),
 )
 
@@ -121,6 +218,11 @@ def protein_of(dish: Dish) -> str | None:
 
 # Smager af det, men er det ikke: kyllingebouillon, fiskesauce, kyllingekrydderi.
 FLAVOURINGS = ("bouillon", "bouillonterning", "fond", "krydderi", "sauce", "sovs", "stock")
+# Begynder med navnet på noget kød, men er det ikke
+_NOT_PROTEIN = (
+    *("bøftomat", "grissini", "lambrusco", "lamel", "tunge", "hampefrø", "hampehjerter", "hemp"),
+    *("æggenud", "æggeplante", "ægplante", "eggplant", "bønnespire", "skinkekryd"),
+)
 _MINCED_KINDS = ("kød", "fars", "bøf", "bøffer", "meat")
 
 
@@ -138,7 +240,7 @@ def protein_group(text: str) -> str | None:
         for word in words:
             if word.startswith("hamburger") and not word.startswith("hamburgerryg"):
                 continue  # "ham" er skinke på engelsk, men en hamburger er det ikke
-            if word.startswith(("bøftomat", "grissini")):
+            if word.startswith(_NOT_PROTEIN):
                 continue
             if any(word.startswith(s) for s in starts) or (group == "æg" and word.endswith("æg")):
                 return group
