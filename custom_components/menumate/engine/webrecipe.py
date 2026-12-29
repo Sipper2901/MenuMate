@@ -544,12 +544,19 @@ _STEPS_LINE = re.compile(
 _SOURCE_LINE = re.compile(r"^(?:kilde|source):\s*(.+)$", re.I)
 
 
+def servings_text(value: float, language: str) -> str:
+    """ "4" eller "2,5"."""
+    text = f"{round(value, 2):g}"
+    return text.replace(".", ",") if language == "da" else text
+
+
 def share_text(recipe: Dish, info: RecipeInfo, language: str) -> str:
     """Opskriften som en besked. Kan læses af alle og hentes ind igen med ``read_shared``."""
     ingredients, method, people, source = _SHARE.get(language, _SHARE["en"])
     lines = [
         f"🍽️ {recipe.name}",
-        f"{recipe.minutes} min · {recipe.base_servings:g} {info.makes or people}",
+        f"{recipe.minutes} min · {servings_text(recipe.base_servings, language)} "
+        f"{info.makes or people}",
     ]
     if recipe.description:
         lines += ["", recipe.description]

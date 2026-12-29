@@ -21,7 +21,7 @@ from homeassistant.util import dt as dt_util
 from .const import DOMAIN
 from .engine.ai_output import Dish
 from .engine.pictures import own_picture, web_url
-from .engine.webrecipe import ingredient_lines, share_text
+from .engine.webrecipe import ingredient_lines, servings_text, share_text
 
 if TYPE_CHECKING:
     from .manager import MenuMateManager as _Base
@@ -127,7 +127,8 @@ def share_page(manager: Any, recipe: Dish) -> str:
     """Siden som HTML. Opskriften ligger der også som data, så andre programmer kan hente den."""
     info, tr = manager.info_for(recipe.name), manager.tr
     lines = ingredient_lines(recipe.ingredients, info.sections)
-    amount = f"{recipe.base_servings:g} {info.makes or tr('share_people')}"
+    servings = servings_text(recipe.base_servings, manager.language)
+    amount = f"{servings} {info.makes or tr('share_people')}"
     picture = info.picture if own_picture(info.picture) or web_url(info.picture) else ""
     data: dict[str, Any] = {
         "@context": "https://schema.org",

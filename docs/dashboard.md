@@ -29,11 +29,11 @@ Trykker du på *Kogetilstand*, fylder opskriften hele skærmen med ét trin ad g
 | Sektion | Indhold |
 | --- | --- |
 | Ugens menu | Retterne med ugedag, dato og tilberedningstid. Viser "laver menu …" mens AI'en arbejder, og en fejl hvis det gik galt. Knapper: *Lav ugens menu* og *Prøv med 3 retter* |
-| Dagens ret | Mængder til jeres husstand og fremgangsmåde. Er der ingen ret i dag, står den næste. Under den: *Hit*, *Ganske fin* og *Kan ikke li* |
+| Dagens ret | Mængder til jeres husstand og fremgangsmåde. Er der ingen ret i dag, står den næste. Under den: *Hit*, *Ganske fin* og *Kan ikke lide* |
 | Indkøb | Indkøbslisten (kan afkrydses) og den skønnede pris |
 | Lager | Det, der ligger på lageret, med mængde, holdbarhed og om det skal bruges først |
 
-Bedømmelsesknapperne vises kun, når der er en ret i dag. *Kan ikke li* gælder hele
+Bedømmelsesknapperne vises kun, når der er en ret i dag. *Kan ikke lide* gælder hele
 husstanden og spørger først. Vil du kun registrere, at nogle ikke kunne lide retten, bruger du
 handlingen `menumate.rate_dish` med `disliked_by` (se herunder).
 
