@@ -35,9 +35,11 @@ _NUMBER = re.compile(
 # "2-3 æg": begge tal følger med
 _RANGE = re.compile(
     rf"(?<![\d.,/–-])(?P<a>\d+(?:[.,]\d+)?)\s*[-–]\s*(?P<b>\d+(?:[.,]\d+)?)"
-    rf"(?P<rest>\s*(?:(?:{_UNITS})\b\.?)?\s+(?:[^\W\d]+\s+){{0,2}}[^\W\d]+)",
+    rf"(?P<rest>\s*(?:(?P<u>{_UNITS})\b\.?)?\s+(?:[^\W\d]+\s+){{0,2}}[^\W\d]+)",
     re.IGNORECASE,
 )
+_AMOUNT = re.compile(r"([\d.,]*[¼½¾]?)\s*([^\W\d]+)")  # tallet og enheden i en færdig mængde
+_MEASURES = frozenset({"kg", "g", "l", "dl", "ml"})
 _SPOONS = frozenset({"spsk", "tsk", "tbsp", "tsp"})
 _QUARTERS = {0: "", 1: "¼", 2: "½", 3: "¾"}
 _LIQUID = ("vand", "water")
@@ -126,8 +128,14 @@ def scaled_steps(
         high = fix_text(f"{match['b']}{match['rest']}")
         if low == f"{match['a']}{match['rest']}":
             return match[0]
-        first = re.match(r"[\d.,]*[¼½¾]?", low)
-        return f"{first[0] if first else ''}–{high}"
+        if low == high:
+            return high
+        first, last = _AMOUNT.match(low), _AMOUNT.match(high)
+        if first is None:
+            return high
+        # "50 ml–1 dl": skifter enheden undervejs, skal den stå ved begge tal
+        both_units = match["u"] and first[2] in _MEASURES and last and first[2] != last[2]
+        return f"{first[0] if both_units else first[1]}–{high}"
 
     def scale(step: str) -> str:
         # Læs også "½ dl" og "1 1/2 dl". Ændres der intet i trinet, bliver det stående, som det er.

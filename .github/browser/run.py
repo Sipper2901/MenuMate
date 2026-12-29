@@ -1,6 +1,6 @@
 """Prøver appen i et rigtigt Home Assistant med en rigtig browser. Filen er ens i alle Mate-apps.
 
-Den installerer appen, som man selv gør det, lægger lidt i den (data.json), åbner siden og kortet på
+Den installerer appen, som man selv gør det, lægger lidt i den (data.json), åbner siden og alle kort på
 en telefon og en stor skærm og trykker tilfældigt på alt. Den fejler, hvis appen giver en fejl i
 browseren eller et fejlspor i loggen. Home Assistant må kun tale med sig selv imens.
 
@@ -238,6 +238,16 @@ def traces(log: str) -> list[str]:
     return [b[-1500:] for b in blocks if "Traceback" in b and f"custom_components/{APP}/" in b]
 
 
+def cards() -> list[str]:
+    """Alle de kort, appen selv melder til Home Assistants liste over kort."""
+    found: set[str] = set()
+    for file in (ROOT / "custom_components" / APP / "frontend").glob("*.js"):
+        text = file.read_text(encoding="utf-8")
+        found |= set(re.findall(rf"""type:\s*["']({APP}-[a-z-]+|mates-card)["']""", text))
+    assert f"{APP}-card" in found, found
+    return sorted(found)
+
+
 async def test(folder: Path, luck: Any) -> list[str]:
     import aiohttp
     from playwright.async_api import async_playwright
@@ -260,11 +270,12 @@ async def test(folder: Path, luck: Any) -> list[str]:
             await house.ask(message)
         dash = {"type": "lovelace/dashboards/create", "url_path": "mate-test", "title": "Test"}
         await house.ask({**dash, "mode": "storage"})
-        view = {"title": "Test", "cards": [{"type": f"custom:{APP}-card"}]}
+        kinds = cards()
+        views = [{"path": k, "title": k, "cards": [{"type": f"custom:{k}"}]} for k in kinds]
         await house.ask(
-            {"type": "lovelace/config/save", "url_path": "mate-test", "config": {"views": [view]}}
+            {"type": "lovelace/config/save", "url_path": "mate-test", "config": {"views": views}}
         )
-        places = [("/mate-test", f"{APP}-card")]
+        places = [(f"/mate-test/{k}", k) for k in kinds]
         if APP in await house.ask({"type": "get_panels"}):
             places.append((f"/{APP}", f"{APP}-panel"))
         async with async_playwright() as p:
@@ -275,8 +286,10 @@ async def test(folder: Path, luck: Any) -> list[str]:
             browser = await p.chromium.launch(args=args, executable_path=os.environ.get("CHROMIUM"))
             found = []
             for x in places:  # to sider ad gangen, så maskinen kan følge med
+                small = x[1] not in (f"{APP}-card", f"{APP}-panel")
+                time = (min(luck[0], 10), luck[1]) if small else luck
                 found += await asyncio.gather(
-                    *(play(browser, house, *x, width, luck) for width in (390, 1200))
+                    *(play(browser, house, *x, width, time) for width in (390, 1200))
                 )
             await browser.close()
     return list(dict.fromkeys(line for rows in found for line in rows))

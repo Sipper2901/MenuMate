@@ -25,6 +25,9 @@ FILES = {  # filen og de apps, der ikke har den
     "tests/test_diagnostics.py": ("MenuMate",),
     ".github/shared.py": (),
     ".github/browser/run.py": (),
+    ".github/lint/eslint.config.mjs": (),
+    ".github/lint/package.json": (),
+    ".github/lint/package-lock.json": (),
 }
 ELSEWHERE = {
     ("RoomMate", "custom_components/{app}/frontend/hub.js"): "src/hub.js",

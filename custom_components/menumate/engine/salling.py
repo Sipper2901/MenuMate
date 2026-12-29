@@ -413,8 +413,11 @@ class Salling:
         business_id: str,
         business_name: str,
         near: Store | None = None,
+        *,
+        queue: dict[str, None] | None = None,
     ) -> dict[str, list[Offer]]:
         """De priser, der allerede er hentet. Resten lægges i køen (se ``fill``)."""
+        queue = self.queue if queue is None else queue
         brand = brand_of(business_name)
         if brand is None:
             return {}
@@ -455,7 +458,7 @@ class Salling:
             result[name] = offers
         # Først én pris til alle ingredienser, så den næstbedste vare, til sidst de gamle priser.
         for key in [k for wave in waves for k in wave] + stale:
-            self.queue.setdefault(key)
+            queue.setdefault(key)
         return result
 
     async def lookup(self, key: str, today: date, limit: int = DAILY_CALLS) -> bool:
@@ -477,18 +480,16 @@ class Salling:
 
     async def price_now(self, name: str, brand: str, today: date) -> list[Offer]:
         """Til tjekket: slå den bedste vare op med det samme, uden at røre køen."""
-        waiting, self.queue = self.queue, {}
+        own: dict[str, None] = {}  # køen bruges måske af ``fill`` imens
         try:
-            await self.offers([name], today, brand, brand)
-            key = next(iter(self.queue), None)
+            await self.offers([name], today, brand, brand, queue=own)
+            key = next(iter(own), None)
             if key is not None:
                 await self.lookup(key, today, MANUAL_CALLS)
-            return (await self.offers([name], today, brand, brand)).get(name) or []
+            return (await self.offers([name], today, brand, brand, queue=own)).get(name) or []
         except ProviderError as err:
             _LOGGER.debug("Prisen på %s kunne ikke hentes: %s", name, err)
             return []
-        finally:
-            self.queue = waiting
 
     async def fill(self, today: Callable[[], date]) -> int:
         """Tøm køen stille og roligt. Returnerer, hvor mange priser der blev hentet."""

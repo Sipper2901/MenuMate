@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry", "economy", "recipes" eller "wall": vis kun den ene fane, fx et rent lagerkort eller en vægskærm). */
 
-const CARD_VERSION = "0.49.1";
+const CARD_VERSION = "0.50.0";
 const MAX_BON = 8; // billeder ad gangen
 const MAX_PAGES = 6; // billeder af den samme opskrift
 
@@ -2084,6 +2084,17 @@ const MORE = {
     fromText: "From a message", textHint: "Paste the text with the recipe", textRead: "Read the text",
   },
 };
+/** MenuMates egne tjenester. Gennem vores eget kald bliver et nej til brugeren ikke en fejl i loggen. */
+async function callMenu(hass, service, data, answer = false) {
+  try {
+    return await hass.callWS({ type: "menumate/call", service, data: data || {}, answer });
+  } catch (err) {
+    if (!err || err.code !== "unknown_command") throw err;
+    // Opdateret, men Home Assistant er ikke genstartet endnu
+    return hass.callWS({ type: "call_service", domain: "menumate", service, service_data: data || {}, return_response: answer });
+  }
+}
+
 const SIMPLE_KEY = "menumate-simple";
 const SIMPLE_TABS = ["today", "shopping", "pantry"];
 
@@ -2380,15 +2391,8 @@ class MenuMateCard extends HTMLElement {
     return `<ha-icon class="icon" icon="mdi:${name}"></ha-icon>`;
   }
 
-  /** MenuMates egne tjenester. Gennem vores eget kald bliver et nej til brugeren ikke en fejl i loggen. */
-  async _menu(service, data, answer = false) {
-    try {
-      return await this._hass.callWS({ type: "menumate/call", service, data: data || {}, answer });
-    } catch (err) {
-      if (!err || err.code !== "unknown_command") throw err;
-      // Opdateret, men Home Assistant er ikke genstartet endnu
-      return this._hass.callWS({ type: "call_service", domain: "menumate", service, service_data: data || {}, return_response: answer });
-    }
+  _menu(service, data, answer = false) {
+    return callMenu(this._hass, service, data, answer);
   }
 
   async _call(domain, service, data, okText) {
@@ -3947,6 +3951,9 @@ class MenuMateCard extends HTMLElement {
     // AI'en kan være minutter om det. Sensoren viser, hvor langt den er, så kortet venter ikke.
     this._menu("import_recipe", data, true).catch((err) => {
       if (err && err.code === 3) return; // forbindelsen røg, men Home Assistant læser videre
+      // Gik det galt, skal man ikke finde linket eller beskeden frem igen
+      if (data.url && !this._in.rburl) this._in.rburl = data.url;
+      if (data.text && !this._in.rbtext) this._in.rbtext = data.text;
       this._say(`${this.t.failed}: ${(err && err.message) || err}`, true);
     });
     this._rb = { ...this._rb, view: "list" };
@@ -6432,6 +6439,7 @@ class MenuMateCard extends HTMLElement {
         }
         break;
       case "tab":
+        if (this._camera) this._scanStop(); // kameraet må ikke stå tændt bag en anden fane
         this._tab = el.dataset.tab || "menu";
         this._bookFailed = null; // prøv igen, hvis opskrifterne ikke kunne hentes
         this._armClear = false;
@@ -6439,6 +6447,7 @@ class MenuMateCard extends HTMLElement {
         this._render();
         break;
       case "simple":
+        if (this._camera) this._scanStop();
         this._simpleOn = !this._simpleOn;
         this._tab = "";
         try {
@@ -6972,7 +6981,7 @@ class MenuMateCard extends HTMLElement {
         const typed = this._in[`fb:${date}`];
         delete this._in[`fb:${date}`];
         if (this.shadowRoot.activeElement) this.shadowRoot.activeElement.blur();
-        this._call("menumate", "dish_feedback", { dish: dinner.dish, feedback: tags, comment: (typed !== undefined ? typed : old.comment).trim() }, this.t.fbSaved);
+        this._callKeep("dish_feedback", { dish: dinner.dish, feedback: tags, comment: (typed !== undefined ? typed : old.comment).trim() }, this.t.fbSaved, typed ? { [`fb:${date}`]: typed } : {});
         break;
       }
       case "fb-forget":
@@ -7499,6 +7508,7 @@ class MenuMateCook extends HTMLElement {
   open(card, date) {
     this._card = card;
     this._date = date;
+    this._last = null;
     const d = this._dinner();
     if (!d) return;
     const done = new Set(card._steps[`${date}|${d.dish}`] || []);
@@ -7544,7 +7554,9 @@ class MenuMateCook extends HTMLElement {
 
   async _stayAwake() {
     try {
-      this._lock = await navigator.wakeLock.request("screen");
+      const lock = await navigator.wakeLock.request("screen");
+      if (!this.hasAttribute("open")) return void lock.release().catch(() => {}); // lukket imens
+      this._lock = lock;
       this._awake = true;
     } catch (_e) {
       this._awake = false;
@@ -7558,20 +7570,32 @@ class MenuMateCook extends HTMLElement {
     return (menu && menu.attributes) || {};
   }
 
+  /** Er Home Assistant eller MenuMate væk lige nu, fx midt i en genstart? */
+  _away() {
+    const card = this._card;
+    const menu = card._hass && card._hass.states[card._ids().menu];
+    return !menu || menu.state === "unavailable" || card._hass.connected === false;
+  }
+
+  /** Retten, der laves. Under en genstart huskes den, så opskriften bliver på skærmen. */
   _dinner() {
-    return (this._menu().dinners || []).find((d) => d.date === this._date && (d.steps || []).length);
+    const found = (this._menu().dinners || []).find((d) => d.date === this._date && (d.steps || []).length);
+    if (found) this._last = found;
+    else if (!this._away()) this._last = null;
+    return this._last;
   }
 
   /** Urene på serveren og dem, der lige er løbet ud. */
   _timers() {
     const now = Date.now();
     for (const x of this._menu().timers || []) this._known.set(x.id, x);
+    const away = this._away(); // så er listen tom, men urene går stadig
     const live = new Set((this._menu().timers || []).map((x) => x.id));
     for (const [id, x] of this._known) {
       if (Date.parse(x.ends) <= now) {
         if (!this._ringing.has(id) && now - Date.parse(x.ends) < 60000) this._ringing.set(id, x);
         this._known.delete(id);
-      } else if (!live.has(id) && Date.parse(x.ends) - now > 3000) this._known.delete(id); // stoppet et andet sted
+      } else if (!away && !live.has(id) && Date.parse(x.ends) - now > 3000) this._known.delete(id); // stoppet et andet sted
     }
     return [...this._ringing.values(), ...[...this._known.values()].filter((x) => !this._ringing.has(x.id))];
   }
@@ -7764,7 +7788,7 @@ class MenuMateLogCard extends HTMLElement {
     this._loading = true;
     try {
       const data = this._log && !force ? { rev: this._log.rev } : {};
-      const out = await this._menu("get_ai_log", data, true);
+      const out = await callMenu(this._hass, "get_ai_log", data, true);
       const got = (out && out.response) || {};
       if (!got.same) this._log = got;
       this._error = "";
@@ -7850,7 +7874,7 @@ class MenuMateLogCard extends HTMLElement {
     const root = this.shadowRoot;
     root.querySelector("[data-toggle]").addEventListener("click", async () => {
       try {
-        await this._menu("set_ai_log", { enabled: !log.on });
+        await callMenu(this._hass, "set_ai_log", { enabled: !log.on });
       } catch (err) {
         this._error = (err && err.message) || String(err);
         this._render();

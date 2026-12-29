@@ -191,6 +191,21 @@ async def test_daily_limit(salling, api) -> None:
     assert await salling.fill(lambda: TODAY + timedelta(days=1)) == 1
 
 
+async def test_check_by_hand_leaves_the_queue_alone(salling, api) -> None:
+    """Tjekket må ikke tage køen fra det job, der er ved at hente priserne i baggrunden."""
+    await _offers(salling, "hakket oksekød", "kartofler")
+    waiting = list(salling.queue)
+    seen = []
+
+    async def fetch(path):
+        seen.append(list(salling.queue))
+        return await api(path)
+
+    salling._fetch = fetch
+    assert [o.price for o in await salling.price_now("letmælk", "Netto", TODAY)] == [11.5]
+    assert seen == [waiting] and list(salling.queue) == waiting
+
+
 async def test_item_the_store_does_not_carry(salling, api) -> None:
     await _offers(salling, "hakket oksekød")
     api.fail["/v2/products/111"] = SallingError("x", 404)
