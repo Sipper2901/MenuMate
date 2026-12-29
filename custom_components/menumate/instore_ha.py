@@ -113,8 +113,8 @@ class StoreNoticeMixin(_Base):
         return {
             "on": self.store_notice_on,
             "people": [
-                {"id": s.entity_id, "name": s.name, "phones": people.get(s.entity_id, [])}
-                for s in sorted(self.hass.states.async_all("person"), key=lambda s: s.name)
+                {"id": s.entity_id, "name": str(s.name), "phones": people.get(s.entity_id, [])}
+                for s in sorted(self.hass.states.async_all("person"), key=lambda s: str(s.name))
             ],
             "shops": len(self.shops),
         }

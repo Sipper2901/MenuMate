@@ -433,3 +433,10 @@ async def test_options_choose_several_phones_for_messages(
         "notify.mobile_app_simon",
         "notify.mobile_app_simone",
     ]
+
+
+async def test_a_person_whose_name_is_a_number(hass: HomeAssistant) -> None:
+    """Et script kan give en enhed et tal som navn. Det må ikke stoppe opsætningen."""
+    hass.states.async_set("person.a", "home", {"friendly_name": 2})
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    assert result["type"] is FlowResultType.FORM
