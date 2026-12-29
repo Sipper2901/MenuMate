@@ -31,5 +31,19 @@
         "steps": "Kog det"
       }
     }
-  ]
+  ],
+  "after": {
+    "send": [
+      {
+        "type": "call_service",
+        "domain": "menumate",
+        "service": "add_shopping_item",
+        "service_data": {
+          "item": "Genstartet"
+        }
+      }
+    ],
+    "see": "Genstartet",
+    "press": "[data-act=tab][data-tab=shopping]"
+  }
 }

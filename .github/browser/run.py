@@ -1,8 +1,10 @@
 """Prøver appen i et rigtigt Home Assistant med en rigtig browser. Filen er ens i alle Mate-apps.
 
 Den installerer appen, som man selv gør det, lægger lidt i den (data.json), åbner siden og alle kort på
-en telefon og en stor skærm og trykker tilfældigt på alt. Den fejler, hvis appen giver en fejl i
-browseren eller et fejlspor i loggen. Home Assistant må kun tale med sig selv imens.
+en telefon og en stor skærm og trykker tilfældigt på alt. Først genstarter den Home Assistant, mens
+siden er åben, og ser, om noget nyt kommer frem bagefter ("after" i data.json). Har appen sin egen
+extra.py, bliver den også kørt. Den fejler, hvis appen giver en fejl i browseren eller et fejlspor i
+loggen. Home Assistant må kun tale med sig selv imens.
 
     pip install playwright && playwright install chromium
     python .github/browser/run.py [sekunder] [frø]
@@ -12,6 +14,7 @@ browseren eller et fejlspor i loggen. Home Assistant må kun tale med sig selv i
 from __future__ import annotations
 
 import asyncio
+import importlib.util
 import json
 import os
 import random
@@ -20,6 +23,7 @@ import signal
 import socket
 import sys
 import tempfile
+from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
@@ -79,6 +83,18 @@ FIND = """(name) => {
 }"""
 
 
+# Al tekst på siden, også inde i elementerne
+TEXT = """() => {
+  let out = "";
+  const walk = (root) => root.childNodes.forEach((n) => {
+    if (n.nodeType === 3) out += n.data + " ";
+    else if (n.nodeType === 1 && !["STYLE", "SCRIPT"].includes(n.nodeName)) { if (n.shadowRoot) walk(n.shadowRoot); walk(n); }
+  });
+  walk(document.body);
+  return out;
+}"""
+
+
 def serve(folder: str) -> None:
     """Home Assistant, der ikke kan nå ud på nettet, så en test aldrig rammer andres tjenester."""
     real = socket.socket.connect
@@ -107,6 +123,7 @@ class House:
             return await answer.json()
 
     async def begin(self) -> None:
+        """Lav brugeren, og log ind."""
         user = {"client_id": BASE + "/", "name": "Test", "username": "test", "password": "test1234"}
         code = await self.post("/api/onboarding/users", json={**user, "language": "da"})
         form = {"grant_type": "authorization_code", "code": code["auth_code"]}
@@ -114,6 +131,9 @@ class House:
             "access_token"
         ]
         self.head = {"Authorization": f"Bearer {self.token}"}
+        await self.connect()
+
+    async def connect(self) -> None:
         self.ws = await self.session.ws_connect(BASE + "/api/websocket")
         await self.ws.receive_json()
         await self.ws.send_json({"type": "auth", "access_token": self.token})
@@ -150,15 +170,48 @@ class House:
         assert step["type"] == "create_entry", step
 
 
-async def play(
-    browser: Any, house: House, path: str, name: str, width: int, luck: Any
-) -> list[str]:
-    """Åbn siden, se at appen er der, og tryk løs. Svarer med fejlene."""
-    seconds, seed = luck
-    pick, bad, done = random.Random(f"{seed}{path}{width}"), [], []
+class Server:
+    """Home Assistant i sit eget program, så det kan genstartes."""
+
+    def __init__(self, folder: Path) -> None:
+        self.folder, self.log, self.hass = folder, folder / "log.txt", None
+
+    async def start(self) -> None:
+        with self.log.open("a") as log:
+            self.hass = await asyncio.create_subprocess_exec(
+                sys.executable, __file__, "--hass", str(self.folder), stdout=log, stderr=log
+            )
+
+    async def stop(self) -> None:
+        if self.hass is None:
+            return
+        if self.hass.returncode is None:
+            self.hass.send_signal(signal.SIGTERM)
+        try:
+            await asyncio.wait_for(self.hass.wait(), 40)
+        except TimeoutError:
+            self.hass.kill()
+            await self.hass.wait()
+
+
+async def answers(session: Any) -> None:
+    """Vent, til Home Assistant svarer."""
+    for _ in range(240):  # første gang henter det selv sine pakker
+        try:
+            async with session.get(BASE + "/manifest.json") as answer:
+                if answer.status == 200:
+                    return
+        except OSError:
+            pass
+        await asyncio.sleep(0.5)
+
+
+async def new_page(
+    browser: Any, house: House, width: int, where: str, bad: list, done: list
+) -> Any:
+    """En side, der er logget ind, kun kan tale med Home Assistant og skriver fejl i bad."""
     page = await browser.new_page(viewport={"width": width, "height": 850}, locale="da-DK")
     page.set_default_timeout(20000)
-    where = f"{path} ({width} px)"
 
     async def local(route: Any) -> None:
         await (
@@ -190,6 +243,52 @@ async def play(
         f"localStorage.setItem('hassTokens', {json.dumps(json.dumps(login))})"
     )
 
+    return page
+
+
+async def restart(
+    browser: Any, house: House, server: Server, path: str, name: str, after: Any
+) -> list[str]:
+    """Genstart Home Assistant med siden åben. Noget nyt skal komme frem, uden at den bliver hentet igen."""
+    bad: list[str] = []
+    page = await new_page(browser, house, 390, f"{path} under en genstart", bad, [])
+    await page.goto(BASE + path, timeout=90000)
+    await page.wait_for_function(FIND, arg=name, timeout=90000)
+    if press := after.get("press"):
+        await page.locator(press).first.click()
+    await page.evaluate("window.samme = true")
+    await house.ws.close()
+    await server.stop()
+    await asyncio.sleep(2)
+    await server.start()
+    await answers(house.session)
+    await house.connect()
+    await house.ready()
+    for message in after["send"]:
+        await house.ask(message)
+    try:
+        await page.wait_for_function(
+            f"(text) => ({TEXT})().includes(text)", arg=after["see"], timeout=60000
+        )
+        if not await page.evaluate("window.samme"):
+            bad.append(f"{path}: siden blev hentet igen under genstarten")
+    except Exception:
+        await page.screenshot(path=str(ROOT / "browser-fejl.png"))
+        seen = " ".join((await page.evaluate(TEXT)).split())
+        bad.append(f"{path}: {after['see']!r} kom aldrig frem efter en genstart. {seen[-600:]}")
+    await page.close()
+    print(f"{path}: genstartet", flush=True)
+    return bad
+
+
+async def play(
+    browser: Any, house: House, path: str, name: str, width: int, luck: Any
+) -> list[str]:
+    """Åbn siden, se at appen er der, og tryk løs. Svarer med fejlene."""
+    seconds, seed = luck
+    pick, bad, done = random.Random(f"{seed}{path}{width}"), [], []
+    where = f"{path} ({width} px)"
+    page = await new_page(browser, house, width, where, bad, done)
     await page.add_init_script(REFUSED)
 
     async def visit() -> float:
@@ -248,23 +347,20 @@ def cards() -> list[str]:
     return sorted(found)
 
 
-async def test(folder: Path, luck: Any) -> list[str]:
+async def test(server: Server, luck: Any) -> list[str]:
     import aiohttp
     from playwright.async_api import async_playwright
 
     data = json.loads((HERE / "data.json").read_text())
     async with aiohttp.ClientSession() as session:
-        for _ in range(240):  # første gang henter Home Assistant selv sine pakker
-            try:
-                async with session.get(BASE + "/api/onboarding") as answer:
-                    if answer.status == 200:
-                        break
-            except aiohttp.ClientError:
-                pass
-            await asyncio.sleep(0.5)
+        await answers(session)
         house = House(session)
         await house.begin()
         await house.ready()
+        with suppress(
+            AssertionError
+        ):  # ellers går Home Assistant tilbage til port 8123 efter 5 minutter
+            await house.ask({"type": "http/config/promote"})
         await house.install(data.get("setup") or {})
         for message in data["fill"]:
             await house.ask(message)
@@ -284,7 +380,24 @@ async def test(folder: Path, luck: Any) -> list[str]:
                 "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"
             )  # intet internet
             browser = await p.chromium.launch(args=args, executable_path=os.environ.get("CHROMIUM"))
-            found = []
+            # Siden, hvis appen har en, ellers dens første kort
+            path, name = next(
+                (x for x in places if x[1] == f"{APP}-panel"), places[kinds.index(f"{APP}-card")]
+            )
+            found = [await restart(browser, house, server, path, name, data["after"])]
+            if (HERE / "extra.py").exists():
+                spec = importlib.util.spec_from_file_location("extra", HERE / "extra.py")
+                extra = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(extra)
+                bad: list[str] = []
+                page = await new_page(browser, house, 1200, "extra.py", bad, [])
+                try:
+                    await extra.run(page, house, BASE)
+                except Exception:
+                    await page.screenshot(path=str(ROOT / "browser-fejl.png"))
+                    raise
+                await page.close()
+                found.append(bad)
             for x in places:  # to sider ad gangen, så maskinen kan følge med
                 small = x[1] not in (f"{APP}-card", f"{APP}-panel")
                 time = (min(luck[0], 10), luck[1]) if small else luck
@@ -308,23 +421,16 @@ async def main() -> int:
         )
         (folder / "custom_components").mkdir()
         (folder / "custom_components" / APP).symlink_to(ROOT / "custom_components" / APP)
-        with (folder / "log.txt").open("w") as log:
-            hass = await asyncio.create_subprocess_exec(
-                sys.executable, __file__, "--hass", name, stdout=log, stderr=log
-            )
+        server = Server(folder)
+        await server.start()
         try:
-            bad = await test(folder, luck)
+            bad = await test(server, luck)
         except Exception:
-            print((folder / "log.txt").read_text()[-4000:])
+            print(server.log.read_text()[-4000:])
             raise
         finally:
-            if hass.returncode is None:
-                hass.send_signal(signal.SIGTERM)
-            try:
-                await asyncio.wait_for(hass.wait(), 40)
-            except TimeoutError:
-                hass.kill()
-        bad += traces((folder / "log.txt").read_text())
+            await server.stop()
+        bad += traces(server.log.read_text())
     print("\n\n".join(bad) or f"{APP}: ingen fejl")
     return bool(bad)
 
