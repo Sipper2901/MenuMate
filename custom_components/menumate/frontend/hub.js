@@ -408,19 +408,12 @@ class Hub {
     const f = this.form();
     const post = { quiet: f.has("quiet"), from: f.get("from"), to: f.get("to"), home: f.has("home"), gather: Number(f.get("gather")) };
     this.root.querySelector(".two").hidden = !post.quiet;
-    const say = (text, bad) => {
-      const p = this.root.querySelector(bad ? ".err" : ".ok");
-      if (p) p.textContent = text;
-    };
-    try {
+    await this.quietly(async () => {
       await this.send("post", post);
       if (f.has("ai")) await this.send("ai", { ai: f.get("ai") });
       this.data.post = { ...this.data.post, ...post };
       this.data.ai = f.get("ai") || "";
-      say(`✓ ${this.t("savedOk")}`);
-    } catch (err) {
-      say(this.why(err), true);
-    }
+    });
   }
 
   act(a, v) {
