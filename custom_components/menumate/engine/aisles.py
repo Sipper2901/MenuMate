@@ -159,6 +159,8 @@ _HINTS: tuple[tuple[str, tuple[str, ...]], ...] = (
         "meat_fish",
         (
             "kød",
+            "okse",
+            "ribeye",
             "oksekød",
             "svinekød",
             "hakket",
@@ -245,6 +247,10 @@ _HINTS: tuple[tuple[str, tuple[str, ...]], ...] = (
     (
         "produce",
         (
+            "rabarber",
+            "blomme",
+            "kirsebær",
+            "abrikos",
             "kartof",
             "gulerod",
             "løg",
@@ -411,6 +417,9 @@ _HINTS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "coconut milk",
             "breadcrumbs",
             "hvedemel",
+            "rismel",
+            "boghvede",
+            "grødris",
             "rugmel",
             "grahamsmel",
             "durummel",
@@ -453,7 +462,7 @@ _FIRST: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("pantry", ("chiliflager", "chilipulver", "chiliolie", "stegeolie", "vineddike")),
     ("pantry", ("ristede løg", "soltørrede", "syltede", "kakaopulver", "chokolade", "chocolate")),
     ("dairy", ("stegemargarine",)),
-    ("dairy", ("kaffefløde", "fraîche", "koldskål")),
+    ("dairy", ("kaffefløde", "fraîche", "koldskål", "æggeblomme", "æggehvide")),
     ("drinks", ("æblemost", "hvidvin", "rødvin")),
 )
 
