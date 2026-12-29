@@ -420,7 +420,7 @@ class NoticeMixin(_Base):
                     {"entity_id": target, "title": title, "message": message},
                     blocking=True,
                 )
-        except HomeAssistantError as err:
+        except Exception as err:  # en andens integration må ikke stoppe os
             _LOGGER.warning("Beskeden kunne ikke sendes til %s: %s", target, err)
             return False
         return True

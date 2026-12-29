@@ -185,7 +185,7 @@ class SmartMixin(_Base):
                 await self.hass.services.async_call(
                     "light", "turn_off", {"entity_id": dark}, blocking=True
                 )
-        except HomeAssistantError as err:
+        except Exception as err:  # en andens integration må ikke stoppe os
             _LOGGER.warning("Lyset kunne ikke blinke: %s", err)
 
     # --- familiens stemmer ------------------------------------------------------------------

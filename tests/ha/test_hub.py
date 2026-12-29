@@ -176,6 +176,22 @@ async def test_messages_wait_for_a_phone_that_is_not_here_yet(hass, menu):
     assert not menu.brain.waiting
 
 
+async def test_one_broken_phone_does_not_stop_the_others(hass, menu):
+    async def broken(_call):
+        raise TimeoutError
+
+    hass.services.async_register("notify", "a_broken", broken)
+    sent = async_mock_service(hass, "notify", PHONE)
+    with pytest.raises(HomeAssistantError, match="TimeoutError"):  # den fejl, alle apps kender
+        await post.send(hass, "a_broken", say("Vasken er færdig"))
+    await menu.brain.change(quiet_now())
+    for phone in ("a_broken", PHONE):
+        await post.send(hass, phone, say("Vasken er færdig"))
+    await menu.brain.change({"quiet": False})
+    await menu.brain.flush()
+    assert len(sent) == 1 and not menu.brain.waiting
+
+
 async def test_a_trip_needs_a_day_ahead(hass, menu):
     for wrong in ("2020-01-01", "i morgen"):
         with pytest.raises(hub.HubError):
@@ -278,13 +294,13 @@ async def test_a_photo_is_read_by_the_ai_and_the_copy_is_removed(
     entry = MockConfigEntry(domain="test")
     entry.add_to_hass(hass)
     menu = await hub.attach(hass, entry)
-    asked, reply = [], {"kind": "bottle", "name": "Aperol"}
+    asked, trouble, reply = [], [], {"kind": "bottle", "name": "Aperol"}
 
     async def answer(_hass, **question):
         asked.append(question)
         assert [f.read_bytes() for f in tmp_path.iterdir()] == [JPG]
         if reply is None:
-            raise HomeAssistantError("AI'en sover")
+            raise trouble[0]
         return SimpleNamespace(data=json.dumps(reply))
 
     monkeypatch.setattr("homeassistant.components.ai_task.async_generate_data", answer)
@@ -307,9 +323,12 @@ async def test_a_photo_is_read_by_the_ai_and_the_copy_is_removed(
     await menu.scan(JPG)
     assert asked[1]["entity_id"] == "ai_task.anden"
     reply = None
-    failed = await client.post("/api/mates/scan", data=JPG)
-    assert failed.status == 400 and (await failed.json())["message"] == "ai"
-    assert not list(tmp_path.iterdir())
+    # En langsom AI giver TimeoutError, som Python regner for en fejl på disken
+    for error in (HomeAssistantError("AI'en sover"), TimeoutError(), RuntimeError("av")):
+        trouble[:] = [error]
+        failed = await client.post("/api/mates/scan", data=JPG)
+        assert failed.status == 400 and (await failed.json())["message"] == "ai"
+        assert not list(tmp_path.iterdir())
     big = await client.post("/api/mates/scan", data=b"\xff\xd8\xff" + b"x" * hub.MAX_PHOTO)
     assert big.status == 413
     hass.config.media_dirs = {}
@@ -550,3 +569,16 @@ async def test_the_backup_over_http(hass, hass_client, hass_ws_client, hass_admi
         unload()
     await hass.async_block_till_done()
     assert menu.made is None
+
+
+async def test_a_file_from_before_1980_does_not_stop_the_backup(hass, tmp_path):
+    old = tmp_path / "billede.jpg"
+    old.write_bytes(JPG)
+    os.utime(old, (0, 0))
+    made = await copies.save(hass, "fixmate", 1, {}, {"billede.jpg": old})
+    os.utime(made, (0, 0))
+    whole = await copies.pack(hass, {"fixmate": made}, {})
+    with zipfile.ZipFile(whole) as box:
+        assert "fixmate.zip" in box.namelist()
+    for path in (made, whole):
+        copies.clean(path.parent)

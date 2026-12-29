@@ -95,7 +95,8 @@ async def save(
                 path.write_text(text, encoding="utf-8")
                 return path
             path = folder / f"{app}.zip"
-            with zipfile.ZipFile(path, "w", zipfile.ZIP_STORED) as box:
+            # En fil fra før 1980 (en computer uden ur) må ikke stoppe hele backuppen
+            with zipfile.ZipFile(path, "w", zipfile.ZIP_STORED, strict_timestamps=False) as box:
                 box.writestr(f"{app}.json", text, zipfile.ZIP_DEFLATED)
                 for name, file in files.items():
                     if file.is_file():
@@ -188,7 +189,7 @@ async def pack(hass: HomeAssistant, parts: Mapping[str, Path], settings: Any) ->
         folder = Path(tempfile.mkdtemp(prefix="mates-"))
         try:
             path = folder / "backup.zip"
-            with zipfile.ZipFile(path, "w", zipfile.ZIP_STORED) as box:
+            with zipfile.ZipFile(path, "w", zipfile.ZIP_STORED, strict_timestamps=False) as box:
                 box.writestr(NAME, text)
                 for app, part in parts.items():
                     packed = zipfile.ZIP_STORED if part.suffix == ".zip" else zipfile.ZIP_DEFLATED
