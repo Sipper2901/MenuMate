@@ -27,6 +27,21 @@ def test_card_is_valid_javascript():
     assert result.returncode == 0, result.stderr
 
 
+@pytest.mark.skipif(shutil.which("node") is None, reason="node er ikke installeret")
+def test_the_shopping_list_works_without_a_connection():
+    test = Path(__file__).with_name("offline.test.mjs")
+    result = subprocess.run(
+        ["node", "--test", str(test)], capture_output=True, text=True, check=False
+    )
+    assert result.returncode == 0, result.stdout
+
+
+def test_every_file_the_card_asks_for_is_served():
+    init = (CARD.parent.parent / "__init__.py").read_text(encoding="utf-8")
+    for name in ("look.js", *re.findall(r'part\("([\w.]+)"\)', CARD.read_text(encoding="utf-8"))):
+        assert f'"{name}"' in init and CARD.with_name(name).is_file(), name
+
+
 def test_every_service_the_card_calls_exists():
     text = CARD.read_text(encoding="utf-8")
     services = (CARD.parent.parent / "services.yaml").read_text(encoding="utf-8")
@@ -43,6 +58,8 @@ def test_every_service_the_card_calls_exists():
         "answer_stock_check",
         "set_check_date",
         "get_recipes",
+        "share_recipe",
+        "stop_sharing_recipe",
         "import_recipe",
         "clear_recipe_draft",
         "mark_recipe",

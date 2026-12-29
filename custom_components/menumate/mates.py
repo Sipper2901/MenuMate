@@ -17,6 +17,16 @@ Det, der kan tilbydes:
                       can_change, done, busy}
   set_dinner(data) -> {day} og enten cook (tom = ingen), dish (en af options) eller
                       wish (find en ny)
+
+Til ✨-menuen (se hub.py):
+  setup()          -> det, appen selv har fundet: {id, icon, text, note, done}
+  use_setup(ids)   -> brug det, der blev valgt
+  saved()          -> det, appen har sparet: {id, icon, text, note, month, year, guess}
+  trip(on, back)   -> hjemmet på pause eller i gang igen. Svarer med linjer om, hvad der skete
+  party(data)      -> gæster i aften: {adults, children, tidy}. Svarer med linjer
+  night()          -> det, der mangler, før man går i seng: {icon, text}
+  shut_down()      -> sluk og lås
+  receipt(foto, endelse) -> læg en kvittering klar. Svarer med {url} eller {did}
 """
 
 from __future__ import annotations

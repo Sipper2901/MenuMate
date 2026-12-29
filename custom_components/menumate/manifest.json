@@ -4,8 +4,8 @@
   "after_dependencies": [
     "ai_task",
     "conversation",
-    "http",
-    "frontend"
+    "frontend",
+    "http"
   ],
   "codeowners": [
     "@Sipper2901"
@@ -17,5 +17,5 @@
   "issue_tracker": "https://github.com/Sipper2901/MenuMate/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.48.0"
+  "version": "0.49.0"
 }

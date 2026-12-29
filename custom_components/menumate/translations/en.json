@@ -10,18 +10,25 @@
         }
       },
       "people": {
-        "title": "Step 1 of 6: Who is eating?",
-        "description": "Add one at a time. Age and sex are used to work out the portions.\n\nAdded so far: {persons}",
+        "title": "Who is eating?",
+        "description": "Enter the names and press Submit. The rest is already chosen, and everything can be changed later under Configure.{status}",
         "data": {
-          "name": "Name",
-          "kind": "Adult or child",
-          "sex": "Sex (used only to estimate portion size)",
-          "age": "Age",
-          "add_more": "Add another person afterwards"
+          "adults": "Adults",
+          "children": "Children and their ages",
+          "avoid_items": "We don't want this in our food",
+          "notify_target": "Send notifications to",
+          "ai_task_entity": "AI that comes up with the dishes",
+          "more": "Show more choices: stores, budget, diet, days and lists"
+        },
+        "data_description": {
+          "adults": "E.g. Emma, James",
+          "children": "E.g. Olivia 6, Noah 3. Ages are used to work out portions.",
+          "avoid_items": "Separated by commas, e.g. mushrooms, coriander. MenuMate is not a safeguard against allergies: always read the recipe and labels yourself.",
+          "notify_target": "If you pick none, messages appear under Notifications in Home Assistant."
         }
       },
       "shop": {
-        "title": "Step 2 of 6: Where do you shop?",
+        "title": "More choices 1 of 4: Where do you shop?",
         "description": "MenuMate finds this week's offers nearby. You do not need to pick favourite stores: MenuMate then picks the cheapest.",
         "data": {
           "town": "Town or postcode (leave empty to use your Home Assistant home location)",
@@ -36,21 +43,17 @@
         }
       },
       "food": {
-        "title": "Step 3 of 6: What do you like?",
-        "description": "Everything here can be skipped. MenuMate is not a safeguard against allergies: always read the recipe and the products yourself.",
+        "title": "More choices 2 of 4: What do you like?",
+        "description": "Everything here can be skipped.",
         "data": {
-          "avoid_items": "We do not want this in the food",
           "diets": "What should the food be?",
           "spice": "How hot (chilli) may the food be?",
           "organic": "Organic",
           "milk": "The milk you usually use"
-        },
-        "data_description": {
-          "avoid_items": "Separated by commas, e.g. mushrooms, coriander, raisins. The AI is told, and MenuMate itself rejects dishes with it (svampe also covers champignon etc.). Can also be changed on the card."
         }
       },
       "menu": {
-        "title": "Step 4 of 6: When do you cook?",
+        "title": "More choices 3 of 4: When do you cook?",
         "description": "Pick the days, and whether MenuMate should make a new menu by itself every week.",
         "data": {
           "menu_days": "Days with dinner",
@@ -61,25 +64,16 @@
         }
       },
       "phone": {
-        "title": "Step 5 of 6: Messages and lists",
+        "title": "More choices 4 of 4: Pantry and lists",
         "description": "Everything here can be skipped.",
         "data": {
-          "notify_target": "Send messages to",
           "stock_check": "Ask whether the items in the pantry are still there",
-          "external_list": "Your regular shopping list"
+          "external_list": "Your regular shopping list",
+          "staples": "Pantry staples (comma separated)"
         },
         "data_description": {
-          "notify_target": "Pick your phones with the Home Assistant app. If you pick none, the messages are shown under Notifications in Home Assistant.",
           "stock_check": "For example after 3 days for fresh meat and 90 days for pasta and frozen food. The times can be changed later.",
           "external_list": "Pick your usual shopping list, and MenuMate writes the menu's items on it. Empty = only MenuMate's own list."
-        }
-      },
-      "ai": {
-        "title": "Step 6 of 6: AI and staples",
-        "description": "The AI comes up with the dishes.\n\n{status}",
-        "data": {
-          "ai_task_entity": "AI task",
-          "staples": "Pantry staples (comma separated)"
         }
       }
     },
@@ -87,7 +81,8 @@
       "name_required": "Enter a name",
       "name_exists": "Someone with that name is already in the household",
       "too_many_favorites": "Pick at most two favourite stores",
-      "max_below_favorites": "You picked more favourite stores than the limit allows. Raise the limit or remove a favourite"
+      "max_below_favorites": "You picked more favourite stores than the limit allows. Raise the limit or remove a favourite",
+      "child_age": "Enter the child's age after the name, e.g. Olivia 6"
     },
     "create_entry": {
       "default": "MenuMate is ready. Three more things, and you have your first meal plan:\n\n1. **Put the card on your dashboard:** the pencil → Add card → MenuMate. If you cannot find it, close the app completely and open it again.\n2. **Write what you have at home** in the Pantry tab.\n3. **Press Make menu.**\n\nThe card shows the same steps until the first menu is made. Everything can be changed under Configure.",
@@ -1376,6 +1371,26 @@
       "name": "Get recipes",
       "description": "The whole recipe collection with kinds, tags and a waiting draft."
     },
+    "share_recipe": {
+      "name": "Share a recipe",
+      "description": "Gives the recipe as text and a link that works for 7 days. Only people with the link can see it.",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "The name of the recipe."
+        }
+      }
+    },
+    "stop_sharing_recipe": {
+      "name": "Stop sharing a recipe",
+      "description": "The link to the recipe stops working.",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "The name of the recipe."
+        }
+      }
+    },
     "import_recipe": {
       "name": "Fetch a recipe",
       "description": "Read a recipe from a link or a picture. It becomes a draft that you look through and save.",
@@ -1387,6 +1402,10 @@
         "image": {
           "name": "Picture",
           "description": "One or more pictures of the same recipe, e.g. from a cookbook. Needs an AI model that can see pictures."
+        },
+        "text": {
+          "name": "Text",
+          "description": "A recipe as text, e.g. from a message."
         }
       }
     },

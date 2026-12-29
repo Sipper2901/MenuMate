@@ -939,8 +939,25 @@ delete_binned_recipe:
       selector:
         text:
 get_recipes: {}
+share_recipe:
+  fields:
+    name:
+      required: true
+      selector:
+        text:
+stop_sharing_recipe:
+  fields:
+    name:
+      required: true
+      selector:
+        text:
 import_recipe:
   fields:
+    text:
+      required: false
+      selector:
+        text:
+          multiline: true
     url:
       required: false
       selector:

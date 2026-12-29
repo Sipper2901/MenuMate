@@ -4,8 +4,10 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import date, time, timedelta
 from pathlib import Path
+from secrets import token_hex
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.config_entries import ConfigEntry
@@ -15,8 +17,9 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.util import dt as dt_util
 
-from . import mates
-from .const import DOMAIN
+from . import hub, mates
+from .const import CONF_AI_ENTITY, CONF_FAIL_TARGET, CONF_NOTIFY_TARGET, CONF_WEEK_REPORT, DOMAIN
+from .targets import notify_targets
 
 if TYPE_CHECKING:
     from .manager import MenuMateManager as _Base
@@ -30,12 +33,27 @@ MAX_PICTURE = 15 * 1024 * 1024
 SLOW_MINUTES = 120  # så lang en ret må godt blive færdig før tid og holdes varm
 KEEP_WARM = timedelta(minutes=90)
 OVEN_KW = 0.8  # en varm ovn i gennemsnit
+AWAY_DAYS = 60  # så langt frem bliver aftener taget af menuen, når ingen kender hjemkomsten
 WORTH = 0.2  # så meget billigere skal det være, før det er værd at sige
+
+
+_LOGGER = logging.getLogger(__name__)
 
 
 class MatesMixin(_Base):
     def setup_mates(self) -> None:
         self._receipt_pictures: dict[str, bytes] = {}  # de seneste kvitteringer, kun til FixMate
+        # Rejsen: {"days": aftener, den selv slog fra, "back": dagen, I kommer hjem, eller None}
+        self.away: dict[str, Any] | None = None
+
+    def load_mates(self, data: dict[str, Any]) -> None:
+        away = data.get("away")
+        if isinstance(away, dict):
+            days = [str(d) for d in away.get("days") or []]
+            self.away = {"days": days, "back": away.get("back") or None}
+
+    def save_mates(self) -> dict[str, Any]:
+        return {"away": self.away}
 
     @callback
     def join_mates(self, entry: ConfigEntry) -> None:
@@ -51,6 +69,11 @@ class MatesMixin(_Base):
                 guests=self.async_guests_tonight,
                 dinner=self.mate_dinner,
                 set_dinner=self.async_mate_set_dinner,
+                setup=self.mate_setup,
+                use_setup=self.async_mate_use_setup,
+                saved=self.mate_saved,
+                trip=self.async_mate_trip,
+                receipt=self.async_mate_receipt,
             )
         )
 
@@ -149,6 +172,118 @@ class MatesMixin(_Base):
         await self.async_save()
         self.notify()
         return True
+
+    def mate_setup(self) -> list[dict[str, Any]]:
+        """Det, der mangler, før MenuMate kan det hele."""
+        phones = notify_targets(self.options.get(CONF_NOTIFY_TARGET))
+        chosen = {"phones": phones, "ai": self.options.get(CONF_AI_ENTITY)}
+        rows = hub.setup_rows(self.hass, self.language == "da", chosen)
+        if phones:
+            done = bool(self.options.get(CONF_WEEK_REPORT, False))
+            rows.append({"id": "week", "icon": "💰", "text": self.tr("mate_week"), "done": done})
+        return rows
+
+    async def async_mate_use_setup(self, ids: list[str]) -> None:
+        new: dict[str, Any] = {}
+        for row in self.mate_setup():
+            if row["done"] or row["id"] not in ids:
+                continue
+            if row["id"] == "phones":
+                new[CONF_NOTIFY_TARGET] = [f"notify.{phone}" for phone in row["value"]]
+                new.setdefault(CONF_FAIL_TARGET, new[CONF_NOTIFY_TARGET])
+            elif row["id"] == "ai":
+                new[CONF_AI_ENTITY] = row["value"]
+            else:
+                new[CONF_WEEK_REPORT] = True
+        self._set_options(**new)
+
+    def mate_saved(self) -> list[dict[str, Any]]:
+        """Det, tilbuddene og den reddede mad har sparet i måneden og i året."""
+        today = dt_util.now().date()
+        bought = [(p.day.isoformat(), p.saved) for p in self.ledger.purchases.values() if p.saved]
+        kept = [(str(r["day"]), float(r.get("value") or 0)) for r in self.rescued]
+        return [
+            {
+                "id": key,
+                "icon": icon,
+                "text": self.tr(f"mate_{key}"),
+                "month": round(sum(v for d, v in rows if d[:7] == f"{today:%Y-%m}"), 2),
+                "year": round(sum(v for d, v in rows if d[:4] == f"{today:%Y}"), 2),
+                "guess": key == "rescued",
+            }
+            for key, icon, rows in (("saved", "🏷️", bought), ("rescued", "🥕", kept))
+        ]
+
+    def away_all_week(self, start: date) -> bool:
+        """Er I på rejse hele den uge, menuen skulle laves til?"""
+        if self.away is None:
+            return False
+        back = self.away["back"]
+        return back is None or date.fromisoformat(back) >= start + timedelta(days=7)
+
+    async def async_mate_trip(self, on: bool, back: date | None = None) -> list[str]:
+        """Vi rejser: ingen aftensmad de dage. Hjemme igen: dagene, der er tilbage, kommer på."""
+        today = dt_util.now().date()
+        if not on:
+            away, self.away = self.away, None
+            for key in reversed(away["days"]) if away else ():
+                if key < today.isoformat() or key not in self.eating_out:
+                    continue
+                if not self.eating_out[key]:
+                    del self.eating_out[key]
+                    continue
+                try:
+                    await self.async_eat_out(date.fromisoformat(key), False)
+                except HomeAssistantError as err:
+                    _LOGGER.info("Retten %s kunne ikke komme tilbage: %s", key, err)
+            await self.async_save()
+            self.notify()
+            return [self.tr("mate_back")] if away else []
+        count = min((back - today).days, AWAY_DAYS) if back else AWAY_DAYS
+        planned = {d.day for d in self.dinners}
+        self.away = {"days": [], "back": back.isoformat() if back else None}
+        taken = 0
+        for day in (today + timedelta(days=n) for n in range(count)):
+            key = day.isoformat()
+            if key in self.eating_out or key in self.cooked:
+                continue  # det har I selv bestemt, eller maden er lavet
+            if day in planned:
+                try:
+                    await self.async_eat_out(day)
+                except HomeAssistantError as err:
+                    _LOGGER.info("Retten %s kunne ikke tages af: %s", key, err)
+                    continue
+                taken += 1
+            else:
+                self.eating_out[key] = []
+            self.away["days"].append(key)
+        await self.async_save()
+        self.notify()
+        return [self.tr("mate_away", n=taken) if taken else self.tr("mate_away_none")]
+
+    async def async_mate_receipt(self, photo: bytes, ending: str) -> dict[str, Any] | None:
+        """En madkvittering fra ✨-menuen. Den bliver læst i baggrunden, og svaret er en linje."""
+        if not self.hass.config.media_dirs or ending not in ("jpg", "png"):
+            return None
+        folder, path = next(iter(self.hass.config.media_dirs.items()))
+        file = Path(path) / f"menumate-{token_hex(8)}.{ending}"
+
+        def write() -> None:
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_bytes(photo)
+
+        await self.hass.async_add_executor_job(write)
+
+        async def read() -> None:
+            try:
+                await self.async_read_receipt(f"media-source://media_source/{folder}/{file.name}")
+            except HomeAssistantError as err:
+                _LOGGER.info("Kvitteringen kunne ikke læses: %s", err)  # kortet viser fejlen
+            finally:
+                await self.hass.async_add_executor_job(lambda: file.unlink(missing_ok=True))
+
+        self.hass.async_create_background_task(read(), "menumate receipt")
+        return {"did": self.tr("mate_reading")}
 
     async def async_guests_tonight(self, data: dict[str, Any] | None = None) -> dict[str, Any]:
         """Ét tryk: menu, drinks, indkøb og lys til i aften. Som sidst, hvis intet er valgt."""

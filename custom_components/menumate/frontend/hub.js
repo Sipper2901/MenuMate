@@ -1,0 +1,379 @@
+// ✨-menuen: det, Mate-apps'ene kan sammen. Filen er ens i alle syv apps.
+// Åbnes fra knappen ✨ i hver app og findes også som kortet "mates-card" til dashboards.
+const TEXT = {
+  title: ["Hjemmet", "Home"], morning: ["Godmorgen", "Good morning"], day: ["I dag", "Today"], night: ["Godnat", "Good night"],
+  calm: ["Intet kræver noget af dig lige nu.", "Nothing needs you right now."], also: ["Også i gang", "Also going on"], close: ["Luk", "Close"], back: ["Tilbage", "Back"], loading: ["Henter …", "Loading …"],
+  before: ["Før I går i seng", "Before you go to bed"], shut: ["Sluk og lås", "Turn off and lock"], shutDone: ["Lys og TV er slukket, og dørene er låst.", "Lights and TV are off, and the doors are locked."], locked: ["Alt er slukket og låst.", "Everything is off and locked."],
+  scan: ["Scan", "Scan"], scanHint: ["Tag et billede af en kvittering, flaske, rulle filament, pakkebesked eller et typeskilt. Du ser det altid efter, før det bliver gemt.", "Take a photo of a receipt, bottle, filament spool, parcel message or rating plate. You always check it before it is saved."],
+  photo: ["Tag eller vælg billede", "Take or choose a photo"], looking: ["AI'en ser på billedet …", "The AI is looking at the photo …"], itIs: ["Det ligner", "This looks like"], put: ["Åbn i {app}", "Open in {app}"], orPut: ["Passer det ikke?", "Not right?"], again: ["Prøv et andet billede", "Try another photo"], need: ["Den hører til i {app}, som ikke er installeret.", "This belongs in {app}, which is not installed."],
+  noAi: ["Du skal have en AI, der kan se billeder. Tilføj den i Home Assistant under Indstillinger → Enheder og tjenester, og lav en AI Task i den.", "You need an AI that can read photos. Add it in Home Assistant under Settings → Devices & services, and create an AI Task in it."],
+  k_receipt: ["en kvittering", "a receipt"], k_food_receipt: ["en bon fra supermarkedet", "a supermarket receipt"], k_bottle: ["en flaske", "a bottle"], k_filament: ["filament", "filament"], k_parcel: ["en besked om en pakke", "a message about a parcel"], k_nameplate: ["et typeskilt", "a rating plate"], k_thing: ["en ting", "a thing"], k_other: ["noget, jeg ikke kender", "something I don't know"],
+  guests: ["Gæster", "Guests"], guestsHint: ["Menu, indkøb og resten bliver gjort klar til i aften.", "Dinner, shopping and the rest are prepared for tonight."], adults: ["Voksne gæster", "Adult guests"], children: ["Børn", "Children"], tidy: ["Lav også opgaver til oprydning", "Also create tidying tasks"], go: ["Gør klar", "Get ready"], ready: ["Så er der styr på det", "All set"],
+  trip: ["Vi rejser", "We're going away"], tripHint: ["Ét tryk sætter hjemmet på pause. Alt bliver, som det var, når I er hjemme igen.", "One tap puts the home on pause. Everything goes back to normal when you return."], backDay: ["Hjemme igen (valgfrit)", "Back home (optional)"], leave: ["Vi rejser nu", "We're leaving now"], away: ["I er på rejse", "You're away"], until: ["til {day}", "until {day}"], home: ["Vi er hjemme igen", "We're back home"],
+  saved: ["Sparet", "Saved"], savedMonth: ["Denne måned", "This month"], savedYear: ["I år", "This year"], savedNone: ["Her kommer det, apps'ene har sparet dig for: billig strøm, tilbud på maden og reparationer på garantien.", "This will show what the apps have saved you: cheap power, food offers and repairs under warranty."], guess: ["ca.", "about"], guessHint: ["Tal med ca. er skøn.", "Figures marked about are estimates."],
+  post: ["Beskeder", "Notifications"], postHint: ["Gælder for alle Mate-apps. Røg, vand, ure og andet, der haster, kommer altid igennem.", "Applies to all Mate apps. Smoke, water, timers and other urgent things always get through."], quiet: ["Ro om natten", "Quiet at night"], from: ["Fra", "From"], to: ["Til", "To"], homeOnly: ["Vent, til jeg er hjemme", "Wait until I'm home"], gather: ["Saml beskeder", "Group notifications"], g0: ["Send med det samme", "Send right away"], gn: ["Én besked hvert {n}. minut", "One every {n} minutes"], aiPick: ["AI til billeder", "AI for photos"], aiAuto: ["Vælg selv for mig", "Choose for me"], savedOk: ["Gemt", "Saved"],
+  setup: ["Kom i gang", "Get started"], setupHint: ["Det her fandt jeg i dit Home Assistant. Fjern hakket ved det, der ikke passer.", "I found this in your Home Assistant. Untick anything that isn't right."], use: ["Brug det", "Use this"], setupDone: ["Alt, jeg kunne finde, er sat op.", "Everything I could find is set up."], calmNights: ["Ro om natten fra 22 til 7", "Quiet at night from 22 to 7"],
+  failed: ["Det lykkedes ikke. Prøv igen.", "That didn't work. Try again."], e_read: ["AI'en kunne ikke læse billedet.", "The AI couldn't read the photo."], e_ai: ["AI'en svarede ikke. Prøv igen om lidt.", "The AI didn't answer. Try again shortly."], e_media: ["Home Assistant har ingen mediemappe, billedet kan ligge i.", "Home Assistant has no media folder for the photo."], e_photo: ["Billedet kan ikke bruges. Prøv et andet.", "This photo can't be used. Try another."], e_date: ["Vælg en dag efter i dag.", "Choose a day after today."], e_people: ["Skriv, hvor mange der kommer.", "Enter how many are coming."], e_not_loaded: ["Appen er ved at starte. Prøv igen om lidt.", "The app is starting. Try again shortly."], e_guests: ["MenuMate kunne ikke lave menuen.", "MenuMate couldn't make the menu."],
+};
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const da = (hass) => String((hass && ((hass.locale && hass.locale.language) || hass.language)) || "en").startsWith("da");
+export const hubTitle = (hass) => TEXT.title[da(hass) ? 0 : 1];
+const BIG = 2000; // billedets længste side. Større gør ikke AI'en klogere
+
+const CSS = `
+:host { color: var(--primary-text-color, #1f2124); font: 16px/1.4 var(--ha-font-family-body, Roboto, system-ui, sans-serif); }
+* { box-sizing: border-box; }
+dialog { width: min(520px, 100%); max-width: 100%; max-height: 88%; margin: auto auto 0; padding: 0; border: 0; border-radius: 22px 22px 0 0; background: var(--card-background-color, #fff); color: inherit; box-shadow: 0 -8px 40px #0006; overflow: auto; overscroll-behavior: contain; }
+dialog::backdrop { background: #0006; }
+@media (min-width: 700px) { dialog { margin: auto; border-radius: 22px; } }
+.head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; padding: 12px 10px 8px 18px; background: inherit; }
+h2 { flex: 1; margin: 0; font-size: 1.3rem; }
+h3 { margin: 20px 0 8px; font-size: 1rem; }
+.box { padding: 0 18px calc(20px + env(safe-area-inset-bottom, 0px)); }
+p { margin: 0 0 10px; color: var(--secondary-text-color, #565b62); }
+button, input, select { font: inherit; color: inherit; }
+button, .pickfile { min-height: 48px; border: 1px solid var(--divider-color, #ccc); border-radius: 14px; background: none; padding: 8px 14px; cursor: pointer; }
+.icon { width: 48px; padding: 0; border: 0; font-size: 1.2rem; }
+:focus-visible, .pickfile:focus-within { outline: 3px solid var(--primary-color, #03a9f4); outline-offset: 2px; }
+.go { background: var(--primary-color, #03a9f4); border-color: transparent; color: var(--text-primary-color, #fff); font-weight: 600; }
+.wide { display: grid; place-items: center; width: 100%; margin-top: 10px; text-align: center; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px; margin-top: 16px; }
+.tiles button { display: grid; justify-items: center; gap: 2px; padding: 10px 4px; font-size: .9rem; }
+.tiles b { font-size: 1.5rem; font-weight: 400; line-height: 1.2; }
+.row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 4px; border: 0; border-bottom: 1px solid var(--divider-color, #ddd); border-radius: 0; text-align: left; color: inherit; }
+.row > i { font-style: normal; font-size: 1.3rem; width: 1.6em; text-align: center; flex: none; }
+.row span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.row small { display: block; color: var(--secondary-text-color, #565b62); }
+.row.now span { font-weight: 600; }
+.row input[type=checkbox] { width: 24px; height: 24px; flex: none; }
+label.row { cursor: pointer; }
+.dot { position: relative; } .dot::after { content: ""; position: absolute; top: 6px; right: 6px; width: 10px; height: 10px; border-radius: 50%; background: var(--error-color, #d33); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.field { display: grid; gap: 4px; margin: 10px 0; } .field input, .field select { width: 100%; min-height: 48px; padding: 8px 10px; border: 1px solid var(--divider-color, #bbb); border-radius: 12px; background: var(--card-background-color, #fff); }
+.sum { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .sum div { padding: 14px; border-radius: 16px; background: color-mix(in srgb, var(--primary-color, #03a9f4) 12%, transparent); } .sum b { display: block; font-size: 1.6rem; }
+.err { color: var(--error-color, #b3261e); min-height: 1.4em; margin: 8px 0 0; }
+.pickfile input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+ul { margin: 0; padding-left: 20px; } li { margin: 6px 0; }
+.card { padding: 14px 18px 18px; } .card h2 { font-size: 1.2rem; margin-bottom: 6px; }
+@media (prefers-reduced-motion: no-preference) { .wait { animation: wait 1.2s infinite alternate; } @keyframes wait { to { opacity: .45; } } }
+`;
+
+const day = (hass, iso) => new Date(`${iso}T12:00`).toLocaleDateString(da(hass) ? "da" : (hass.locale && hass.locale.language) || "en", { weekday: "short", day: "numeric", month: "short" });
+
+/** Åbn en side i Home Assistant uden at hente alt igen. */
+const visit = (url) => {
+  history.pushState(null, "", url);
+  window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+};
+
+/** Billedet som en jpeg, der er lille nok. Virker også med HEIC fra en iPhone, som browseren selv læser. */
+async function shrink(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const scale = Math.min(1, BIG / Math.max(img.naturalWidth, img.naturalHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+    return await new Promise((done, fail) => canvas.toBlob((b) => (b ? done(b) : fail(new Error("photo"))), "image/jpeg", 0.88));
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+/** Fælles for vinduet og kortet: hent, tegn og gør noget. */
+class Hub {
+  constructor(root, hass, close) {
+    this.root = root;
+    this.hass = hass;
+    this.close = close;
+    this.page = "home";
+    this.data = null;
+    this.found = null;
+    this.did = null;
+    root.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-a]");
+      if (b) this.act(b.dataset.a, b.dataset.v);
+    });
+    root.addEventListener("change", (e) => {
+      if (e.target.type === "file" && e.target.files[0]) this.scan(e.target.files[0]);
+      else if (this.page === "post") this.savePost();
+    });
+  }
+
+  t(key, values = {}) {
+    const text = (TEXT[key] || TEXT.failed)[da(this.hass) ? 0 : 1];
+    return text.replace(/\{(\w+)\}/g, (_, k) => values[k] ?? "");
+  }
+
+  money(value) {
+    return new Intl.NumberFormat(da(this.hass) ? "da" : (this.hass.locale && this.hass.locale.language) || "en", { style: "currency", currency: this.data.currency || "DKK", maximumFractionDigits: 0 }).format(value);
+  }
+
+  async load() {
+    try {
+      this.data = await this.hass.callWS({ type: "mates/hub" });
+      this.error = "";
+    } catch (err) {
+      this.error = this.why(err);
+    }
+    this.draw();
+  }
+
+  why(err) {
+    const code = (err && (err.code || err.message)) || "";
+    return code === "no_ai" ? this.t("noAi") : TEXT[`e_${code}`] ? this.t(`e_${code}`) : this.t("failed");
+  }
+
+  send(action, data = {}) {
+    return this.hass.callWS({ type: "mates/do", action, data });
+  }
+
+  row(r) {
+    const when = r.when ? new Date(r.when).toLocaleTimeString(da(this.hass) ? "da" : undefined, { hour: "2-digit", minute: "2-digit" }) : "";
+    const note = [when, r.note].filter(Boolean).join(" · ");
+    const open = r.url || r.entity;
+    const inner = `<i aria-hidden="true">${esc(r.icon)}</i><span>${esc(r.text)}${note ? `<small>${esc(note)}</small>` : ""}</span>${open ? `<b aria-hidden="true">›</b>` : ""}`;
+    return open ? `<button type="button" class="row ${r.level}" data-a="open" data-v="${esc(r.id)}">${inner}</button>` : `<div class="row ${r.level}">${inner}</div>`;
+  }
+
+  homePage(card) {
+    const d = this.data;
+    const mine = d.today.filter((r) => r.level === "now" || r.level === "today");
+    const rest = d.today.filter((r) => !mine.includes(r));
+    const night = d.part === "night" && d.can_night;
+    const tile = (a, icon, dot) => `<button type="button" data-a="go" data-v="${a}" class="${dot ? "dot" : ""}"><b aria-hidden="true">${icon}</b>${this.t(a)}</button>`;
+    return `${d.trip ? `<h3>🧳 ${this.t("away")}${d.trip.back ? ` ${this.t("until", { day: day(this.hass, d.trip.back) })}` : ""}</h3><button type="button" class="wide go" data-a="home">${this.t("home")}</button>` : ""}
+      ${mine.map((r) => this.row(r)).join("") || `<p>✅ ${this.t("calm")}</p>`}
+      ${night ? `<h3>🌙 ${this.t("before")}</h3>${d.night.map((r) => `<div class="row"><i aria-hidden="true">${esc(r.icon || "•")}</i><span>${esc(r.text)}</span></div>`).join("") || `<p>${this.t("locked")}</p>`}${d.night.length ? `<button type="button" class="wide go" data-a="shut">${this.t("shut")}</button>` : ""}` : ""}
+      ${rest.length && !card ? `<h3>${this.t("also")}</h3>${rest.map((r) => this.row(r)).join("")}` : ""}
+      <div class="tiles">${tile("scan", "📷")}${d.can_guests ? tile("guests", "🎉") : ""}${d.trip ? "" : tile("trip", "🧳")}${tile("saved", "💰")}${d.admin ? tile("post", "🔔") : ""}${d.admin && d.setup.length ? tile("setup", "🚀", true) : ""}</div>`;
+  }
+
+  scanPage() {
+    const pick = (text, cls) => `<label class="pickfile wide ${cls}">📷 ${text}<input type="file" accept="image/*"></label>`;
+    if (this.busy) return `<p class="wait" role="status">✨ ${this.t("looking")}</p>`;
+    if (!this.found) return this.data.ais.length ? `<p>${this.t("scanHint")}</p>${pick(this.t("photo"), "go")}` : `<p>${this.t("noAi")}</p>`;
+    const f = this.found;
+    const known = f.kind !== "other" && f.goes[0];
+    const [first, ...others] = f.goes.filter((g) => !g.missing);
+    const lost = f.goes.find((g) => g.missing);
+    const main = known && !lost ? first : null;
+    const rest = main ? others : f.goes.filter((g) => !g.missing);
+    return `<p>${this.t("itIs")}</p><h3 style="margin:0">${this.t(`k_${f.kind}`)}${f.name ? `: ${esc(f.name)}` : ""}</h3>${f.model || f.serial ? `<p>${esc([f.brand, f.model, f.serial].filter(Boolean).join(" · "))}</p>` : ""}
+      ${lost ? `<p>${this.t("need", { app: esc(lost.name) })}</p>` : ""}
+      ${main ? `<button type="button" class="wide go" data-a="place" data-v="${main.kind}">${this.t("put", { app: esc(main.name) })}</button>` : ""}
+      ${rest.length ? `<h3>${this.t("orPut")}</h3>${rest.map((g) => `<button type="button" class="wide" data-a="place" data-v="${g.kind}">${this.t("put", { app: esc(g.name) })}</button>`).join("")}` : ""}
+      ${pick(this.t("again"), "")}`;
+  }
+
+  guestsPage() {
+    return `<p>${this.t("guestsHint")}</p><form><div class="two"><label class="field">${this.t("adults")}<input name="adults" type="number" inputmode="numeric" min="0" max="50" value="2"></label><label class="field">${this.t("children")}<input name="children" type="number" inputmode="numeric" min="0" max="50" value="0"></label></div>
+      ${this.data.apps.postmate ? `<label class="row"><input type="checkbox" name="tidy" checked><span>${this.t("tidy")}</span></label>` : ""}</form><button type="button" class="wide go" data-a="guests" ${this.busy ? "disabled" : ""}>${this.t("go")}</button>`;
+  }
+
+  tripPage() {
+    return `<p>${this.t("tripHint")}</p><form><label class="field">${this.t("backDay")}<input name="back" type="date"></label></form><button type="button" class="wide go" data-a="leave" ${this.busy ? "disabled" : ""}>${this.t("leave")}</button>`;
+  }
+
+  savedPage() {
+    const rows = this.data.saved.filter((r) => r.year || r.month);
+    if (!rows.length) return `<p>${this.t("savedNone")}</p>`;
+    const sum = (k) => rows.reduce((n, r) => n + (r[k] || 0), 0);
+    const guess = rows.some((r) => r.guess) ? `${this.t("guess")} ` : "";
+    return `<div class="sum"><div>${this.t("savedMonth")}<b>${guess}${this.money(sum("month"))}</b></div><div>${this.t("savedYear")}<b>${guess}${this.money(sum("year"))}</b></div></div>
+      ${rows.map((r) => `<div class="row"><i aria-hidden="true">${esc(r.icon)}</i><span>${esc(r.text)}${r.note ? `<small>${esc(r.note)}</small>` : ""}</span><b>${r.guess ? `${this.t("guess")} ` : ""}${this.money(r.year || r.month)}</b></div>`).join("")}
+      ${guess ? `<p style="margin-top:10px">${this.t("guessHint")}</p>` : ""}`;
+  }
+
+  postPage() {
+    const p = this.data.post;
+    const option = (v, text, on) => `<option value="${esc(v)}" ${on ? "selected" : ""}>${esc(text)}</option>`;
+    return `<p>${this.t("postHint")}</p><form><label class="row"><input type="checkbox" name="quiet" ${p.quiet ? "checked" : ""}><span>🌙 ${this.t("quiet")}</span></label>
+      <div class="two" ${p.quiet ? "" : "hidden"}><label class="field">${this.t("from")}<input type="time" name="from" value="${esc(p.from)}"></label><label class="field">${this.t("to")}<input type="time" name="to" value="${esc(p.to)}"></label></div>
+      <label class="row"><input type="checkbox" name="home" ${p.home ? "checked" : ""}><span>🏠 ${this.t("homeOnly")}</span></label>
+      <label class="field">${this.t("gather")}<select name="gather">${[0, 5, 15, 30, 60].map((n) => option(n, n ? this.t("gn", { n }) : this.t("g0"), n === p.gather)).join("")}</select></label>
+      ${this.data.ais.length > 1 ? `<label class="field">${this.t("aiPick")}<select name="ai">${option("", this.t("aiAuto"), !this.data.ai)}${this.data.ais.map((a) => option(a.id, a.name, a.id === this.data.ai)).join("")}</select></label>` : ""}</form><p role="status" class="ok"></p>`;
+  }
+
+  setupPage() {
+    const d = this.data;
+    if (!d.setup.length) return `<p>🎉 ${this.t("setupDone")}</p>`;
+    const tick = (name, value, icon, text, note) => `<label class="row"><input type="checkbox" name="${esc(name)}" value="${esc(value)}" checked><i aria-hidden="true">${esc(icon)}</i><span>${esc(text)}${note ? `<small>${esc(note)}</small>` : ""}</span></label>`;
+    return `<p>${this.t("setupHint")}</p><form>${d.setup.map((a) => `<h3>${esc(a.name)}</h3>${a.rows.map((r) => tick(a.app, r.id, r.icon, r.text, r.note)).join("")}`).join("")}
+      ${d.post.quiet ? "" : `<h3>${this.t("post")}</h3>${tick("_quiet", "1", "🌙", this.t("calmNights"))}`}</form><button type="button" class="wide go" data-a="setup" ${this.busy ? "disabled" : ""}>${this.t("use")}</button>`;
+  }
+
+  draw() {
+    const inside = !this.data ? `<p role="status">${this.error || this.t("loading")}</p>` : this.did ? `<ul>${this.did.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : this[`${this.page}Page`]();
+    const name = this.did ? this.t("ready") : this.page === "home" ? this.t(this.data ? this.data.part : "title") : this.t(this.page);
+    const back = this.page !== "home" || this.did;
+    this.root.innerHTML = `<div class="head">${back ? `<button type="button" class="icon" data-a="go" data-v="home" aria-label="${this.t("back")}">‹</button>` : ""}<h2>${name}</h2>${this.close ? `<button type="button" class="icon" data-a="close" aria-label="${this.t("close")}">✕</button>` : ""}</div><div class="box">${inside}<p class="err" role="alert">${this.data ? this.error || "" : ""}</p></div>`;
+  }
+
+  form() {
+    return new FormData(this.root.querySelector("form"));
+  }
+
+  /** Gør noget, mens knappen er låst, og vis, hvad der gik galt. */
+  async run(work) {
+    if (this.busy) return;
+    this.busy = true;
+    this.error = "";
+    const go = this.root.querySelector(".wide.go");
+    if (go) go.disabled = true;
+    try {
+      await work();
+    } catch (err) {
+      this.error = this.why(err);
+    }
+    this.busy = false;
+    if (this.data) this.draw();
+  }
+
+  async refresh(did) {
+    this.data = await this.hass.callWS({ type: "mates/hub" });
+    this.did = did && did.length ? did : null;
+    this.page = "home";
+  }
+
+  scan(file) {
+    this.found = null;
+    const job = this.run(async () => {
+      const body = await shrink(file).catch(() => { throw new Error("photo"); });
+      const res = await this.hass.fetchWithAuth("/api/mates/scan", { method: "POST", body });
+      const answer = await res.json();
+      if (!res.ok) throw new Error(answer.message);
+      this.found = answer;
+    });
+    this.draw();
+    return job;
+  }
+
+  async savePost() {
+    const f = this.form();
+    const post = { quiet: f.has("quiet"), from: f.get("from"), to: f.get("to"), home: f.has("home"), gather: Number(f.get("gather")) };
+    this.root.querySelector(".two").hidden = !post.quiet;
+    const say = (text, bad) => {
+      const p = this.root.querySelector(bad ? ".err" : ".ok");
+      if (p) p.textContent = text;
+    };
+    try {
+      await this.send("post", post);
+      if (f.has("ai")) await this.send("ai", { ai: f.get("ai") });
+      this.data.post = { ...this.data.post, ...post };
+      this.data.ai = f.get("ai") || "";
+      say(`✓ ${this.t("savedOk")}`);
+    } catch (err) {
+      say(this.why(err), true);
+    }
+  }
+
+  act(a, v) {
+    if (a === "close") return this.close();
+    if (a === "go") {
+      Object.assign(this, { page: v, did: null, found: null, error: "" });
+      if (this.onpage && v !== "home") return this.onpage(v); // kortet åbner vinduet
+      return this.draw();
+    }
+    if (a === "open") {
+      const row = this.data.today.find((r) => r.id === v);
+      if (row.url) visit(row.url);
+      else (document.querySelector("home-assistant") || this.root).dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: row.entity } }));
+      return this.close && this.close();
+    }
+    if (a === "place") return this.run(async () => {
+      const { url, did } = await this.send("place", { ...this.found, kind: v });
+      this.found = null;
+      if (!url) return this.refresh([did || this.t("savedOk")]);
+      if (this.close) this.close();
+      visit(url);
+    });
+    if (a === "shut") return this.run(async () => {
+      await this.send("night");
+      await this.refresh([this.t("shutDone")]);
+    });
+    if (a === "guests") return this.run(async () => {
+      const f = this.form();
+      const { did } = await this.send("guests", { adults: Number(f.get("adults")), children: Number(f.get("children")), tidy: f.has("tidy") });
+      await this.refresh(did);
+    });
+    if (a === "leave") return this.run(async () => this.refresh((await this.send("trip", { on: true, back: this.form().get("back") })).did));
+    if (a === "home") return this.run(async () => this.refresh((await this.send("trip", { on: false })).did));
+    if (a === "setup") return this.run(async () => {
+      const f = this.form();
+      const picked = Object.fromEntries(this.data.setup.map((x) => [x.app, f.getAll(x.app)]));
+      await this.send("setup", { picked });
+      if (f.has("_quiet")) await this.send("post", { quiet: true });
+      await this.refresh([this.t("savedOk")]);
+    });
+    return undefined;
+  }
+}
+
+/** Åbn vinduet. `page` kan være scan, guests, trip, saved, post eller setup. */
+export function openHub(hass, page = "home") {
+  const host = document.createElement("div");
+  host.attachShadow({ mode: "open" }).innerHTML = `<style>${CSS}</style><dialog aria-label="${hubTitle(hass)}"></dialog>`;
+  document.body.append(host);
+  const dialog = host.shadowRoot.querySelector("dialog");
+  const hub = new Hub(dialog, hass, () => dialog.close());
+  hub.page = page;
+  dialog.addEventListener("click", (e) => {
+    if (e.target === dialog) dialog.close();
+  });
+  dialog.addEventListener("close", () => host.remove());
+  hub.draw();
+  dialog.showModal();
+  hub.load();
+  return hub;
+}
+
+/** Kortet til dashboards: godmorgen, i dag og godnat på ét kort. */
+class MatesCard extends HTMLElement {
+  setConfig() {}
+
+  getCardSize() {
+    return 4;
+  }
+
+  static getStubConfig() {
+    return {};
+  }
+
+  set hass(hass) {
+    if (this.hub) {
+      this.hub.hass = hass;
+      return;
+    }
+    this.attachShadow({ mode: "open" }).innerHTML = `<style>${CSS}.head{position:static}</style><ha-card></ha-card>`;
+    this.hub = new Hub(this.shadowRoot.querySelector("ha-card"), hass, null);
+    this.hub.onpage = (page) => {
+      this.hub.page = "home";
+      openHub(this.hub.hass, page);
+    };
+    this.hub.load();
+  }
+
+  connectedCallback() {
+    // Apps'ene melder ikke selv nyt hertil, så kortet spørger, mens det er på skærmen
+    this.timer = setInterval(() => !document.hidden && this.hub && !this.hub.busy && !this.hub.did && this.hub.load(), 60000);
+  }
+
+  disconnectedCallback() {
+    clearInterval(this.timer);
+  }
+}
+
+// Alle syv apps har filen, men kortet må kun meldes til én gang, og først når siden er klar
+const ready = (left) => {
+  if (!customElements.get("home-assistant") && left > 0) return void setTimeout(ready, 40, left - 1);
+  if (customElements.get("mates-card")) return;
+  customElements.define("mates-card", MatesCard);
+  window.customCards = window.customCards || [];
+  window.customCards.push({ type: "mates-card", name: "Mate: Hjemmet / Home", description: "Godmorgen, i dag og godnat på ét kort / Your day on one card", preview: true });
+};
+if (typeof customElements !== "undefined") ready(250);
