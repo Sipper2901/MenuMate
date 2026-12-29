@@ -23,7 +23,7 @@ from aiohttp import web
 from homeassistant.components import websocket_api
 from homeassistant.components.http import HomeAssistantView
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
+from homeassistant.core import CALLBACK_TYPE, CoreState, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.http import KEY_HASS
@@ -141,6 +141,7 @@ class Hub:
         self.users = 0
         self._store: Store[dict[str, Any]] = Store(hass, 1, KEY)
         self._lock = asyncio.Lock()
+        self._move = asyncio.Lock()  # man kan ikke rejse og komme hjem på samme tid
         self._loaded = False
         self._stop: CALLBACK_TYPE | None = None
         self.photo: tuple[bytes, str] | None = None  # det seneste billede, til appen har fået det
@@ -179,7 +180,8 @@ class Hub:
         await self._store.async_save({"trip": self.trip, "ai": self.ai})
 
     async def _minute(self, _now: datetime) -> None:
-        back = self.trip and self.trip["back"]
+        # Mens Home Assistant starter, er alle apps her ikke endnu, og så ville nogle blive glemt
+        back = self.hass.state is CoreState.running and self.trip and self.trip["back"]
         if back and back <= dt_util.now().date().isoformat():
             await self.home()
 
@@ -251,24 +253,28 @@ class Hub:
                 raise HubError("date") from err
             if day <= dt_util.now().date():
                 raise HubError("date")
-        if self.trip:
-            raise HubError("trip")
-        # Skrives først, så to tryk ikke starter rejsen to gange
-        self.trip = {"since": dt_util.now().date().isoformat(), "back": back or None, "did": []}
-        self.brain.away = True
-        self.trip["did"] = await self._all("trip", True, day)
-        await self._save()
-        return self.trip["did"]
+        async with self._move:
+            if self.trip:
+                raise HubError("trip")
+            # Gemmes først, så en genstart midt i det hele ikke glemmer, at hjemmet er på pause
+            today = dt_util.now().date().isoformat()
+            self.trip = {"since": today, "back": back or None, "did": []}
+            self.brain.away = True
+            await self._save()
+            did = self.trip["did"] = await self._all("trip", True, day)
+            await self._save()
+            return did
 
     async def home(self) -> list[str]:
         """Vi er hjemme igen: alt bliver, som det var før rejsen."""
-        if not self.trip:
-            return []
-        self.trip, self.brain.away = None, False
-        await self._save()
-        did = await self._all("trip", False, None)
-        await self.brain.flush()
-        return did
+        async with self._move:
+            if not self.trip:
+                return []
+            self.trip, self.brain.away = None, False
+            await self._save()
+            did = await self._all("trip", False, None)
+            await self.brain.flush()
+            return did
 
     async def guests(self, data: Mapping[str, Any]) -> list[str]:
         """Gæster i aften. MenuMate laver maden, og de andre gør hver deres."""

@@ -138,6 +138,8 @@ class Post:
         rows = self.waiting.get(phone)
         if not rows or self.silent() or self.out(phone):
             return False
+        if not self.hass.services.has_service("notify", phone):
+            return False  # lige efter en genstart er telefonen her ikke endnu
         first = dt_util.parse_datetime(rows[0]["at"]) or dt_util.utcnow()
         return dt_util.utcnow() - first >= timedelta(minutes=self.settings["gather"])
 
@@ -183,8 +185,6 @@ class Post:
             alone = [d for d in rows if (d.get("data") or {}).get("actions")]
             plain = [d for d in rows if d not in alone]
             for data in (*([self.gather(plain)] if len(plain) > 1 else plain), *alone):
-                if not self.hass.services.has_service("notify", phone):
-                    break
                 try:
                     await self._call(phone, data)
                 except (HomeAssistantError, vol.Invalid) as err:
