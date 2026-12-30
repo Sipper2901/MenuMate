@@ -668,7 +668,8 @@ class RecipesView(HomeAssistantView):
             manager = _manager(hass)
         except HomeAssistantError:
             return self.json_message("MenuMate", HTTPStatus.SERVICE_UNAVAILABLE)
-        name = f"menumate-opskrifter-{dt_util.now().date().isoformat()}.json"
+        what = "opskrifter" if manager.language == "da" else "recipes"
+        name = f"menumate-{what}-{dt_util.now().date().isoformat()}.json"
         return web.Response(
             body=(await manager.async_recipes_file()).encode(),
             content_type="application/json",

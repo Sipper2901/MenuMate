@@ -6,3 +6,4 @@ __pycache__/
 venv/
 browser-fejl.png
 node_modules/
+.coverage

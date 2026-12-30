@@ -137,6 +137,7 @@ def test_small_things() -> None:
     assert ingredient_text("citron", 0.01, "stk") == "citron"
     assert is_cold(dish("rugbrød", steps=("Smør brødet. Server bagefter.",)))
     assert not is_cold(dish("rugbrød", steps=("Bag brødet.",)))
+    assert is_cold(dish("rugbrød", steps=("Skær en baguette eller en bagel op.",)))
     assert violation(dish("husblas"), ("vegetarian",))
     assert protein_group("hel and") == "and"
     assert protein_group("mac and cheese") is None
