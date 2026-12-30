@@ -40,7 +40,8 @@ set up, and you can say **several things at once**:
 > Put milk and coffee on the list, we have used the butter, and we are eating out on Friday.
 
 It follows the menu's language, and the voice assistant must use the same one. Start with *the chef* or
-*menumate* to say anything else, e.g. *The chef, avoid coriander*. Things MenuMate does not recognise are
+*menumate* to say anything else, e.g. *The chef, avoid coriander*. You
+can also ask *What does this week's menu cost?* Things MenuMate does not recognise are
 read by your AI. Turn it off under *Configure → Week, timers and scanning*.
 
 If you used the automations from the old `assist.yaml`, delete them: while they are on, the built-in
