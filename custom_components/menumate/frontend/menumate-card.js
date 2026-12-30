@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry", "economy", "recipes" eller "wall": vis kun den ene fane, fx et rent lagerkort eller en vægskærm). */
 
-const CARD_VERSION = "0.56.0";
+const CARD_VERSION = "0.57.0";
 const MAX_BON = 8; // billeder ad gangen
 const MAX_PAGES = 6; // billeder af den samme opskrift
 
@@ -2064,7 +2064,7 @@ const HOME = {
     frozen: "Fra fryseren", frozenMade: "Færdiglavet {day}. Skal kun tø op og varmes godt igennem.",
     meals: "Færdige måltider i fryseren", mealsHint: "Læg et på en dag, så skal der hverken købes ind eller laves mad.", mealsLeft: "{n} tilbage", mealsMade: "lavet {day}", mealsOld: "bør spises", mealsPlanned: "på menuen {days}",
     mealsPut: "Læg på dagen", mealsGone: "Spist eller smidt ud", mealsDone: "Lagt på menuen",
-    weeks: "Gemte uger", weeksHint: "Gem en uge, I var glade for. Så kan I bruge retterne igen med ét tryk, med dagens tilbud og uden AI.", weeksName: "Navn, fx {n}", weeksSave: "Gem ({n} retter)", weeksSave1: "Gem (1 ret)", weeksSaved: "Ugen er gemt", weeksPick: "Retter, der skal med", weeksThis: "Brug i denne uge", weeksNext: "Brug i næste uge", weeksUsed: "sidst brugt {day}", weeksDrop: "Slet", weeksGone: "Slettet", weeksDone: "Retterne er lagt på menuen", weeksKeep: "Gæster, dage ude og mad fra fryseren bliver stående. Er der allerede en ret på en af dagene, bliver den skiftet ud.", weeksNone: "Der er ingen menu at gemme endnu.",
+    weeks: "Gemte uger", weeksHint: "Gem en uge, I var glade for. Så kan I bruge retterne igen med ét tryk, med dagens tilbud og uden AI.", weeksName: "Navn, fx {n}", weeksSave: "Gem ({n} retter)", weeksSave1: "Gem (1 ret)", weeksSaved: "Ugen er gemt", weeksPick: "Retter, der skal med", weeksThis: "Brug i denne uge", weeksNext: "Brug i næste uge", weeksUsed: "sidst brugt {day}", weeksDrop: "Slet", weeksGone: "Slettet", weeksDone: "Retterne er lagt på menuen", weeksOffer: "{n} varer på tilbud", weeksOffer1: "1 vare på tilbud", weeksTip: "God uge at bruge nu", weeksTill: "til {day}", weeksLook: "Se, hvad der er på tilbud", weeksLooked: "Tilbuddene er set efter", weeksKeep: "Gæster, dage ude og mad fra fryseren bliver stående. Er der allerede en ret på en af dagene, bliver den skiftet ud.", weeksNone: "Der er ingen menu at gemme endnu.",
     food: "Ugens næring", foodWeek: "Uge {n}", foodAvg: "Gennemsnit pr. aftensmad for én voksen", foodKnown: "Regnet ud fra {n} af {of} aftener. Resten har for mange varer, vi ikke kender tallene for.", foodUnknown: "Der er for mange varer, vi ikke kender tallene for.", foodFish: "Fisk", foodFishDays: "{n} aftener", foodFishDay: "1 aften", foodFishG: "{g} g pr. voksen. Rådet er 350 g om ugen.", foodGreens: "Grønt og frugt", foodGreensG: "{g} g pr. voksen pr. aftensmad. Rådet er 600 g om dagen.", foodNote: "Cirkatal. Kartofler tæller ikke som grønt.",
     lunch: "Madpakker", lunchHint: "Kokken bygger dem over aftensmaden dagen før og det, I har hjemme.", lunchWho: "Til hvem", lunchDays: "Hvilke dage", lunchWish: "Ønsker, fx ingen rugbrød", lunchGo: "Lav madpakker",
     party: "Gæster", partyTonight: "Gæster i aften: {who}", partyTonightHint: "Ét tryk. Er der en ret på menuen i dag, bliver den til alle.", partyHint: "Kokken laver menuen til gæsterne, og alt kommer på den samme indkøbsliste.", partyDate: "Dato", partyTime: "Gæsterne kommer kl.", partyAdults: "Voksne gæster", partyKids: "Børn", partyDrinks: "Drinks pr. person",
@@ -2081,7 +2081,7 @@ const HOME = {
     frozen: "From the freezer", frozenMade: "Ready-made {day}. Just thaw it and heat it through.",
     meals: "Ready-made meals in the freezer", mealsHint: "Put one on a day, and there is nothing to buy or cook.", mealsLeft: "{n} left", mealsMade: "made {day}", mealsOld: "should be eaten", mealsPlanned: "on the menu {days}",
     mealsPut: "Put on the day", mealsGone: "Eaten or thrown out", mealsDone: "Added to the menu",
-    weeks: "Saved weeks", weeksHint: "Save a week you were happy with. Then you can use the dishes again with one tap, with today's offers and without AI.", weeksName: "Name, e.g. {n}", weeksSave: "Save ({n} dishes)", weeksSave1: "Save (1 dish)", weeksSaved: "The week is saved", weeksPick: "Dishes to include", weeksThis: "Use this week", weeksNext: "Use next week", weeksUsed: "last used {day}", weeksDrop: "Delete", weeksGone: "Deleted", weeksDone: "The dishes are on the menu", weeksKeep: "Guests, days out and meals from the freezer stay. If one of the days already has a dish, it is replaced.", weeksNone: "There is no menu to save yet.",
+    weeks: "Saved weeks", weeksHint: "Save a week you were happy with. Then you can use the dishes again with one tap, with today's offers and without AI.", weeksName: "Name, e.g. {n}", weeksSave: "Save ({n} dishes)", weeksSave1: "Save (1 dish)", weeksSaved: "The week is saved", weeksPick: "Dishes to include", weeksThis: "Use this week", weeksNext: "Use next week", weeksUsed: "last used {day}", weeksDrop: "Delete", weeksGone: "Deleted", weeksDone: "The dishes are on the menu", weeksOffer: "{n} items on offer", weeksOffer1: "1 item on offer", weeksTip: "A good week to use now", weeksTill: "until {day}", weeksLook: "See what's on offer", weeksLooked: "The offers have been checked", weeksKeep: "Guests, days out and meals from the freezer stay. If one of the days already has a dish, it is replaced.", weeksNone: "There is no menu to save yet.",
     food: "The week's nutrition", foodWeek: "Week {n}", foodAvg: "Average per dinner for one adult", foodKnown: "Based on {n} of {of} dinners. The others have too many items we have no numbers for.", foodUnknown: "There are too many items we have no numbers for.", foodFish: "Fish", foodFishDays: "{n} dinners", foodFishDay: "1 dinner", foodFishG: "{g} g per adult. The advice is 350 g a week.", foodGreens: "Vegetables and fruit", foodGreensG: "{g} g per adult per dinner. The advice is 600 g a day.", foodNote: "Approximate numbers. Potatoes do not count as vegetables.",
     lunch: "Packed lunches", lunchHint: "The chef builds them on the dinner the evening before and what you have at home.", lunchWho: "For whom", lunchDays: "Which days", lunchWish: "Wishes, e.g. no rye bread", lunchGo: "Make packed lunches",
     party: "Guests", partyTonight: "Guests tonight: {who}", partyTonightHint: "One tap. If there is a dish on the menu today, it is made for everyone.", partyHint: "The chef makes the menu for the guests, and everything goes on the same shopping list.", partyDate: "Date", partyTime: "Guests arrive at", partyAdults: "Adult guests", partyKids: "Children", partyDrinks: "Drinks per person",
@@ -2651,7 +2651,7 @@ class MenuMateCard extends HTMLElement {
     const h = this.h;
     const parties = Object.keys(a.parties || {}).length;
     // Ældre udgaver af integrationen har ikke handlingerne
-    const homeBtns = prefs.helpers ? `<button class="link" data-act="hm-open" data-key="lunch" aria-expanded="${this._homeOpen === "lunch"}">🥪 ${esc(h.lunch)}</button> <button class="link" data-act="hm-open" data-key="party" aria-expanded="${this._homeOpen === "party"}">🎉 ${esc(h.party)}${parties ? " •" : ""}</button>${a.saved_weeks ? ` <button class="link" data-act="hm-open" data-key="weeks" aria-expanded="${this._homeOpen === "weeks"}">⭐ ${esc(h.weeks)}</button>` : ""}${(a.week_nutrition || []).length ? ` <button class="link" data-act="hm-open" data-key="food" aria-expanded="${this._homeOpen === "food"}">🥗 ${esc(h.food)}</button>` : ""}` : "";
+    const homeBtns = prefs.helpers ? `<button class="link" data-act="hm-open" data-key="lunch" aria-expanded="${this._homeOpen === "lunch"}">🥪 ${esc(h.lunch)}</button> <button class="link" data-act="hm-open" data-key="party" aria-expanded="${this._homeOpen === "party"}">🎉 ${esc(h.party)}${parties ? " •" : ""}</button>${a.saved_weeks ? ` <button class="link" data-act="hm-open" data-key="weeks" aria-expanded="${this._homeOpen === "weeks"}">⭐ ${esc(h.weeks)}${a.saved_weeks.some((w) => w.tip) ? " 🏷️" : ""}</button>` : ""}${(a.week_nutrition || []).length ? ` <button class="link" data-act="hm-open" data-key="food" aria-expanded="${this._homeOpen === "food"}">🥗 ${esc(h.food)}</button>` : ""}` : "";
     const homePanel = !prefs.helpers ? "" : this._homeOpen === "lunch" ? this._lunchPanel(prefs, generating) : this._homeOpen === "party" ? this._partyPanel(a, generating) : this._homeOpen === "weeks" ? this._weeksPanel(a, generating) : this._homeOpen === "food" ? this._foodPanel(a) : "";
     const fridge = (fridgeOpen ? this._fridgePanel(a.fridge, generating) : "") + homePanel;
     const tools = dinners.length
@@ -4996,13 +4996,19 @@ class MenuMateCard extends HTMLElement {
         <button class="btn primary" style="margin-top:10px" data-act="hm-week-save" ${chosen.length ? off : "disabled"}>⭐ ${esc(chosen.length === 1 ? h.weeksSave1 : h.weeksSave.replace("{n}", chosen.length))}</button>`
       : `<p>${esc(h.weeksNone)}</p>`;
     const monday = this._monday(this._todayIso());
-    const list = (a.saved_weeks || []).map((w) => `<div class="got"><b>${esc(w.name)}</b>${w.used ? ` <span class="pill">${esc(h.weeksUsed.replace("{day}", this._hmDay(w.used)))}</span>` : ""}
-        ${w.dishes.map((d) => `<div>${esc(this._fmtDate(this._shiftDays(monday, d.weekday)).weekday)}: ${esc(d.dish)}</div>`).join("")}
+    const deals = (w) => {
+      const rows = w.offers || [];
+      if (!rows.length) return "";
+      const line = (o) => `${o.name} −${o.percent} % (${o.store}${o.until ? `, ${h.weeksTill.replace("{day}", this._hmDay(o.until))}` : ""})`;
+      return `<div style="margin-top:6px"><small>🏷️ <b>${esc(rows.length === 1 ? h.weeksOffer1 : h.weeksOffer.replace("{n}", rows.length))}:</b> ${esc(rows.map(line).join(" · "))}</small></div>`;
+    };
+    const list = [...(a.saved_weeks || [])].sort((x, y) => Number(!!y.tip) - Number(!!x.tip)).map((w) => `<div class="got"><b>${esc(w.name)}</b>${w.tip ? ` <span class="pill">🏷️ ${esc(h.weeksTip)}</span>` : ""}${w.used ? ` <span class="pill">${esc(h.weeksUsed.replace("{day}", this._hmDay(w.used)))}</span>` : ""}
+        ${w.dishes.map((d) => `<div>${esc(this._fmtDate(this._shiftDays(monday, d.weekday)).weekday)}: ${esc(d.dish)}</div>`).join("")}${deals(w)}
         <div class="acts" style="margin-top:8px"><button class="btn primary" data-act="hm-week-use" data-key="${esc(w.id)}" data-name="rest_of_week" ${off}>${esc(h.weeksThis)}</button>
           <button class="btn primary" data-act="hm-week-use" data-key="${esc(w.id)}" data-name="next_week" ${off}>${esc(h.weeksNext)}</button>
           <button class="btn" data-act="hm-week-gone" data-key="${esc(w.id)}" title="${esc(h.weeksDrop)}" aria-label="${esc(`${h.weeksDrop}: ${w.name}`)}" ${off}>🗑️</button></div></div>`).join("");
     return `<div class="fridge"><h3><span>⭐ ${esc(h.weeks)}</span><button class="link" data-act="hm-open" data-key="weeks">${esc(h.close)}</button></h3>
-        <p>${esc(h.weeksHint)}</p>${save}${list}${list ? `<p><small>${esc(h.weeksKeep)}</small></p>` : ""}</div>`;
+        <p>${esc(h.weeksHint)}</p>${save}${list}${list ? `<div class="acts"><button class="btn" data-act="hm-week-look" ${off}>🏷️ ${esc(h.weeksLook)}</button></div>` : ""}${list ? `<p><small>${esc(h.weeksKeep)}</small></p>` : ""}</div>`;
   }
 
   _foodPanel(a) {
@@ -5110,7 +5116,8 @@ class MenuMateCard extends HTMLElement {
         this._weekOff = null;
         this._render();
       });
-    } else if (act === "hm-week-gone") this._call("menumate", "remove_week", { id: key }, h.weeksGone);
+    } else if (act === "hm-week-look") this._call("menumate", "check_weeks", {}, h.weeksLooked);
+    else if (act === "hm-week-gone") this._call("menumate", "remove_week", { id: key }, h.weeksGone);
     else if (act === "hm-lunch-who") flip(this._lunch.people, name);
     else if (act === "hm-lunch-day") flip(this._lunch.days, date);
     else if (act === "hm-lunch-go") {

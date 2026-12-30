@@ -1555,6 +1555,8 @@ find_offers:
       example: beverages
       selector:
         text:
+check_weeks:
+  fields: {}
 check_bargains:
   fields: {}
 check_stock:

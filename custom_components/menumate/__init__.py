@@ -84,6 +84,7 @@ from .const import (
     SERVICE_CHECK_SALLING,
     SERVICE_CHECK_STOCK,
     SERVICE_CHECK_THAW,
+    SERVICE_CHECK_WEEKS,
     SERVICE_CHEF_NAME,
     SERVICE_CLEAR_DRAFT,
     SERVICE_CLEAR_SHOPPING,
@@ -1159,6 +1160,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             data["code"], data["name"], data["amount"], data["frozen"]
         )
 
+    async def check_weeks(call: ServiceCall) -> ServiceResponse:
+        return {"weeks": await _manager(hass).async_check_weeks(tell=False)}
+
     async def check_bargains(call: ServiceCall) -> ServiceResponse:
         return {"bargains": await _manager(hass).async_check_bargains()}
 
@@ -1584,6 +1588,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             SupportsResponse.ONLY,
         ),
         (SERVICE_CHECK_BARGAINS, check_bargains, vol.Schema({}), SupportsResponse.OPTIONAL),
+        (SERVICE_CHECK_WEEKS, check_weeks, vol.Schema({}), SupportsResponse.OPTIONAL),
         (SERVICE_FIND_OFFERS, find_offers, FIND_OFFERS_SCHEMA, SupportsResponse.ONLY),
         (
             SERVICE_VOICE,
@@ -1684,6 +1689,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: MenuMateConfigEntry) -> 
     def _watch_prices(now: datetime) -> None:
         entry.async_create_background_task(
             hass, _smart(manager.async_check_bargains()), name="menumate price watch"
+        )
+        entry.async_create_background_task(
+            hass, _smart(manager.async_check_weeks()), name="menumate saved weeks"
         )
 
     entry.async_on_unload(

@@ -39,6 +39,7 @@ tilbud i butikkerne i nærheden.
 - **Gem en god uge:** *Gemte uger* på kortet gemmer retterne på menuen. Et tryk lægger dem på resten af
   ugen eller på næste uge, på de samme ugedage. Tilbud, priser og indkøbsliste er dagens, og AI'en bruges
   ikke. Gæster, dage ude og mad fra fryseren bliver stående, og en ret, nogen ikke tåler, bliver sprunget over.
+  Er mange af varerne til en gemt uge på tilbud, får I et forslag om at bruge den, højst én gang om ugen.
 - **Ugens næring:** kalorier, protein, fedt og kulhydrat pr. aftensmad i gennemsnit, hvor mange aftener der
   er fisk, og hvor meget grønt der er. Kortet siger, hvor mange af aftenerne tallene bygger på.
 - **Madpakker:** kokken laver én til hver dag ud fra aftensmaden dagen før og det, I har hjemme.
@@ -116,6 +117,9 @@ tilbud i butikkerne i nærheden.
   kvittering tæller ikke to gange. Betalte priser huskes til kommende skøn, når vægten står på
   kvitteringen, eller varen ellers er ukendt; tilbud og skæve priser springes over. En kvittering afløser kun skønnet for det, der er købt i samme butik
   de dage; resten tæller stadig med. Slettes kvitteringen, tages varerne af lageret igen.
+- **Se, hvad pengene går til:** *Brugt og købt* under *Økonomi* deler det købte op i kød, fisk, frugt, grøntsager,
+  mejeri, slik og 23 andre slags, med beløb for en uge, en måned eller et år. Tryk på en af dem for at se
+  varerne. Det bygger på jeres kvitteringer, og ellers på et skøn ud fra det, I har krydset af.
 - **Ret en kvittering:** tryk på kvitteringen for at se linjerne, og tryk på en linje for at rette navn,
   mængde, pris eller kategori eller slette den. Mangler der en vare, kan den tilføjes. Lageret følger med, og rettelsen huskes til næste gang. Hos REMA 1000 findes
   varerne i kædens eget sortiment ud fra pris og tekst, så navn og vægt bliver rigtige; er der tvivl,
@@ -632,6 +636,7 @@ opsætning, entitets-id'er og en testguide.
 | `menumate.find_offers` | Giver ugens avisvarer i nærheden til en liste af varer (`items`). BarMate bruger den til at vise tilbud på det, der mangler i baren |
 | `menumate.find_barcode` / `add_scanned_item` | Slå en stregkode op (`code`), og læg varen på lageret (`code`, `name`, `amount`) |
 | `menumate.check_stock` / `answer_stock_check` / `set_check_date` | Spørg om lageret nu. Svar med `answer` (`yes`, `gone`, `later`) og evt. `names`. Vælg en dato for én vare med `name` og `date` (tom = automatisk) |
+| `menumate.check_weeks` | Se nu, om varerne til de gemte uger er på tilbud |
 | `menumate.check_bargains` | Se nu, om noget, I tit køber, er usædvanlig billigt |
 | `menumate.generate_plan` | Lav en ny menu. Valgfrit, kun for denne gang: `dinners`, `max_minutes`, `wishes`, `start_date` eller `period` (`rest_of_week`, `next_week`), `diets` (liste), `spice`, `saving` (sparemodus til/fra), `max_stores` (0 = ingen grænse), `favorite_stores` (højst to navne) |
 | `menumate.replace_dish` | Skift retter på menuen. `dishes` (navne) og/eller `dates`, valgfrit `wishes` til de nye retter |

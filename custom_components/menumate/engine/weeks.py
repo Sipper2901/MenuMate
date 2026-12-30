@@ -11,12 +11,18 @@ from datetime import date, timedelta
 from typing import Any
 
 from .ai_output import Dish
+from .ingredients import is_staple
+from .matcher import name_matches
 from .nutrition import dish_nutrition, grams, lookup
 from .planner import PlannedDinner
 from .similarity import FLAVOURINGS, normalise_name, protein_group
 from .themes import FISH_GROUPS, is_fish
 
 ONE_DAY = timedelta(days=1)
+ON_OFFER = 0.85  # et tilbud skal være mindst 15 % under normalprisen for at tælle med
+FEW, SHARE = 3, 0.25  # så mange af ugens varer, og så stor en del, før en uge er værd at foreslå
+RESTED = 14  # dage, siden ugen sidst blev brugt
+MAX_LOOK, MAX_NAMES = 10, 120  # uger og varer, der bliver slået op på en gang
 
 # Det grønne og frugten i ``nutrition.TABLE``. Kartofler tæller ikke med i "600 g om dagen".
 GREENS = frozenset(
@@ -60,6 +66,21 @@ def saved_from(dinners: Iterable[PlannedDinner]) -> list[SavedDish]:
         for d in rows
         if not d.is_leftovers
     ]
+
+
+def week_goods(dishes: Iterable[Dish], skip: Collection[str], staples: Any) -> list[str]:
+    """Varerne, ugen skal købe ind til. Basisvarer og det, der er hjemme (``skip``), tæller ikke."""
+    found: dict[str, str] = {}
+    for dish in dishes:
+        for i in dish.ingredients:
+            name = i.match_name
+            if not is_staple(name, staples) and not any(name_matches(name, x) for x in skip):
+                found.setdefault(normalise_name(name), name)
+    return list(found.values())
+
+
+def worth_it(found: int, goods: int) -> bool:
+    return found >= FEW and found >= goods * SHARE
 
 
 @dataclass(frozen=True, slots=True)

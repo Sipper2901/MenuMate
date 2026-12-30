@@ -5,23 +5,41 @@ AI'en bruges ikke: retterne er de samme, og kun tilbud, priser og indkøbsliste 
 
 from __future__ import annotations
 
+import logging
 import uuid
 from dataclasses import replace
 from datetime import date, timedelta
 from typing import TYPE_CHECKING, Any
 
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.util import dt as dt_util
 
+from .const import DOMAIN
 from .engine.planner import PlannedDinner, next_monday
-from .engine.service import PlanOutcome, refresh_menu
-from .engine.weeks import SavedDish, place, saved_from, week_nutrition
+from .engine.progress import listening
+from .engine.providers.base import ProviderError
+from .engine.service import PlanError, PlanOutcome, _open_market, refresh_menu
+from .engine.similarity import normalise_name
+from .engine.smart import find_bargains
+from .engine.weeks import (
+    MAX_LOOK,
+    MAX_NAMES,
+    ON_OFFER,
+    RESTED,
+    SavedDish,
+    place,
+    saved_from,
+    week_goods,
+    week_nutrition,
+    worth_it,
+)
 
 if TYPE_CHECKING:
     from .manager import MenuMateManager as _Base
 else:
     _Base = object
 
+_LOGGER = logging.getLogger(__name__)
 MAX_WEEKS = 30
 MAX_DISHES = 14
 MAX_NAME = 60
@@ -31,6 +49,9 @@ class WeeksMixin(_Base):
     def setup_weeks(self) -> None:
         # {"id", "name", "saved": dato, "used": dato eller "", "dishes": [SavedDish]}
         self.weeks: list[dict[str, Any]] = []
+        # Tilbud på varerne til de gemte uger: {ugens id: {"goods": antal varer, "found": [tilbud]}}
+        self.week_offers: dict[str, dict[str, Any]] = {}
+        self.week_told = ""  # den uge, der sidst er foreslået noget i, fx "2027-W01"
 
     def load_weeks(self, data: dict[str, Any]) -> None:
         self.weeks = []
@@ -50,12 +71,112 @@ class WeeksMixin(_Base):
                 )
             except (AttributeError, KeyError, TypeError, ValueError):
                 continue
+        offers = data.get("week_offers")
+        self.week_offers = dict(offers) if isinstance(offers, dict) else {}
+        self.week_told = str(data.get("week_told") or "")
+
+    def _on_offer(self, week_id: str) -> list[dict[str, Any]]:
+        today = dt_util.now().date().isoformat()
+        rows = (self.week_offers.get(week_id) or {}).get("found") or []
+        return [b for b in rows if not b["until"] or b["until"] >= today]
+
+    def week_tip(self) -> dict[str, Any] | None:
+        """Den gemte uge, der er flest gode tilbud til lige nu, hvis der er nok af dem."""
+        limit = (dt_util.now().date() - timedelta(days=RESTED)).isoformat()
+        good = [
+            (len(found), w)
+            for w in self._oldest()
+            if max(w["used"], w["saved"]) <= limit
+            and worth_it(
+                len(found := self._on_offer(w["id"])),
+                (self.week_offers.get(w["id"]) or {}).get("goods") or 0,
+            )
+        ]
+        return max(good, key=lambda x: x[0])[1] if good else None
+
+    def _oldest(self) -> list[dict[str, Any]]:
+        """Ugerne, der bliver slået op. Den, det er længst siden, I spiste, står først."""
+        return sorted(self.weeks, key=lambda w: max(w["used"], w["saved"]))[:MAX_LOOK]
+
+    async def async_check_weeks(self, tell: bool = True) -> list[dict[str, Any]]:
+        """Er mange af varerne til en gemt uge på tilbud? Der bliver højst sagt til en gang om
+        ugen, og kun når der er plads på menuen de næste dage."""
+        today = dt_util.now().date()
+        home = [i.name for i in self.pantry.items]
+        goods: dict[str, list[str]] = {}
+        for week in self._oldest():
+            dishes = [SavedDish.from_dict(d).dish for d in week["dishes"]]
+            goods[week["id"]] = week_goods(dishes, home, self.staples)
+        names = list({normalise_name(n): n for rows in goods.values() for n in rows}.values())
+        if not names:
+            if self.week_offers:
+                self.week_offers = {}
+                await self.async_save()
+                self.notify()
+            return self.weeks_state()
+        try:
+            with listening(lambda step, values: None):  # kokkens status hører til menuen
+                market = await _open_market(
+                    self.provider(), self.location, self.settings, today, [], light=True
+                )
+                offers = await market.book.lookup(names[:MAX_NAMES]) if market.chains else {}
+        except (ProviderError, PlanError) as err:
+            _LOGGER.debug("Tilbud til de gemte uger kunne ikke hentes: %s", err)
+            if not tell:  # nogen venter på svaret
+                raise HomeAssistantError(self.tr("offer_search_failed")) from err
+            return []
+        book = self._price_book(today)
+        known = {w["id"] for w in self.weeks}  # en uge kan være slettet imens
+        self.week_offers = {
+            key: {
+                "goods": len(rows),
+                "found": [
+                    b.to_dict()
+                    for b in find_bargains(rows, offers, book, today, ON_OFFER, MAX_NAMES)
+                ],
+            }
+            for key, rows in goods.items()
+            if key in known
+        }
+        tip = self.week_tip()
+        this_week = f"{today:%G-W%V}"
+        soon = {today + timedelta(days=n) for n in range(1, 8)}
+        busy = len(soon & {d.day for d in self.dinners})
+        send = tip is not None and tell and self.week_told != this_week and busy <= 3
+        if send:
+            self.week_told = this_week
+        await self.async_save()
+        self.notify()
+        if send and tip is not None:
+            found = self._on_offer(tip["id"])
+            lines = [
+                self.tr(
+                    "bargain_line",
+                    name=b["product"],
+                    price=self._kr(b["price"]),
+                    store=b["store"],
+                    percent=b["percent"],
+                )
+                for b in found[:6]
+            ]
+            await self.async_send_notification(
+                self.tr("week_offers", name=tip["name"], n=len(found)),
+                "\n".join(lines),
+                notification_id=f"{DOMAIN}_weeks",
+            )
+        return self.weeks_state()
 
     def weeks_state(self) -> list[dict[str, Any]]:
         """Til kortet. Den nyeste først."""
+        tip = self.week_tip()
         return [
             {
                 **{k: w[k] for k in ("id", "name", "saved", "used")},
+                "tip": tip is w,
+                "offers": [
+                    {k: b[k] for k in ("name", "store", "percent", "until")}
+                    for b in self._on_offer(w["id"])[:12]
+                ],
                 "dishes": [
                     {"weekday": d["weekday"], "dish": d["dish"]["name"]} for d in w["dishes"]
                 ],

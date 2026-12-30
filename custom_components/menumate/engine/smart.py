@@ -104,6 +104,8 @@ def find_bargains(
     offers: Mapping[str, Iterable[PricedOffer]],
     book: PriceBook,
     today: date,
+    cheap: float = CHEAP,
+    most: int = MAX_BARGAINS,
 ) -> list[Bargain]:
     """Avistilbud, der er langt under normalprisen lige nu. Den største besparelse først."""
     found: dict[str, Bargain] = {}
@@ -121,7 +123,7 @@ def find_bargains(
             if not rate:
                 continue
             usual = normal[0] * rate
-            if not usual * TOO_CHEAP <= (o.unit_price or 0) <= usual * CHEAP:
+            if not usual * TOO_CHEAP <= (o.unit_price or 0) <= usual * cheap:
                 continue
             if best is None or (o.unit_price or 0) / usual < best.unit_price / best.normal:
                 best = Bargain(
@@ -137,7 +139,7 @@ def find_bargains(
                 )
         if best is not None:
             found.setdefault(best.offer_id, best)
-    return sorted(found.values(), key=lambda b: -b.percent)[:MAX_BARGAINS]
+    return sorted(found.values(), key=lambda b: -b.percent)[:most]
 
 
 # --- ugens opgørelse --------------------------------------------------------------------------
