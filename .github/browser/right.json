@@ -55,6 +55,9 @@
     {"service": "stop_timer", "data": {"id": "$timers"}},
     {"service": "set_allergies", "data": {"person": "Anna", "items": "nødder"}},
     {"service": "set_check_date", "data": {"name": "$[mælk|smør|løg|kartofler]", "date": "$day"}},
-    {"service": "voice_command", "data": {"text": "tilføj mælk til indkøbslisten"}}
+    {"service": "voice_command", "data": {"text": "tilføj mælk til indkøbslisten"}},
+    {"service": "throw_out", "data": {"name": "$[mælk|smør|løg|kartofler]"}, "answer": true},
+    {"service": "set_category_limit", "data": {"category": "$[meat|fruit|snacks]", "amount": "$n"}},
+    {"service": "set_category_limit", "data": {"category": "$[meat|fruit|snacks]", "amount": 0}}
   ]
 }

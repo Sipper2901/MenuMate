@@ -609,7 +609,7 @@ async def test_the_week_is_sent_once_and_only_to_the_chosen(hass, menu, sent, mo
     rows = [
         {"icon": "🗑️", "text": "Rest", "day": days[2]},
         {"icon": "☑️", "text": "Gammel", "day": days[0]},
-        {"icon": "🍝", "text": "Lasagne", "day": days[1]},
+        {"icon": "🍝", "text": "Lasagne", "day": days[1], "time": "18:00"},
         {"text": "Uden dag"},
         {"text": "Forkert", "day": "i morgen"},
     ]
@@ -623,7 +623,7 @@ async def test_the_week_is_sent_once_and_only_to_the_chosen(hass, menu, sent, mo
     await menu.tell_week(today)
     assert len(sent) == 1
     lines = sent[0].data["message"].split("\n")
-    assert len(lines) == 2 and "Gammel" in lines[0] and "Lasagne" in lines[0]
+    assert len(lines) == 2 and "Gammel" in lines[0] and "🍝 18:00 Lasagne" in lines[0]
     for bad in ({"day": 7}, {"hour": 24}, {"hour": "x"}):
         with pytest.raises(ValueError):
             await menu.set_week({"phones": [], **bad})

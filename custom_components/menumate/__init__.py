@@ -1710,6 +1710,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: MenuMateConfigEntry) -> 
     @callback
     def _budget(now: datetime) -> None:
         hass.async_create_task(_smart(manager.async_check_budget()), name="menumate budget")
+        hass.async_create_task(_smart(manager.async_check_limits()), name="menumate limits")
 
     entry.async_on_unload(
         async_track_time_change(hass, _budget, hour=REPORT_HOUR, minute=2, second=15)

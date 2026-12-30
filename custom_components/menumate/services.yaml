@@ -291,6 +291,58 @@ remove_pantry_item:
       required: true
       selector:
         text:
+throw_out:
+  fields:
+    name:
+      required: true
+      selector:
+        text:
+set_category_limit:
+  fields:
+    category:
+      required: true
+      selector:
+        select:
+          translation_key: food_category
+          options:
+            - meat
+            - poultry
+            - cold_cuts
+            - fish
+            - fruit
+            - vegetables
+            - dairy
+            - cheese
+            - eggs
+            - bread
+            - breakfast
+            - cakes
+            - sauces
+            - spices
+            - grains
+            - canned
+            - baking
+            - pantry
+            - snacks
+            - drinks
+            - coffee
+            - alcohol
+            - frozen
+            - ready
+            - household
+            - care
+            - baby
+            - pets
+            - other
+    amount:
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 100000
+          step: 50
+          mode: box
+          unit_of_measurement: kr.
 set_leftovers:
   fields:
     date:

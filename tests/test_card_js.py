@@ -76,6 +76,8 @@ def test_every_service_the_card_calls_exists():
         "set_day_guests",
         "add_pantry_item",
         "remove_pantry_item",
+        "throw_out",
+        "set_category_limit",
         "recalculate_shopping_list",
         "update_pantry_item",
         "mark_cooked",

@@ -120,6 +120,10 @@ tilbud i butikkerne i nærheden.
 - **Se, hvad pengene går til:** *Brugt og købt* under *Økonomi* deler det købte op i kød, fisk, frugt, grøntsager,
   mejeri, slik og 23 andre slags, med beløb for en uge, en måned eller et år. Tryk på en af dem for at se
   varerne. Det bygger på jeres kvitteringer, og ellers på et skøn ud fra det, I har krydset af.
+  For hver slags ser I også de sidste seks måneder og kan sætte en grænse om måneden. I får besked, når
+  80 % er brugt, og når grænsen er nået.
+- **Smidt ud:** skal en vare på *Lager* i skraldespanden, så tryk 🗑. Varen ryger af lageret, og *Brugt og købt*
+  viser, hvad madspildet cirka har kostet. Det står også i ugens rapport.
 - **Ret en kvittering:** tryk på kvitteringen for at se linjerne, og tryk på en linje for at rette navn,
   mængde, pris eller kategori eller slette den. Mangler der en vare, kan den tilføjes. Lageret følger med, og rettelsen huskes til næste gang. Hos REMA 1000 findes
   varerne i kædens eget sortiment ud fra pris og tekst, så navn og vægt bliver rigtige; er der tvivl,
@@ -484,7 +488,7 @@ Tryk på ✨ øverst. Menuen er den samme i alle syv apps og viser kun det, dine
 - 💰 **Sparet.** Hvad apps'ene har sparet dig for denne måned og i år. Skøn er markeret.
 - 🔔 **Beskeder.** Ro om natten, vent til jeg er hjemme, og flere beskeder samlet til én. Røg, vand, ure og andet, der haster, kommer altid igennem.
 - 🔎 **Søg i det hele.** Skriv fx *boremaskine*, så leder den i alle dine Mate-apps på én gang.
-- 📅 **Ugens overblik.** Affald, opgaver, aftensmad, fødselsdage og garanti de næste syv dage. Vælg en telefon, så kommer det også som én besked om ugen.
+- 📅 **Ugens overblik.** Affald, aftaler, opgaver, aftensmad, fødselsdage og garanti de næste syv dage. Vælg en telefon, så kommer det også som én besked om ugen.
 - ↩️ **Fortryd.** Når du sletter noget, er der en knap til at lægge det tilbage lige bagefter.
 - 🚀 **Kom i gang.** Se, hvad appen selv har fundet i dit Home Assistant, og sæt det op med ét tryk.
 - 💾 **Backup af alle apps.** Ét tryk giver én fil med det hele fra alle dine Mate-apps, også fotos, kvitteringer og 3D-modeller. Når du henter den ind igen, ser du først, hvad der er i den, og vælger, hvilke apps den skal bruges til. Adgangskoder og nøgler er ikke med. Gem filen et sted, hvor kun du kan komme til den.
@@ -648,6 +652,8 @@ opsætning, entitets-id'er og en testguide.
 | `menumate.set_day_guests` | Gæster og fravær på én dag: `date`, og valgfrit `extra_adults`, `extra_children`, `absent` (navne). Kun de felter, du angiver, ændres. AI'en bruges ikke |
 | `menumate.add_pantry_item` | Læg noget på lageret. `name` kan være en hel tekst som `2 kg kartofler, 6 æg, mælk`. Eller `name` med `amount` og `unit`, og valgfrit `use_first`, `expires` |
 | `menumate.remove_pantry_item` | Fjern fra lageret |
+| `menumate.throw_out` | Smidt ud: tag en vare af lageret, og skriv op, hvad den cirka kostede |
+| `menumate.set_category_limit` | Grænse om måneden for en slags varer (`category`, `amount` i kr.; 0 = ingen grænse) |
 | `menumate.set_leftovers` | Lav nok på `date` til rester dagen efter. `leftovers: false` slår det fra igen, og dagen efter får en ny ret |
 | `menumate.recalculate_shopping_list` | Regn indkøbslisten og priserne om for den menu, der er (fx efter lageret er ændret). AI'en bruges ikke |
 | `menumate.update_pantry_item` | Ret en ting på lageret: `name` og `amount` (ny mængde, 0 fjerner), `change` (fx `-1`), `unit`, `use_first`, `expires` |

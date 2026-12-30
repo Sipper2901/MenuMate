@@ -429,7 +429,9 @@ class SmartMixin(_Base):
         self.rescued = [r for r in self.rescued if r["day"] != day.isoformat()]
 
     def week_report(self) -> dict[str, Any]:
-        return week_report(self.ledger, self.rescued, dt_util.now().date())
+        report = week_report(self.ledger, self.rescued, dt_util.now().date())
+        first, last = (date.fromisoformat(report[k]) for k in ("from", "to"))
+        return {**report, "thrown": self.thrown_between(first, last)["total"]}
 
     async def async_check_budget(self) -> None:
         """Sig til, når der er brugt 80 % af madbudgettet, og når det er brugt op.
@@ -469,7 +471,7 @@ class SmartMixin(_Base):
         if not self.options.get(CONF_WEEK_REPORT, False):
             return
         r = self.week_report()
-        if not (r["spent"] or r["meals"] or r["rescued"]):
+        if not (r["spent"] or r["meals"] or r["rescued"] or r["thrown"]):
             return
         lines = [self.tr("report_spent", amount=f"{r['spent']:.0f}")]
         if r["saved"] >= 1:
@@ -478,6 +480,8 @@ class SmartMixin(_Base):
             lines.append(self.tr("report_meals", n=r["meals"]))
         if r["rescued"]:
             lines.append(self.tr("report_rescued", items=", ".join(r["rescued"])))
+        if r["thrown"] >= 1:
+            lines.append(self.tr("report_thrown", amount=f"{r['thrown']:.0f}"))
         await self.async_send_notification(
             self.tr("report_title"), "\n".join(lines), notification_id=f"{DOMAIN}_report"
         )

@@ -619,6 +619,39 @@
         "gone": "No, it is used",
         "later": "Ask again in a week"
       }
+    },
+    "food_category": {
+      "options": {
+        "meat": "Meat",
+        "poultry": "Poultry",
+        "cold_cuts": "Cold cuts",
+        "fish": "Fish",
+        "fruit": "Fruit",
+        "vegetables": "Vegetables",
+        "dairy": "Dairy",
+        "cheese": "Cheese",
+        "eggs": "Eggs",
+        "bread": "Bread",
+        "breakfast": "Breakfast",
+        "cakes": "Cakes",
+        "sauces": "Dressings and sauces",
+        "spices": "Spices",
+        "grains": "Pasta, rice and grains",
+        "canned": "Canned food",
+        "baking": "Baking",
+        "pantry": "Dry goods",
+        "snacks": "Sweets and snacks",
+        "drinks": "Drinks",
+        "coffee": "Coffee and tea",
+        "alcohol": "Beer, wine and spirits",
+        "frozen": "Frozen",
+        "ready": "Ready meals",
+        "household": "Household",
+        "care": "Personal care",
+        "baby": "Baby",
+        "pets": "Pets",
+        "other": "Other"
+      }
     }
   },
   "entity": {
@@ -2514,6 +2547,30 @@
         "date": {
           "name": "Date",
           "description": "The day the dish is on the menu."
+        }
+      }
+    },
+    "throw_out": {
+      "name": "Throw out",
+      "description": "Takes an item out of the pantry and notes roughly what it cost.",
+      "fields": {
+        "name": {
+          "name": "Item",
+          "description": "The name of the item."
+        }
+      }
+    },
+    "set_category_limit": {
+      "name": "Limit for a kind of item",
+      "description": "The most you want to spend on for example meat or sweets a month. You are told when 80% is spent and when the limit is reached. 0 = no limit.",
+      "fields": {
+        "category": {
+          "name": "Items",
+          "description": "What the limit covers."
+        },
+        "amount": {
+          "name": "Amount",
+          "description": "DKK per month."
         }
       }
     }

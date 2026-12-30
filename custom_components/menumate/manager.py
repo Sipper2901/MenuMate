@@ -228,6 +228,7 @@ from .salling_ha import SallingMixin
 from .share_ha import ShareMixin
 from .smart_ha import SmartMixin
 from .spare_ha import SpareMixin
+from .spend_ha import SpendMixin
 from .stock_ha import StockMixin
 from .targets import notify_targets
 from .undo_ha import UndoMixin
@@ -283,6 +284,7 @@ class MenuMateManager(
     RetryMixin,
     SpareMixin,
     SmartMixin,
+    SpendMixin,
     BarMateMixin,
     StockMixin,
     VoiceMixin,
@@ -322,6 +324,7 @@ class MenuMateManager(
         self.setup_retry()
         self.setup_spare()
         self.setup_smart()
+        self.setup_spend()
         self.setup_barmate()
         self.setup_stock()
         self.setup_voice()
@@ -843,6 +846,7 @@ class MenuMateManager(
         self.fridge = FridgeDish.from_dict(data.get("fridge"))
         self.load_review(data.get("review") or {})
         self.load_smart(data)
+        self.load_spend(data)
         self.load_mates(data)
         self.load_barmate(data)
         self.load_stock(data)
@@ -919,6 +923,7 @@ class MenuMateManager(
             "start_notified": (self.start_notified.isoformat() if self.start_notified else None),
             "retry": self.retry,
             **self.save_smart(),
+            **self.save_spend(),
             **self.save_barmate(),
             **self.save_stock(),
             **self.save_freezer(),
@@ -2711,7 +2716,7 @@ class MenuMateManager(
           Ugens menu bliver
           stående, og dens retter noteres igen som på menuen.
         - ``prices``: de priser, MenuMate har set.
-        - ``economy``: køb, kvitteringer og hvad måltiderne kostede.
+        - ``economy``: køb, kvitteringer, det, der er smidt ud, og hvad måltiderne kostede.
         """
         chosen = [p for p in dict.fromkeys(parts) if p in RESET_PARTS]
         if not chosen:
@@ -2729,7 +2734,7 @@ class MenuMateManager(
             self.prices = PriceBook()
             self.blocked, self.search_as = {}, {}
         if "economy" in chosen:
-            self.ledger = Ledger()
+            self.ledger, self.thrown = Ledger(), []
         await self.async_save()
         self.notify()
         return chosen

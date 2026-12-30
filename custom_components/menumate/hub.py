@@ -276,7 +276,7 @@ class Hub:
         days: dict[str, list[str]] = {}
         for row in self.coming():
             days.setdefault(max(row["day"], today.isoformat()), []).append(
-                f"{row['icon']} {row['text']}".strip()
+                " ".join(x for x in (row["icon"], row["time"], row["text"]) if x)
             )
         lines = []
         for day, texts in days.items():
