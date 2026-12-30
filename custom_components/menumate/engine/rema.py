@@ -156,7 +156,7 @@ def _parse_price(raw: Any) -> ShelfPrice | None:
 def parse_page(data: Any) -> tuple[list[ShelfItem], int]:
     """Varerne på en side og nummeret på den sidste side."""
     if not isinstance(data, Mapping) or not isinstance(data.get("data"), list):
-        raise ProviderError("REMA 1000: uventet svar")
+        raise ProviderError("REMA 1000: uventet svar / unexpected answer")
     items: list[ShelfItem] = []
     for raw in data["data"]:
         if not isinstance(raw, Mapping) or raw.get("id") is None or not raw.get("name"):
@@ -175,7 +175,7 @@ def parse_page(data: Any) -> tuple[list[ShelfItem], int]:
     pagination = meta.get("pagination") if isinstance(meta, Mapping) else None
     last = _number(pagination.get("last_page")) if isinstance(pagination, Mapping) else None
     if last is None:
-        raise ProviderError("REMA 1000: svaret mangler antal sider")
+        raise ProviderError("REMA 1000: uventet svar / unexpected answer (pages)")
     return items, int(last)
 
 
@@ -588,14 +588,14 @@ async def fetch_catalog(fetch: FetchPage, today: date) -> Catalog:
     """Hent hele sortimentet. Fejler én side, fejler det hele, så priserne ikke er halve."""
     items, last = parse_page(await fetch(1))
     if last > MAX_PAGES:
-        raise ProviderError(f"REMA 1000: uventet mange sider ({last})")
+        raise ProviderError(f"REMA 1000: uventet svar / unexpected answer ({last} pages)")
     for start in range(2, last + 1, PARALLEL):
         pages = range(start, min(start + PARALLEL, last + 1))
         for data in await asyncio.gather(*(fetch(p) for p in pages)):
             items.extend(parse_page(data)[0])
     unique = list({i.id: i for i in items}.values())
     if len(unique) < MIN_ITEMS:
-        raise ProviderError(f"REMA 1000: kun {len(unique)} varer med pris")
+        raise ProviderError(f"REMA 1000: uventet svar / unexpected answer ({len(unique)} products)")
     return Catalog(unique, today)
 
 

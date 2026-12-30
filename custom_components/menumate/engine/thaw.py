@@ -30,12 +30,26 @@ SLACK = timedelta(hours=3)
 
 _BIG = re.compile(
     r"\bhel(?:e|t)?\b|steg\b|kalkun(?!bryst|filet|kød|strimler)|\band\b|\bgås\b|skinke\b|kølle"
-    r"|culotte|roastbeef|nakkefilet|ribbensteg|flæskesteg|oksebryst|bov\b",
+    r"|culotte|roastbeef|nakkefilet|ribbensteg|flæskesteg|oksebryst|bov\b"
+    r"|\bwhole\b(?! milk)|\bturkey\b(?! (?:breast|fillet))"
+    r"|\b(?:goose|roast|brisket|ham)\b|\bduck\b(?! breast)|\bleg of\b",
     re.IGNORECASE,
 )
-_NOT_BIG = re.compile(r"hakket|skiver|tern|strimler|kogt|røget|pålæg", re.IGNORECASE)
+_NOT_BIG = re.compile(
+    r"hakket|skiver|tern|strimler|kogt|røget|pålæg|minced?\b|ground|slice|diced|strips|cooked|smoked",
+    re.IGNORECASE,
+)
 # Når vægten ikke er kendt, eller tingen tælles i stk
-_USUAL_KG = (("kalkun", 5.0), ("and", 3.0), ("gås", 4.5), ("kylling", 1.5))
+_USUAL_KG = (
+    ("kalkun", 5.0),
+    ("and", 3.0),
+    ("gås", 4.5),
+    ("kylling", 1.5),
+    ("turkey", 5.0),
+    ("goose", 4.5),
+    ("duck", 3.0),
+    ("chicken", 1.5),
+)
 
 
 @dataclass(frozen=True, slots=True)

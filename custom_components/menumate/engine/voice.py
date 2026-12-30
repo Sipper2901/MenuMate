@@ -417,7 +417,8 @@ def _swap_days(text: str, today: date, lang: str) -> tuple[str, list[Command]]:
 
 def _items(raw: str) -> tuple[str, ...]:
     found = []
-    for part in raw.split("|"):
+    # "svampe eller aubergine" er to varer
+    for part in re.split(r"\||\s(?:eller|or)\s", raw):
         clean = re.sub(r"^(?:også|noget|nogle|lidt|mere|some|also|the)\s+", "", part.strip(" ,."))
         if clean and clean not in found:
             found.append(clean)

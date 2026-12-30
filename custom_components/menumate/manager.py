@@ -979,7 +979,7 @@ class MenuMateManager(
                 timeout=HTTP_TIMEOUT,
             ) as response:
                 if response.status != 200:
-                    raise ProviderError(f"REMA 1000 svarede HTTP {response.status}")
+                    raise ProviderError(f"REMA 1000: HTTP {response.status}")
                 return await response.json(content_type=None)
         except (ClientError, TimeoutError, ValueError) as err:
             raise ProviderError(f"REMA 1000: {err or type(err).__name__}") from err

@@ -196,6 +196,12 @@ MESSAGES: dict[str, dict[str, str]] = {
         "weekly_full": "Der kan højst stå {n} ting på listen",
         "kitchen_exists": "{name} står allerede i køkkenet",
         "kitchen_missing": "{name} står ikke i køkkenet",
+        "rema_err_page": "REMA's loginside blev ikke fundet",
+        "rema_err_answer": "REMA svarede ikke som ventet",
+        "rema_err_redirect": "REMA sendte login et uventet sted hen",
+        "rema_err_login": "REMA gav ikke et login tilbage",
+        "rema_err_no_list": "kontoen har ingen indkøbsliste",
+        "rema_err_list": "listen i appen kunne ikke læses",
         "rema_app_none": (
             "Der er ingen REMA-konto. Tilføj en under Konfigurér → Indkøbslisten i REMA-appen"
         ),
@@ -1098,6 +1104,12 @@ MESSAGES: dict[str, dict[str, str]] = {
         "weekly_full": "There can be at most {n} things on the list",
         "kitchen_exists": "{name} is already in the kitchen",
         "kitchen_missing": "{name} is not in the kitchen",
+        "rema_err_page": "REMA's login page was not found",
+        "rema_err_answer": "REMA did not answer as expected",
+        "rema_err_redirect": "REMA sent the login to an unexpected place",
+        "rema_err_login": "REMA did not return a login",
+        "rema_err_no_list": "the account has no shopping list",
+        "rema_err_list": "the list in the app could not be read",
         "rema_app_none": (
             "There is no REMA account. Add one under Configure → Shopping list in the REMA app"
         ),

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 import pytest
 
 from engine.aisles import classify
@@ -9,9 +11,10 @@ from engine.nutrition import lookup
 from engine.packs import is_meat_tray
 from engine.pantry import PantryItem
 from engine.purchases import NOT_FOOD, categorise
+from engine.receipt import parse_receipt
 from engine.rema import is_dinner
 from engine.similarity import protein_group
-from engine.thaw import keep_days
+from engine.thaw import keep_days, thaw_hours
 from engine.title_check import missing_from_title
 from engine.webrecipe import read_line
 
@@ -132,3 +135,39 @@ def test_plant_cream_and_curry_paste_have_their_own_numbers():
     for name in ("karrypasta", "havrefløde", "kokosfløde", "tomatpasta"):
         assert lookup(name) == name
     assert lookup("frisk pasta") == "pasta" and lookup("piskefløde") == "piskefløde"
+
+
+def test_kategorien_foelger_varen_og_ikke_et_ord_i_midten():
+    for name, expected in {
+        "karrysild": "fish",
+        "blommetomater": "vegetables",
+        "blommer": "fruit",
+        "citronmelisse": "vegetables",
+        "flormelis": "baking",
+        "kanelsnegle": "cakes",
+        "stødt kanel": "spices",
+        "babyolie": "baby",
+        "solsikkeolie": "pantry",
+        "babyspinat": "vegetables",
+    }.items():
+        assert categorise(name) == expected, name
+
+
+def test_paalaeg_er_ikke_aeg():
+    assert protein_group("pålæg") is None
+    assert protein_group("æg") == "æg"
+
+
+def test_kvitteringens_dato_med_aaret_foerst():
+    for text in ("2026-12-05", "2026/12/05", "2026.12.05", "05.12.2026", "05-12-26"):
+        assert parse_receipt(f'{{"total": 10, "date": "{text}"}}').day == date(2026, 12, 5), text
+
+
+def test_store_stykker_paa_engelsk_faar_ogsaa_flere_doegn():
+    def hours(name: str) -> int:
+        return thaw_hours(PantryItem(name, 1, "stk", frozen=True))
+
+    assert hours("whole turkey") == hours("hel kalkun") == 72
+    assert hours("whole chicken") == hours("hel kylling") == 24
+    assert hours("turkey breast") == hours("ground turkey") == 24
+    assert hours("smoked ham") == 24

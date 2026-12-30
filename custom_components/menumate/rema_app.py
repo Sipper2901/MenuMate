@@ -49,7 +49,7 @@ MAX_ACCOUNTS = 6
 
 
 class RemaAppError(Exception):
-    """REMA svarede ikke som ventet."""
+    """REMA svarede ikke som ventet. Teksten er en nøgle i ``engine/i18n.py`` eller teknisk."""
 
 
 class RemaLoginError(RemaAppError):
@@ -97,7 +97,7 @@ class RemaApp:
             else:
                 return
         text = str(error) if isinstance(error, RemaAppError) else type(error).__name__
-        raise RemaAppError(f"login: {text}")
+        raise RemaAppError(text)
 
     async def _login_via(self, site: str) -> None:
         # Siden starter selv OAuth-login; e-mail og adgangskode sendes til REMA's loginside.
@@ -109,7 +109,7 @@ class RemaApp:
         ) as response:
             start = response.url
         if start.host != LOGIN_HOST:
-            raise RemaAppError("loginsiden blev ikke fundet")
+            raise RemaAppError("rema_err_page")
         async with self._session.post(
             LOGIN_URL,
             json={"email": self._email, "password": self._password},
@@ -128,24 +128,24 @@ class RemaApp:
             data = await response.json(content_type=None)
         target = data.get("redirect_uri") if isinstance(data, dict) else None
         if not target:
-            raise RemaAppError("uventet svar")
+            raise RemaAppError("rema_err_answer")
         url = URL(str(target))
         if url.scheme == "http":
             url = url.with_scheme("https").with_port(None)
         if not _own_host(url):
-            raise RemaAppError("uventet omdirigering")
+            raise RemaAppError("rema_err_redirect")
         async with self._session.get(url, headers={"Accept": "text/html"}, timeout=_TIMEOUT):
             pass
         cookie = self._session.cookie_jar.filter_cookies(URL(site)).get("access_token")
         if cookie is None or not cookie.value:
-            raise RemaAppError("intet login i svaret")
+            raise RemaAppError("rema_err_login")
         self._token, self._site = cookie.value, site
         try:
             part = self._token.split(".")[1]
             claims = json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))
             self.user_id = str(int(claims["sub"]))
         except (IndexError, KeyError, TypeError, ValueError) as err:
-            raise RemaAppError("uventet login") from err
+            raise RemaAppError("rema_err_login") from err
 
     async def _call(self, method: str, path: str, **kwargs: Any) -> Any:
         try:
@@ -180,7 +180,7 @@ class RemaApp:
         )
         lists = (data or {}).get("data") or []
         if not lists:
-            raise RemaAppError("kontoen har ingen indkøbsliste")
+            raise RemaAppError("rema_err_no_list")
         chosen = next((x for x in lists if x.get("is_primary")), lists[0])
         list_id = int(chosen["id"])
         # Kan listen ikke læses, sendes der ikke noget: ellers kunne varerne blive dobbelt.
@@ -190,7 +190,7 @@ class RemaApp:
         if isinstance(items, dict):
             items = items.get("data")
         if not isinstance(items, list):
-            raise RemaAppError("listen kunne ikke læses")
+            raise RemaAppError("rema_err_list")
         return list_id, str(chosen.get("name") or ""), [i for i in items if isinstance(i, dict)]
 
     async def add(self, list_id: int, name: str, amount: int, product_id: int | None) -> None:
@@ -283,7 +283,7 @@ class RemaAppMixin(_Base):
             except RemaAppError as err:
                 key = "rema_app_partly" if done else "rema_app_failed"
                 raise ServiceValidationError(
-                    self.tr(key, err=err, n=done, count=len(lines))
+                    self.tr(key, err=self.tr(str(err)), n=done, count=len(lines))
                 ) from err
             finally:
                 session.detach()
