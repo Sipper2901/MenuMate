@@ -497,6 +497,21 @@ Tap ✨ at the top. The menu is the same in all seven apps and only shows what y
 - 💾 **Backup of all apps.** One tap gives you one file with everything from all your Mate apps, including photos, receipts and 3D models. When you import it again, you first see what is in it and choose which apps to use it for. Passwords and keys are not included. Keep the file where only you can get to it.
 - 🗓️ **Automatic backup.** Switch it on, and a backup is saved every week in the folder `mates_backup` next to your configuration. The four newest are kept. Tap *Try* to see whether one works without changing anything. Download a copy to your computer now and then, because the folder is on the same disk.
 
+### Ask Mate and privacy
+
+Open ✨ → Ask Mate. Try *What is happening tomorrow?* or *What is urgent?* You can also pick one of six buttons. Answers use the summary already loaded. Your question stays in the browser. Overlaps mean identical start times in the weekly summary. The assistant does not change settings.
+
+Check the selected image provider under ✨ → Privacy before scanning. Images may leave your home. Mate keeps up to four temporary scans in memory. Each scan is available only to its user for up to five minutes. Receipts forwarded to an app follow that app’s retention rules.
+
+On a shared screen you can hide details in the card. This is a display preference. Use an account with appropriate permissions on shared devices.
+
+```yaml
+type: custom:mates-card
+private: true
+```
+
+Update all installed Mate apps together, restart Home Assistant and reload the browser. Restoring requires confirmation. Select the file again if another preview has replaced it or an hour has passed. Keep backups private. Use only fictional information in bug reports.
+
 ## Together with the other Mate apps
 
 - 🎂 **[PostMate](https://github.com/Sipper2901/PostMate):** When there is a birthday within three days, MenuMate suggests a cake or their favourite dinner.

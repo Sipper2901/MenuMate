@@ -259,9 +259,9 @@ async def test_a_photo_goes_to_the_app_that_can_use_it(hass, menu):
     assert menu.goes(seen)[0]["missing"]
     mates.join(hass, "barmate", "BarMate", "/barmate")
     assert menu.goes(seen)[0] == {"kind": "bottle", "app": "barmate", "name": "BarMate"}
-    assert (await menu.place(seen))["url"] == "/barmate?new=Aperol%20%26%20co"
+    assert (await menu.place(seen, "demo-a"))["url"] == "/barmate?new=Aperol%20%26%20co"
     with pytest.raises(hub.HubError):
-        await menu.place({"kind": "parcel"})  # PostMate er her ikke
+        await menu.place({"kind": "parcel"}, "demo-a")  # PostMate er her ikke
 
 
 async def test_a_receipt_is_handed_over_once(hass, menu):
@@ -272,18 +272,26 @@ async def test_a_receipt_is_handed_over_once(hass, menu):
         return {"did": "Læser den"}
 
     mates.join(hass, "menumate", "MenuMate", "", receipt=receipt)
-    menu.photo = (JPG, "jpg")
-    assert await menu.place({"kind": "food_receipt"}) == {"did": "Læser den"}
+    first = menu._remember_photo("demo-a", JPG, "jpg")
+    second = menu._remember_photo("demo-b", b"sample", "png")
+    data = {"kind": "food_receipt", "scan_id": first}
+    with pytest.raises(hub.HubError, match="expired_scan"):
+        await menu.place(data, "demo-b")
+    assert not got
+    assert await menu.place(data, "demo-a") == {"did": "Læser den"}
     assert got == [(JPG, "jpg")]
-    with pytest.raises(hub.HubError):
-        await menu.place({"kind": "food_receipt"})
+    with pytest.raises(hub.HubError, match="expired_scan"):
+        await menu.place(data, "demo-a")
+    assert second in menu.photos
+    await menu._drop_old(dt_util.utcnow() + timedelta(minutes=6))
+    assert not menu.photos
 
 
 async def test_scan_says_why_when_it_can_not(hass, menu):
     with pytest.raises(hub.HubError, match="photo"):
-        await menu.scan(b"GIF89a")
+        await menu.scan(b"GIF89a", "demo-a")
     with pytest.raises(hub.HubError, match="no_ai"):
-        await menu.scan(JPG)
+        await menu.scan(JPG, "demo-a")
 
 
 async def test_a_photo_is_read_by_the_ai_and_the_copy_is_removed(
@@ -315,12 +323,16 @@ async def test_a_photo_is_read_by_the_ai_and_the_copy_is_removed(
 
     hass.config.media_dirs = {"local": str(tmp_path)}
     assert (await do("ai", ai="ai_task.min"))["success"]
+    changed = await client.post(
+        "/api/mates/scan", data=JPG, headers={"X-Mate-Provider": "ai_task.demo"}
+    )
+    assert changed.status == 400 and not asked
     seen = await (await client.post("/api/mates/scan", data=JPG)).json()
     assert seen["kind"] == "bottle" and seen["goes"][0]["app"] == "barmate"
     assert asked[0]["entity_id"] == "ai_task.min" and not list(tmp_path.iterdir())
     assert (await do("place", **seen))["result"]["url"] == "/barmate?new=Aperol"
     await do("ai", ai="ai_task.blind")  # den kan ikke se billeder, så en anden bliver spurgt
-    await menu.scan(JPG)
+    await menu.scan(JPG, "demo-a")
     assert asked[1]["entity_id"] == "ai_task.anden"
     reply = None
     # En langsom AI giver TimeoutError, som Python regner for en fejl på disken
@@ -413,16 +425,16 @@ async def test_one_backup_of_every_app(hass, menu):
     ]
     assert seen["settings"] and len(bar) == 2  # intet er ændret, før man vælger
     with pytest.raises(hub.HubError, match="none"):
-        await menu.restore([], False)
-    did = await menu.restore([A, OLD], False)
+        await menu.restore([], False, seen["preview"])
+    did = await menu.restore([A, OLD], False, seen["preview"])
     assert len(did) == 1 and "BarMate" in did[0]
     assert bar == {"gin": 1} and len(fix) == 3 and menu.brain.settings["gather"] == 0
     assert menu.box is None and not path.parent.exists()
     with pytest.raises(hub.HubError, match="again"):
-        await menu.restore([B], False)
+        await menu.restore([B], False, seen["preview"])
 
-    await upload(hass, menu, saved)
-    assert len(await menu.restore([A, B], True)) == 3
+    _, second = await upload(hass, menu, saved)
+    assert len(await menu.restore([A, B], True, second["preview"])) == 3
     assert len(fix) == 2 and menu.brain.settings["gather"] == 15 and menu.ai == "ai_task.min"
 
 
@@ -451,7 +463,7 @@ async def test_an_app_that_can_not_read_its_part_is_left_alone(hass, menu, caplo
     mates.join(hass, A, "BarMate", "/barmate", look_backup=no, use_backup=no)
     _, seen = await upload(hass, menu, menu.made[0])
     assert [r["state"] for r in seen["apps"]] == ["bad", "ok"]
-    did = await menu.restore([A, B], False)
+    did = await menu.restore([A, B], False, seen["preview"])
     assert "kunne ikke" in did[0] or "couldn't" in did[0]
     assert "FixMate" in did[1]
 
@@ -561,8 +573,16 @@ async def test_the_backup_over_http(hass, hass_client, hass_ws_client, hass_admi
     seen = await (await web.post(url, data=file)).json()
     assert seen["apps"][0]["text"] == "1 ting"
     assert not (await do(2, "restore", apps=5))["success"]
-    assert (await do(3, "restore", apps=[A]))["result"]["did"] and bar == {"gin": 1}
-    assert (await do(4, "restore", apps=[A]))["error"]["code"] == "again"
+    other = await (await web.post(url, data=file)).json()
+    assert other["preview"] != seen["preview"]
+    for number, token in enumerate(["", seen["preview"]], 10):
+        reply = await do(number, "restore", apps=[A], preview=token)
+        assert reply["error"]["code"] == "again"
+        assert not bar
+    assert (await do(13, "restore", apps=[A], preview=other["preview"]))["result"][
+        "did"
+    ] and bar == {"gin": 1}
+    assert (await do(14, "restore", apps=[A], preview=other["preview"]))["error"]["code"] == "again"
     hass_admin_user.groups = []
     assert (await web.get(url)).status == (await web.post(url, data=file)).status == 401
     for unload in entry._on_unload or []:
@@ -714,8 +734,12 @@ async def test_an_app_with_its_own_administrators(hass, menu):
         await hub._act(menu, "setup", {"picked": [100, "aaa"]}, "ejer")
     assert picked == [["phones"]]
     await menu.backup()
-    await upload(hass, menu, menu.made[0])
+    _, seen = await upload(hass, menu, menu.made[0])
     with pytest.raises(hub.HubError, match="admin"):
         await hub._act(menu, "restore", {"apps": ["postmate"]}, "gæst")
-    did = (await hub._act(menu, "restore", {"apps": [A, "postmate"]}, "gæst"))["did"]
+    did = (
+        await hub._act(
+            menu, "restore", {"apps": [A, "postmate"], "preview": seen["preview"]}, "gæst"
+        )
+    )["did"]
     assert len(did) == 2 and "PostMate" in did[1]
