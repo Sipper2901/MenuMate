@@ -52,6 +52,8 @@ class MenuSensor(MenuMateEntity, SensorEntity):
             "votes",
             "freezer_meals",
             "parties",
+            "saved_weeks",
+            "week_nutrition",
         }
     )
     _attr_icon = "mdi:silverware-fork-knife"
@@ -89,6 +91,8 @@ class MenuSensor(MenuMateEntity, SensorEntity):
             "extras": manager.extras_state(),
             "freezer_meals": manager.freezer_state(),
             "parties": manager.party_state(),
+            "saved_weeks": manager.weeks_state(),
+            "week_nutrition": manager.week_nutrition(),
             "timers": list(manager.timers),
             "votes": manager.votes_state(),
         }

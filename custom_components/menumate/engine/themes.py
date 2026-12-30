@@ -27,7 +27,7 @@ WEEKDAYS = {
 
 _FISH_WORDS = frozenset({"fisk", "fish", "fiskeret", "fiskeretter", "skaldyr", "seafood"})
 _MEAT_WORDS = frozenset({"kød", "meat", "kødret", "kødretter"})
-_FISH_GROUPS = frozenset({"laks", "tun", "rejer", "hvid fisk", "fed fisk"})
+FISH_GROUPS = frozenset({"laks", "tun", "rejer", "hvid fisk", "fed fisk"})
 _FILLER = frozenset(
     {
         *("noget", "nogle", "med", "uden", "og", "eller", "en", "et", "gerne", "ret", "retter"),
@@ -82,7 +82,7 @@ def format_themes(themes: Mapping[int, str], language: str = "da") -> str:
 
 
 def is_fish(dish: Dish) -> bool:
-    if protein_of(dish) in _FISH_GROUPS:
+    if protein_of(dish) in FISH_GROUPS:
         return True
     # Fiskesauce i en kyllingeret gør den ikke til en fiskeret.
     real = tuple(
@@ -114,7 +114,7 @@ def needs_animal(theme: str) -> bool:
         return False
     words = _words(theme)
     return any(
-        w in _FISH_WORDS or w in _MEAT_WORDS or protein_group(w) in _MEAT_GROUPS | _FISH_GROUPS
+        w in _FISH_WORDS or w in _MEAT_WORDS or protein_group(w) in _MEAT_GROUPS | FISH_GROUPS
         for w in words
     )
 

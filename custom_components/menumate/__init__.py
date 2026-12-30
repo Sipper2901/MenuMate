@@ -137,11 +137,13 @@ from .const import (
     SERVICE_REMOVE_RECEIPT,
     SERVICE_REMOVE_RECIPE,
     SERVICE_REMOVE_STAPLE,
+    SERVICE_REMOVE_WEEK,
     SERVICE_REPLACE,
     SERVICE_RESET_MEMORY,
     SERVICE_RESTORE_RECIPE,
     SERVICE_REVIEW,
     SERVICE_SAVE_RECIPE,
+    SERVICE_SAVE_WEEK,
     SERVICE_SEASONING,
     SERVICE_SEND_REMA,
     SERVICE_SET_AI_LOG,
@@ -173,6 +175,7 @@ from .const import (
     SERVICE_UPDATE_RECEIPT,
     SERVICE_USE_ALTERNATIVE,
     SERVICE_USE_BOTTLE,
+    SERVICE_USE_WEEK,
     SERVICE_VOICE,
     SERVICE_VOTE,
     SERVICE_WEEKLY,
@@ -198,6 +201,7 @@ from .saved import async_remember, async_restore_data
 from .share_ha import ShareView
 from .smart_ha import REPORT_HOUR, WATCH_HOUR
 from .undo_ha import regret
+from .weeks_ha import MAX_NAME
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -415,6 +419,13 @@ EXTRA_DONE_SCHEMA = EXTRA_SCHEMA.extend({vol.Optional("done", default=True): cv.
 EXTRA_HAVE_SCHEMA = EXTRA_SCHEMA.extend(
     {vol.Required("have"): cv.boolean, vol.Optional("item"): cv.string}
 )
+SAVE_WEEK_SCHEMA = vol.Schema(
+    {
+        vol.Optional("name", default=""): vol.All(cv.string, vol.Length(max=MAX_NAME)),
+        vol.Optional("dates"): vol.All(cv.ensure_list, [cv.date], vol.Length(min=1)),
+    }
+)
+USE_WEEK_SCHEMA = EXTRA_SCHEMA.extend({vol.Optional("period", default=""): vol.In(("", *PERIODS))})
 SAVE_RECIPE_SCHEMA = vol.Schema({vol.Required("date"): cv.date})
 OWN_COUNT_SCHEMA = vol.Schema({vol.Required("count"): vol.All(vol.Coerce(int), vol.Range(0, 7))})
 DINNER_TIME_SCHEMA = vol.Schema(
@@ -1003,6 +1014,15 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             call.data["id"], call.data["have"], call.data.get("item")
         )
 
+    async def save_week(call: ServiceCall) -> None:
+        await _manager(hass).async_save_week(call.data["name"], call.data.get("dates"))
+
+    async def use_week(call: ServiceCall) -> None:
+        await _manager(hass).async_use_week(call.data["id"], call.data["period"])
+
+    async def remove_week(call: ServiceCall) -> None:
+        await _manager(hass).async_remove_week(call.data["id"])
+
     async def remove_recipe(call: ServiceCall) -> None:
         await _manager(hass).async_remove_recipe(call.data["name"])
 
@@ -1338,6 +1358,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         (SERVICE_REMOVE_AVOID, remove_avoid, NAME_SCHEMA),
         (SERVICE_REMOVE_RECEIPT, remove_receipt, REMOVE_RECEIPT_SCHEMA),
         (SERVICE_REMOVE_RECIPE, remove_recipe, NAME_SCHEMA),
+        (SERVICE_REMOVE_WEEK, remove_week, EXTRA_SCHEMA),
         (SERVICE_REMOVE_LINE, remove_line, REMOVE_LINE_SCHEMA),
     ):
         hass.services.async_register(
@@ -1352,6 +1373,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     for name, handler, schema in (
         (SERVICE_UPDATE_PANTRY, update_pantry, UPDATE_PANTRY_SCHEMA),
         (SERVICE_COOKED, cooked, COOKED_SCHEMA),
+        (SERVICE_SAVE_WEEK, save_week, SAVE_WEEK_SCHEMA),
+        (SERVICE_USE_WEEK, use_week, USE_WEEK_SCHEMA),
         (SERVICE_SKIP, skip, SKIP_SCHEMA),
         (SERVICE_SWAP, swap, SWAP_SCHEMA),
         (SERVICE_TIME, cooking_time, TIME_SCHEMA),

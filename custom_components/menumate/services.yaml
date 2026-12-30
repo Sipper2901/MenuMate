@@ -1643,6 +1643,36 @@ remove_freezer_meal:
       required: true
       selector:
         text:
+save_week:
+  fields:
+    name:
+      example: "Uge 52"
+      selector:
+        text:
+    dates:
+      example: "2026-12-28"
+      selector:
+        object:
+use_week:
+  fields:
+    id:
+      required: true
+      selector:
+        text:
+    period:
+      example: next_week
+      selector:
+        select:
+          translation_key: period
+          options:
+            - rest_of_week
+            - next_week
+remove_week:
+  fields:
+    id:
+      required: true
+      selector:
+        text:
 make_lunches:
   fields:
     dates:

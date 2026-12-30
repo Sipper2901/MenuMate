@@ -2359,6 +2359,44 @@
         }
       }
     },
+    "save_week": {
+      "name": "Save the week",
+      "description": "Save the dishes on the menu so they can be used again with new prices.",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "E.g. “Week 52”. Leave empty to use the week number."
+        },
+        "dates": {
+          "name": "Dates",
+          "description": "Only the dishes on those dates. Without dates, the whole menu is saved."
+        }
+      }
+    },
+    "use_week": {
+      "name": "Use a saved week",
+      "description": "Put the dishes from a saved week on the menu. The AI is not used, and offers and prices are today's. Guests, days out and meals from the freezer stay.",
+      "fields": {
+        "id": {
+          "name": "Week",
+          "description": "The week's id from the “Weekly menu” sensor (saved_weeks)."
+        },
+        "period": {
+          "name": "Period",
+          "description": "The rest of this week or next week. Without a choice it is next week on weekends and otherwise this week."
+        }
+      }
+    },
+    "remove_week": {
+      "name": "Delete a saved week",
+      "description": "Deletes the saved week. The menu is not changed.",
+      "fields": {
+        "id": {
+          "name": "Week",
+          "description": "The week's id from the “Weekly menu” sensor (saved_weeks)."
+        }
+      }
+    },
     "make_lunches": {
       "name": "Make packed lunches",
       "description": "One packed lunch per day based on the dinner the evening before and what you have at home.",

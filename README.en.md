@@ -35,6 +35,11 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
   you. They are added to the shopping list. Once the dish is cooked, the meals are listed under *Pantry* and can
   be put on another day, with nothing to buy or cook. With *Fixed freezer day* it happens e.g. every Sunday, and
   the chef picks a dish that freezes well.
+- **Save a good week:** *Saved weeks* on the card saves the dishes on the menu. One tap puts them on the rest of
+  the week or on next week, on the same weekdays. Offers, prices and the shopping list are today's, and the AI
+  is not used. Guests, days out and meals from the freezer stay, and a dish someone can't have is skipped.
+- **The week's nutrition:** average calories, protein, fat and carbohydrates per dinner, how many dinners have
+  fish, and how much fruit and vegetables there is. The card says how many of the dinners the numbers cover.
 - **Packed lunches:** the chef makes one for each day from the dinner the evening before and what you have at
   home. The amount follows who it is for, and the items go on the shopping list.
 - **The shopping list without a connection:** if you lose the connection in the store, you can still
@@ -642,6 +647,7 @@ walkthrough are in [`docs/dashboard.md`](docs/dashboard.md) (Danish).
 | `menumate.set_allergies` | What a person can't have: `person` and `items` (several with commas). Empty = remove everything |
 | `menumate.set_freezer_meals` / `set_freezer_day` | Make extra meals for the freezer: `date` and `meals` (0-4). Or every week: `day` (`mon`-`sun` or `off`) and `meals` |
 | `menumate.eat_from_freezer` / `remove_freezer_meal` | Put a ready-made meal on a day: `meal` (id from the `freezer_meals` attribute on *Weekly menu*) and `date`. Or remove one meal |
+| `menumate.save_week` / `use_week` / `remove_week` | Save the dishes on the menu: optionally `name` and `dates`. Use them again: `id` (from the `saved_weeks` attribute on *Weekly menu*) and `period` (`rest_of_week` or `next_week`). Or delete a saved week with `id` |
 | `menumate.make_lunches` | Packed lunches for `dates` (up to 7), optionally `people` and `wishes` |
 | `menumate.plan_party` / `cancel_party` | Evening with guests: `date`, `adults`, `children`, `time`, `wishes`, `allergies`, `starter`, `dessert`, `drinks_per_guest`, `lights` and `keep_dish`. Cancel with `date` |
 | `menumate.guests_tonight` | Guests tonight in one tap: dish, drinks and lights based on your last evening with guests. Optional `adults` and `children` |

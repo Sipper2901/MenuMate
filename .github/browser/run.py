@@ -326,6 +326,9 @@ async def restart(
         await page.wait_for_function(FIND, arg=name, timeout=90000)
         if press and not pages:
             await page.locator(press).first.click()
+        if APP != "menumate":  # genstartes der, før siden har spurgt, prøves der noget andet
+            asked = "window.tabt" if pages else "window.vores"
+            await page.wait_for_function(f"!!{asked}", timeout=90000)
         await page.evaluate("window.samme = true")
         pages.append(page)
     await house.ws.close()

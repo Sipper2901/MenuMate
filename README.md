@@ -36,6 +36,11 @@ tilbud i butikkerne i nærheden.
   De kommer med på indkøbslisten. Når retten er lavet, ligger måltiderne under *Lager* og kan lægges
   på en anden dag. Så skal der hverken købes ind eller laves mad. Med *Fast dag til fryseren* sker det
   fx hver søndag, og kokken vælger en ret, der er god at fryse.
+- **Gem en god uge:** *Gemte uger* på kortet gemmer retterne på menuen. Et tryk lægger dem på resten af
+  ugen eller på næste uge, på de samme ugedage. Tilbud, priser og indkøbsliste er dagens, og AI'en bruges
+  ikke. Gæster, dage ude og mad fra fryseren bliver stående, og en ret, nogen ikke tåler, bliver sprunget over.
+- **Ugens næring:** kalorier, protein, fedt og kulhydrat pr. aftensmad i gennemsnit, hvor mange aftener der
+  er fisk, og hvor meget grønt der er. Kortet siger, hvor mange af aftenerne tallene bygger på.
 - **Madpakker:** kokken laver én til hver dag ud fra aftensmaden dagen før og det, I har hjemme.
   Mængden følger, hvem der skal have den, og varerne kommer på indkøbslisten.
 - **Indkøbslisten uden forbindelse:** ryger nettet i butikken, kan I stadig krydse af og skrive varer
@@ -653,6 +658,7 @@ opsætning, entitets-id'er og en testguide.
 | `menumate.set_allergies` | Det, en person ikke tåler: `person` og `items` (gerne flere med komma). Tom = fjern det hele |
 | `menumate.set_freezer_meals` / `set_freezer_day` | Lav ekstra måltider til fryseren: `date` og `meals` (0-4). Eller hver uge: `day` (`mon`-`sun` eller `off`) og `meals` |
 | `menumate.eat_from_freezer` / `remove_freezer_meal` | Læg et færdigt måltid på en dag: `meal` (id fra attributten `freezer_meals` på *Ugens menu*) og `date`. Eller fjern ét måltid |
+| `menumate.save_week` / `use_week` / `remove_week` | Gem retterne på menuen: valgfrit `name` og `dates`. Brug dem igen: `id` (fra attributten `saved_weeks` på *Ugens menu*) og `period` (`rest_of_week` eller `next_week`). Eller slet en gemt uge med `id` |
 | `menumate.make_lunches` | Madpakker til `dates` (op til 7), evt. `people` og `wishes` |
 | `menumate.plan_party` / `cancel_party` | Aften med gæster: `date`, `adults`, `children`, `time`, `wishes`, `allergies`, `starter`, `dessert`, `drinks_per_guest`, `lights` og `keep_dish`. Aflys med `date` |
 | `menumate.guests_tonight` | Gæster i aften med ét tryk: ret, drinks og lys ud fra jeres sidste aften med gæster. Valgfrit `adults` og `children` |
