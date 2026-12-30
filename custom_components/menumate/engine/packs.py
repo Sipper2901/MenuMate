@@ -29,6 +29,8 @@ _NOT_TRAYS = (
     "helt",
     "hel ",
     "steg ",
+    *("culotte", "roastbeef", "entrecot", "entrecôt", "ribeye", "steak", "spareribs", "pancetta"),
+    *("kassler", "suppehøne", "hamburgerryg"),
 )
 MAX_PACKS = 4
 # Mindre end det tilovers regnes ikke som en rest (afrunding).

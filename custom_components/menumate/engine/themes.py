@@ -27,7 +27,7 @@ WEEKDAYS = {
 
 _FISH_WORDS = frozenset({"fisk", "fish", "fiskeret", "fiskeretter", "skaldyr", "seafood"})
 _MEAT_WORDS = frozenset({"kød", "meat", "kødret", "kødretter"})
-_FISH_GROUPS = frozenset({"laks", "tun", "rejer", "hvid fisk"})
+_FISH_GROUPS = frozenset({"laks", "tun", "rejer", "hvid fisk", "fed fisk"})
 _FILLER = frozenset(
     {
         *("noget", "nogle", "med", "uden", "og", "eller", "en", "et", "gerne", "ret", "retter"),

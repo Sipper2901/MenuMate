@@ -893,6 +893,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "voice_favorite_one": "{items} bliver brugt oftere.",
         "voice_wish": "Ønsket er gemt til næste menu: {text}.",
         "voice_timer": "Uret går: {minutes} minutter.",
+        "voice_timer_one": "Uret går: 1 minut.",
         "voice_timer_stopped": "Køkkenurene er stoppet.",
     },
     "en": {
@@ -1775,6 +1776,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "voice_favorite_one": "{items} will be used more often.",
         "voice_wish": "Saved for the next menu: {text}.",
         "voice_timer": "The timer is running: {minutes} minutes.",
+        "voice_timer_one": "The timer is running: 1 minute.",
         "voice_timer_stopped": "The kitchen timers are stopped.",
     },
 }

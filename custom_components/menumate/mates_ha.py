@@ -33,6 +33,7 @@ DAYS_AHEAD = 7  # så langt frem ser de andre apps aftensmaden
 MAX_PICTURE = 15 * 1024 * 1024
 SLOW_MINUTES = 120  # så lang en ret må godt blive færdig før tid og holdes varm
 KEEP_WARM = timedelta(minutes=90)
+EATEN = timedelta(hours=1)  # så længe efter spisetid haster maden ikke mere
 OVEN_KW = 0.8  # en varm ovn i gennemsnit
 AWAY_DAYS = 60  # så langt frem bliver aftener taget af menuen, når ingen kender hjemkomsten
 WORTH = 0.2  # så meget billigere skal det være, før det er værd at sige
@@ -116,6 +117,7 @@ class MatesMixin(_Base):
         done = key in self.cooked or key in self.skipped
         if dinner is not None and not done:
             start = self.start_time(dinner)
+            late = (start or now) + timedelta(minutes=dinner.dish.minutes) + EATEN
             rows.append(
                 {
                     "id": "dinner",
@@ -123,7 +125,7 @@ class MatesMixin(_Base):
                     "text": dinner.dish.name,
                     "note": self.tr("mate_start", time=f"{start:%H:%M}") if start else "",
                     "when": start.isoformat() if start else None,
-                    "level": "now" if start and start <= now else "today",
+                    "level": "now" if start and start <= now < late else "today",
                 }
             )
         if party:

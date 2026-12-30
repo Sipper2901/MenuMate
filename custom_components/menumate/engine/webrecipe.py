@@ -89,6 +89,17 @@ _FOREIGN = (
     (re.compile(rf"^({_NUMBER})\s*(?:lbs?|pounds?)\.?\s+(?:of\s+)?", re.I), 454, "g"),
 )
 # "2 dåser á 400 g tomater": to dåser. Hvor stor hver af dem er, hører ikke til navnet.
+# "1 lille dåse tomatpuré" er én dåse, og "2 spsk olie til stegning" er olie
+_SIZED = re.compile(
+    rf"^({_NUMBER})\s+(?:lille|små|stor|stort|store|small|large)\s+(?=(?:dåser?|{_PIECE_WORDS}|bakker?|bæger"
+    r"|brev|pakker?|poser?|rør|tube)\s)",
+    re.I,
+)
+_USE = re.compile(
+    r"\s+(?:til|for)\s+(?:at\s+)?(?:pynt|servering|stegning|stege|formen|panden|drys|pensling"
+    r"|garnish|serving|frying)$",
+    re.I,
+)
 _EACH = re.compile(
     rf"(?<=\S)\s+[aáà]\s+(?:ca\.?\s*)?{_NUMBER}(?:\s*[-–]\s*{_NUMBER})?\s*(?:g|gram|kg|ml|cl|dl|l)\b\.?",
     re.I,
@@ -122,7 +133,8 @@ def _read(line: str) -> Ingredient | None:
     if not re.search(r"[a-zæøå]", text, re.I):
         return None
     text = _JUICE.sub("", text)
-    text = _EACH.sub("", text)
+    text = _USE.sub("", _EACH.sub("", text))
+    text = _SIZED.sub(r"\1 ", text)
     text = _RANGE.sub(lambda m: m.group(2), text)
     if m := _TIMES.match(text):
         text = f"{_num(m.group(1)) * _num(m.group(2)):g} {m.group(3)} {m.group(4)}"
@@ -532,12 +544,19 @@ _STEPS_LINE = re.compile(
 _SOURCE_LINE = re.compile(r"^(?:kilde|source):\s*(.+)$", re.I)
 
 
+def servings_text(value: float, language: str) -> str:
+    """ "4" eller "2,5"."""
+    text = f"{round(value, 2):g}"
+    return text.replace(".", ",") if language == "da" else text
+
+
 def share_text(recipe: Dish, info: RecipeInfo, language: str) -> str:
     """Opskriften som en besked. Kan læses af alle og hentes ind igen med ``read_shared``."""
     ingredients, method, people, source = _SHARE.get(language, _SHARE["en"])
     lines = [
         f"🍽️ {recipe.name}",
-        f"{recipe.minutes} min · {recipe.base_servings:g} {info.makes or people}",
+        f"{recipe.minutes} min · {servings_text(recipe.base_servings, language)} "
+        f"{info.makes or people}",
     ]
     if recipe.description:
         lines += ["", recipe.description]

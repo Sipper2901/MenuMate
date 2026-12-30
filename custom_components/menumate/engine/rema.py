@@ -378,7 +378,8 @@ _OTHER_ENDINGS = [
     "ramen",
 ]
 _NOT_DINNER = re.compile(
-    r"hund|\bkat|katte|baby|shampoo|balsam|sæbe|opvask|vaskemid|rengøring|toilet|\bduft|lotion"
+    r"hund(?!estejle)|\bkat|katte|baby(?![\s-]?(?:spinat|majs|porre|gulerød|kartof|salat|leaf"
+    r"|broccoli|squash|peber))|shampoo|balsam(?!ico)|sæbe|opvask|vaskemid|rengøring|toilet|\bduft|lotion"
     r"|vingummi|slik|lakrids|chokolade|sodavand|danskvand|kildevand|\bbrus|\bøl\b|cider|vodka|\bvin\b"
     r"|likør|\bis\b|flødeis|\bte\b|energidrik|legetøj|\blys\b|servietter|kosttilskud",
     re.IGNORECASE,

@@ -680,10 +680,10 @@ async def test_weekly_backup_is_checked_and_the_latest_four_are_kept(
 
 async def test_undo_goes_to_the_right_app(hass, menu):
     mates.join(hass, "aaa", "A", "/a", undo=lambda key: key == "rigtig")
-    assert await hub._act(menu, "undo", {"app": "aaa", "key": "rigtig"}) is None
+    assert await hub._act(menu, "undo", {"app": "aaa", "key": "rigtig"}, None) is None
     for app, key in (("aaa", "forkert"), ("zzz", "rigtig")):
         with pytest.raises(hub.HubError, match="undo"):
-            await hub._act(menu, "undo", {"app": app, "key": key})
+            await hub._act(menu, "undo", {"app": app, "key": key}, None)
 
 
 def test_the_page_hears_it_when_someone_else_ends_its_subscription():
@@ -697,3 +697,24 @@ def test_the_page_hears_it_when_someone_else_ends_its_subscription():
     mates.watch(line, 8, lambda: left.append(3))
     line.subscriptions[8]()  # og sådan, når forbindelsen lukker
     assert left == [1, 2, 3] and len(told) == 1
+
+
+async def test_an_app_with_its_own_administrators(hass, menu):
+    """Er man ikke en af dem, kan man heller ikke ændre den fra menuen."""
+    picked, bar = [], {"gin": 1}
+    with_copies(hass, A, bar)
+    offers = {"use_setup": picked.append, "boss": lambda user: user == "ejer"}
+    mates.join(hass, "postmate", "PostMate", "/postmate", **offers)
+    want = {"picked": {"postmate": ["phones"]}}
+    with pytest.raises(hub.HubError, match="admin"):
+        await hub._act(menu, "setup", want, "gæst")
+    await hub._act(menu, "setup", want, "ejer")
+    with pytest.raises(hub.HubError, match="failed"):  # en liste i stedet for app -> valg
+        await hub._act(menu, "setup", {"picked": [100, "aaa"]}, "ejer")
+    assert picked == [["phones"]]
+    await menu.backup()
+    await upload(hass, menu, menu.made[0])
+    with pytest.raises(hub.HubError, match="admin"):
+        await hub._act(menu, "restore", {"apps": ["postmate"]}, "gæst")
+    did = (await hub._act(menu, "restore", {"apps": [A, "postmate"]}, "gæst"))["did"]
+    assert len(did) == 2 and "PostMate" in did[1]

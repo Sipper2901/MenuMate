@@ -19,7 +19,7 @@ const TEXT = {
   week: ["Ugen", "The week"], weekNone: ["Der er ikke noget de næste syv dage.", "Nothing in the next seven days."], late: ["Skulle være gjort", "Overdue"], weekSend: ["Send mig ugens overblik", "Send me the week ahead"], weekHint: ["Én besked om ugen med det, der kommer. Intet bliver sendt, før du vælger en telefon.", "One message a week with what's coming. Nothing is sent until you choose a phone."], weekDay: ["Dag", "Day"], weekHour: ["Klokken", "Time"], noPhones: ["Home Assistant kender ingen telefoner endnu. Log ind i appen på telefonen.", "Home Assistant doesn't know any phones yet. Sign in to the app on the phone."],
   auto: ["Lav en backup af sig selv hver uge", "Make a backup automatically every week"], autoHint: ["De fire nyeste bliver gemt i Home Assistant. Hent en ned en gang imellem, så du også har den, hvis Home Assistant går i stykker.", "The latest four are kept in Home Assistant. Download one now and then, so you still have it if Home Assistant breaks."], autoNone: ["Den første bliver lavet i nat.", "The first one will be made tonight."], autoBad: ["Den sidste lykkedes ikke:", "The last one failed:"], tryIt: ["Prøv", "Check"], tryItLong: ["Prøv backuppen fra {day}. Intet bliver ændret", "Check the backup from {day}. Nothing is changed"], getIt: ["Hent backuppen fra {day}", "Download the backup from {day}"], tryOk: ["Backuppen er læst igennem og virker. Intet er ændret.", "The backup has been read through and works. Nothing has changed."], tryBad: ["Noget i backuppen kan ikke læses. Intet er ændret.", "Something in the backup can't be read. Nothing has changed."],
   deleted: ["Slettet", "Deleted"], undo: ["Fortryd", "Undo"], undone: ["Det er lagt tilbage", "It's back"], e_undo: ["Det kan ikke fortrydes mere.", "This can't be undone any more."],
-  e_backup: ["Filen er ikke en Mate-backup, eller den er gået i stykker.", "The file isn't a Mate backup, or it is damaged."], e_newer: ["Backuppen er lavet med en nyere udgave. Opdatér apps'ene først.", "The backup was made with a newer version. Update the apps first."], e_disk: ["Der er ikke plads nok i Home Assistant.", "There isn't enough space in Home Assistant."], e_make: ["En af apps'ene kunne ikke lave sin del, så der er ingen backup lavet. Se i loggen.", "One of the apps couldn't make its part, so no backup was made. See the log."], e_again: ["Der er gået for lang tid. Prøv igen.", "Too much time has passed. Try again."], e_none: ["Vælg mindst én app.", "Choose at least one app."],
+  e_backup: ["Filen er ikke en Mate-backup, eller den er gået i stykker.", "The file isn't a Mate backup, or it is damaged."], e_newer: ["Backuppen er lavet med en nyere udgave. Opdatér apps'ene først.", "The backup was made with a newer version. Update the apps first."], e_disk: ["Der er ikke plads nok i Home Assistant.", "There isn't enough space in Home Assistant."], e_make: ["En af apps'ene kunne ikke lave sin del, så der er ingen backup lavet. Se i loggen.", "One of the apps couldn't make its part, so no backup was made. See the log."], e_again: ["Der er gået for lang tid. Prøv igen.", "Too much time has passed. Try again."], e_none: ["Vælg mindst én app.", "Choose at least one app."], e_admin: ["Kun appens egne administratorer kan ændre det.", "Only the app's own administrators can change this."],
   failed: ["Det lykkedes ikke. Prøv igen.", "That didn't work. Try again."], e_read: ["AI'en kunne ikke læse billedet.", "The AI couldn't read the photo."], e_ai: ["AI'en svarede ikke. Prøv igen om lidt.", "The AI didn't answer. Try again shortly."], e_media: ["Home Assistant har ingen mediemappe, billedet kan ligge i.", "Home Assistant has no media folder for the photo."], e_photo: ["Billedet kan ikke bruges. Prøv et andet.", "This photo can't be used. Try another."], e_date: ["Vælg en dag efter i dag.", "Choose a day after today."], e_people: ["Skriv, hvor mange der kommer.", "Enter how many are coming."], e_not_loaded: ["Appen er ved at starte. Prøv igen om lidt.", "The app is starting. Try again shortly."], e_guests: ["MenuMate kunne ikke lave menuen.", "MenuMate couldn't make the menu."],
 };
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -408,19 +408,12 @@ class Hub {
     const f = this.form();
     const post = { quiet: f.has("quiet"), from: f.get("from"), to: f.get("to"), home: f.has("home"), gather: Number(f.get("gather")) };
     this.root.querySelector(".two").hidden = !post.quiet;
-    const say = (text, bad) => {
-      const p = this.root.querySelector(bad ? ".err" : ".ok");
-      if (p) p.textContent = text;
-    };
-    try {
+    await this.quietly(async () => {
       await this.send("post", post);
       if (f.has("ai")) await this.send("ai", { ai: f.get("ai") });
       this.data.post = { ...this.data.post, ...post };
       this.data.ai = f.get("ai") || "";
-      say(`✓ ${this.t("savedOk")}`);
-    } catch (err) {
-      say(this.why(err), true);
-    }
+    });
   }
 
   act(a, v) {

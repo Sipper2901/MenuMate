@@ -13,7 +13,7 @@ import logging
 import re
 import secrets
 import tempfile
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from contextlib import suppress
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -22,6 +22,7 @@ from urllib.parse import quote, urlencode
 
 import voluptuous as vol
 from aiohttp import web
+from homeassistant.auth.models import User
 from homeassistant.components import websocket_api
 from homeassistant.components.http import HomeAssistantView
 from homeassistant.components.http.const import KEY_HASS_USER
@@ -657,7 +658,16 @@ def ws_hub(
         connection.send_result(msg["id"], hub.public(connection.user.is_admin))
 
 
-async def _act(hub: Hub, action: str, data: dict[str, Any]) -> Any:
+async def _mine(hub: Hub, user: User, apps: Iterable[str]) -> list[str]:
+    """En app kan have sine egne administratorer. De andre må ikke ændre den herfra."""
+    return [
+        app
+        for app in apps
+        if not mates.has(hub.hass, app, "boss") or await mates.call(hub.hass, app, "boss", user)
+    ]
+
+
+async def _act(hub: Hub, action: str, data: dict[str, Any], user: User) -> Any:
     if action == "trip":
         return {"did": await (hub.leave_home(data.get("back")) if data["on"] else hub.home())}
     if action == "guests":
@@ -672,7 +682,13 @@ async def _act(hub: Hub, action: str, data: dict[str, Any]) -> Any:
         return await hub.backup()
     if action == "restore":
         apps = [str(a) for a in data["apps"]]
-        return {"did": await hub.restore(apps, data.get("settings") is True)}
+        mine, settings = await _mine(hub, user, apps), data.get("settings") is True
+        if apps and not mine and not settings:
+            raise HubError("admin")
+        did = await hub.restore(mine, settings)
+        no = ("har sine egne administratorer og er, som den var"
+              if hub.danish else "has its own administrators and is unchanged")  # fmt: skip
+        return {"did": [*did, *(f"{NAMES.get(a, a)} {no}" for a in apps if a not in mine)]}
     if action == "find":
         return {"found": hub.find(data["text"])}
     if action == "undo":
@@ -689,7 +705,13 @@ async def _act(hub: Hub, action: str, data: dict[str, Any]) -> Any:
     if action == "ai":
         hub.ai = str(data["ai"])[:255]
         return await hub._save()
-    return await hub.use_setup(data["picked"])
+    picked = data["picked"]
+    if not isinstance(picked, dict):
+        raise HubError("failed")
+    mine = await _mine(hub, user, picked)
+    if picked and not mine:
+        raise HubError("admin")
+    return await hub.use_setup({a: picked[a] for a in mine})
 
 
 ACTIONS = ("trip", "guests", "night", "place", "find", "undo", "post", "ai", "setup", "backup",
@@ -715,7 +737,7 @@ async def ws_do(
         connection.send_error(msg["id"], "admin", "admin")
         return
     try:
-        result = await _act(hub, msg["action"], msg["data"])
+        result = await _act(hub, msg["action"], msg["data"], connection.user)
     except HubError as err:
         connection.send_error(msg["id"], str(err), str(err))
     except (KeyError, TypeError, ValueError, AttributeError):

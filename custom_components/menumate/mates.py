@@ -33,6 +33,8 @@ Til ✨-menuen (se hub.py):
   find()           -> alt, man kan søge i: {icon, text, note, url, words}. words bliver ikke vist
   week()           -> det, der sker de næste syv dage: {icon, text, day, time}
   birthdays()      -> fødselsdage den næste uge: {id, name, age, day, days, text}
+  boss(user)       -> må brugeren ændre appens opsætning og hente en backup ind i den? Kun for en
+                      app med sine egne administratorer
   undo(key)        -> læg det slettede tilbage (se undo.py). Svarer med True
 """
 

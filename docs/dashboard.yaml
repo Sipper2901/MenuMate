@@ -102,7 +102,7 @@ views:
               data:
                 verdict: fine
           - type: shortcut
-            label: Kan ikke li
+            label: Kan ikke lide
             icon: mdi:thumb-down
             color: red
             grid_options: {columns: 4}

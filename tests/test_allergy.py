@@ -84,6 +84,50 @@ def test_sikkert_slipper_igennem(key, items, steps) -> None:
     assert allergen_in(dish(items=items, steps=steps), [key]) is None
 
 
+@pytest.mark.parametrize(
+    ("key", "items"),
+    [
+        ("milk", "kefir;labneh;hytteost;kvark;cappuccino;caffe latte;raclette;parmigiano;danablu"),
+        ("milk", "citronfromage;karamelsauce;vaniljecreme;is;mozarella;halv kefir;grana padano"),
+        ("lactose", "kefir;fromage blanc;tiramisu"),
+        ("gluten", "müsli;cornflakes;filodej;soba;grissini;flutes;bagels;wontonplader;orecchiette"),
+        ("gluten", "chapati;tempuramel;lagkagebunde;malteddike;østerssauce;einkorn;yakisoba"),
+        ("egg", "majonæse;brioche;tiramisu;caesardressing;lemon curd;frisk pasta;spätzle"),
+        ("nuts", "müsli;kransekage;macarons;romesco;granola"),
+        ("peanut", "mixed nuts;blandede nødder"),
+        (
+            "fish",
+            "helleflynder;aborre;sejfilet;torskerogn;nam pla;kimchi;tunsteak;sea bream;dorade",
+        ),
+        ("shellfish", "gambas;langoustines;kammerjomfru;kimchi;xo sauce;crabmeat"),
+        ("molluscs", "cockles;sepia;cuttlefish;abalone;snails"),
+        ("soy", "misopasta;gochujang;ketjap manis;shoyu;black bean sauce;lecithin"),
+        ("sesame", "furikake;baba ganoush;zatar;houmus;bagel"),
+        ("celery", "hønsefond;kalvefond;chicken stock;vegetable broth;suppevisk"),
+        ("mustard", "mayonnaise;vinaigrette;mostarda"),
+        ("sulphite", "tørrede figner;svesker;vermouth;dried apricots;cremant"),
+    ],
+)
+def test_varer_med_andre_navne_bliver_fanget(key, items) -> None:
+    for item in items.split(";"):
+        assert allergen_in(dish(items=[item]), [key]), item
+
+
+def test_det_der_ligner_slipper_stadig_igennem() -> None:
+    safe = {
+        "milk": ("kokoscreme", "rice", "gris", "tomatfond", "vegansk is"),
+        "gluten": ("glutenfri müsli", "risvermicelli", "rice vermicelli", "familiens salat"),
+        "egg": ("vegansk majonæse", "custom mix"),
+        "fish": ("squash", "rosiner", "blandet salat"),
+        "celery": ("fondue", "stockings"),
+        "soy": ("bønner",),
+    }
+    for key, items in safe.items():
+        for item in items:
+            assert allergen_in(dish(items=[item]), [key]) is None, (key, item)
+    assert allergen_in(dish(items=["ris"], steps=["This is ready"]), ["milk"]) is None
+
+
 def test_navn_og_beskrivelse_bliver_laest() -> None:
     assert allergen_in(dish("Kylling i peanutsauce", ["kylling"]), ["peanut"])
     assert allergen_in(dish("Kylling", ["kylling"], text="Med ristede mandler"), ["nuts"])

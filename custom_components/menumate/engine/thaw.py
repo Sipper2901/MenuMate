@@ -64,9 +64,8 @@ def thaw_hours(item: PantryItem) -> int:
 
 
 def keep_days(item: PantryItem) -> int:
-    whole_meat = protein_group(item.name) in ("okse", "svin", "lam") and "hakket" not in (
-        item.name.casefold()
-    )
+    minced = re.search(r"hak|fars|minced|ground", item.name, re.IGNORECASE)
+    whole_meat = protein_group(item.name) in ("okse", "svin", "lam") and not minced
     return 3 if whole_meat else 1
 
 

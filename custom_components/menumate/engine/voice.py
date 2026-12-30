@@ -222,7 +222,7 @@ _RULES: dict[str, tuple[tuple[str, str], ...]] = {
         ("timer_stop", r"stop (?:alle )?(?:køkken|minut|kokke)?(?:uret|urene|ure|timeren|timerne)"),
         ("hit", r"(?:maden|retten|aftensmaden|det) (?:var|er|smagte) (?:virkelig |rigtig |super )*"
          r"(?:et hit|fantastisk|lækker|lækkert|skøn|perfekt|dejlig|dejligt)"),
-        ("fine", r"(?:maden|retten|aftensmaden|det) (?:var|er|smagte) (?:ganske |rigtig |meget )*"
+        ("fine", r"(?:maden|retten|aftensmaden|det) (?:var|er|smagte) (?:ganske |rigtig |meget |virkelig )*"
          r"(?:god|godt|fin|fint|okay|ok)"),
         ("dislike", r"(?:maden|retten|aftensmaden|det) (?:var|er|smagte) (?:ikke (?:god|godt|noget for "
          r"os|noget for mig|lækker)|dårlig|dårligt|kedelig|kedeligt|klam|klamt)"),
@@ -295,7 +295,7 @@ _RULES: dict[str, tuple[tuple[str, str], ...]] = {
         ),
         ("timer_stop", r"stop (?:the |all )?(?:kitchen )?timers?"),
         ("hit", r"(?:the food|dinner|the dish|it) was (?:a hit|fantastic|delicious|great|perfect)"),
-        ("fine", r"(?:the food|dinner|the dish|it) was (?:good|fine|okay|ok)"),
+        ("fine", r"(?:the food|dinner|the dish|it) was (?:really |very |quite )*(?:good|fine|okay|ok)"),
         ("dislike", r"(?:the food|dinner|the dish|it) was (?:not good|bad|boring)"),
         ("wish", r"(?:we|i)(?:'d| would) like (?P<t>.+?) (?:on|for|in) (?:the )?next (?:menu|week)"),
         ("wish", r"wish(?: for the next menu)?:? (?P<t>.+)"),

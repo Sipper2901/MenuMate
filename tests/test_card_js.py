@@ -187,6 +187,13 @@ def test_times_in_the_steps_become_timers():
         "Skær 2 løg, og tænd ovnen på 200 grader": [],
         "Kog 1,5 l vand": [],
         "Bake for 25 minutes": [25],
+        "Lad det trække i 1/2 time": [30],
+        "Bag i 1 1/2 time": [90],
+        "Kog i 1 minut": [1],
+        "Efter 2 timers hævning": [120],
+        "Lad det simre i to timer": [120],
+        "Rest for half an hour": [30],
+        "Simmer for two hours": [120],
     }
     script = code + "console.log(JSON.stringify(" + json.dumps(list(cases)) + ".map(stepTimers)))"
     result = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True)

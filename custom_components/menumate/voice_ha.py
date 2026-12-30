@@ -530,7 +530,12 @@ class VoiceMixin(_Base):
 
     async def _say_timer(self, c: Command) -> str:
         await self.async_start_timer(c.minutes, c.text)
-        return self.tr("voice_timer", minutes=f"{c.minutes:g}")
+        if c.minutes == 1:
+            return self.tr("voice_timer_one")
+        minutes = f"{c.minutes:g}"
+        if self.language == "da":
+            minutes = minutes.replace(".", ",")
+        return self.tr("voice_timer", minutes=minutes)
 
     async def _say_timer_stop(self, _c: Command) -> str:
         for timer in list(self.timers):

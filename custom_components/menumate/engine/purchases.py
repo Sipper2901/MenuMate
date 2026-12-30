@@ -74,9 +74,18 @@ _WORDS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
     (category, re.compile(pattern, re.IGNORECASE))
     for category, pattern in (
         ("pantry", r"eddike|\bolie\b|olie\b"),
+        # Ligner noget andet: "babyspinat" er ikke til babyen, og i "rabarber" står der "barber"
+        (
+            "vegetables",
+            r"\bbaby[\s-]?(?:spinat|majs|porre|gulerød|gulerod|kartof|salat|leaf|broccoli|squash"
+            r"|peberfrugt|spinach|corn|carrot|potato)|sukkerært",
+        ),
+        ("fruit", r"rabarber|honningmelon|rhubarb"),
+        ("eggs", r"ægge(?:blomme|hvide)"),
+        ("dairy", r"yoghurt|yogurt|\bskyr\b"),
         (
             "pets",
-            r"katte(?!tunge)|hunde(?!kiks)|kattegrus|\bfuglefrø|kaninfoder|dyrefoder",
+            r"katte(?!tunge)|hunde(?!kiks|stejle|drede)|kattegrus|\bfuglefrø|kaninfoder|dyrefoder",
         ),
         (
             "baby",
@@ -96,7 +105,7 @@ _WORDS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
         ),
         (
             "cakes",
-            r"\bkage|kage\b|wienerbrød|croissant|muffin"
+            r"\bkage|(?<!fiske)(?<!pande)kage\b|wienerbrød|croissant|muffin"
             r"|donut",
         ),
         (
@@ -120,7 +129,7 @@ _WORDS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
         ),
         (
             "drinks",
-            r"juice|sodavand|\bcola\b|kakaomælk|saftevand|\bsaft\b|danskvand|energidrik"
+            r"juice|sodavand|\bcola\b|kakaomælk|chokolademælk|saftevand|\bsaft\b|(?:bær|appelsin|æble)saft|most\b|danskvand|energidrik"
             r"|mineralvand",
         ),
         (
@@ -155,7 +164,7 @@ _WORDS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
         ),
         (
             "baking",
-            r"\bmel\b|hvedemel|rugmel|\bgær\b|bagepulver|natron|vaniljesukker|flormelis"
+            r"\bmel\b|hvedemel|rugmel|rismel|majsmel|mandelmel|\bgær\b|bagepulver|natron|vaniljesukker|flormelis"
             r"|kokosmel|\bsukker|sukker\b|marcipan|husblas|kakao(?:pulver)?\b|kondenseret"
             r"|chokoladeknap|melis|farin\b",
         ),
@@ -168,7 +177,7 @@ _WORDS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
             "grains",
             r"pasta(?!sauce|sovs)|spaghetti|makaroni|\bpenne|fusilli|tagliatelle"
             r"|lasagneplade|\bris\b|basmati|jasminris|bulgur|couscous|quinoa|nudler"
-            r"|perlebyg|\blinser",
+            r"|perlebyg|\blinser|ravioli|tortellini|boghvede|grødris",
         ),
         (
             "poultry",
@@ -180,7 +189,7 @@ _WORDS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
         ),
         (
             "cheese",
-            r"(?<!k)ost\b|cottage cheese|ostehaps|ostepops|mozzarella|parmesan|\bfeta"
+            r"(?<![km])ost\b|cottage cheese|ostehaps|ostepops|mozzarella|parmesan|\bfeta"
             r"|cheddar|\bbrie\b|gouda|havarti|danbo|mascarpone|ricotta|halloumi|skyrost",
         ),
         (
