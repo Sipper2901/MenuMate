@@ -221,7 +221,7 @@ FLAVOURINGS = ("bouillon", "bouillonterning", "fond", "krydderi", "sauce", "sovs
 # Begynder med navnet på noget kød, men er det ikke
 _NOT_PROTEIN = (
     *("bøftomat", "grissini", "lambrusco", "lamel", "tunge", "hampefrø", "hampehjerter", "hemp"),
-    *("æggenud", "æggeplante", "ægplante", "eggplant", "bønnespire", "skinkekryd"),
+    *("æggenud", "æggeplante", "ægplante", "eggplant", "bønnespire", "skinkekryd", "pålæg"),
 )
 _MINCED_KINDS = ("kød", "fars", "bøf", "bøffer", "meat")
 

@@ -179,7 +179,7 @@ async def test_errors_are_told_and_the_login_is_never_sent_elsewhere(hass, shop)
     evil = Rema(target="https://rema1000.dk.evil.example/cb")
     with (
         patch.object(rema_app, "_session", return_value=evil),
-        pytest.raises(ServiceValidationError, match="uventet omdirigering"),
+        pytest.raises(ServiceValidationError, match="et uventet sted hen"),
     ):
         await _send(hass, account="Ida")
     assert not any("evil" in c[1] for c in evil.calls)
@@ -234,3 +234,15 @@ async def test_the_account_is_tested_before_it_is_saved(hass, setup) -> None:
     await submit(remove=[options["rema_accounts"][0]["id"]])
     await hass.async_block_till_done()
     assert setup.options["rema_accounts"] == []
+
+
+async def test_what_went_wrong_at_rema_is_told_in_both_languages() -> None:
+    from pathlib import Path
+    from re import findall
+
+    from custom_components.menumate.engine.i18n import MESSAGES
+
+    code = Path(rema_app.__file__).read_text(encoding="utf-8")
+    keys = set(findall(r'RemaAppError\("([^"]+)"\)', code))
+    assert len(keys) >= 6
+    assert keys <= set(MESSAGES["da"]) & set(MESSAGES["en"])

@@ -62,8 +62,8 @@ KINDS: tuple[Kind, ...] = (
     ),
     Kind(
         "micro", "mikroovn", "microwave",
-        r"mikro(?:bølge)?ovn|microwave",
-        r"mikro(?:bølge)?ovn|microwave",
+        r"mi[ck]ro(?:bølge)?[ -]?ovn|microwave",
+        r"mi[ck]ro(?:bølge)?[ -]?ovn|microwave",
         special=False,
     ),
     Kind(
@@ -86,7 +86,7 @@ KINDS: tuple[Kind, ...] = (
     ),
     Kind(
         "oven", "ovn", "oven",
-        r"\b(?:varmluft\w*|damp|bage|kombi)?ovn\b|\boven\b",
+        r"(?<!brænde)(?<!pille)(?<!masse)ovn(?:en)?\b|\boven\b",
         r"\b(?:varmluft\w*|damp|bage|kombi)?ovne?n?\b|\bovens?\b",
         special=False,
     ),

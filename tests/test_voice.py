@@ -42,6 +42,7 @@ def said(text: str, lang: str = "da") -> list[tuple]:
         ("Vi har travlt på mandag, find noget hurtigt", [("easy", date(2026, 12, 28))]),
         ("Emil og Simone spiser ikke med", [("away", ("emil", "simone"))]),
         ("har vi noget mælk hjemme", [("have", ("mælk",))]),
+        ("vi kan ikke lide svampe eller aubergine", [("avoid", ("svampe", "aubergine"))]),
         ("undgå koriander og oliven", [("avoid", ("koriander", "oliven"))]),
         ("spring retten over i dag", [("skip", SUNDAY)]),
         ("lav en ny menu til næste uge", [("generate", "next_week")]),

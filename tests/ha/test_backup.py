@@ -42,7 +42,7 @@ async def test_alt_kommer_igen_og_adgangskoder_er_ikke_med(hass, setup, tmp_path
     await hass.async_block_till_done()
 
     seen = await menu.look(path)
-    assert "1 egne opskrifter og 1 varer" in seen["apps"][0]["text"]
+    assert "egne opskrifter: 1, varer på lager: 1" in seen["apps"][0]["text"]
     assert "hentet" in (await menu.restore(["menumate"], False))[0]
     await hass.async_block_till_done()
     manager = setup.runtime_data

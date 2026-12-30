@@ -160,7 +160,7 @@ def parse_feed(data: Any) -> list[ShelfItem]:
     if isinstance(data, Mapping):
         data = data.get("data") or data.get("products")
     if not isinstance(data, list):
-        raise SallingError("Salling: uventet svar på sortimentet")
+        raise SallingError("Salling: uventet svar / unexpected answer (products)")
     items: dict[str, ShelfItem] = {}
     for raw in data:
         if not isinstance(raw, Mapping):
@@ -184,7 +184,7 @@ def parse_price(data: Any) -> tuple[float | None, str]:
 
 def parse_stores(data: Any) -> list[dict[str, Any]]:
     if not isinstance(data, list):
-        raise SallingError("Salling: uventet svar på butikker")
+        raise SallingError("Salling: uventet svar / unexpected answer (stores)")
     stores = []
     for raw in data:
         if isinstance(raw, Mapping) and raw.get("id"):
@@ -202,7 +202,7 @@ def parse_stores(data: Any) -> list[dict[str, Any]]:
 
 def parse_waste(data: Any, store_id: str, store: str, brand: str) -> list[Waste]:
     if not isinstance(data, Mapping) or not isinstance(data.get("clearances"), list):
-        raise SallingError("Salling: uventet svar på madspild")
+        raise SallingError("Salling: uventet svar / unexpected answer (food waste)")
     found = []
     for raw in data["clearances"]:
         if not isinstance(raw, Mapping):
@@ -316,7 +316,7 @@ class Salling:
 
     async def _get(self, path: str) -> Any:
         if self._clock() < self._quiet_until:
-            raise SallingError("Salling beder os vente", 429)
+            raise SallingError("Salling: HTTP 429", 429)
         api = path.split("?")[0].split("/")[2]
         try:
             data = await self._fetch(path)

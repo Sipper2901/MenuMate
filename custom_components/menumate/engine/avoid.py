@@ -129,6 +129,13 @@ def _hit(name: str, term: str, exclude: tuple[str, ...] = ()) -> bool:
     return term in " ".join(words)
 
 
+def avoids_name(name: str, avoid: Iterable[str]) -> bool:
+    """Er varen en af dem på listen?"""
+    return any(
+        _hit(name, t, EXCLUDE.get(normalise_name(item), ())) for item in avoid for t in _terms(item)
+    )
+
+
 def avoided_in(dish: Dish, avoid: Iterable[str]) -> str | None:
     """Det første fra listen, retten indeholder, ellers None."""
     for item in avoid:

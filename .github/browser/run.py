@@ -271,6 +271,8 @@ async def new_page(
 
     def wrote(line: Any) -> None:
         ours = line.type == "error" and APP in (line.location or {}).get("url", "")
+        if "Not allowed to launch" in line.text:  # et link til telefonen, og her er ingen telefon
+            return
         if ours or line.text.startswith("Afvist: "):
             bad.append(f"{where} efter {done[-3:]}: {line.text[:600]}")
 

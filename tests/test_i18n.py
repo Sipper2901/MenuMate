@@ -47,3 +47,13 @@ def test_the_prompt_always_asks_for_json_and_the_right_language(lang):
     assert "JSON" in text
     if lang == "en":
         assert "name_da" in text
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_one_of_something_is_written_in_the_singular(lang):
+    ones = [k for k in MESSAGES[lang] if k.endswith("_one") and k[:-4] in MESSAGES[lang]]
+    assert {"mate_away_one", "change_list_new_one", "receipt_unknown_lines_one"} <= set(ones)
+    assert msg(lang, "change_list_new", n=1) == MESSAGES[lang]["change_list_new_one"]
+    assert "2" in msg(lang, "change_list_new", n=2)
+    # Uden et n er der ikke noget at tælle
+    assert msg(lang, "voice_added", items="x") == MESSAGES[lang]["voice_added"].format(items="x")

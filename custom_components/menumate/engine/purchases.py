@@ -73,15 +73,17 @@ NOT_FOOD = frozenset({HOUSEHOLD, "care", "baby", "pets"})  # skal ikke på lager
 _WORDS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
     (category, re.compile(pattern, re.IGNORECASE))
     for category, pattern in (
-        ("pantry", r"eddike|\bolie\b|olie\b"),
+        ("pantry", r"eddike|\bolie\b|(?<!baby)olie\b"),
         # Ligner noget andet: "babyspinat" er ikke til babyen, og i "rabarber" står der "barber"
         (
             "vegetables",
             r"\bbaby[\s-]?(?:spinat|majs|porre|gulerød|gulerod|kartof|salat|leaf|broccoli|squash"
-            r"|peberfrugt|spinach|corn|carrot|potato)|sukkerært",
+            r"|peberfrugt|spinach|corn|carrot|potato)|sukkerært|blommetomat|citronmelisse",
         ),
         ("fruit", r"rabarber|honningmelon|rhubarb"),
         ("eggs", r"ægge(?:blomme|hvide)"),
+        ("fish", r"karrysild"),
+        ("cakes", r"kanelsnegl|kanelstang|kanelgiff"),
         ("dairy", r"yoghurt|yogurt|\bskyr\b"),
         (
             "pets",

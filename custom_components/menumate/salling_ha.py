@@ -77,7 +77,7 @@ class SallingMixin(_Base):
                 elif response.status != 200:
                     wait = response.headers.get("Retry-After", "")
                     raise SallingError(
-                        f"Salling svarede HTTP {response.status}",
+                        f"Salling: HTTP {response.status}",
                         response.status,
                         float(wait) if wait.isdigit() else 0,
                     )
@@ -85,10 +85,10 @@ class SallingMixin(_Base):
                     return await response.json(content_type=None)
             # Sortimentet ligger som en fil et andet sted. Den hentes uden nøglen.
             if not target.startswith("https://"):
-                raise SallingError("Salling: uventet omdirigering")
+                raise SallingError("Salling: uventet svar / unexpected answer (redirect)")
             async with session.get(target, timeout=_TIMEOUT) as response:
                 if response.status != 200:
-                    raise SallingError(f"Salling svarede HTTP {response.status}", response.status)
+                    raise SallingError(f"Salling: HTTP {response.status}", response.status)
                 return await response.json(content_type=None)
         except (ClientError, TimeoutError, ValueError) as err:
             raise SallingError(f"Salling: {type(err).__name__}") from None

@@ -101,7 +101,10 @@ def _money(value: Any) -> float | None:
 
 def _day(value: Any) -> date | None:
     text = str(value or "").strip()
-    for pattern in (r"(\d{4})-(\d{1,2})-(\d{1,2})", r"(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})"):
+    for pattern in (
+        r"(\d{4})[./-](\d{1,2})[./-](\d{1,2})",
+        r"(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})",
+    ):
         found = re.search(pattern, text)
         if not found:
             continue

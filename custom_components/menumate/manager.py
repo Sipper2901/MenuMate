@@ -61,6 +61,7 @@ from .const import (
     CONF_FAVORITES,
     CONF_FREEZER_FIRST,
     CONF_HISTORY_DAYS,
+    CONF_IN_SEASON,
     CONF_INCLUDE_ONLINE,
     CONF_LANGUAGE,
     CONF_LEFTOVERS_DAY,
@@ -671,6 +672,7 @@ class MenuMateManager(
             search_as=tuple(self.search_as.items()),
             freezer_first=self.freezer_first,
             stock_repeat=bool(self.options.get(CONF_STOCK_REPEAT, True)),
+            in_season=bool(self.options.get(CONF_IN_SEASON, True)),
             now=dt_util.now(),
             dinner_time=self.dinner_time,
             **self.batch_settings(),
@@ -977,7 +979,7 @@ class MenuMateManager(
                 timeout=HTTP_TIMEOUT,
             ) as response:
                 if response.status != 200:
-                    raise ProviderError(f"REMA 1000 svarede HTTP {response.status}")
+                    raise ProviderError(f"REMA 1000: HTTP {response.status}")
                 return await response.json(content_type=None)
         except (ClientError, TimeoutError, ValueError) as err:
             raise ProviderError(f"REMA 1000: {err or type(err).__name__}") from err
@@ -3922,6 +3924,7 @@ class MenuMateManager(
             "helpers": self.helpers_state(),
             "favorites": self.favorites,
             "seasoning": self.seasoning,
+            "season": list(settings.season(dt_util.now().date())),
             "budget": self.budget,
             "expiry_days": self.expiry_days,
             "easy_minutes": self.easy_minutes,

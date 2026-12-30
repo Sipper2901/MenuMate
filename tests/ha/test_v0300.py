@@ -54,7 +54,7 @@ async def test_the_range_corrects_the_ai_but_only_at_rema(hass, setup, ai, shelf
     ai += _answers(("KUKOSHELM", 14.95, "pesto"), ("X9", 5.0, None))
     await _read(hass)
     assert manager.pantry.get("kokosmel").amount == 0.2 and manager.pantry.get("pesto") is None
-    assert "1 linjer blev ikke genkendt" in manager.receipt_job["text"]
+    assert "1 linje blev ikke genkendt" in manager.receipt_job["text"]
     assert manager.economy()["receipts"][0]["unknown"] == 1
     ai += _answers(("KUKOSHELM", 14.95, "pesto"), store="Netto")
     await _read(hass)

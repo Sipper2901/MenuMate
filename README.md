@@ -385,6 +385,9 @@ tilbud i butikkerne i nærheden.
   Tryk på en ting på listen for at skifte mellem tit og altid.
 - **Chili og krydring hver for sig:** *Chili* er, hvor stærk maden må være. *Krydring* er, hvor
   meget smag og krydderier den skal have (mild, normal, godt krydret, meget krydret).
+- **I sæson:** kokken får at vide, hvilke frugter og grøntsager der er i sæson i Danmark nu, og bruger
+  dem gerne. Det, I har hjemme, og tilbuddene går forud, og det, I ikke vil have eller ikke tåler, bliver
+  aldrig foreslået. Listen står på kortet, og det kan slås fra under *Kost og smag*.
 - **Tid pr. dag:** under *Tid* vælger du, hvor lang tid maden højst må tage. Det gælder alle dage,
   men tryk *Pr. dag* for at give fx lørdag og søndag 90 minutter. Hurtige retter lægges så på de
   travle dage, og tager en ret længere end dagens tid, står det i noterne.

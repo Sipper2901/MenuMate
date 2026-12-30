@@ -66,6 +66,7 @@ class PlanRequest:
     kitchen: tuple[str, ...] = ()  # køkkenmaskiner; tom = ingen kontrol
     feedback: tuple[str, ...] = ()  # færdige linjer om tidligere retter
     allergies: tuple[str, ...] = ()  # må aldrig være i maden, se ``allergy``
+    season: tuple[str, ...] = ()  # frugt og grønt i sæson lige nu
     must: str = ""  # alle retterne skal være dette, fx "pizza" (en fast dag) eller "fisk"
 
 
@@ -207,6 +208,8 @@ def build_prompt(
         lines.append(msg(lang, "prompt_use_first", items=", ".join(request.use_first)))
     if request.freezer:
         lines.append(msg(lang, "prompt_freezer", items=", ".join(request.freezer)))
+    if request.season:
+        lines.append(msg(lang, "prompt_season", items=", ".join(request.season)))
     if request.featured_offers:
         lines.append(
             msg(lang, "prompt_offers_saving" if request.prefer_offers else "prompt_offers")

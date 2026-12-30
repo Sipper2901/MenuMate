@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry", "economy", "recipes" eller "wall": vis kun den ene fane, fx et rent lagerkort eller en vægskærm). */
 
-const CARD_VERSION = "0.54.0";
+const CARD_VERSION = "0.55.0";
 const MAX_BON = 8; // billeder ad gangen
 const MAX_PAGES = 6; // billeder af den samme opskrift
 
@@ -83,6 +83,7 @@ const TEXT = {
     checkAgain: "Tjek igen",
     checkOk: "Det hele passer sammen",
     checkFound: "{n} ting at se på",
+    checkFoundOne: "1 ting at se på",
     checkSafe: "Ret alt det sikre ({n})",
     checkAllEst: "Fjern alle skøn ({n})",
     checkAllEstSure: "Tryk igen: fjern {n} skøn",
@@ -149,6 +150,7 @@ const TEXT = {
     lineSays: "På bonen står der",
     lineRecheck: "Slå varerne op hos REMA igen",
     lineChanged: "{n} linjer er rettet",
+    lineChangedOne: "1 linje er rettet",
     lineSame: "Der var intet at rette",
     lineSaved: "Rettet, også på lageret",
     lineSavedOnly: "Rettet. Lageret er ikke ændret, for varen ligger der ikke som på kvitteringen",
@@ -167,8 +169,10 @@ const TEXT = {
     boughtNone: "Der er ikke købt noget i perioden endnu.",
     boughtRest: "Rabat, pant og beløb uden varer",
     boughtTimes: "{n} gange",
-    boughtStores: "Handlet i {n} butikker · {trips} ture",
-    boughtStore: "Handlet i 1 butik · {trips} ture",
+    boughtStores: "Handlet i {n} butikker",
+    boughtTrip: "1 tur",
+    boughtTrips: "{n} ture",
+    boughtStore: "Handlet i 1 butik",
     meals: "Måltider lavet",
     mealAvg: "gns. pr. portion",
     mealCost: "Kostede ca. {cost} · {pp} pr. portion",
@@ -369,6 +373,7 @@ const TEXT = {
     extraChildren: "Ekstra børn",
     notEating: "Spiser ikke med",
     guests: "gæster",
+    guest: "gæst",
     without: "uden",
     reset: "Nulstil",
     guestsSaved: "Mængderne er regnet om",
@@ -391,7 +396,7 @@ const TEXT = {
     tellSent: "Beskeden er sendt",
     storeTitle: "Besked i butikken",
     storeOffHint: "Står du i en butik, får du det, der mangler på listen.",
-    storeHint: "Sendes, når personen har stået lidt i butikken. {n} butikker i nærheden er med. Den bliver ved, til du slår den fra.",
+    storeHint: "Sendes, når personen har stået lidt i butikken. Butikker i nærheden, der er med: {n}. Den bliver ved, til du slår den fra.",
     storeOn: "Til",
     storeOff: "Fra",
     storePickFirst: "vælg en mobil",
@@ -422,6 +427,7 @@ const TEXT = {
     logCopy: "Kopiér",
     logCopied: "Kopieret",
     logPictures: "{n} billeder sendt med",
+    logPicture: "1 billede sendt med",
     logKinds: { menu: "Retter til menuen", adjust: "Ret retten", review: "Gennemgang af listen", receipt: "Kvittering" },
     adjust: "Ret retten",
     adjustEmpty: "Skriv først, hvad der skal ændres, fx uden rødkål",
@@ -545,6 +551,7 @@ const TEXT = {
     favoriteAlways: "Altid",
     favoriteAdded: "Bruges gerne fra næste menu",
     favoriteToggle: "Tryk for at skifte mellem tit og altid",
+    inSeason: "I sæson nu",
     seasoning: "Krydring",
     seasoningLevels: { light: "Mild", normal: "Normal", rich: "Godt krydret", bold: "Meget krydret" },
     time: "Tid",
@@ -584,7 +591,7 @@ const TEXT = {
     remaAll: "Hele listen",
     remaOnly: "Kun REMA-varer",
     remaSending: "Sender til REMA-appen …",
-    remaSent: "{account}: {n} varer sendt til «{list}», {same} stod der i forvejen",
+    remaSent: "{account}: {n} sendt til «{list}», {same} stod der i forvejen",
     chefName: "Kokkens navn",
     chefSaved: "Kokken har fået nyt navn",
     cookOpen: "Kogetilstand",
@@ -747,6 +754,7 @@ const TEXT = {
     extraChildren: "Extra children",
     notEating: "Not eating",
     guests: "guests",
+    guest: "guest",
     without: "without",
     reset: "Reset",
     guestsSaved: "The amounts were recalculated",
@@ -769,7 +777,7 @@ const TEXT = {
     tellSent: "The message is sent",
     storeTitle: "Message in the store",
     storeOffHint: "When you are in a store, you get what is missing on the list.",
-    storeHint: "Sent when the person has been in the store for a little while. {n} stores nearby are included. It stays on until you turn it off.",
+    storeHint: "Sent when the person has been in the store for a little while. Stores nearby that are included: {n}. It stays on until you turn it off.",
     storeOn: "On",
     storeOff: "Off",
     storePickFirst: "choose a phone",
@@ -800,6 +808,7 @@ const TEXT = {
     logCopy: "Copy",
     logCopied: "Copied",
     logPictures: "{n} pictures attached",
+    logPicture: "1 picture attached",
     logKinds: { menu: "Dishes for the menu", adjust: "Change a dish", review: "Review of the list", receipt: "Receipt" },
     adjust: "Change dish",
     adjustEmpty: "First write what to change, e.g. without red cabbage",
@@ -897,6 +906,7 @@ const TEXT = {
     checkAgain: "Check again",
     checkOk: "Everything matches",
     checkFound: "{n} things to look at",
+    checkFoundOne: "1 thing to look at",
     checkSafe: "Fix everything safe ({n})",
     checkAllEst: "Remove all estimates ({n})",
     checkAllEstSure: "Tap again: remove {n} estimates",
@@ -963,6 +973,7 @@ const TEXT = {
     lineSays: "The receipt says",
     lineRecheck: "Look the items up at REMA again",
     lineChanged: "{n} lines corrected",
+    lineChangedOne: "1 line corrected",
     lineSame: "There was nothing to correct",
     lineSaved: "Corrected, also in the pantry",
     lineSavedOnly: "Corrected. The pantry is unchanged, because the item is not there as on the receipt",
@@ -981,8 +992,10 @@ const TEXT = {
     boughtNone: "Nothing has been bought in this period yet.",
     boughtRest: "Discounts, deposits and amounts without items",
     boughtTimes: "{n} times",
-    boughtStores: "Shopped in {n} stores · {trips} trips",
-    boughtStore: "Shopped in 1 store · {trips} trips",
+    boughtStores: "Shopped in {n} stores",
+    boughtTrip: "1 trip",
+    boughtTrips: "{n} trips",
+    boughtStore: "Shopped in 1 store",
     meals: "Meals cooked",
     mealAvg: "avg. per portion",
     mealCost: "Cost approx. {cost} · {pp} per portion",
@@ -1218,6 +1231,7 @@ const TEXT = {
     favoriteAlways: "Always",
     favoriteAdded: "Used often from the next menu",
     favoriteToggle: "Tap to switch between often and always",
+    inSeason: "In season now",
     seasoning: "Seasoning",
     seasoningLevels: { light: "Mild", normal: "Normal", rich: "Well seasoned", bold: "Richly spiced" },
     time: "Time",
@@ -1257,7 +1271,7 @@ const TEXT = {
     remaAll: "Whole list",
     remaOnly: "REMA items only",
     remaSending: "Sending to the REMA app …",
-    remaSent: "{account}: {n} items sent to «{list}», {same} were already there",
+    remaSent: "{account}: {n} sent to «{list}», {same} already there",
     chefName: "Chef's name",
     chefSaved: "The chef has a new name",
     cookOpen: "Cooking mode",
@@ -2051,7 +2065,7 @@ const HOME = {
     meals: "Færdige måltider i fryseren", mealsHint: "Læg et på en dag, så skal der hverken købes ind eller laves mad.", mealsLeft: "{n} tilbage", mealsMade: "lavet {day}", mealsOld: "bør spises", mealsPlanned: "på menuen {days}",
     mealsPut: "Læg på dagen", mealsGone: "Spist eller smidt ud", mealsDone: "Lagt på menuen",
     lunch: "Madpakker", lunchHint: "Kokken bygger dem over aftensmaden dagen før og det, I har hjemme.", lunchWho: "Til hvem", lunchDays: "Hvilke dage", lunchWish: "Ønsker, fx ingen rugbrød", lunchGo: "Lav madpakker",
-    party: "Gæster", partyTonight: "Gæster i aften: {n} voksne, {k} børn", partyTonightHint: "Ét tryk. Er der en ret på menuen i dag, bliver den til alle.", partyHint: "Kokken laver menuen til gæsterne, og alt kommer på den samme indkøbsliste.", partyDate: "Dato", partyTime: "Gæsterne kommer kl.", partyAdults: "Voksne gæster", partyKids: "Børn", partyDrinks: "Drinks pr. person",
+    party: "Gæster", partyTonight: "Gæster i aften: {who}", partyTonightHint: "Ét tryk. Er der en ret på menuen i dag, bliver den til alle.", partyHint: "Kokken laver menuen til gæsterne, og alt kommer på den samme indkøbsliste.", partyDate: "Dato", partyTime: "Gæsterne kommer kl.", partyAdults: "Voksne gæster", partyKids: "Børn", partyDrinks: "Drinks pr. person",
     partyWish: "Ønsker, fx italiensk", partyAllergy: "Gæsternes allergier, fx gluten", partyStarter: "Forret", partyDessert: "Dessert", partyKeep: "Behold retten på dagen", partyLights: "Hyggelys", partyGo: "Planlæg aftenen",
     partyNone: "Skriv, hvor mange der kommer", partyCancel: "Aflys gæsterne", partySure: "Tryk igen for at aflyse", partyCancelled: "Retten er nu kun til jer selv", partyIce: "Husk ca. {n} kg is", partyNoBar: "Med BarMate kan der også komme drinks på listen.", partyLit: "Hyggelyset tændes kl. {time}",
     close: "Luk", and: "og",
@@ -2066,7 +2080,7 @@ const HOME = {
     meals: "Ready-made meals in the freezer", mealsHint: "Put one on a day, and there is nothing to buy or cook.", mealsLeft: "{n} left", mealsMade: "made {day}", mealsOld: "should be eaten", mealsPlanned: "on the menu {days}",
     mealsPut: "Put on the day", mealsGone: "Eaten or thrown out", mealsDone: "Added to the menu",
     lunch: "Packed lunches", lunchHint: "The chef builds them on the dinner the evening before and what you have at home.", lunchWho: "For whom", lunchDays: "Which days", lunchWish: "Wishes, e.g. no rye bread", lunchGo: "Make packed lunches",
-    party: "Guests", partyTonight: "Guests tonight: {n} adults, {k} children", partyTonightHint: "One tap. If there is a dish on the menu today, it is made for everyone.", partyHint: "The chef makes the menu for the guests, and everything goes on the same shopping list.", partyDate: "Date", partyTime: "Guests arrive at", partyAdults: "Adult guests", partyKids: "Children", partyDrinks: "Drinks per person",
+    party: "Guests", partyTonight: "Guests tonight: {who}", partyTonightHint: "One tap. If there is a dish on the menu today, it is made for everyone.", partyHint: "The chef makes the menu for the guests, and everything goes on the same shopping list.", partyDate: "Date", partyTime: "Guests arrive at", partyAdults: "Adult guests", partyKids: "Children", partyDrinks: "Drinks per person",
     partyWish: "Wishes, e.g. Italian", partyAllergy: "Guests' allergies, e.g. gluten", partyStarter: "Starter", partyDessert: "Dessert", partyKeep: "Keep the dish on that day", partyLights: "Cosy lights", partyGo: "Plan the evening",
     partyNone: "Enter how many are coming", partyCancel: "Cancel the guests", partySure: "Tap again to cancel", partyCancelled: "The dish is now only for yourselves", partyIce: "Remember about {n} kg of ice", partyNoBar: "With BarMate, drinks can go on the list too.", partyLit: "The cosy lights turn on at {time}",
     close: "Close", and: "and",
@@ -2371,6 +2385,19 @@ class MenuMateCard extends HTMLElement {
     return `${(Math.round(Number(value)) || 0).toLocaleString(this._lang() === "da" ? "da-DK" : "en-GB")} kr.`;
   }
 
+  /** "2 voksne og 1 barn" */
+  _people(adults, kids, glue = ` ${this.h.and} `) {
+    const t = this.t;
+    const parts = [];
+    if (adults) parts.push(`${adults} ${adults === 1 ? t.adult : t.adults}`);
+    if (kids) parts.push(`${kids} ${kids === 1 ? t.child : t.children}`);
+    return parts.join(glue);
+  }
+
+  _dinnerWord(n) {
+    return n === 1 ? this.t.dinnerOne : this.t.dinners.toLowerCase();
+  }
+
   _fmtDate(iso) {
     const d = new Date(`${iso}T12:00:00`);
     return {
@@ -2564,7 +2591,7 @@ class MenuMateCard extends HTMLElement {
     const sub = generating
       ? `${esc(chef)} ${esc(t.inKitchen)}…${clock}`
       : first
-        ? `${esc(`${t.week} ${this._weekNumber(first.date)} · ${dinners.length} ${t.dinners.toLowerCase()}`)}<span class="took">${esc(took)}</span>`
+        ? `${esc(`${t.week} ${this._weekNumber(first.date)} · ${dinners.length} ${this._dinnerWord(dinners.length)}`)}<span class="took">${esc(took)}</span>`
         : esc(t.empty.split(".")[0]);
     const wall = this._config.view === "wall";
     this._timer((generating && !!a.started_at) || !!(a.timers || []).length || wall);
@@ -2575,10 +2602,7 @@ class MenuMateCard extends HTMLElement {
     const adults = people.filter((p) => p.adult).length;
     const kids = people.length - adults;
     if (people.length) {
-      const parts = [];
-      if (adults) parts.push(`${adults} ${adults === 1 ? t.adult : t.adults}`);
-      if (kids) parts.push(`${kids} ${kids === 1 ? t.child : t.children}`);
-      chips.push(`<span class="chip">${esc(parts.join(" · "))}</span>`);
+      chips.push(`<span class="chip">${esc(this._people(adults, kids, " · "))}</span>`);
     }
     for (const diet of prefs.diets || []) chips.push(`<span class="chip green">${esc(t.diet[diet] || diet)}</span>`);
     if (prefs.saving) chips.push(`<span class="chip orange">${esc(t.saving)}${prefs.pool_factor > 2 ? " ×" + prefs.pool_factor : ""}</span>`);
@@ -2705,7 +2729,7 @@ class MenuMateCard extends HTMLElement {
             ${makeBtn}
           </div>
           ${simple ? "" : `<div class="stats">
-            <div class="stat"><b>${dinners.length}</b><span>${esc(t.dinners)}</span></div>
+            <div class="stat"><b>${dinners.length}</b><span>${esc(this._dinnerWord(dinners.length))}</span></div>
             <div class="stat"><b>${esc(this._fmtPrice(total))}</b><span>${esc(t.price)}</span></div>
             <div class="stat"><b>${dealCount}</b><span>${esc(t.deals)}</span></div>
             <div class="stat ${pantryOn ? "click" : ""}" ${pantryOn ? 'data-act="tab" data-tab="pantry"' : ""}><b>${pantryCount}</b><span>${esc(t.tabPantry)}</span></div>
@@ -2785,7 +2809,7 @@ class MenuMateCard extends HTMLElement {
           <div><b>${esc(t.week)} ${this._weekNumber(monday)}</b><small>${from.day}. ${esc(from.month)} – ${to.day}. ${esc(to.month)}${monday === thisMonday ? ` · ${esc(t.thisWeekShort)}` : ""}</small></div>
           <button class="btn" data-act="history-next" ${canFwd ? "" : "disabled"} aria-label="${esc(t.nextWeek)}">${this._icon("chevron-right")}</button>
         </div>
-        ${data && !data.error && data.days.length ? `<div class="chips"><span class="chip">${data.days.length} ${esc(t.dinners.toLowerCase())}</span><span class="chip green">${cooked} ${esc(t.cookedShort)}</span>${spent ? `<span class="chip orange">${esc(t.cost)} ${esc(this._fmtPrice(spent))}</span>` : ""}</div>` : ""}
+        ${data && !data.error && data.days.length ? `<div class="chips"><span class="chip">${data.days.length} ${esc(this._dinnerWord(data.days.length))}</span><span class="chip green">${cooked} ${esc(t.cookedShort)}</span>${spent ? `<span class="chip orange">${esc(t.cost)} ${esc(this._fmtPrice(spent))}</span>` : ""}</div>` : ""}
         ${body}
       </div>`;
   }
@@ -3308,7 +3332,7 @@ class MenuMateCard extends HTMLElement {
         .map((i) => `<div class="ck"><span>${esc(i.text)}</span>${i.actions.length ? `<div class="acts">${i.actions.map((x) => `<button class="btn" data-act="check-fix" data-id="${esc(i.id)}" data-do="${esc(x.key)}" ${off}>${esc(x.label)}</button>`).join("")}</div>` : ""}</div>`)
         .join("")}</div>`;
     }
-    return `<div class="mbox" data-check><h3><span>⚖️ ${esc(t.checkTitle)}</span>${n ? `<small>${esc(t.checkFound.replace("{n}", n))}</small>` : ""}</h3>
+    return `<div class="mbox" data-check><h3><span>⚖️ ${esc(t.checkTitle)}</span>${n ? `<small>${esc(n === 1 ? t.checkFoundOne : t.checkFound.replace("{n}", n))}</small>` : ""}</h3>
         <p>${esc(t.checkHint)}</p>${body}<div class="acts">${go}</div></div>`;
   }
 
@@ -3423,7 +3447,7 @@ class MenuMateCard extends HTMLElement {
         .join("");
       const rest = Math.abs(d.rest) >= 0.5 ? `<div class="rrow"><span>${esc(t.boughtRest)}</span><b>${esc(this._fmtPrice(d.rest))}</b></div>` : "";
       const stores = d.stores.length
-        ? `<h4 style="margin:12px 0 6px;font-size:.85rem">${esc((d.store_count === 1 ? t.boughtStore : t.boughtStores).replace("{n}", d.store_count).replace("{trips}", d.trips))}</h4><div class="rlist">${d.stores
+        ? `<h4 style="margin:12px 0 6px;font-size:.85rem">${esc((d.store_count === 1 ? t.boughtStore : t.boughtStores).replace("{n}", d.store_count))} · ${esc(d.trips === 1 ? t.boughtTrip : t.boughtTrips.replace("{n}", d.trips))}</h4><div class="rlist">${d.stores
             .map((s) => {
               const dates = s.dates.map((x) => { const f = this._fmtDate(x); return `${f.day}. ${f.month}`; }).join(", ");
               return `<div class="rrow"><span>${esc(s.name || t.noStore)} <small>· ${esc(dates || t.noDate)}</small></span><b>${esc(this._fmtPrice(s.total))}</b></div>`;
@@ -3528,6 +3552,7 @@ class MenuMateCard extends HTMLElement {
         <div class="line"><span>${esc(t.wishesNext)}</span>
           <input data-input="wishes" data-enter="wishes-save" placeholder="${esc(t.wishesPlaceholder)}" value="${esc(wish)}">
           <button class="btn primary" data-act="wishes-save" ${this._busy ? "disabled" : ""}>${esc(t.save)}</button></div>
+        ${(prefs.season || []).length ? `<div class="line"><span>🥕 ${esc(t.inSeason)}</span><small>${esc(prefs.season.join(", "))}</small></div>` : ""}
         ${this._batchLine(prefs, names)}
         ${this._timeLine(prefs)}
         ${this._moreLines(prefs, names)}
@@ -4555,7 +4580,7 @@ class MenuMateCard extends HTMLElement {
         ? `<span class="pill price">${esc(t.cost)} ${esc(this._fmtPrice(d.estimated_cost))}</span>`
         : "",
       d.extra_adults || d.extra_children
-        ? `<span class="pill">${this._icon("account-plus-outline")}+${(d.extra_adults || 0) + (d.extra_children || 0)} ${esc(t.guests)}</span>`
+        ? `<span class="pill">${this._icon("account-plus-outline")}+${(d.extra_adults || 0) + (d.extra_children || 0)} ${esc((d.extra_adults || 0) + (d.extra_children || 0) === 1 ? t.guest : t.guests)}</span>`
         : "",
       (d.absent || []).length
         ? `<span class="pill">${this._icon("account-minus-outline")}${esc(t.without)} ${esc(d.absent.join(", "))}</span>`
@@ -4808,7 +4833,8 @@ class MenuMateCard extends HTMLElement {
     if (this._readyOn(hours) > d.date) {
       return `<div class="milkbox warnbox">🧊 ${esc(this._thawItems(rows))}<br><b>${esc(t.thawLate.replace("{day}", this._dayName(this._readyOn(hours))))}</b></div>`;
     }
-    const out = rows.map((r) => r.take_out).sort()[0];
+    // Er dagen gået, og kan det stadig nås (fx brød om morgenen), så er det i dag
+    const out = [rows.map((r) => r.take_out).sort()[0], this._todayIso()].sort()[1];
     return `<div class="milkbox">🧊 ${esc(t.thawText.replace("{day}", this._dayName(out)).replace("{items}", this._thawItems(rows)))}</div>`;
   }
 
@@ -4956,7 +4982,7 @@ class MenuMateCard extends HTMLElement {
     const dinner = (a.dinners || []).find((d) => d.date === date);
     const planned = Object.values(a.parties || {}).map((p) => this._partyCard(p)).join("");
     return `<div class="fridge"><h3><span>🎉 ${esc(h.party)}</span><button class="link" data-act="hm-open" data-key="party">${esc(h.close)}</button></h3>
-        ${helpers.guests && !(a.parties || {})[today] && !(dinner && dinner.date === today && dinner.cooked) ? `<button class="btn primary wide" data-act="hm-tonight" ${off}>🎉 ${esc(h.partyTonight.replace("{n}", helpers.guests[0]).replace("{k}", helpers.guests[1]))}</button><p><small>${esc(h.partyTonightHint)}</small></p>` : ""}
+        ${helpers.guests && !(a.parties || {})[today] && !(dinner && dinner.date === today && dinner.cooked) ? `<button class="btn primary wide" data-act="hm-tonight" ${off}>🎉 ${esc(h.partyTonight.replace("{who}", this._people(helpers.guests[0], helpers.guests[1])))}</button><p><small>${esc(h.partyTonightHint)}</small></p>` : ""}
         <p>${esc(h.partyHint)}${helpers.barmate ? "" : ` ${esc(h.partyNoBar)}`}</p>${planned}
         <div class="hm-two"><label>${esc(h.partyDate)}<input type="date" min="${today}" data-input="hmDate" value="${esc(date)}"></label>
           <label>${esc(h.partyTime)}<input type="time" data-input="hmTime" value="${esc(this._in.hmTime || "18:00")}"></label></div>
@@ -4971,7 +4997,7 @@ class MenuMateCard extends HTMLElement {
     const armed = this._partyArm === p.date;
     const rows = [p.dish, ...p.sides].filter(Boolean).map((x) => `<div>🍽️ ${esc(x)}</div>`);
     for (const d of p.drinks) rows.push(`<div>🍹 ${esc(`${d.count} ${d.name}`)}</div>`);
-    if (p.ice) rows.push(`<div>🧊 ${esc(h.partyIce.replace("{n}", p.ice))}</div>`);
+    if (p.ice) rows.push(`<div>🧊 ${esc(h.partyIce.replace("{n}", this._num(p.ice)))}</div>`);
     if (p.allergies.length) rows.push(`<div>⛔ ${esc(p.allergies.join(", "))}</div>`);
     if (p.lights && p.time && (this._prefs().helpers || {}).roommate) rows.push(`<div>💡 ${esc(h.partyLit.replace("{time}", p.time))}</div>`);
     for (const n of p.notes || []) rows.push(`<div>⚠️ ${esc(n)}</div>`);
@@ -5013,7 +5039,7 @@ class MenuMateCard extends HTMLElement {
     else if (act === "hm-lunch-day") flip(this._lunch.days, date);
     else if (act === "hm-lunch-go") {
       const L = this._lunch;
-      this._hmStart("make_lunches", { dates: [...L.days].sort(), people: [...L.people], wishes: (this._in.hmLunch || "").trim() }).then((ok) => {
+      this._hmStart("make_lunches", { dates: [...L.days].filter((iso) => iso >= this._todayIso()).sort(), people: [...L.people], wishes: (this._in.hmLunch || "").trim() }).then((ok) => {
         if (!ok) return;
         this._homeOpen = "";
         this._lunch = null;
@@ -5241,7 +5267,7 @@ class MenuMateCard extends HTMLElement {
     try {
       const res = await this._menu(service, data, true);
       const out = (res && res.response) || {};
-      if (service === "recheck_receipt") this._say(out.changed.length ? t.lineChanged.replace("{n}", out.changed.length) : t.lineSame);
+      if (service === "recheck_receipt") this._say(out.changed.length === 1 ? t.lineChangedOne : out.changed.length ? t.lineChanged.replace("{n}", out.changed.length) : t.lineSame);
       else if (service === "store_receipt_line") this._say(`${t.putBackDone}: ${out.item || ""}`);
       else if (service === "save_to_fixmate") this._say(t.inFixmate);
       else if (service !== "remove_receipt_line" || !this._undoable(res)) this._say(out.pantry ? t.lineSaved : t.lineSavedOnly);
@@ -6150,7 +6176,7 @@ class MenuMateCard extends HTMLElement {
         ? [later && t.startRedo, now && t.startKeeps]
         : days.length ? [now && t.startReplaces, later && t.startLater] : []).filter(Boolean).join(" · ");
       return `<button class="startopt ${i ? "" : "main"}" data-act="make-from" data-period="${key}" ${days.length ? "" : "disabled"}>
-          <b>${esc(all[key])}</b><span>${esc(text)}${days.length ? ` · ${days.length} ${esc(days.length === 1 ? t.dinnerOne : t.dinners.toLowerCase())}` : ""}</span>${hint ? `<small>${esc(hint)}</small>` : ""}</button>`;
+          <b>${esc(all[key])}</b><span>${esc(text)}${days.length ? ` · ${days.length} ${esc(this._dinnerWord(days.length))}` : ""}</span>${hint ? `<small>${esc(hint)}</small>` : ""}</button>`;
     }).join("");
     return `<div class="startbox"><div class="starthead"><b>${esc(t.startAsk)}</b><button class="link" data-act="make">${esc(t.cancel)}</button></div>${rows}</div>`;
   }
@@ -7661,7 +7687,7 @@ class MenuMateCook extends HTMLElement {
   _go(by) {
     const d = this._dinner();
     if (!d) return this.close();
-    if (by > 0) {
+    if (by > 0 && this._i < d.steps.length) {
       const key = `${d.date}|${d.dish}`;
       this._card._steps[key] = [...new Set([...(this._card._steps[key] || []), this._i])].sort((a, b) => a - b);
       this._card._saveSteps();
@@ -7886,7 +7912,7 @@ class MenuMateLogCard extends HTMLElement {
         ? `<div class="err">⚠️ ${esc(c.error)}</div>`
         : `<div class="wait">✍️ ${esc(t.logWaiting)} · <span data-since="${esc(c.at)}"></span></div>`;
     return `<div class="call"><div><span>${esc(t.logKinds[c.kind] || c.kind)}</span><small>${esc(this._time(c.at))}${c.seconds != null ? ` · ${esc(roundDur(c.seconds, this._da))}` : ""}</small></div>
-        ${part("q", t.logPrompt, c.prompt)}${c.pictures ? `<small>${esc(t.logPictures.replace("{n}", c.pictures))}</small>` : ""}${state}</div>`;
+        ${part("q", t.logPrompt, c.prompt)}${c.pictures ? `<small>${esc(c.pictures === 1 ? t.logPicture : t.logPictures.replace("{n}", c.pictures))}</small>` : ""}${state}</div>`;
   }
 
   _render() {
@@ -7946,7 +7972,7 @@ if (!window.customCards.some((c) => c.type === "menumate-card")) {
   window.customCards.push({
     type: "menumate-card",
     name: "MenuMate",
-    description: "Ugens menu med priser, tilbud, opskrifter og indkøb",
+    description: "Ugens menu med priser, tilbud, opskrifter og indkøb / This week's menu with prices, offers, recipes and shopping",
     preview: true,
     documentationURL: "https://github.com/Sipper2901/MenuMate",
   });
@@ -7954,8 +7980,8 @@ if (!window.customCards.some((c) => c.type === "menumate-card")) {
 if (!window.customCards.some((c) => c.type === "menumate-log-card")) {
   window.customCards.push({
     type: "menumate-log-card",
-    name: "MenuMate: Kokkens samtale",
-    description: "Følg, hvor langt kokken er, og se det, der sendes til AI'en, og dens svar",
+    name: "MenuMate: Kokkens samtale / The chef's conversation",
+    description: "Følg, hvor langt kokken er, og se det, der sendes til AI'en, og dens svar / Follow the chef and see what is sent to the AI and its answers",
     documentationURL: "https://github.com/Sipper2901/MenuMate",
   });
 }
