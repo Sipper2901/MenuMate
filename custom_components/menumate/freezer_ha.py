@@ -167,7 +167,7 @@ class FreezerMixin(_Base):
         self.refuse_unsafe(meal["dish"], day)
         old = next((d for d in self.dinners if d.day == day), None)
         dinners, _ = self._without(day)
-        if old is not None and not old.is_leftovers:
+        if old is not None and old.counts:
             self._unserve(old)
         base = old or PlannedDinner(day, meal["dish"])
         new = replace(
@@ -176,6 +176,7 @@ class FreezerMixin(_Base):
         self.milk_ok.pop(key, None)
         for days in (self.skipped, self.shifted, self.carried):
             days.discard(key)
+        self.eating_out.pop(key, None)
         self.history.record_served(new.dish.name, day)
         await self._recount([*dinners, new], quiet=True)
 

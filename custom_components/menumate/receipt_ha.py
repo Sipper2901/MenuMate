@@ -155,8 +155,8 @@ class ReceiptMixin(_Base):
         self._receipt_step("sorting", self.tr("receipt_step_sort", n=len(seen.lines)))
         lines = await self._sort_receipt(seen.lines)
         lines = await self._recognise(lines, name, day or today)
-        if receipt not in self.ledger.receipts:  # slettet, mens AI'en tænkte
-            raise ServiceValidationError(self.tr("receipt_unknown"))
+        # Slettet, mens AI'en tænkte? Efter et "Fortryd" er det en ny kopi, linjerne skal på.
+        receipt = self._receipt_by_id(receipt.id)
         receipt.lines = lines
         used = await self._match_receipt(receipt, answer)
         answer["learned"] = self._learn_receipt(receipt)

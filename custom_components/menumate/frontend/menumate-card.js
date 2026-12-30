@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry", "economy", "recipes" eller "wall": vis kun den ene fane, fx et rent lagerkort eller en vægskærm). */
 
-const CARD_VERSION = "0.55.0";
+const CARD_VERSION = "0.55.1";
 const MAX_BON = 8; // billeder ad gangen
 const MAX_PAGES = 6; // billeder af den samme opskrift
 
@@ -2281,6 +2281,9 @@ class MenuMateCard extends HTMLElement {
     for (const el of this.shadowRoot.querySelectorAll("[data-until]")) {
       el.textContent = untilText(el.dataset.until) || el.dataset.over || "";
     }
+    // Vægskærmen: er det nu, skal "Gå i gang om" også væk
+    const start = this.shadowRoot.querySelector(".wcount [data-until]");
+    if (start && !untilText(start.dataset.until)) this._render();
     const clock = this.shadowRoot.querySelector("[data-clock]");
     if (clock) clock.textContent = this._clock();
     const menu = this._hass && this._hass.states[this._ids().menu];
@@ -5187,9 +5190,9 @@ class MenuMateCard extends HTMLElement {
     const t = this.t;
     const d = dinners.find((x) => x.date === today);
     if (d) {
-      if (!this._todayOpened) {
+      if (this._todayOpened !== today) {
         this._open.add(d.date);
-        this._todayOpened = true;
+        this._todayOpened = today;
       }
       return this._day(d, today);
     }
@@ -6466,9 +6469,19 @@ class MenuMateCard extends HTMLElement {
         // Kun det inderste: en knap inde i en række må ikke også krydse rækken af.
         if (ev.target.closest("[data-act]") !== el) return;
         if (ev.target !== el && ev.target.closest("input, select, textarea")) return;
+        // Nogle telefoner lader markøren stå i feltet, når man trykker på en knap. Så blev kortet
+        // ikke tegnet om, og det, der lige var gemt, stod der stadig.
+        const field = root.activeElement;
+        if (field && field !== el && /^(INPUT|TEXTAREA|SELECT)$/.test(field.tagName)) field.blur();
         this._act(el);
       })
     );
+    // En anden dag har en anden ret at beholde til gæsterne
+    const guests = root.querySelector('input[data-input="hmDate"]');
+    if (guests) guests.addEventListener("change", () => {
+      if (this._party) this._party.keep = false;
+      this._render();
+    });
     root.querySelectorAll("[data-grip]").forEach((el) => this._bindGrip(el));
     const video = root.querySelector("[data-video]");
     if (video && this._camera) {
@@ -7218,9 +7231,9 @@ class MenuMateCard extends HTMLElement {
         this._edit = null;
         if (this.shadowRoot.activeElement) this.shadowRoot.activeElement.blur();
         // "2 l" sætter mængden, "+0,25 l" og "-100 g" lægger til eller trækker fra.
-        // "1.000 g" er et kilo, ikke et gram.
+        // "1.000 g" (og "1,000 g" på engelsk) er et kilo, ikke et gram.
         const whole = /^(?:g|gram|ml)\.?$/i.test((raw.match(/[a-zæøå]+\.?\s*$/i) || [unit])[0].trim());
-        const typed = whole ? raw.replace(/\b([1-9]\d{0,2})\.(\d{3})\b/, "$1$2") : raw;
+        const typed = whole ? raw.replace(/\b([1-9]\d{0,2})[.,](\d{3})\b/, "$1$2") : raw;
         const m = typed.replace(",", ".").replace("−", "-").trim().match(/^([+-]?)\s*(\d+(?:\.\d+)?)\s*([a-zA-ZæøåÆØÅ.]*)$/);
         if (!m) {
           this._render();

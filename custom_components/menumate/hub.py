@@ -129,7 +129,7 @@ def _json(answer: Any) -> dict[str, Any]:
 
 
 def _text(value: Any, size: int = 80) -> str:
-    return " ".join(value.split())[:size] if isinstance(value, str) else ""
+    return " ".join(value.split())[:size].strip() if isinstance(value, str) else ""
 
 
 def parse(answer: Any) -> dict[str, str]:

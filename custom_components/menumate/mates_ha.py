@@ -160,8 +160,9 @@ class MatesMixin(_Base):
             for i in self.pantry.items
         ]  # fmt: skip
         rows += [
-            {"icon": "❄️", "text": m["dish"].name, "note": f"{m['meals']} × {m['made']:%d.%m.%Y}"}
+            {"icon": "❄️", "text": m["dish"].name, "note": f"{left} × {m['made']:%d.%m.%Y}"}
             for m in self.meals
+            if (left := m["meals"] - len(m["eaten"])) > 0
         ]
         for receipt in reversed(self.ledger.receipts):
             store = receipt.store or self.tr("mate_receipt", store="").strip()

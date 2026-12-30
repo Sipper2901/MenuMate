@@ -49,6 +49,24 @@ logger: {default: warning}
 REFUSED = """window.addEventListener("unhandledrejection", (e) => {
   if (!(e.reason instanceof Error)) console.warn("Afvist: " + JSON.stringify(e.reason));
 });"""
+# Står der noget, som kun en fejl i koden kan skrive? Kun i appens egne elementer, og hvert sted én gang
+STRANGE = """(() => {
+  const odd = /Invalid Date|\\bNaN\\b|\\bundefined\\b|\\[object \\w+\\]|\\$\\{/, told = new Set();
+  const check = (text, where) => {
+    if (!odd.test(text || "") || told.has(where + text)) return;
+    told.add(where + text);
+    console.warn("Underligt: " + where + ": " + text.trim().slice(0, 200));
+  };
+  const walk = (root, app) => root.childNodes.forEach((n) => {
+    if (n.nodeType === 3 && app) check(n.data, app);
+    if (n.nodeType !== 1 || ["STYLE", "SCRIPT"].includes(n.nodeName)) return;
+    const ours = app || (/^(APP|mates)-/.test(n.localName) ? n.localName : "");
+    if (ours) for (const a of ["title", "aria-label", "placeholder", "href", "src", "value"]) check(n.getAttribute(a), ours + " " + a);
+    if (n.shadowRoot) walk(n.shadowRoot, ours);
+    walk(n, ours);
+  });
+  setInterval(() => document.body && walk(document.body, ""), 400);
+})()""".replace("APP", APP)
 # Tryk på én tilfældig knap, eller skriv i ét tilfældigt felt, i appens egne elementer
 PRESS = """([app, r1, r2]) => {
   const all = [], mine = (e) => e.localName.startsWith(app + "-") || e.localName.startsWith("mates-");
@@ -273,7 +291,7 @@ async def new_page(
         ours = line.type == "error" and APP in (line.location or {}).get("url", "")
         if "Not allowed to launch" in line.text:  # et link til telefonen, og her er ingen telefon
             return
-        if ours or line.text.startswith("Afvist: "):
+        if ours or line.text.startswith(("Afvist: ", "Underligt: ")):
             bad.append(f"{where} efter {done[-3:]}: {line.text[:600]}")
 
     await page.route(re.compile("^http"), local)
@@ -283,6 +301,7 @@ async def new_page(
     page.on("dialog", lambda box: asyncio.ensure_future(box.dismiss()))
     login = {"access_token": house.token, "token_type": "Bearer", "expires_in": 1800, "hassUrl": BASE,
              "clientId": BASE + "/", "expires": 4e12, "refresh_token": ""}  # fmt: skip
+    await page.add_init_script(STRANGE)
     await page.add_init_script(
         f"localStorage.setItem('hassTokens', {json.dumps(json.dumps(login))})"
     )

@@ -817,6 +817,8 @@ class CookbookMixin(_Base):
         replaced = replace_dinner and any(d.day == day for d in self.dinners)
         if replaced and self._lock.locked():
             raise ServiceValidationError(self.tr("busy"))
+        if replaced:  # kan retten ikke tages af, må opskriften heller ikke blive lagt på
+            self.check_unstash(day)
         info = self.info_for(recipe.name)
         as_kind = kind if kind in info.kinds else info.kind
         extra = Extra(uuid.uuid4().hex[:8], day, recipe, float(people), as_kind, info.makes)
