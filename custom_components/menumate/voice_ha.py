@@ -351,6 +351,17 @@ class VoiceMixin(_Base):
             text += " " + self.tr("voice_left", amount=f"{data.get('remaining') or 0:.0f}")
         return text
 
+    async def _say_menu_cost(self, _c: Command) -> str:
+        """Hvad menuens varer koster. Varer uden pris tæller med et skøn, og det bliver sagt."""
+        if not self.dinners:
+            return self.tr("voice_no_menu")
+        text = self.tr("voice_menu_cost", amount=f"{self.shopping.total_with_guess:.0f}")
+        if self.shopping.unpriced:
+            text += " " + self.tr("voice_menu_guess")
+        if (left := self.planned_left()) and round(left) != round(self.shopping.total_with_guess):
+            text += " " + self.tr("voice_menu_left", amount=f"{left:.0f}")
+        return text
+
     async def _say_who_cooks(self, c: Command) -> str:
         day = c.day or dt_util.now().date()
         name = self.cook_name(day)

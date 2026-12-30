@@ -66,6 +66,24 @@ def test_what_is_not_for_the_chef_is_told():
     assert [c.kind for c in found] == ["add"] and unknown == ["tænd lyset i stuen"]
 
 
+@pytest.mark.parametrize(
+    ("text", "lang"),
+    [
+        ("Hvad koster ugens menu?", "da"),
+        ("hvad kommer maden til at koste i denne uge", "da"),
+        ("hvor meget koster indkøbslisten", "da"),
+        ("hvad vil det koste", ""),
+        ("How much does this week's menu cost?", "en"),
+        ("what will the shopping list cost", "en"),
+    ],
+)
+def test_what_the_menu_costs(text, lang):
+    if lang:
+        assert said(text, lang) == [("menu_cost", None)]
+    else:
+        assert not [c for c in parse(text, SUNDAY)[0] if c.kind == "menu_cost"]
+
+
 def test_english():
     assert said("put milk and coffee on the list and we are eating out on friday", "en") == [
         ("add", ("milk", "coffee")),

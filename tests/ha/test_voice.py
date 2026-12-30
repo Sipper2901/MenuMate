@@ -168,6 +168,7 @@ async def test_every_command_on_a_real_menu(hass, setup) -> None:
     for kind in ("dish", "recipe", "start", "cooked", "skip"):
         assert "Der er ingen ret" in await say(kind)
     assert "ikke noget på lageret" in await say("stock")
+    assert "ingen menu" in await say("menu_cost")
     assert "ingen menu" in await say("recalc") and "REMA" in await say("rema")
     await _do(hass, "generate_plan", start_date=one.isoformat())
     manager._set_options(monthly_budget=3000, dinner_time="18:00:00", cooks=True)
@@ -181,6 +182,8 @@ async def test_every_command_on_a_real_menu(hass, setup) -> None:
     assert await say("cook", "simone", day=one) == "Simone laver mad i morgen."
     assert await say("who_cooks", day=one) == "Simone laver mad i morgen."
     assert "Der er 3000 kroner tilbage" in await say("budget")
+    cost = f"{manager.shopping.total_with_guess:.0f}"
+    assert f"cirka {cost} kroner" in await say("menu_cost")
     assert "regnet om" in await say("recalc")
     left = await say("list")
     name = left.removeprefix("På listen står ").split(",")[0].split(" og ")[0].rstrip(".")
