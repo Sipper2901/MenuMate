@@ -484,7 +484,11 @@ tilbud i butikkerne i nærheden.
 - Alt kører i Home Assistant. AI-delen bruger Home Assistants **AI-opgave**, så den kan
   være en lokal model (fx Ollama) – ingen sky nødvendig.
 
+I opskriftsbogen kan du vælge **Højst 20 min.** sammen med favoritter, søgeord og mærker. Opskrifter uden kendt tilberedningstid er skjult, mens filteret er aktivt.
+
 ## ✨ Alle Mate-apps under ét
+
+Åbn **✨ → Tilpas forsiden**. Vælg favoritter, stor tekst, enkel visning, dagens plan og månedens besparelse. Valgene gælder alle opdaterede Mate-apps for din bruger i denne browser. Enkel visning gemmer de øvrige genveje under **Alle funktioner**. Brug **Nulstil visning** for at vende tilbage.
 
 Tryk på ✨ øverst. Menuen er den samme i alle syv apps og viser kun det, dine apps kan bruge.
 

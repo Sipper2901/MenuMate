@@ -25,7 +25,7 @@ const TEXT = {
     tabReset: "Nulstil rækkefølgen",
     bk: {
       title: "Opskrifter", add: "Ny opskrift", none: "Ingen opskrifter endnu. Hent en fra et link, tag et billede af en kogebog, eller skriv den selv.", noHits: "Ingen opskrifter passer til det, du har valgt.",
-      search: "Søg på navn eller ingrediens", all: "Alle", favs: "Favoritter", back: "Tilbage", perMenu: "På den automatiske madplan",
+      search: "Søg på navn eller ingrediens", all: "Alle", quick20: "Højst 20 min.", favs: "Favoritter", back: "Tilbage", perMenu: "På den automatiske madplan",
       fromLink: "Fra et link", linkHint: "Indsæt linket til opskriften", fetch: "Hent", fromPhoto: "Fra billeder", photoHint: "Tag et billede af siden i kogebogen, eller vælg et skærmbillede. Op til {max} billeder af den samme opskrift. Det kræver en AI-model, der kan se billeder.", camera: "Tag billede", pick: "Vælg billeder", read: "Læs opskriften", write: "Skriv den selv",
       sent: "Læser opskriften. Du kan lukke kortet imens.", ready: "En opskrift er klar. Se den igennem, før den gemmes.", look: "Se den igennem", discard: "Smid væk", dismiss: "Luk",
       checkForm: "Se det igennem, og ret det, der ikke passer. Intet er gemt endnu.", missing: "Skal udfyldes", unread: "Kunne ikke læses. Skriv dem selv ind, hvis de skal med:",
@@ -860,7 +860,7 @@ const TEXT = {
     tabReset: "Reset the order",
     bk: {
       title: "Recipes", add: "New recipe", none: "No recipes yet. Fetch one from a link, take a picture of a cookbook, or write it yourself.", noHits: "No recipes match what you chose.",
-      search: "Search by name or ingredient", all: "All", favs: "Favourites", back: "Back", perMenu: "On the automatic menu",
+      search: "Search by name or ingredient", all: "All", quick20: "20 min or less", favs: "Favourites", back: "Back", perMenu: "On the automatic menu",
       fromLink: "From a link", linkHint: "Paste the link to the recipe", fetch: "Fetch", fromPhoto: "From pictures", photoHint: "Take a picture of the page in the cookbook, or choose a screenshot. Up to {max} pictures of the same recipe. It needs an AI model that can see pictures.", camera: "Take a picture", pick: "Choose pictures", read: "Read the recipe", write: "Write it yourself",
       sent: "Reading the recipe. You can close the card meanwhile.", ready: "A recipe is ready. Look it through before it is saved.", look: "Look it through", discard: "Discard", dismiss: "Close",
       checkForm: "Look it through and correct what is wrong. Nothing is saved yet.", missing: "Must be filled in", unread: "Could not be read. Write them yourself if they are needed:",
@@ -3989,7 +3989,8 @@ class MenuMateCard extends HTMLElement {
     const kinds = (this._book.kinds || []).filter((k) => all.some((r) => this._kinds(r).includes(k.value)));
     const used = [...new Set(all.filter((r) => !f.kind || this._kinds(r).includes(f.kind)).flatMap((r) => r.tags))].sort((x, y) => x.localeCompare(y));
     const filters = `<div class="filters">
-        <button class="${!f.kind && !f.fav ? "on" : ""}" data-act="rb-kind" data-kind="">${esc(b.all)}</button>
+        <button class="${!f.kind && !f.fav && !f.quick20 ? "on" : ""}" data-act="rb-kind" data-kind="">${esc(b.all)}</button>
+        <button class="${f.quick20 ? "on" : ""}" data-act="rb-quick20" aria-pressed="${!!f.quick20}">⏱ ${esc(b.quick20)}</button>
         ${all.some((r) => r.favorite) ? `<button class="${f.fav ? "on" : ""}" data-act="rb-favs">★ ${esc(b.favs)}</button>` : ""}
         ${kinds.map((k) => `<button class="${f.kind === k.value ? "on" : ""}" data-act="rb-kind" data-kind="${k.value}">${this._kindIcon(k.value)} ${esc(k.label)}</button>`).join("")}</div>
         ${used.length ? `<div class="filters">${used.map((x) => `<button class="${f.tags.has(x) ? "on" : ""}" data-act="rb-tag" data-tag="${esc(x)}">${esc(this._tagName(x))}</button>`).join("")}</div>` : ""}`;
@@ -4025,6 +4026,7 @@ class MenuMateCard extends HTMLElement {
 
   _bookHit(r) {
     const f = this._rb;
+    if (f.quick20 && !(r.minutes > 0 && r.minutes <= 20)) return false;
     if (f.fav && !r.favorite) return false;
     if (f.kind && !this._kinds(r).includes(f.kind)) return false;
     if ([...f.tags].some((x) => !r.tags.includes(x))) return false;
@@ -4507,7 +4509,8 @@ class MenuMateCard extends HTMLElement {
     switch (act) {
       case "rb-list": return go({ view: "list", plan: null, form: null });
       case "rb-add": return go({ view: "add" });
-      case "rb-kind": return go({ kind, fav: false, tags: new Set() });
+      case "rb-quick20": return go({ quick20: !this._rb.quick20 });
+      case "rb-kind": return go({ kind, quick20: !!kind && this._rb.quick20, fav: false, tags: new Set() });
       case "rb-favs": return go({ fav: !this._rb.fav });
       case "rb-tag": return go({ tags: toggle(this._rb.tags, tag) });
       case "rb-open": return go({ view: "open", name, plan: null, share: null });
