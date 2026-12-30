@@ -475,7 +475,11 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
 - Everything runs in Home Assistant. The AI part uses Home Assistant's **AI Task**, so it can be
   a local model such as Ollama.
 
+Select **20 min or less** in the recipe book alongside favorites, tags and search terms. Recipes without a known duration are hidden while the filter is active.
+
 ## ✨ All Mate apps in one
+
+Open **✨ → Customize home** to choose favorites, large text, simple view, today’s schedule and monthly savings. These settings apply across updated Mate apps for your account in this browser. Simple view puts remaining shortcuts under **All tools**. Use **Reset layout** to return to defaults.
 
 Tap ✨ at the top. The menu is the same in all seven apps and only shows what your apps can use.
 
