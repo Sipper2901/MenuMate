@@ -18,7 +18,7 @@ Uge, ure og scanning*. De samme ting kan skrives på kortet under *Sig det til k
 | Ny menu | *Lav en ny menu* · *Lav en menu til næste uge* · *Godkend menuen* · *Stop kokken* · *Vi vil gerne have pizza i næste uge* |
 | Indkøb | *Sæt mælk og kaffe på listen* · *Vi mangler salt og peber* · *Fjern smør fra listen* · *Vi har købt brød* · *Hvad mangler vi?* · *Send listen til REMA* |
 | Lager | *Læg 2 kg kartofler på lager* · *Læg hakket oksekød i fryseren* · *Vi har brugt mælk og smør* · *Har vi æg hjemme?* · *Hvad skal bruges snart?* |
-| Andet | *Start et køkkenur på 12 minutter* · *Maden var et hit* · *Undgå koriander* · *Hvor meget har vi brugt på mad?* · *Kokken, hvad kan jeg sige?* |
+| Andet | *Start et køkkenur på 12 minutter* · *Maden var et hit* · *Undgå koriander* · *Hvor meget har vi brugt på mad?* · *Hvad koster ugens menu?* · *Kokken, hvad kan jeg sige?* |
 
 **Forstår Assist det ikke?** Begynd med *kokken* eller *menumate*, fx *Kokken, undgå koriander og
 oliven*. Så er alt det, der kommer efter, til MenuMate. Kender MenuMate ikke formuleringen, læser jeres
@@ -40,7 +40,8 @@ set up, and you can say **several things at once**:
 > Put milk and coffee on the list, we have used the butter, and we are eating out on Friday.
 
 It follows the menu's language, and the voice assistant must use the same one. Start with *the chef* or
-*menumate* to say anything else, e.g. *The chef, avoid coriander*. Things MenuMate does not recognise are
+*menumate* to say anything else, e.g. *The chef, avoid coriander*. You
+can also ask *What does this week's menu cost?* Things MenuMate does not recognise are
 read by your AI. Turn it off under *Configure → Week, timers and scanning*.
 
 If you used the automations from the old `assist.yaml`, delete them: while they are on, the built-in

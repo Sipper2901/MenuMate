@@ -347,11 +347,13 @@ MESSAGES: dict[str, dict[str, str]] = {
         ),
         "diet_gluten_free": (
             "Alle retter skal være glutenfri: ingen hvede, rug, byg, havre, "
-            "almindelig pasta, brød eller rasp."
+            "almindelig pasta, brød, rasp eller sojasauce. "
+            "Skriv den fulde vare hver gang, fx «glutenfri pasta»."
         ),
         "diet_lactose_free": (
             "Alle retter skal være laktosefri: ingen almindelig mælk, fløde, ost, "
-            "yoghurt eller smør, medmindre varen er laktosefri."
+            "yoghurt eller smør, medmindre varen er laktosefri. "
+            "Skriv den fulde vare hver gang, fx «laktosefri mælk»."
         ),
         "diet_no_pork": "Ingen retter må indeholde svinekød, bacon, skinke, flæsk eller medister.",
         "diet_kid_friendly": (
@@ -387,6 +389,8 @@ MESSAGES: dict[str, dict[str, str]] = {
         "diet_not_vegetarian": "ikke vegetarisk ({word})",
         "diet_not_vegan": "ikke vegansk ({word})",
         "diet_has_pork": "indeholder svinekød ({word})",
+        "diet_has_gluten": "ikke glutenfri ({word})",
+        "diet_has_lactose": "ikke laktosefri ({word})",
         # --- manager og handlinger ---
         "progress_market": "Kokken kokkerer: finder butikker og tilbud",
         "progress_ai": "{text} (svar nr. {n})",
@@ -851,6 +855,9 @@ MESSAGES: dict[str, dict[str, str]] = {
         "voice_have_not": "Der står ikke {items} på lageret.",
         "voice_expiring": "Brug først {items}.",
         "voice_expiring_none": "Der er ikke noget, der haster.",
+        "voice_menu_cost": "Varerne til menuen koster cirka {amount} kroner.",
+        "voice_menu_guess": "Noget af det er et skøn.",
+        "voice_menu_left": "I mangler at købe for cirka {amount} kroner.",
         "voice_spent": "I har brugt {amount} kroner på mad i denne måned.",
         "voice_left": "Der er {amount} kroner tilbage af budgettet.",
         "voice_cook": "{name} laver mad {day}.",
@@ -1235,11 +1242,13 @@ MESSAGES: dict[str, dict[str, str]] = {
         "diet_vegan": ("All dishes must be vegan: no meat, fish, shellfish, eggs, dairy or honey."),
         "diet_gluten_free": (
             "All dishes must be gluten free: no wheat, rye, barley, oats, ordinary pasta, "
-            "bread or breadcrumbs."
+            "bread, breadcrumbs or soy sauce. Write the full product every time, e.g. "
+            "“gluten-free pasta”."
         ),
         "diet_lactose_free": (
             "All dishes must be lactose free: no ordinary milk, cream, cheese, yoghurt or "
-            "butter, unless the item is lactose free."
+            "butter, unless the item is lactose free. Write the full product every time, e.g. "
+            "“lactose-free milk”."
         ),
         "diet_no_pork": "No dish may contain pork, bacon, ham or Danish pork sausage.",
         "diet_kid_friendly": (
@@ -1270,6 +1279,8 @@ MESSAGES: dict[str, dict[str, str]] = {
         "diet_not_vegetarian": "not vegetarian ({word})",
         "diet_not_vegan": "not vegan ({word})",
         "diet_has_pork": "contains pork ({word})",
+        "diet_has_gluten": "not gluten free ({word})",
+        "diet_has_lactose": "not lactose free ({word})",
         "progress_market": "The chef is cooking: finding stores and offers",
         "progress_ai": "{text} (answer no. {n})",
         "cancelled": "{chef} has stopped. The old menu is unchanged.",
@@ -1734,6 +1745,9 @@ MESSAGES: dict[str, dict[str, str]] = {
         "voice_have_not": "The pantry does not have {items}.",
         "voice_expiring": "Use {items} first.",
         "voice_expiring_none": "Nothing is urgent.",
+        "voice_menu_cost": "The groceries for the menu cost about {amount} kroner.",
+        "voice_menu_guess": "Some of it is an estimate.",
+        "voice_menu_left": "You still need to buy for about {amount} kroner.",
         "voice_spent": "You have spent {amount} kroner on food this month.",
         "voice_left": "There are {amount} kroner left of the budget.",
         "voice_cook": "{name} is cooking {day}.",

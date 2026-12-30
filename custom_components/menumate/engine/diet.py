@@ -1,8 +1,9 @@
 """Kostønsker: hvad AI'en bliver bedt om, og hvad koden selv kontrollerer bagefter.
 
 Vegetarisk, vegansk og uden svinekød kan koden kontrollere ud fra ingredienserne, så en ret
-med kød bliver afvist, selv om AI'en glemmer det. Fedtfattigt, højt protein, kulhydratfattigt,
-glutenfrit og laktosefrit kan kun bede AI'en om, for det kan ikke afgøres sikkert af navne.
+med kød bliver afvist, selv om AI'en glemmer det. Glutenfrit og laktosefrit får samme strenge
+tjek som en allergi. Fedtfattigt, højt protein og kulhydratfattigt kan kun AI'en bedes om, for det
+kan ikke afgøres sikkert af navne.
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ from collections.abc import Iterable
 from enum import StrEnum
 
 from .ai_output import Dish
+from .allergy import allergen_in
 from .i18n import msg
 
 
@@ -39,6 +41,8 @@ class Spice(StrEnum):
     VERY_HOT = "very_hot"
 
 
+# Kostvalg, der tjekkes lige så strengt som en allergi
+_STRICT = {Diet.GLUTEN_FREE: "gluten", Diet.LACTOSE_FREE: "lactose"}
 _SPICY = (Spice.MEDIUM, Spice.HOT, Spice.VERY_HOT)
 
 # Stammer, der findes hvor som helst i et ord (fx "kylling" i "kyllingebryst").
@@ -313,6 +317,9 @@ def violation(dish: Dish, diets: Iterable[Diet | str], language: str = "da") -> 
     (``name_da``) med danske, så en fejl i det ene sprog ikke slipper igennem.
     """
     wanted = {Diet(d) for d in diets}
+    for choice, allergen in _STRICT.items():
+        if choice in wanted and (hit := allergen_in(dish, (allergen,))):
+            return msg(language, f"diet_has_{allergen}", word=hit[1])
     if not wanted & {Diet.VEGETARIAN, Diet.VEGAN, Diet.NO_PORK}:
         return None
     checks: list[tuple[str, str]] = [("name", dish.name)]

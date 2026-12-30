@@ -34,6 +34,7 @@ KINDS: dict[str, str] = {
     "have": "spørg, om en vare er på lageret (items)",
     "expiring": "spørg, hvad der snart udløber",
     "budget": "spørg til madbudgettet",
+    "menu_cost": "spørg, hvad menuen eller indkøbslisten koster",
     "who_cooks": "spørg, hvem der laver mad (day)",
     "help": "spørg, hvad man kan sige",
     "add": "sæt varer på indkøbslisten (items)",
@@ -160,6 +161,12 @@ _RULES: dict[str, tuple[tuple[str, str], ...]] = {
         ("stock", r"hvad (?:har vi|er der|ligger der) (?:hjemme|på lager|på lageret|i køleskabet)"),
         ("stock", r"hvad (?:har vi|er der|ligger der) i fryseren"),
         (
+            "menu_cost",
+            r"(?:hvad|hvor meget) (?:koster|kommer|vil) (?:det )?(?:hele |ugens |denne uges |den nye )?"
+            r"(?:menuen|menu|madplanen|madplan|maden|indkøbslisten|listen|indkøbene)"
+            r"(?: (?:til )?at koste| (?:for |i )?(?:denne uge|ugen))*",
+        ),
+        (
             "budget",
             r"(?:hvor meget|hvor mange penge) har vi (?:brugt|tilbage)"
             r"(?: på mad(?:en)?| til mad(?:en)?| af (?:mad)?budgettet)*(?: denne måned)?",
@@ -252,6 +259,11 @@ _RULES: dict[str, tuple[tuple[str, str], ...]] = {
         ("expiring", r"what (?:expires(?: soon)?|should be used (?:soon|first))"),
         ("stock", r"what do we have(?: at home| in " + _EN_STOCK + r"| in the freezer)?"),
         ("stock", r"what(?:'s| is) in (?:the freezer|" + _EN_STOCK + ")"),
+        (
+            "menu_cost",
+            r"(?:how much|what) (?:does|do|will|is) (?:(?:the|this week's|our) )?"
+            r"(?:menu|meal plan|shopping(?: list)?|groceries)(?: cost| going to cost)?(?: this week)?",
+        ),
         ("budget", r"how much (?:have we spent|do we have left)(?: on food)?(?: this month)?"),
         ("who_cooks", r"who(?:'s| is)? (?:cooking|cooks)"),
         ("still", r"we still have (?P<x>.+)"),
@@ -650,6 +662,7 @@ SENTENCES: dict[str, tuple[str, ...]] = {
         "har vi [noget|nogle|mere|flere|stadig] {vare} (hjemme|på lager|på lageret|i fryseren|i køleskabet)",
         "hvornår skal (vi|jeg) (starte|begynde|gå i gang) med (maden|aftensmaden) [{resten}]",
         "hvor meget har vi (brugt på mad|tilbage af madbudgettet|tilbage til mad) [{resten}]",
+        "(hvad|hvor meget) koster (ugens menu|menuen|madplanen|indkøbslisten|maden) [{resten}]",
         "hvem laver mad [{resten}]",
         "(godkend|lav|vis|læs) [en] [ny|ugens] (menu|menuen|madplan|madplanen) [{resten}]",
         "nem aften [{resten}]",
@@ -683,6 +696,7 @@ SENTENCES: dict[str, tuple[str, ...]] = {
         "(what is|what's) in the (pantry|freezer|fridge) [{rest}]",
         "do we have [any|some] {item} (at home|in the pantry|in the freezer|left)",
         "when should (we|I) start cooking [{rest}]",
+        "(how much|what) does (the menu|the meal plan|the shopping|the shopping list|this week's menu) cost [{rest}]",
         "who is cooking [{rest}]",
         "(approve|make|read) [a|the] [new] (menu|meal plan) [{rest}]",
         "easy evening [{rest}]",

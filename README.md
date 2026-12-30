@@ -302,9 +302,10 @@ tilbud i butikkerne i nærheden.
   købes varerne i de faste butikker, så man ikke skal en tur i fx Lidl efter én ting.
 - **Kost og smag:** børnevenlig, fedtfattig, højt proteinindhold, kulhydratfattig, vegetarisk,
   vegansk, glutenfri, laktosefri, uden svinekød, én gryde og ekstra grønt. Hvor krydret maden må
-  være: ikke krydret, mild, middel, stærk eller meget stærk. *Vegetarisk*, *vegansk* og
-  *uden svinekød* kontrolleres også af MenuMate selv, så en ret med kød bliver afvist, selv om
-  AI'en glemmer det.
+  være: ikke krydret, mild, middel, stærk eller meget stærk. *Vegetarisk*, *vegansk*,
+  *glutenfri*, *laktosefri* og *uden svinekød* kontrolleres også af MenuMate selv, så en ret med
+  kød, almindeligt mel eller mælk bliver afvist, selv om AI'en glemmer det. Skriv den fulde vare i
+  jeres egne opskrifter, fx *glutenfri pasta*. Læs altid på pakken.
 - **Ret menuen til:** byt en eller flere retter ud med nye – med et ønske, hvis du vil
   (*"noget uden fisk"*). De øvrige dage rører vi ikke, de gamle retter foreslås ikke igen, og
   priser og indkøbsliste regnes om.

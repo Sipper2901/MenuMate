@@ -290,8 +290,10 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
   in the favourite stores, so you don't make a trip to, say, Lidl for one thing.
 - **Diet and taste:** kid-friendly, low fat, high protein, low carb, vegetarian, vegan, gluten
   free, lactose free, no pork, one pot and extra vegetables. How spicy the food may be: not
-  spicy, mild, medium, hot or very hot. *Vegetarian*, *vegan* and *no pork* are also checked by
-  MenuMate itself, so a dish with meat is rejected even if the AI forgets.
+  spicy, mild, medium, hot or very hot. *Vegetarian*, *vegan*, *gluten free*, *lactose
+  free* and *no pork* are also checked by MenuMate itself, so a dish with meat, ordinary flour or
+  milk is rejected even if the AI forgets. Write the full product in your own recipes, e.g.
+  *gluten-free pasta*. Always read the label.
 - **Adjust the menu:** swap one or more dishes for new ones – with a request if you like
   (*"something without fish"*). The other days are left alone, the old dishes are not suggested
   again, and prices and the shopping list are recalculated.
