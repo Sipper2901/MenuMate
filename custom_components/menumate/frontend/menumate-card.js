@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry", "economy", "recipes" eller "wall": vis kun den ene fane, fx et rent lagerkort eller en vægskærm). */
 
-const CARD_VERSION = "0.55.1";
+const CARD_VERSION = "0.55.2";
 const MAX_BON = 8; // billeder ad gangen
 const MAX_PAGES = 6; // billeder af den samme opskrift
 
@@ -4248,7 +4248,7 @@ class MenuMateCard extends HTMLElement {
       const link = document.createElement("a");
       link.href = this._hass.hassUrl ? this._hass.hassUrl(signed.path) : signed.path;
       link.target = "_blank";
-      link.download = `menumate-opskrifter-${this._todayIso()}.json`;
+      link.download = `menumate-${this._lang() === "da" ? "opskrifter" : "recipes"}-${this._todayIso()}.json`;
       link.style.display = "none";
       document.body.appendChild(link);
       link.dispatchEvent(new MouseEvent("click", { bubbles: false }));
@@ -4958,9 +4958,11 @@ class MenuMateCard extends HTMLElement {
       people: new Set((prefs.lunch_people || []).length ? prefs.lunch_people : (people.some((p) => !p.adult) ? people.filter((p) => !p.adult) : people).map((p) => p.name)),
       days: new Set(this._nextDays(8).slice(1).filter((iso) => ![0, 6].includes(new Date(`${iso}T12:00:00`).getDay()))),
     });
+    // Står panelet åbent i dagevis, er nogle af de valgte dage gået. De tæller ikke med.
+    for (const iso of [...L.days]) if (iso < this._todayIso()) L.days.delete(iso);
     const names = people.map((p) => this._hmBtn("hm-lunch-who", p.name, L.people.has(p.name), { name: p.name })).join("");
     const days = this._nextDays(8).map((iso) => this._hmBtn("hm-lunch-day", this._hmDay(iso), L.days.has(iso), { date: iso })).join("");
-    const ready = [...L.days].length && [...L.days].length <= 7 && L.people.size;
+    const ready = L.days.size && L.days.size <= 7 && L.people.size;
     return `<div class="fridge"><h3><span>🥪 ${esc(h.lunch)}</span><button class="link" data-act="hm-open" data-key="lunch">${esc(h.close)}</button></h3>
         <p>${esc(h.lunchHint)}</p>
         <div class="frow"><small>${esc(h.lunchWho)}</small></div><div class="acts">${names}</div>
@@ -4977,6 +4979,7 @@ class MenuMateCard extends HTMLElement {
     const P = (this._party = this._party || { adults: 2, children: 0, drinks: 2, starter: false, dessert: true, keep: false, lights: true });
     // Den første lørdag fra i dag, til man vælger en anden dag
     const saturday = this._nextDays(7).find((iso) => new Date(`${iso}T12:00:00`).getDay() === 6);
+    if (this._in.hmDate < today) delete this._in.hmDate; // valgt for dage siden
     const date = this._in.hmDate || saturday;
     const step = (field, label, max) => `<div class="step"><span>${esc(label)}</span><span class="n">
         <button class="round" data-act="hm-step" data-field="${field}" data-delta="-1" data-max="${max}" ${P[field] <= 0 ? "disabled" : ""} aria-label="${esc(label)}: −">−</button><b>${P[field]}</b>
