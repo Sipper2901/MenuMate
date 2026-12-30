@@ -232,6 +232,7 @@ from .stock_ha import StockMixin
 from .targets import notify_targets
 from .undo_ha import UndoMixin
 from .voice_ha import VoiceMixin
+from .weeks_ha import WeeksMixin
 
 MAX_FAVORITE_ITEMS = 30
 MEAT_REST_DAYS = 3  # frisk kød, der er tilovers, regnes for holdbart så mange dage
@@ -287,6 +288,7 @@ class MenuMateManager(
     VoiceMixin,
     AllergyMixin,
     FreezerMixin,
+    WeeksMixin,
     PartyMixin,
 ):
     """Ejer personer, lager, historik, ugens menu og indkøbsliste."""
@@ -324,6 +326,7 @@ class MenuMateManager(
         self.setup_stock()
         self.setup_voice()
         self.setup_freezer()
+        self.setup_weeks()
         self.setup_party()
         self.setup_mates()
         self.setup_undo()
@@ -844,6 +847,7 @@ class MenuMateManager(
         self.load_barmate(data)
         self.load_stock(data)
         self.load_freezer(data)
+        self.load_weeks(data)
         self.load_party(data)
         self.thaw_told = [str(x) for x in data.get("thaw_told") or []]
         approved = data.get("approved_at")
@@ -918,6 +922,7 @@ class MenuMateManager(
             **self.save_barmate(),
             **self.save_stock(),
             **self.save_freezer(),
+            "weeks": self.weeks,
             **self.save_party(),
             **self.save_mates(),
             "milk_ok": self.milk_ok,
@@ -1377,33 +1382,57 @@ class MenuMateManager(
         taken = {d.day for d in (*outcome.dinners, *keep)}
         agreed = [d for d in kept if d in self.dinners]
         keep += [d for d in agreed if d.day not in taken]
+        if used_wishes and self.next_wishes.strip() == used_wishes:
+            self.next_wishes = ""
+        if used_theme and self.next_theme == used_theme:
+            self.next_theme = ""
         # Vælger man selv dagene, mangler der måske stadig at blive købt ind til de dage, der
         # bliver stående. Er alt til retten krydset af, skal der ikke købes ind igen.
-        unbought = self._still_to_buy(keep if period else agreed)
+        await self._start_menu(
+            outcome, keep, unbought=keep if period else agreed, automatic=automatic
+        )
+        if automatic:
+            await self.async_send_notification(
+                self.tr("notify_ready_title"),
+                self.menu_summary(),
+                actions=self.ready_actions(),
+                targets=self.ready_targets(),
+            )
+        return outcome
+
+    async def _start_menu(
+        self,
+        outcome: PlanOutcome,
+        keep: list[PlannedDinner],
+        *,
+        unbought: Iterable[PlannedDinner],
+        automatic: bool = False,
+    ) -> None:
+        """En ny menu begynder, og det, der hørte til den gamle liste, forsvinder.
+
+        ``keep`` er dage fra den gamle menu, der bliver stående. Mangler der stadig at blive købt
+        ind til en af dem i ``unbought``, kommer dens varer med på den nye liste."""
+        missing = self._still_to_buy(unbought)
         self.settle_extras(self.rows())
         self._apply(outcome, keep=keep)
-        self.carried = {d.day.isoformat() for d in keep} - unbought
+        self.carried = {d.day.isoformat() for d in keep} - missing
         self.approved_at = None  # en ny menu skal godkendes igen
         # Dagene, hvor I spiser ude, bliver husket, men de gamle retter hører til den gamle menu.
-        self.eating_out = {k: [] for k in self.eating_out if k >= today.isoformat()}
+        today = dt_util.now().date().isoformat()
+        self.eating_out = {k: [] for k in self.eating_out if k >= today}
         # Egne varer bliver stående, også de afkrydsede, til I selv rydder listen.
         self.checked = {k for k in self.checked if k.startswith(("manual:", "ext:"))}
         self.removed = set()
         self.bought = {}  # det købte bliver på lageret; det hører bare ikke til en række mere
         self.paid = {}
-        if used_wishes and self.next_wishes.strip() == used_wishes:
-            self.next_wishes = ""
-        if used_theme and self.next_theme == used_theme:
-            self.next_theme = ""
         self._prune_cooked()
-        self.skipped = {
-            k for k in self.skipped if any(d.day.isoformat() == k for d in self.dinners)
-        }
+        # En ny ret er ikke sprunget over, fordi den gamle på dagen var det.
+        self.skipped &= {d.day.isoformat() for d in keep}
         self.milk_ok = {}
         self.shifted, self.dropped = set(), {}
         self.suggestions, self.reviewed_at = [], None  # hørte til den gamle liste
         await self.async_save()
-        if unbought or self.list_stale or any(e.shopped for e in self.extras):
+        if missing or self.list_stale or any(e.shopped for e in self.extras):
             await self._recount(self.dinners, quiet=True)
         self.notify()
         self.hass.bus.async_fire(
@@ -1416,14 +1445,6 @@ class MenuMateManager(
                 "estimated_total": self.shopping.estimated_total,
             },
         )
-        if automatic:
-            await self.async_send_notification(
-                self.tr("notify_ready_title"),
-                self.menu_summary(),
-                actions=self.ready_actions(),
-                targets=self.ready_targets(),
-            )
-        return outcome
 
     def _still_to_buy(self, dinners: Iterable[PlannedDinner]) -> set[str]:
         """Dage, hvor mindst én af rettens varer stadig står på listen uden at være krydset af."""

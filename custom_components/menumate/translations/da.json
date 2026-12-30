@@ -2359,6 +2359,44 @@
         }
       }
     },
+    "save_week": {
+      "name": "Gem ugen",
+      "description": "Gem retterne på menuen, så de kan bruges igen med nye priser.",
+      "fields": {
+        "name": {
+          "name": "Navn",
+          "description": "Fx «Uge 52». Tomt felt giver ugens nummer."
+        },
+        "dates": {
+          "name": "Datoer",
+          "description": "Kun retterne på de datoer. Uden datoer gemmes hele menuen."
+        }
+      }
+    },
+    "use_week": {
+      "name": "Brug en gemt uge",
+      "description": "Læg retterne fra en gemt uge på menuen. AI'en bruges ikke, og tilbud og priser er dagens. Gæster, dage ude og mad fra fryseren bliver stående.",
+      "fields": {
+        "id": {
+          "name": "Uge",
+          "description": "Ugens id fra sensoren «Ugens menu» (saved_weeks)."
+        },
+        "period": {
+          "name": "Periode",
+          "description": "Resten af denne uge eller næste uge. Uden valg er det næste uge i weekenden og ellers denne uge."
+        }
+      }
+    },
+    "remove_week": {
+      "name": "Slet en gemt uge",
+      "description": "Sletter den gemte uge. Menuen ændres ikke.",
+      "fields": {
+        "id": {
+          "name": "Uge",
+          "description": "Ugens id fra sensoren «Ugens menu» (saved_weeks)."
+        }
+      }
+    },
     "make_lunches": {
       "name": "Lav madpakker",
       "description": "Én madpakke pr. dag ud fra aftensmaden dagen før og det, I har hjemme.",

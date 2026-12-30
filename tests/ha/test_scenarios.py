@@ -29,6 +29,9 @@ async def test_fuzz(hass: HomeAssistant, setup: MockConfigEntry, seed: int) -> N
         rows = m.rows()
         return rng.choice(rows).key if rows else "x"
 
+    def week():
+        return rng.choice(m.weeks)["id"] if m.weeks else "x"
+
     actions = [
         ("generate_plan", lambda: {}),
         ("replace_dish", lambda: {"dates": [day()]}),
@@ -42,6 +45,9 @@ async def test_fuzz(hass: HomeAssistant, setup: MockConfigEntry, seed: int) -> N
         ("swap_dishes", lambda: {"date": day(), "other_date": day()}),
         ("set_day_guests", lambda: {"date": day(), "extra_adults": rng.randint(0, 3)}),
         ("recalculate_shopping_list", lambda: {}),
+        ("save_week", dict),
+        ("use_week", lambda: {"id": week(), "period": rng.choice(["rest_of_week", "next_week"])}),
+        ("remove_week", lambda: {"id": week()}),
         ("rate_dish", lambda: {"verdict": rng.choice(["hit", "fine", "dislike"])}),
         (
             "add_pantry_item",
