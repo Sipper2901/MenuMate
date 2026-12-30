@@ -631,7 +631,8 @@ class ReceiptMixin(_Base):
         self.notify()
 
     def purchases_state(self, first: date, last: date) -> dict[str, Any]:
-        return overview(self.ledger, first, last, self.language)
+        found = overview(self.ledger, first, last, self.language)
+        return {**found, **self.spend_state(first, last)}
 
     # --- ryd listen ---------------------------------------------------------------------
 

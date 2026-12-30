@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry", "economy", "recipes" eller "wall": vis kun den ene fane, fx et rent lagerkort eller en vægskærm). */
 
-const CARD_VERSION = "0.57.0";
+const CARD_VERSION = "0.58.0";
 const MAX_BON = 8; // billeder ad gangen
 const MAX_PAGES = 6; // billeder af den samme opskrift
 
@@ -158,6 +158,18 @@ const TEXT = {
     receiptItems: "{n} varer",
     sourceBoth: "delvist kvittering",
     boughtTitle: "Brugt og købt",
+    limitOf: "{spent} af {limit}",
+    limitLabel: "Grænse om måneden (kr.)",
+    limitSave: "Gem grænse",
+    limitSaved: "Grænsen er gemt. I får besked, når I nærmer jer",
+    limitGone: "Grænsen er fjernet",
+    limitBad: "Skriv et beløb, eller 0 for ingen grænse",
+    historyTitle: "De sidste måneder",
+    thrownTitle: "Smidt ud",
+    thrownGo: "Smidt ud",
+    thrownAsk: "Smid ud, og skriv op, hvad det kostede",
+    thrownSaved: "Taget af lageret og skrevet op som smidt ud",
+    thrownHint: "Et skøn ud fra det, varerne plejer at koste.",
     boughtModes: { week: "Uge", month: "Måned", year: "År" },
     boughtPrev: "Forrige periode",
     boughtNext: "Næste periode",
@@ -981,6 +993,18 @@ const TEXT = {
     receiptItems: "{n} items",
     sourceBoth: "partly receipt",
     boughtTitle: "Spent and bought",
+    limitOf: "{spent} of {limit}",
+    limitLabel: "Limit per month (DKK)",
+    limitSave: "Save limit",
+    limitSaved: "The limit is saved. You are told when you get close",
+    limitGone: "The limit is removed",
+    limitBad: "Enter an amount, or 0 for no limit",
+    historyTitle: "The last months",
+    thrownTitle: "Thrown out",
+    thrownGo: "Thrown out",
+    thrownAsk: "Throw out, and note what it cost",
+    thrownSaved: "Taken out of the pantry and noted as thrown out",
+    thrownHint: "An estimate from what the items usually cost.",
     boughtModes: { week: "Week", month: "Month", year: "Year" },
     boughtPrev: "Previous period",
     boughtNext: "Next period",
@@ -1386,7 +1410,7 @@ const lookReady = import(`/menumate_static/look.js?v=${CARD_VERSION}`).then((m) 
 // Kan en af de andre filer ikke hentes, mangler kun det, den bruges til.
 let HUB = null; // ✨-menuen, fælles for alle Mate-apps
 // Sletninger, der svarer med en nøgle til at fortryde
-const UNDO = new Set(["remove_freezer_meal", "remove_week", "remove_receipt", "remove_favorite_item", "remove_pantry_item", "remove_kitchen_item", "remove_staple", "remove_avoid_item", "remove_preferred_product", "remove_recipe"]);
+const UNDO = new Set(["remove_freezer_meal", "throw_out", "remove_week", "remove_receipt", "remove_favorite_item", "remove_pantry_item", "remove_kitchen_item", "remove_staple", "remove_avoid_item", "remove_preferred_product", "remove_recipe"]);
 let QR = null;
 let OFF = null; // indkøbslisten uden forbindelse
 let OUT = null;
@@ -1738,6 +1762,8 @@ ol.steps.tick li.done > span:last-child { text-decoration: line-through; color: 
 .bsum b { display: block; font-size: 1.6rem; line-height: 1.2; }
 .bsum small { color: var(--secondary-text-color); font-size: .8rem; }
 .catrow { width: 100%; border: 0; background: none; color: inherit; font: inherit; font-size: .84rem; text-align: left; padding: 6px 0; cursor: pointer; }
+.catmore { display: grid; gap: 8px; padding: 6px 0 10px 10px; }
+.catmore small { color: var(--secondary-text-color); }
 .srow.catrow { grid-template-columns: minmax(80px, 46%) 1fr auto; }
 .nodate { color: var(--error-color, #c62828); }
 .datein { display: inline-flex; gap: 6px; align-items: center; }
@@ -3419,6 +3445,31 @@ class MenuMateCard extends HTMLElement {
     this._render();
   }
 
+  _dayMonth(iso) {
+    const f = this._fmtDate(iso);
+    return `${f.day}. ${f.month}`;
+  }
+
+  // De sidste måneder for én slags varer, og grænsen for den.
+  _boughtMore(d, key, color) {
+    const t = this.t;
+    const months = d.months || [];
+    const spent = (d.history || {})[key] || months.map(() => 0);
+    const limit = (d.limits || {})[key];
+    const top = Math.max(1, limit || 0, ...spent);
+    const bars = months
+      .map((m, i) => {
+        const [y, n] = m.split("-").map(Number);
+        const name = new Date(y, n - 1, 1, 12).toLocaleDateString(this._lang() === "da" ? "da-DK" : "en-GB", { month: "long" });
+        return `<div class="srow"><span style="--c:${color}">${esc(name)}</span><i style="width:${Math.max(1, (spent[i] / top) * 100)}%;background:${color}"></i><b>${esc(this._fmtPrice(spent[i]))}</b></div>`;
+      })
+      .join("");
+    const value = this._in.catlimit ?? (limit ? this._num(limit) : "");
+    return `<div class="catmore"><small>${esc(t.historyTitle)}</small><div class="sbars">${bars}</div>
+        <div class="form"><input data-input="catlimit" inputmode="decimal" data-enter="limit-save" data-key="${esc(key)}" placeholder="${esc(t.limitLabel)}" aria-label="${esc(t.limitLabel)}" value="${esc(value)}">
+          <button class="btn" data-act="limit-save" data-key="${esc(key)}" ${this._busy ? "disabled" : ""}>${esc(t.limitSave)}</button></div></div>`;
+  }
+
   _bought(state) {
     const t = this.t;
     const range = this._boughtRange();
@@ -3439,17 +3490,25 @@ class MenuMateCard extends HTMLElement {
     let body;
     if (!d) body = `<p>${esc(t.loading)}…</p>`;
     else if (d.error) body = `<div class="error">${esc(d.error)}</div>`;
-    else if (!d.total) body = `<p>${esc(t.boughtNone)}</p>`;
+    else if (!d.total && !Object.keys(d.limits || {}).length) body = `<p>${esc(t.boughtNone)}</p>`;
     else {
-      const top = Math.max(1, ...d.categories.map((c) => c.total));
-      const rows = d.categories
+      // En grænse kan altid ses og rettes, også før der er købt noget
+      const limits = d.limits || {};
+      const shown = new Set(d.categories.map((c) => c.key));
+      const all = [...d.categories, ...Object.keys(limits).filter((k) => !shown.has(k)).map((k) => ({ key: k, name: d.limit_names[k], total: 0, count: 0, items: [] }))];
+      const top = Math.max(1, ...all.map((c) => c.total));
+      const rows = all
         .map((c, i) => {
           const color = STORE_COLORS[i % STORE_COLORS.length];
           const open = this._boughtOpen === c.key;
           const items = open
             ? `<div class="rlist">${c.items.map((x) => `<div class="rrow"><span>${esc(x.name)} <small>${esc([x.amount, x.count > 1 ? t.boughtTimes.replace("{n}", x.count) : ""].filter(Boolean).join(" · "))}</small></span><b>${x.estimated ? "~" : ""}${esc(this._fmtPrice(x.total))}</b></div>`).join("")}</div>`
             : "";
-          return `<button class="srow catrow" data-act="bought-open" data-key="${esc(c.key)}" aria-expanded="${open}"><span style="--c:${color}">${esc(c.name)} · ${c.count}</span><i style="width:${Math.max(2, (c.total / top) * 100)}%;background:${color}"></i><b>${esc(this._fmtPrice(c.total))} ${open ? "▴" : "▾"}</b></button>${items}`;
+          const limit = mode === "month" ? limits[c.key] : 0;
+          const share = limit ? c.total / limit : c.total / top;
+          const paint = limit && share >= 1 ? "var(--error-color, #c62828)" : color;
+          const sum = limit ? `${share >= 1 ? "⚠️ " : ""}${t.limitOf.replace("{spent}", this._fmtPrice(c.total)).replace("{limit}", this._fmtPrice(limit))}` : this._fmtPrice(c.total);
+          return `<button class="srow catrow" data-act="bought-open" data-key="${esc(c.key)}" aria-expanded="${open}"><span style="--c:${color}">${esc(c.name)} · ${c.count}</span><i style="width:${Math.max(2, Math.min(1, share) * 100)}%;background:${paint}"></i><b>${esc(sum)} ${open ? "▴" : "▾"}</b></button>${open ? items + this._boughtMore(d, c.key, color) : ""}`;
         })
         .join("");
       const rest = Math.abs(d.rest) >= 0.5 ? `<div class="rrow"><span>${esc(t.boughtRest)}</span><b>${esc(this._fmtPrice(d.rest))}</b></div>` : "";
@@ -3464,6 +3523,10 @@ class MenuMateCard extends HTMLElement {
       const guess = d.total - d.actual;
       const how = guess < 0.5 ? t.boughtActual : d.actual < 0.5 ? t.boughtGuess : t.boughtMixed.replace("{actual}", this._fmtPrice(d.actual)).replace("{guess}", this._fmtPrice(guess));
       body = `<div class="bsum"><b>${esc(this._fmtPrice(d.total))}</b><small>${esc(how)}</small></div><div class="sbars">${rows}</div>${rest}${stores}`;
+    }
+    if (d && d.thrown && d.thrown.items.length) {
+      const list = d.thrown.items.slice(0, 20).map((x) => `<div class="rrow"><span>${esc(x.name)} <small>${esc([x.text, this._dayMonth(x.day)].filter(Boolean).join(" · "))}</small></span><b>~${esc(this._fmtPrice(x.cost))}</b></div>`).join("");
+      body += `<h4 style="margin:12px 0 6px;font-size:.85rem">🗑 ${esc(t.thrownTitle)} · ~${esc(this._fmtPrice(d.thrown.total))}</h4><div class="rlist">${list}</div><p>${esc(t.thrownHint)}</p>`;
     }
     return `<div class="mbox"><h3><span>🧺 ${esc(t.boughtTitle)}</span></h3>${nav}${body}</div>`;
   }
@@ -5920,7 +5983,7 @@ class MenuMateCard extends HTMLElement {
             const label = editing
               ? `<span class="editing"><b>${esc((i.more || []).length ? i.text : i.name)}</b><span><input class="edit" inputmode="decimal" autocomplete="off" data-input="edit" data-enter="edit-save" data-name="${esc(i.name)}" aria-label="${esc(t.editAmount)}: ${esc(i.name)}" placeholder="${esc(t.editAmount)}" value="${esc(this._in.edit ?? (i.amount != null ? this._num(i.amount) : ""))}">
                   <select data-input="editunit" aria-label="${esc(t.unit)}">${this._unitOptions(this._in.editunit ?? (i.unit || "stk"))}</select>
-                  <button class="btn primary ok" data-act="edit-save" data-name="${esc(i.name)}">OK</button><button class="link" data-act="edit-cancel">${esc(t.cancel)}</button></span>
+                  <button class="btn primary ok" data-act="edit-save" data-name="${esc(i.name)}">OK</button><button class="link" data-act="edit-cancel">${esc(t.cancel)}</button><button class="link" data-act="pantry-throw" data-name="${esc(i.name)}" title="${esc(t.thrownAsk)}">🗑 ${esc(t.thrownGo)}</button></span>
                   <small>🔔 ${esc(t.checkWhen)}${i.check_own ? "" : ` ${esc(t.checkAuto)}`}</small><span><input type="date" class="chk" min="${today}" data-input="editcheck" data-enter="check-date" data-name="${esc(i.name)}" aria-label="${esc(t.checkWhen)}: ${esc(i.name)}" value="${esc(this._in.editcheck ?? (i.check || ""))}">
                   <button class="btn" data-act="check-date" data-name="${esc(i.name)}" ${this._busy ? "disabled" : ""}>${esc(t.dateSave)}</button>${i.check_own ? `<button class="link" data-act="check-date" data-clear="1" data-name="${esc(i.name)}">${esc(t.checkReset)}</button>` : ""}</span></span>`
               : `<span class="pn"><span class="tap" data-act="edit" data-name="${esc(i.name)}" title="${esc(t.editAmount)}">${esc(i.text || i.name)}</span>${info.length ? `<small class="${cls}">${esc(info.join(" · "))}</small>` : ""}</span>`;
@@ -5933,7 +5996,7 @@ class MenuMateCard extends HTMLElement {
               ? ""
               : `<button data-act="make-staple" data-name="${esc(i.name)}" title="${esc(t.makeStaple)}" aria-label="${esc(t.makeStaple)}">☆</button>`;
             const cold = `<button class="cold ${i.frozen ? "on" : ""}" data-act="freeze" data-name="${esc(i.name)}" data-on="${i.frozen ? "" : "1"}" aria-pressed="${!!i.frozen}" title="${esc(i.frozen ? t.frozenOff : t.frozenOn)}" aria-label="${esc(i.frozen ? t.frozenOff : t.frozenOn)}">❄️</button>`;
-            return `<div class="prow">${label}${steps}${editing ? "" : `${cold + star}
+            return `<div class="prow">${label}${steps}${editing ? "" : `${cold + star}${i.expires && i.expires < today ? `<button data-act="pantry-throw" data-name="${esc(i.name)}" title="${esc(t.thrownAsk)}" aria-label="${esc(t.thrownAsk)}: ${esc(i.name)}">🗑</button>` : ""}
               <button data-act="pantry-remove" data-name="${esc(i.name)}" title="${esc(t.pantryRemove)}" aria-label="${esc(t.pantryRemove)}">×</button>`}</div>`;
           })
           .join("")}</div>`
@@ -6858,8 +6921,27 @@ class MenuMateCard extends HTMLElement {
       }
       case "bought-open":
         this._boughtOpen = this._boughtOpen === el.dataset.key ? null : el.dataset.key;
+        delete this._in.catlimit; // det skrevne hørte til en anden slags varer
         this._render();
         break;
+      case "limit-save": {
+        const typed = String(this._in.catlimit ?? "").trim();
+        const amount = this._amount(typed);
+        if (!typed && this._in.catlimit === undefined) break; // intet er ændret
+        if (!typed || !(amount >= 0)) {
+          this._say(this.t.limitBad, true);
+          this._render();
+          break;
+        }
+        delete this._in.catlimit;
+        if (this.shadowRoot.activeElement) this.shadowRoot.activeElement.blur();
+        this._call("menumate", "set_category_limit", { category: el.dataset.key, amount }, amount ? this.t.limitSaved : this.t.limitGone).then((ok) => {
+          if (!ok) this._in.catlimit = typed;
+          this._boughtData = null;
+          this._render();
+        });
+        break;
+      }
       case "clear-list":
         if (!this._armClear) {
           this._armClear = true;
@@ -6887,7 +6969,7 @@ class MenuMateCard extends HTMLElement {
         const k = `paid:${el.dataset.key}`;
         // Er der ikke skrevet noget nyt, gælder det tal, der står i feltet.
         const box = this.shadowRoot.querySelector(`input[data-input="${CSS.escape(k)}"]`);
-        const price = Number(String(this._in[k] ?? (box ? box.value : "")).replace(",", "."));
+        const price = this._amount(this._in[k] ?? (box ? box.value : ""));
         if (!(price > 0)) {
           this._say(this.t.paidBad, true);
           this._render();
@@ -7094,6 +7176,13 @@ class MenuMateCard extends HTMLElement {
         break;
       case "pantry-remove":
         this._call("menumate", "remove_pantry_item", { name }, null);
+        break;
+      case "pantry-throw":
+        this._edit = null;
+        delete this._in.edit;
+        delete this._in.editunit;
+        this._blur();
+        this._call("menumate", "throw_out", { name }, this.t.thrownSaved);
         break;
       case "recalc":
         this._call("menumate", "recalculate_shopping_list", {}, this.t.recalculated);

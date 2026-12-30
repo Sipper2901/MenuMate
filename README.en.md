@@ -120,6 +120,10 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
 - **See where the money goes:** *Spent and bought* under *Economy* splits what you bought into meat, fish, fruit,
   vegetables, dairy, sweets and 23 other kinds, with the amount for a week, a month or a year. Tap one to see
   the items. It is based on your receipts, and otherwise on an estimate from what you have checked off.
+  For each kind you also see the last six months, and you can set a monthly limit. You are told when 80% is
+  spent and when the limit is reached.
+- **Thrown out:** if something in the *Pantry* goes in the bin, tap 🗑. It leaves the pantry, and *Spent and bought*
+  shows roughly what the food waste has cost. It is also in the weekly report.
 - **Correct a receipt:** tap the receipt to see its lines, and tap a line to correct name, amount,
   price or category, or to delete it. You can also add an item that is missing. The pantry follows, and the correction is remembered. At REMA 1000 items are found in the
   chain's own range from price and text, so name and weight are right; if in doubt, the AI's suggestion
@@ -475,7 +479,7 @@ Tap ✨ at the top. The menu is the same in all seven apps and only shows what y
 - 💰 **Saved.** What the apps have saved you this month and this year. Estimates are marked.
 - 🔔 **Notifications.** Quiet at night, wait until I'm home, and several messages gathered into one. Smoke, water, timers and other urgent things always get through.
 - 🔎 **Search everything.** Type *drill*, for example, and it looks through all your Mate apps at once.
-- 📅 **The week ahead.** Bins, tasks, dinners, birthdays and warranties for the next seven days. Choose a phone to get it as one weekly message too.
+- 📅 **The week ahead.** Bins, appointments, tasks, dinners, birthdays and warranties for the next seven days. Choose a phone to get it as one weekly message too.
 - ↩️ **Undo.** When you delete something, a button right afterwards puts it back.
 - 🚀 **Get started.** See what the app has found in your Home Assistant and set it up with one tap.
 - 💾 **Backup of all apps.** One tap gives you one file with everything from all your Mate apps, including photos, receipts and 3D models. When you import it again, you first see what is in it and choose which apps to use it for. Passwords and keys are not included. Keep the file where only you can get to it.
@@ -637,6 +641,8 @@ walkthrough are in [`docs/dashboard.md`](docs/dashboard.md) (Danish).
 | `menumate.set_day_guests` | Guests and absences on one day: `date`, and optionally `extra_adults`, `extra_children`, `absent` (names). Only the fields you give are changed. No AI is used |
 | `menumate.add_pantry_item` | Add to the pantry. `name` can be a whole text such as `2 kg potatoes, 6 eggs, milk`. Or `name` with `amount` and `unit`, and optionally `use_first`, `expires` |
 | `menumate.remove_pantry_item` | Remove from the pantry |
+| `menumate.throw_out` | Thrown out: take an item out of the pantry and note roughly what it cost |
+| `menumate.set_category_limit` | Limit per month for a kind of item (`category`, `amount` in DKK; 0 = no limit) |
 | `menumate.set_leftovers` | Cook enough on `date` for leftovers the next day. `leftovers: false` turns it off again, and the next day gets a new dish |
 | `menumate.recalculate_shopping_list` | Recalculate the shopping list and prices for the current menu (e.g. after the pantry changed). No AI is used |
 | `menumate.update_pantry_item` | Change a pantry item: `name` and `amount` (new amount, 0 removes), `change` (e.g. `-1`), `unit`, `use_first`, `expires` |

@@ -17,14 +17,18 @@ from .const import (
     SERVICE_CANCEL_PARTY,
     SERVICE_EAT_FROZEN,
     SERVICE_FREEZE,
+    SERVICE_LIMIT,
     SERVICE_LUNCHES,
     SERVICE_PARTY,
     SERVICE_REMOVE_FROZEN,
+    SERVICE_THROW_OUT,
 )
 from .engine.allergy import MAX_NAME, MAX_PER_PERSON
 from .engine.pantry import split_commas
 from .engine.portions import MAX_GUESTS
+from .engine.purchases import CATEGORIES
 from .freezer_ha import MAX_FREEZE
+from .spend_ha import MAX_LIMIT
 from .undo_ha import regret
 
 if TYPE_CHECKING:
@@ -58,6 +62,12 @@ def register(hass: HomeAssistant, manager: Callable[[HomeAssistant], MenuMateMan
 
     async def remove(call: ServiceCall) -> None:
         await manager(hass).async_remove_frozen(call.data["meal"])
+
+    async def throw_out(call: ServiceCall) -> None:
+        await manager(hass).async_throw_out(call.data["name"])
+
+    async def limit(call: ServiceCall) -> None:
+        await manager(hass).async_set_limit(call.data["category"], call.data["amount"])
 
     async def lunches(call: ServiceCall) -> ServiceResponse:
         made = await manager(hass).async_make_lunches(
@@ -116,15 +126,31 @@ def register(hass: HomeAssistant, manager: Callable[[HomeAssistant], MenuMateMan
         ),
         (SERVICE_EAT_FROZEN, eat, _DATE.extend({vol.Required("meal"): cv.string})),
         (SERVICE_CANCEL_PARTY, cancel, _DATE),
+        (
+            SERVICE_LIMIT,
+            limit,
+            vol.Schema(
+                {
+                    vol.Required("category"): vol.In(CATEGORIES),
+                    vol.Required("amount"): vol.All(
+                        vol.Coerce(float), vol.Range(min=0, max=MAX_LIMIT)
+                    ),
+                }
+            ),
+        ),
     ):
         hass.services.async_register(DOMAIN, name, handler, schema=schema)
-    hass.services.async_register(
-        DOMAIN,
-        SERVICE_REMOVE_FROZEN,
-        regret(manager, remove),
-        schema=vol.Schema({vol.Required("meal"): cv.string}),
-        supports_response=SupportsResponse.OPTIONAL,
-    )
+    for name, handler, field in (
+        (SERVICE_REMOVE_FROZEN, remove, "meal"),
+        (SERVICE_THROW_OUT, throw_out, "name"),
+    ):
+        hass.services.async_register(
+            DOMAIN,
+            name,
+            regret(manager, handler),
+            schema=vol.Schema({vol.Required(field): cv.string}),
+            supports_response=SupportsResponse.OPTIONAL,
+        )
     hass.services.async_register(
         DOMAIN,
         SERVICE_LUNCHES,

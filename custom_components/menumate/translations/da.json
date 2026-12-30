@@ -619,6 +619,39 @@
         "gone": "Nej, den er brugt",
         "later": "Spørg igen om en uge"
       }
+    },
+    "food_category": {
+      "options": {
+        "meat": "Kød",
+        "poultry": "Fjerkræ",
+        "cold_cuts": "Pålæg",
+        "fish": "Fisk",
+        "fruit": "Frugt",
+        "vegetables": "Grøntsager",
+        "dairy": "Mejeri",
+        "cheese": "Ost",
+        "eggs": "Æg",
+        "bread": "Brød",
+        "breakfast": "Morgenmad",
+        "cakes": "Kager",
+        "sauces": "Dressing og sovs",
+        "spices": "Krydderier",
+        "grains": "Pasta, ris og korn",
+        "canned": "Konserves",
+        "baking": "Bagning",
+        "pantry": "Kolonial",
+        "snacks": "Slik og snacks",
+        "drinks": "Drikkevarer",
+        "coffee": "Kaffe og te",
+        "alcohol": "Øl, vin og spiritus",
+        "frozen": "Frost",
+        "ready": "Færdigretter",
+        "household": "Husholdning",
+        "care": "Personlig pleje",
+        "baby": "Baby",
+        "pets": "Dyr",
+        "other": "Andet"
+      }
     }
   },
   "entity": {
@@ -2514,6 +2547,30 @@
         "date": {
           "name": "Dato",
           "description": "Dagen, retten er på menuen."
+        }
+      }
+    },
+    "throw_out": {
+      "name": "Smid ud",
+      "description": "Tager en vare af lageret og skriver op, hvad den cirka kostede.",
+      "fields": {
+        "name": {
+          "name": "Vare",
+          "description": "Varens navn."
+        }
+      }
+    },
+    "set_category_limit": {
+      "name": "Grænse for en slags varer",
+      "description": "Så meget vil I højst bruge på fx kød eller slik om måneden. I får besked, når 80 % er brugt, og når grænsen er nået. 0 = ingen grænse.",
+      "fields": {
+        "category": {
+          "name": "Varer",
+          "description": "Hvad grænsen gælder."
+        },
+        "amount": {
+          "name": "Beløb",
+          "description": "Kr. pr. måned."
         }
       }
     }

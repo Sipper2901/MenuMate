@@ -499,6 +499,27 @@ def _group(rows: Iterable[tuple[str, str, float, float | None, str | None, bool]
     return groups
 
 
+def by_month(ledger: Ledger) -> dict[str, dict[str, float]]:
+    """Kategori -> måned ("2026-12") -> kr. Talt op på samme måde som i ``overview``."""
+    covered = ledger.covered()
+    days = {r.id: r.day for r in ledger.receipts}
+    lined = {r.id for r in ledger.receipts if r.lines}
+    found: dict[str, dict[str, float]] = {}
+
+    def add(category: str, day: date, amount: float) -> None:
+        months, month = found.setdefault(category, {}), day.strftime("%Y-%m")
+        months[month] = months.get(month, 0.0) + amount
+
+    for r in ledger.receipts:
+        for line in r.lines:
+            add(line.category, r.day, line.price)
+    for p in ledger.purchases.values():
+        receipt = covered.get(p.id)
+        if receipt not in lined:
+            add(categorise(p.product or p.name), days[receipt] if receipt else p.day, p.amount)
+    return found
+
+
 def overview(ledger: Ledger, first: date, last: date, language: str = "da") -> dict[str, Any]:
     """Alt, der er købt i perioden, pr. kategori, og butikkerne, der er handlet i.
 
