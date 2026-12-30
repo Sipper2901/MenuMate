@@ -235,6 +235,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "change_new_menu": "Ny madplan:",
         "change_menu": "Madplanen er ændret:",
         "change_day_off": "Taget af madplanen: {days}",
+        "change_list_new_one": "Indkøbslisten: 1 vare",
         "change_list_new": "Indkøbslisten: {n} varer",
         "change_added": "Ny på listen: {items}",
         "change_edited": "Ændret på listen: {items}",
@@ -478,7 +479,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "party_failed": "Kokken fandt ikke på en ret til gæsterne. Prøv igen",
         "party_no_drinks": "BarMate svarede ikke, så drinks er ikke med på listen",
         "party_no_safe_drinks": "BarMate har ingen drinks, som alle tåler",
-        "backup_has": "{persons} personer, {recipes} egne opskrifter og {items} varer på lager",
+        "backup_has": "Personer: {persons}, egne opskrifter: {recipes}, varer på lager: {items}",
         "mate_start": "Start kl. {time}",
         "mate_guests": "Gæster: {guests} {time}",
         "mate_receipt": "Kvittering {store}",
@@ -491,6 +492,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "mate_week": "Fortæl hver søndag, hvad vi brugte og sparede på mad",
         "mate_saved": "Sparet på tilbud",
         "mate_rescued": "Mad reddet fra skraldespanden",
+        "mate_away_one": "Madplanen holder pause: 1 aften er taget af menuen og indkøbslisten",
         "mate_away": "Madplanen holder pause: {n} aftener er taget af menuen og indkøbslisten",
         "mate_away_none": "Madplanen holder pause, mens I er væk",
         "mate_back": "Madplanen er i gang igen",
@@ -553,6 +555,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         ),
         "ai_error": "AI-opgaven fejlede: {err}",
         "unexpected": "Der skete en uventet fejl i MenuMate: {err}. Se loggen for mere",
+        "ai_cut_short_one": "AI'en gik i stå undervejs, så menuen er den ene ret, den nåede",
         "ai_cut_short": "AI'en gik i stå undervejs, så menuen er valgt af de {n} retter, den nåede",
         "ai_down": "{name} svarer ikke. Tjek, at computeren med AI'en er tændt",
         "ai_spare_log": "AI'en svarer ikke, så reserven tager over",
@@ -590,6 +593,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         ),
         "receipt_from_photo": "Læst fra billede",
         "receipt_step_read": "AI'en læser billedet …",
+        "receipt_step_sort_one": "Beløbet er gemt. AI'en finder ud af, hvad linjen er …",
         "receipt_step_sort": "Beløbet er gemt. AI'en finder ud af, hvad de {n} linjer er …",
         "receipt_done": (
             "Kvitteringen er læst: {items} varer, {stored} lagt på lageret, {learned} priser"
@@ -599,6 +603,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "receipt_needs_date": "Datoen kunne ikke læses, så skriv den selv.",
         "receipt_duplicate": "Den kvittering er allerede gemt, så den tæller ikke to gange.",
         "receipt_stopped": "Kvitteringen blev afbrudt. Prøv igen.",
+        "receipt_unknown_lines_one": "1 linje blev ikke genkendt. Tryk på kvitteringen og ret den.",
         "receipt_unknown_lines": "{n} linjer blev ikke genkendt. Tryk på kvitteringen og ret dem.",
         "receipt_line_unknown": "Linjen findes ikke på kvitteringen",
         "receipt_line_amount": "Skriv mængden som fx 200 g, 1,5 l eller 3 stk",
@@ -688,6 +693,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "rej_bad_ingredients": "for mange ingredienser kunne ikke læses: {problems}",
         "rej_no_steps": "mangler fremgangsmåde",
         "rej_title_mismatch": "navnet nævner {words}, men det er ikke blandt ingredienserne",
+        "own_used_one": "1 af jeres egne opskrifter er med på menuen.",
         "own_used": "{n} af jeres egne opskrifter er med på menuen.",
         "paid_unknown": "Varen findes ikke på menuens indkøbsliste",
         "paid_positive": "Prisen skal være over 0 kr.",
@@ -806,6 +812,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "expires_today": "udløber i dag",
         "expires_tomorrow": "udløber i morgen",
         "expires_in": "udløber om {days} dage",
+        "expiry_title_one": "MenuMate: 1 ting på lageret skal bruges snart",
         "expiry_title": "MenuMate: {n} ting på lageret skal bruges snart",
         "stock_title": "Har I stadig det her på lageret?",
         "stock_more": "… og {n} mere. Se resten på kortet under Lager",
@@ -886,6 +893,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "voice_still_one": "Godt, {items} er der stadig.",
         "voice_recalculated": "Indkøbslisten er regnet om.",
         "voice_placed": "Varerne er fordelt: {items}.",
+        "voice_rema_one": "1 vare er sendt til REMA-appen.",
         "voice_rema": "{n} varer er sendt til REMA-appen.",
         "voice_cooked": "Velbekomme. Varerne er trukket fra lageret.",
         "voice_skipped": "Retten {day} er sprunget over.",
@@ -1132,6 +1140,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "change_new_menu": "New menu:",
         "change_menu": "The menu has changed:",
         "change_day_off": "Taken off the menu: {days}",
+        "change_list_new_one": "Shopping list: 1 item",
         "change_list_new": "Shopping list: {n} items",
         "change_added": "New on the list: {items}",
         "change_edited": "Changed on the list: {items}",
@@ -1372,7 +1381,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "party_failed": "The chef couldn't come up with a dish for the guests. Try again",
         "party_no_drinks": "BarMate didn't answer, so drinks are not on the list",
         "party_no_safe_drinks": "BarMate has no drinks that everyone can have",
-        "backup_has": "{persons} people, {recipes} own recipes and {items} items in stock",
+        "backup_has": "People: {persons}, own recipes: {recipes}, items in stock: {items}",
         "mate_start": "Start at {time}",
         "mate_guests": "Guests: {guests} {time}",
         "mate_receipt": "Receipt {store}",
@@ -1385,6 +1394,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "mate_week": "Tell us every Sunday what we spent and saved on food",
         "mate_saved": "Saved on offers",
         "mate_rescued": "Food saved from the bin",
+        "mate_away_one": "The meal plan is paused: 1 evening is off the menu and the shopping list",
         "mate_away": "The meal plan is paused: {n} evenings are off the menu and the shopping list",
         "mate_away_none": "The meal plan is paused while you are away",
         "mate_back": "The meal plan is running again",
@@ -1451,6 +1461,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         ),
         "ai_error": "The AI task failed: {err}",
         "unexpected": "Something unexpected went wrong in MenuMate: {err}. See the log",
+        "ai_cut_short_one": "The AI stopped on the way, so the menu is the one dish it made",
         "ai_cut_short": "The AI stopped on the way, so the menu is made from its {n} dishes",
         "ai_down": "{name} does not answer. Check that the computer with the AI is on",
         "ai_spare_log": "The AI does not answer, so the backup takes over",
@@ -1488,6 +1499,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         ),
         "receipt_from_photo": "Read from a picture",
         "receipt_step_read": "The AI is reading the picture …",
+        "receipt_step_sort_one": "The amount is saved. The AI is working out what the line is …",
         "receipt_step_sort": "The amount is saved. The AI is working out what the {n} lines are …",
         "receipt_done": (
             "The receipt is read: {items} items, {stored} put in the pantry, {learned} prices"
@@ -1497,6 +1509,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "receipt_needs_date": "The date could not be read, so please enter it.",
         "receipt_duplicate": "That receipt is already saved, so it does not count twice.",
         "receipt_stopped": "Reading the receipt was interrupted. Try again.",
+        "receipt_unknown_lines_one": "1 line was not recognised. Tap the receipt to correct it.",
         "receipt_unknown_lines": "{n} lines were not recognised. Tap the receipt to correct them.",
         "receipt_line_unknown": "The line is not on the receipt",
         "receipt_line_amount": "Write the amount as e.g. 200 g, 1.5 l or 3 stk",
@@ -1585,6 +1598,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "rej_bad_ingredients": "too many ingredients could not be read: {problems}",
         "rej_no_steps": "has no method",
         "rej_title_mismatch": "the name mentions {words}, but it is not among the ingredients",
+        "own_used_one": "1 of your own recipes is on the menu.",
         "own_used": "{n} of your own recipes are on the menu.",
         "paid_unknown": "The item is not on the menu's shopping list",
         "paid_positive": "The price must be above 0",
@@ -1702,6 +1716,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "expires_today": "expires today",
         "expires_tomorrow": "expires tomorrow",
         "expires_in": "expires in {days} days",
+        "expiry_title_one": "MenuMate: 1 pantry item should be used soon",
         "expiry_title": "MenuMate: {n} pantry items should be used soon",
         "stock_title": "Do you still have this in the pantry?",
         "stock_more": "… and {n} more. See the rest on the card under Pantry",
@@ -1780,6 +1795,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "voice_still_one": "Good, {items} is still there.",
         "voice_recalculated": "The shopping list is recalculated.",
         "voice_placed": "The items are placed: {items}.",
+        "voice_rema_one": "1 item was sent to the REMA app.",
         "voice_rema": "{n} items were sent to the REMA app.",
         "voice_cooked": "Enjoy. The items are taken from the pantry.",
         "voice_skipped": "The dish {day} is skipped.",
@@ -1807,6 +1823,8 @@ MESSAGES: dict[str, dict[str, str]] = {
 def msg(lang: str, key: str, **values: Any) -> str:
     """Teksten på det valgte sprog. Mangler den, bruges dansk, og ellers selve nøglen."""
     table = MESSAGES.get(lang) or MESSAGES[DEFAULT_LANGUAGE]
+    if values.get("n") == 1 and f"{key}_one" in table:
+        key += "_one"  # "1 vare", ikke "1 varer"
     text = table.get(key) or MESSAGES[DEFAULT_LANGUAGE].get(key) or key
     try:
         return text.format(**values) if values else text.replace("{{", "{").replace("}}", "}")

@@ -113,3 +113,22 @@ def test_linjer_fra_en_opskrift() -> None:
     assert read_line("1 lille dåse tomatpuré").name == "tomatpuré"
     assert read_line("2 spsk sesamfrø til pynt").name == "sesamfrø"
     assert read_line("2 store æg").amount == 2
+
+
+def test_every_kind_of_oven_is_an_oven():
+    from engine.kitchen import kind_of
+
+    for text in ("Indbygningsovn", "gasovn", "stegeovn", "Siemens ovn", "varmluftovn", "min ovnen"):
+        assert kind_of(text).key == "oven", text
+    for text in ("mikro-ovn", "mikrobølgeovn", "Mikroovn", "microovn"):
+        assert kind_of(text).key == "micro", text
+    assert kind_of("Pizzaovn").key == "pizza" and kind_of("rygeovn").key == "smoker"
+    assert kind_of("brændeovn") is None
+
+
+def test_plant_cream_and_curry_paste_have_their_own_numbers():
+    from engine.nutrition import lookup
+
+    for name in ("karrypasta", "havrefløde", "kokosfløde", "tomatpasta"):
+        assert lookup(name) == name
+    assert lookup("frisk pasta") == "pasta" and lookup("piskefløde") == "piskefløde"
