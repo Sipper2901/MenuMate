@@ -508,6 +508,21 @@ Tryk på ✨ øverst. Menuen er den samme i alle syv apps og viser kun det, dine
 
 Går noget galt i længere tid, fx fordi en valgt telefon ikke findes mere, eller REMA 1000's priser ikke kan hentes, står det under **Indstillinger → Reparationer** i Home Assistant. Det forsvinder af sig selv, når det er i orden igen.
 
+### Spørg Mate og privatliv
+
+Åbn ✨ → Spørg Mate. Prøv fx *Hvad sker der i morgen?* eller *Hvad haster?* Du kan også vælge en af de seks knapper. Svarene bruger det overblik, som allerede er hentet. Spørgsmålet bliver i browseren. Sammenfald betyder samme starttid i ugeoversigten. Assistenten ændrer ingen indstillinger.
+
+Under ✨ → Privatliv kan du se den valgte billedtjeneste. Tjek den før du scanner. Den kan sende billeder uden for hjemmet. Mate holder op til fire midlertidige scanninger i hukommelsen. Hver scanning kan kun bruges af samme bruger og i højst fem minutter. En bon, der er sendt videre til en app, følger den apps opbevaring.
+
+Til en fælles skærm kan du skjule detaljer i kortet. Det er en visningsindstilling. Brug en konto med passende rettigheder på delte enheder.
+
+```yaml
+type: custom:mates-card
+private: true
+```
+
+Opdatér alle installerede Mate-apps sammen, genstart Home Assistant og genindlæs browseren. Gendannelse kræver, at du bekræfter dit valg. Hvis en anden fil er blevet åbnet, eller der er gået en time, skal du vælge filen igen. Opbevar backupfiler privat. Brug kun opdigtede oplysninger i fejlrapporter.
+
 ## Sammen med de andre Mate-apps
 
 - 🎂 **[PostMate](https://github.com/Sipper2901/PostMate):** Er der fødselsdag inden for tre dage, foreslår MenuMate kage eller livretten.

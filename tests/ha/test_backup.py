@@ -43,7 +43,7 @@ async def test_alt_kommer_igen_og_adgangskoder_er_ikke_med(hass, setup, tmp_path
 
     seen = await menu.look(path)
     assert "egne opskrifter: 1, varer på lager: 1" in seen["apps"][0]["text"]
-    assert "hentet" in (await menu.restore(["menumate"], False))[0]
+    assert "hentet" in (await menu.restore(["menumate"], False, seen["preview"]))[0]
     await hass.async_block_till_done()
     manager = setup.runtime_data
     assert dict(setup.options) == {**options, "salling_key": "ny nøgle"}
@@ -76,7 +76,7 @@ async def test_en_backup_der_ikke_kan_bruges_aendrer_intet(hass, setup, caplog) 
         path = await copies.pack(hass, {"menumate": part}, {})
         seen = await menu.look(path)
         assert seen["apps"][0]["state"] == state
-        did = await menu.restore(["menumate"], False)
+        did = await menu.restore(["menumate"], False, seen["preview"])
         assert "som den var" in did[0]
         await hass.async_block_till_done()
         assert plain(setup.runtime_data) == before and dict(setup.options) == options

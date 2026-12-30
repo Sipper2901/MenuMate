@@ -70,3 +70,62 @@ test("Søgning husker feltets tekst efter at shadow DOM skifter eventets target"
   await new Promise(resolve => setTimeout(resolve, 320));
   assert.equal(hub.hits[0].text, "filter");
 });
+test("En delt skærm viser kun antallet og ingen detaljer", () => {
+  const hub = make();
+  hub.data = {...sample,today:[{text:"Eksempel A",level:"now"},{text:"Eksempel B",level:"info"}]};
+  hub.privateMode = true;
+  hub.draw();
+  assert.match(hub.root.innerHTML,/i dag: 1/);
+  assert.doesNotMatch(hub.root.innerHTML,/Eksempel|button/);
+  hub.offline = true;
+  hub.draw();
+  assert.doesNotMatch(hub.root.innerHTML,/Eksempel/);
+});
+test("Seneste svar gælder, selv når en ældre forespørgsel fejler bagefter", async () => {
+  const hub = make();
+  let rejectOld;
+  hub.hass.callWS = () => new Promise((resolve, reject) => { rejectOld = reject; });
+  const slow = hub.load();
+  hub.hass.callWS = async () => sample;
+  await hub.load();
+  rejectOld(Error("offline"));
+  await slow;
+  assert.equal(hub.data, sample);
+  assert.equal(hub.offline, false);
+});
+test("Spørgsmål besvares lokalt og tekst fra kalenderen vises som tekst", () => {
+  const hub = make();
+  const day = hub.homeDate();
+  hub.data = {...sample, saved:[], week:[{text:"<test>",day,time:"09:00"},{text:"Demo",day,time:"09:00"}]};
+  assert.match(hub.answer("Hvad sker der i dag?"),/Demo/);
+  assert.match(hub.answer("Any overlaps?"),/&#60;test&#62;/);
+  assert.doesNotMatch(hub.answer("Hvad sker der i morgen?"),/Demo/);
+  assert.match(hub.answer("Ukendt"),/genkender/);
+});
+test("Indstillinger gemmes i rækkefølge og næste ændring kan gemmes efter fejl", async () => {
+  const hub = make(), order = [];
+  const first = hub.quietly(async () => {
+    await new Promise(resolve => setTimeout(resolve, 20));
+    order.push(1);
+    throw Error("offline");
+  });
+  const second = hub.quietly(async () => { order.push(2); });
+  await Promise.all([first,second]);
+  assert.deepEqual(order,[1,2]);
+});
+test("Gendannelse kræver godkendelse og id fra den viste fil", async () => {
+  const hub = make(), sent = [];
+  hub.data = sample;
+  hub.page = "backup";
+  hub.box = {preview:"demo"};
+  const form = new FormData();
+  form.set("app","demo");
+  hub.form = () => form;
+  hub.send = async (action,data) => { sent.push({action,data}); return {did:["ok"]}; };
+  hub.hass.callWS = async () => sample;
+  await hub.act("restore");
+  assert.equal(sent.length,0);
+  form.set("approve","on");
+  await hub.act("restore");
+  assert.deepEqual(sent,[{action:"restore",data:{preview:"demo",apps:["demo"],settings:false}}]);
+});

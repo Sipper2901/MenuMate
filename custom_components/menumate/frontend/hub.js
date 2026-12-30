@@ -1,6 +1,26 @@
 // ✨-menuen: det, Mate-apps'ene kan sammen. Filen er ens i alle syv apps.
 // Åbnes fra knappen ✨ i hver app og findes også som kortet "mates-card" til dashboards.
 const TEXT = {
+  e_provider: ["Billedtjenesten er ændret. Åbn menuen igen, og tjek modtageren.", "Image provider changed. Reopen the menu and check the recipient."],
+  e_expired_scan: ["Billedet er ikke længere tilgængeligt. Scan igen.", "This photo is no longer available. Scan it again."],
+  shortKeep: ["Et scannet billede kan bruges i op til fem minutter. Din billedtjeneste kan have egne regler om opbevaring.", "A scan is available here for up to five minutes. Your provider may have its own retention policy."],
+  privacy: ["Privatliv", "Privacy"], device: ["Denne browser", "This browser"], standard: ["Standardvisning", "Default layout"],
+  deviceHint: ["Visning og favoritter gemmes i browseren pr. bruger. Nulstil dem under Tilpas forsiden.", "Layout and favorites are saved per user in this browser. Reset them under Customize home."],
+  photoTo: ["Billedet sendes via Home Assistant til {name}. Afhængigt af udbyderen kan det forlade hjemmet. Fjern private oplysninger først.", "Home Assistant sends the photo to {name}. Depending on the provider it may leave your home. Remove private details first."],
+  protect: ["Backup kan indeholde billeder og personlige oplysninger. Opbevar filen sikkert og del den ikke i fejlrapporter.", "Backups can contain photos and personal information. Store them securely and keep them out of bug reports."],
+  wall: ["Delt skærm", "Shared display"], wallHint: ["Med private: true i mates-card vises kun antal vigtige punkter. Det ændrer ikke brugerens rettigheder.", "Set private: true on mates-card to show only a count of important items. Account permissions stay unchanged."],
+  privateCount: ["Vigtige punkter i dag: {n}", "Important items today: {n}"],
+  assistant: ["Spørg Mate", "Ask Mate"], ask: ["Vis svar", "Show answer"], question: ["Hvad sker der i morgen?", "What’s happening tomorrow?"],
+  urgent: ["Haster nu", "Urgent now"], q_day: ["Hvad sker der i dag?", "What is happening today?"], q_tomorrow: ["Hvad sker der i morgen?", "What is happening tomorrow?"],
+  q_urgent: ["Hvad haster?", "What is urgent?"], q_late: ["Hvad er overskredet?", "What is overdue?"], q_overlap: ["Er der sammenfald?", "Any overlaps?"], q_saved: ["Hvad har vi sparet?", "What have we saved?"],
+  askHint: ["Vælg et spørgsmål eller skriv om et af emnerne. Mate bruger dagens og ugens overblik i browseren. Ingen AI eller ændringer i hjemmet.", "Choose a question or type about one of these topics. Mate uses the daily and weekly summaries in this browser. No AI or changes to your home."],
+  unknownQuestion: ["Jeg genkender ikke emnet. Vælg et spørgsmål nedenfor.", "I don’t recognize that topic. Pick a question below."],
+  noMatch: ["Ingen match i det hentede overblik.", "No matches in the loaded summary."],
+  saving: ["Gemmer …", "Saving …"], changed: ["Forhåndsvisningen er udløbet eller skiftet. Vælg filen igen.", "Preview expired or changed. Select the file again."],
+  incompatible: ["Opdatér alle Mate-apps og genindlæs siden før gendannelse.", "Update all Mate apps and reload the page before restoring."],
+  approveRestore: ["Jeg vil erstatte de valgte data med indholdet fra denne backup.", "I want to replace the selected data with this backup."],
+  refreshed: ["Senest hentet {time}", "Last loaded {time}"],
+
   agenda: ["Dagens plan", "Today’s schedule"],
   balance: ["Vis månedens besparelse", "Show savings this month"],
   overlap: ["Samme tidspunkt", "Same time"],
@@ -134,6 +154,11 @@ export class Hub {
       else if (this.page === "post") this.savePost();
       else if (this.page === "week") this.saveWeek();
       else if (this.page === "health") this.saveAlarm();
+      else if (this.page === "backup" && this.box) {
+        const f = this.form();
+        const button = root.querySelector('[data-a="restore"]');
+        if (button) button.disabled = !f.has("approve") || !(f.has("settings") || f.has("app"));
+      }
       else if (e.target.name === "auto") this.saveAuto(e.target.checked);
     });
     root.addEventListener("input", (e) => {
@@ -144,7 +169,10 @@ export class Hub {
       this.asking = (this.asking || 0) + 1;
       this.typing = setTimeout(() => this.search(words), 250);
     });
-    root.addEventListener("submit", (e) => e.preventDefault());
+    root.addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (this.page === "assistant") this.ask();
+    });
   }
 
   t(key, values = {}) {
@@ -157,12 +185,17 @@ export class Hub {
   }
 
   async load() {
+    const version = this.version = (this.version || 0) + 1;
     try {
-      this.data = await this.hass.callWS({ type: "mates/hub" });
+      const data = await this.hass.callWS({ type: "mates/hub" });
+      if (version !== this.version) return;
+      this.data = data;
+      this.lastLoaded = new Date();
       this.offline = false;
       this.error = "";
       if (this.page === "health") return void this.check();
     } catch (err) {
+      if (version !== this.version) return;
       this.offline = true;
       this.error = this.why(err);
     }
@@ -200,12 +233,76 @@ export class Hub {
     return defaults;
   }
 
+  privacyPage() {
+    const d = this.data;
+    const ai = d.ais?.find((x) => x.id === d.ai) || d.ais?.[0];
+    const layout = this.layout;
+    const enabled = ["large", "simple", "agenda", "balance"].filter((key) => layout[key]);
+    return `<h3>${this.t("device")}</h3><p>${this.t("deviceHint")}</p>
+      <p>${enabled.map((key) => this.t(key)).join(" · ") || this.t("standard")}</p>
+      <button type="button" class="wide" data-a="go" data-v="personalize">${this.t("personalize")}</button>
+      <h3>${this.t("scan")}</h3><p>${ai ? this.t("photoTo", { name: esc(ai.name) }) : this.t("noAi")}</p><p>${this.t("shortKeep")}</p>
+      <h3>${this.t("backup")}</h3><p>${this.t("protect")}</p>
+      ${d.can_backup ? `<button type="button" class="wide" data-a="go" data-v="backup">${this.t("backup")}</button>` : ""}
+      <h3>${this.t("wall")}</h3><p>${this.t("wallHint")}</p>`;
+  }
+
+  // Lokale spørgsmål bruger kun det overblik, som allerede er hentet.
+  answer(question) {
+    const words = question.trim().toLowerCase().replace(/[?!.,]/g, " ");
+    const d = this.data;
+    const today = this.homeDate();
+    const tomorrow = new Date(today + "T12:00:00Z");
+    tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+    const next = tomorrow.toISOString().slice(0, 10);
+    const week = d.week || [];
+    const key = /\b(sparet|sparede|saved|savings)\b/.test(words) ? "saved"
+      : /\b(forfaldne|forsinket|overskredet|overdue|bagud)\b/.test(words) ? "late"
+      : /\b(i morgen|tomorrow)\b/.test(words) ? "tomorrow"
+      : /\b(overlap|samtidig|sammenfald|conflicts|overlaps)\b/.test(words) ? "overlap"
+      : /\b(haster|urgent|nu|now)\b/.test(words) ? "urgent"
+      : /\b(i dag|today)\b/.test(words) ? "day" : "";
+    if (!key) return `<p>${this.t("unknownQuestion")}</p>`;
+    if (key === "saved") return this.savedPage();
+    const byTime = new Map();
+    for (const r of week) if (r.time && r.day >= today) {
+      const slot = r.day + "/" + r.time;
+      byTime.set(slot, (byTime.get(slot) || 0) + 1);
+    }
+    const selected = week.filter((r) => key === "late" ? r.day < today
+      : key === "overlap" ? byTime.get(r.day + "/" + r.time) > 1
+      : key === "tomorrow" ? r.day === next : key === "day" && r.day === today);
+    const rows = selected.map((r) => this.row({ text: r.text, icon: r.icon, level: "info",
+      note: [day(this.hass, r.day), r.time, r.app].filter(Boolean).join(" · ") }));
+    if (key === "urgent" || key === "day") {
+      const seen = new Set(selected.map((r) => r.app + "/" + r.text));
+      for (const r of d.today) if ((r.level === "now" || (key === "day" && r.level === "today")) && !seen.has(r.app + "/" + r.text)) rows.push(this.row(r));
+    }
+    return `<h3>${this.t(key)}</h3>${rows.join("") || `<p>${this.t("noMatch")}</p>`}`;
+  }
+
+  assistantPage() {
+    const samples = ["day", "tomorrow", "urgent", "late", "overlap", "saved"];
+    return `<p>${this.t("askHint")}</p>
+      <form class="ask"><label class="field">${this.t("question")}<input type="search" name="question" maxlength="160" autocomplete="off"></label>
+      <button type="submit" class="wide go">${this.t("ask")}</button></form>
+      <div role="status" class="answer"></div>
+      <div class="tiles">${samples.map((key) => `<button type="button" data-a="ask" data-v="${key}">${this.t(key)}</button>`).join("")}</div>`;
+  }
+
+  ask(key) {
+    const input = this.root.querySelector("[name=question]");
+    if (!input) return;
+    if (key) input.value = this.t("q_" + key);
+    this.root.querySelector(".answer").innerHTML = this.answer(input.value);
+  }
+
   tools() {
     const d = this.data;
     return [
       ["sleep", "🌙", d.also_night?.length || d.can_night], ["find", "🔎", d.can_find], ["scan", "📷", true],
       ["week", "📅", true], ["guests", "🎉", d.can_guests], ["trip", "🧳", !d.trip],
-      ["saved", "💰", true], ["post", "🔔", d.admin], ["setup", "🚀", d.admin && d.setup.length],
+      ["assistant", "💬", true], ["privacy", "🔏", true], ["saved", "💰", true], ["post", "🔔", d.admin], ["setup", "🚀", d.admin && d.setup.length],
       ["backup", "💾", d.can_backup], ["health", "🩺", d.alarm],
     ].filter((item) => item[2]);
   }
@@ -386,12 +483,18 @@ export class Hub {
 
   /** Gem uden at tegne siden igen, og sig, hvordan det gik. */
   async quietly(work) {
+    const page = this.page, form = this.root.querySelector("form");
+    const status = this.root.querySelector(".ok");
+    if (status) status.textContent = this.t("saving");
+    // Send ændringerne i samme rækkefølge som brugerens tryk.
+    const save = this.saves = (this.saves || Promise.resolve()).catch(() => {}).then(work);
     let bad = "";
     try {
-      await work();
+      await save;
     } catch (err) {
       bad = this.why(err);
     }
+    if (this.saves !== save || this.page !== page || form !== this.root.querySelector("form")) return;
     const ok = this.root.querySelector(".ok"), err = this.root.querySelector(".err");
     if (ok) ok.textContent = bad ? "" : `✓ ${this.t("savedOk")}`;
     if (err) err.textContent = bad;
@@ -400,7 +503,8 @@ export class Hub {
   scanPage() {
     const pick = (text, cls) => `<label class="pickfile wide ${cls}">📷 ${text}<input type="file" accept="image/*"></label>`;
     if (this.busy) return `<p class="wait" role="status">✨ ${this.t("looking")}</p>`;
-    if (!this.found) return this.data.ais.length ? `<p>${this.t("scanHint")}</p>${pick(this.t("photo"), "go")}` : `<p>${this.t("noAi")}</p>`;
+    const provider = this.data.ais.find((ai) => ai.id === this.data.ai) || this.data.ais[0];
+    if (!this.found) return provider ? `<p>${this.t("scanHint")}</p><p>${this.t("photoTo", { name: esc(provider.name) })}</p>${pick(this.t("photo"), "go")}` : `<p>${this.t("noAi")}</p>`;
     const f = this.found;
     const known = f.kind !== "other" && f.goes[0];
     const [first, ...others] = f.goes.filter((g) => !g.missing);
@@ -459,14 +563,22 @@ export class Hub {
       ${this.data.kept.map((k) => { const when = day(this.hass, k.day); return `<div class="row"><i aria-hidden="true">🗄️</i><span>${esc(when)}<small>${this.size(k.size)}</small></span><div class="pair"><button type="button" data-a="try" data-v="${esc(k.name)}" aria-label="${this.t("tryItLong", { day: esc(when) })}">${this.t("tryIt")}</button><button type="button" data-a="get" data-v="${esc(k.name)}" aria-label="${this.t("getIt", { day: esc(when) })}">⬇️</button></div></div>`; }).join("")}
       <h3>${this.t("backupUse")}</h3><label class="pickfile wide">📂 ${this.t("backupPick")}<input type="file" accept=".zip,application/zip"></label>`;
     const tick = (name, value, text, note, ok) => `<label class="row"><input type="checkbox" name="${name}" value="${esc(value)}" ${ok ? "checked" : "disabled"}><span>${esc(text)}${note ? `<small>${esc(note)}</small>` : ""}</span></label>`;
-    const works = this.box.apps.every((a) => a.state !== "bad");
+    if (!this.box.preview) return `<p role="alert">${this.t("incompatible")}</p>`;
+    const works = this.box.apps.every((a) => a.state === "ok");
     return `<p role="status">${works ? "✅" : "⚠️"} ${this.t(works ? "tryOk" : "tryBad")}</p><h3>${this.t("backupUse")}</h3><p>${this.t("backupFrom", { day: day(this.hass, this.box.made.slice(0, 10)) })}</p><form>${this.box.apps.map((a) => tick("app", a.app, a.name, a.state === "ok" ? a.text : this.t(a.state === "bad" ? "backupBad" : "backupMissing"), a.state === "ok")).join("")}
-      ${this.box.settings ? tick("settings", "1", this.t("post"), "", true) : ""}</form><p style="margin-top:12px">⚠️ ${this.t("backupWarn")}</p><button type="button" class="wide go" data-a="restore">${this.t("backupGo")}</button>`;
+      ${this.box.settings ? tick("settings", "1", this.t("post"), "", true) : ""}<p style="margin-top:12px">⚠️ ${this.t("backupWarn")}</p>
+      <label class="row"><input type="checkbox" name="approve"><span>${this.t("approveRestore")}</span></label></form><button type="button" class="wide go" data-a="restore" disabled>${this.t("backupGo")}</button>`;
   }
 
   draw() {
+    if (this.privateMode) {
+      const count = this.data?.today.filter((r) => ["now", "today"].includes(r.level)).length;
+      const label = this.offline ? this.t("failed") : count == null ? this.t("loading") : this.t("privateCount", { n: count });
+      this.root.innerHTML = `<div class="card" role="status">🔏 ${label}</div>`;
+      return;
+    }
     const typing = this.page === "find" && this.root.querySelector("[name=find]");
-    const inside = this.offline ? `<p role="alert">${this.data ? this.t("stale") : this.error}</p><button type="button" class="wide go" data-a="retry">${this.t("retry")}</button>${this.data ? this.data.today.map((r) => this.row({ ...r, url: null, entity: null })).join("") : ""}` : !this.data ? `<p role="status">${this.error || this.t("loading")}</p>` : this.did ? `<ul>${this.did.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : this[`${this.page}Page`]();
+    const inside = this.offline ? `<p role="alert">${this.data ? this.t("stale") : this.error}</p>${this.lastLoaded ? `<p>${esc(this.t("refreshed", { time: this.lastLoaded.toLocaleString() }))}</p>` : ""}<button type="button" class="wide go" data-a="retry">${this.t("retry")}</button>${this.data ? this.data.today.map((r) => this.row({ ...r, url: null, entity: null })).join("") : ""}` : !this.data ? `<p role="status">${this.error || this.t("loading")}</p>` : this.did ? `<ul>${this.did.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : this[`${this.page}Page`]();
     const name = this.did ? this.t(this.nightRequested ? "requested" : "ready") : this.page === "home" ? this.t(this.data ? this.data.part : "title") : this.t(this.page);
     const back = this.page !== "home" || this.did;
     this.root.innerHTML = `<div class="head">${back ? `<button type="button" class="icon" data-a="go" data-v="home" aria-label="${this.t("back")}">‹</button>` : ""}<h2>${name}</h2>${this.close ? `<button type="button" class="icon" data-a="close" aria-label="${this.t("close")}">✕</button>` : ""}</div><div class="box${this.layout.large ? " large" : ""}">${inside}<p class="err" role="alert">${this.data && !this.offline ? this.error || "" : ""}</p></div>`;
@@ -488,16 +600,19 @@ export class Hub {
     try {
       await work();
     } catch (err) {
-      this.error = this.why(err);
+      if (this.box && err?.code === "again") {
+        this.box = null;
+        this.error = this.t("changed");
+      } else this.error = this.why(err);
     }
     this.busy = false;
     if (this.data) this.draw();
   }
 
   async refresh(did) {
-    this.data = await this.hass.callWS({ type: "mates/hub" });
     this.did = did && did.length ? did : null;
     this.page = "home";
+    await this.load();
   }
 
   size(bytes) {
@@ -519,7 +634,10 @@ export class Hub {
     this.found = null;
     const job = this.run(async () => {
       const body = await shrink(file).catch(() => { throw new Error("photo"); });
-      const res = await this.hass.fetchWithAuth("/api/mates/scan", { method: "POST", body });
+      const provider = this.data.ai || this.data.ais[0]?.id;
+      if (!provider) throw new Error("no_ai");
+      const res = await this.hass.fetchWithAuth("/api/mates/scan", { method: "POST", body,
+        headers: { "X-Mate-Provider": provider } });
       const answer = await res.json();
       if (!res.ok) throw new Error(answer.message);
       this.found = answer;
@@ -567,13 +685,15 @@ export class Hub {
   }
 
   act(a, v, error = "") {
+    if (a === "ask") return this.ask(v);
     if (a === "retry") return this.load();
     if (a === "apply" || a === "reset") {
       const f = this.form();
       const reset = a === "reset";
       this.layout = { simple: !reset && f.has("simple"), large: !reset && f.has("large"),
         agenda: !reset && f.has("agenda"), balance: !reset && f.has("balance"),
-        favorites: reset ? [] : this.tools().map(([name]) => name).filter((name) => f.has(name)) };
+        favorites: reset ? [] : [...this.layout.favorites.filter((key) => !this.tools().some(([name]) => name === key)),
+          ...this.tools().map(([name]) => name).filter((name) => f.has(name))] };
       try {
         const key = this.layoutKey();
         if (!key) return this.act("go", "home", this.t("storage"));
@@ -592,6 +712,7 @@ export class Hub {
     }
     if (a === "open") {
       const row = this.data.today.find((r) => r.id === v);
+      if (!row) return;
       if (row.url) visit(row.url);
       else (document.querySelector("home-assistant") || this.root).dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: row.entity } }));
       return this.close && this.close();
@@ -622,8 +743,10 @@ export class Hub {
     if (a === "backup") return this.makeBackup();
     if (a === "restore") {
       const f = this.form();
+      if (!this.box?.preview || !f.has("approve") || !(f.has("settings") || f.has("app"))) return;
+      const preview = this.box.preview;
       return this.slow("backupRestoring", async () => {
-        const { did } = await this.send("restore", { apps: f.getAll("app"), settings: f.has("settings") });
+        const { did } = await this.send("restore", { preview, apps: f.getAll("app"), settings: f.has("settings") });
         this.box = null;
         await this.refresh(did);
       });
@@ -696,7 +819,13 @@ export function openHub(hass, page = "home") {
 
 /** Kortet til dashboards: godmorgen, i dag og godnat på ét kort. */
 class MatesCard extends HTMLElement {
-  setConfig() {}
+  setConfig(config) {
+    this.privateMode = config?.private === true;
+    if (this.hub) {
+      this.hub.privateMode = this.privateMode;
+      this.hub.draw();
+    }
+  }
 
   getCardSize() {
     return 4;
@@ -708,15 +837,32 @@ class MatesCard extends HTMLElement {
 
   set hass(hass) {
     if (this.hub) {
-      this.hub.hass = hass;
+      const changed = this.hub.hass.user?.id !== hass.user?.id || this.hub.hass.user?.is_admin !== hass.user?.is_admin;
+      if (changed) {
+        const old = this.hub;
+        old.version = (old.version || 0) + 1;
+        old.activeDialog?.close();
+        this.mountHub(hass);
+      } else this.hub.hass = hass;
       return;
     }
-    this.attachShadow({ mode: "open" }).innerHTML = `<style>${CSS}.head{position:static}</style><ha-card></ha-card>`;
+    this.attachShadow({ mode: "open" });
+    this.mountHub(hass);
+  }
+
+  mountHub(hass) {
+    this.shadowRoot.innerHTML = `<style>${CSS}.head{position:static}</style><ha-card></ha-card>`;
     this.hub = new Hub(this.shadowRoot.querySelector("ha-card"), hass, null);
+    const current = this.hub;
+    current.privateMode = this.privateMode;
+    current.draw();
     this.hub.onpage = (page) => {
       this.hub.page = "home";
       const dialog = openHub(this.hub.hass, page);
+      current.activeDialog = dialog.root;
       dialog.root.addEventListener("close", () => {
+        if (this.hub !== current) return;
+        current.activeDialog = null;
         this.hub.layout = this.hub.readLayout();
         this.hub.load();
       }, { once: true });

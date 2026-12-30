@@ -154,9 +154,11 @@ class Hub:
         self._move = asyncio.Lock()  # man kan ikke rejse og komme hjem på samme tid
         self._loaded = False
         self._stop: CALLBACK_TYPE | None = None
-        self.photo: tuple[bytes, str] | None = None  # det seneste billede, til appen har fået det
+        self.photos: dict[str, tuple[str, datetime, bytes, str]] = {}
         self.made: tuple[Path, datetime] | None = None  # en backup, der er klar til at blive hentet
-        self.box: tuple[copies.Box, datetime] | None = None  # en, der er set, men ikke brugt endnu
+        self.box: tuple[copies.Box, datetime, str] | None = (
+            None  # en, der er set, men ikke brugt endnu
+        )
         self._copying = asyncio.Lock()
         self.auto = True  # en backup hver uge
         self.kept: list[dict[str, Any]] = []  # dem, der ligger her
@@ -460,6 +462,7 @@ class Hub:
 
     async def _drop_old(self, now: datetime) -> None:
         """Backuppen kan fylde meget, så den ligger der kun, så længe den skal bruges."""
+        self._expire_photos(now)
         old = []
         if self.made and now - self.made[1] >= KEEP:
             old, self.made = [*old, self.made[0].parent], None
@@ -540,10 +543,11 @@ class Hub:
         """Hvad er der i filen? Intet bliver ændret endnu. Mappen med filen hører nu til her."""
         async with self._copying:
             box, rows = await self._look(path)
-            old, self.box = self.box, (box, dt_util.utcnow())
+            preview = secrets.token_hex(16)
+            old, self.box = self.box, (box, dt_util.utcnow(), preview)
             if old:
                 await self.hass.async_add_executor_job(copies.clean, old[0].folder)
-        return {"made": box.made, "apps": rows, "settings": bool(box.settings)}
+        return {"preview": preview, "made": box.made, "apps": rows, "settings": bool(box.settings)}
 
     async def _look(self, path: Path) -> tuple[copies.Box, list[dict[str, Any]]]:
         """Pak ud, og lad hver app læse sin del."""
@@ -562,11 +566,12 @@ class Hub:
                          "text": text or "", "state": state})  # fmt: skip
         return box, rows
 
-    async def restore(self, wanted: list[str], settings: bool) -> list[str]:
+    async def restore(self, wanted: list[str], settings: bool, preview: str) -> list[str]:
         """Skift det, der er i de valgte apps, ud med det fra filen. En app, der siger nej,
         bliver, som den var."""
         async with self._copying:
-            if self.box is None:
+            # Tjek inden for låsen, så en anden fane ikke kan skifte filen undervejs.
+            if self.box is None or preview != self.box[2] or dt_util.utcnow() - self.box[1] >= KEEP:
                 raise HubError("again")
             box, did = self.box[0], []
             for app, part in box.parts.items():
@@ -593,7 +598,21 @@ class Hub:
 
     # --- scan hvad som helst ---------------------------------------------------------------
 
-    async def scan(self, photo: bytes) -> dict[str, Any]:
+    def _expire_photos(self, now: datetime) -> None:
+        for key, (_, until, _, _) in list(self.photos.items()):
+            if now >= until:
+                del self.photos[key]
+
+    def _remember_photo(self, owner: str, photo: bytes, ending: str) -> str:
+        now = dt_util.utcnow()
+        self._expire_photos(now)
+        if len(self.photos) >= 4:
+            del self.photos[next(iter(self.photos))]
+        key = secrets.token_hex(16)
+        self.photos[key] = (owner, now + timedelta(minutes=5), photo, ending)
+        return key
+
+    async def scan(self, photo: bytes, owner: str, provider: str | None = None) -> dict[str, Any]:
         """Lad AI'en se, hvad det er. Intet bliver gemt, før man selv har sagt ja i appen."""
         kind = next(((m, e) for start, m, e in MAGIC if photo.startswith(start)), None)
         if kind is None:
@@ -603,6 +622,8 @@ class Hub:
         if not found or "ai_task" not in self.hass.config.components:
             raise HubError("no_ai")
         entity = self.ai if any(a["id"] == self.ai for a in found) else found[0]["id"]
+        if provider is not None and provider != entity:
+            raise HubError("provider")
         from homeassistant.components import ai_task
 
         if not self.hass.config.media_dirs:
@@ -633,8 +654,9 @@ class Hub:
             raise HubError("ai") from err
         finally:
             await self.hass.async_add_executor_job(lambda: file.unlink(missing_ok=True))
-        self.photo = (photo, ending)
-        return {**(seen := parse(result.data)), "goes": self.goes(seen)}
+        seen = parse(result.data)
+        key = self._remember_photo(owner, photo, ending)
+        return {**seen, "goes": self.goes(seen), "scan_id": key}
 
     def goes(self, seen: Mapping[str, str]) -> list[dict[str, Any]]:
         """Hvor det kan lægges, bedste bud først. Kun apps, der er her."""
@@ -655,23 +677,29 @@ class Hub:
             rows.insert(0, {"kind": first, "app": app, "name": NAMES[app], "missing": True})
         return rows
 
-    async def place(self, data: Mapping[str, Any]) -> dict[str, Any]:
+    async def place(self, data: Mapping[str, Any], owner: str) -> dict[str, Any]:
         """Send det videre til den valgte app. Svaret er siden, hvor man ser det efter."""
         kind = str(data.get("kind"))
         app = KINDS.get(kind, "")
         here = mates.apps(self.hass)
         if app not in here:
             raise HubError("gone")
+        self._expire_photos(dt_util.utcnow())
+        key = str(data.get("scan_id", ""))
+        item = self.photos.get(key)
+        if item and item[0] == owner:
+            # Tag billedet ud før første await, så to tryk ikke sender samme bon.
+            del self.photos[key]
+        else:
+            item = None
         if kind in ("receipt", "food_receipt"):
-            if self.photo is None:
-                raise HubError("gone")
-            photo, ending = self.photo
+            if not item:
+                raise HubError("expired_scan")
+            _, _, photo, ending = item
             answer = await mates.call(self.hass, app, "receipt", photo, ending)
             if not answer:
                 raise HubError("failed")
-            self.photo = None
             return dict(answer)
-        self.photo = None
         fields = {k: str(data.get(k) or "")[:80] for k in ("brand", "model", "serial")}
         new = {"new": str(data.get("name") or "")[:80]}
         if kind == "parcel":
@@ -717,7 +745,7 @@ async def _act(hub: Hub, action: str, data: dict[str, Any], user: User) -> Any:
     if action == "night":
         return await mates.call(hub.hass, "roommate", "shut_down")
     if action == "place":
-        return await hub.place(data)
+        return await hub.place(data, user.id)
     if action == "post":
         return await hub.brain.change(data)
     if action == "backup":
@@ -727,7 +755,7 @@ async def _act(hub: Hub, action: str, data: dict[str, Any], user: User) -> Any:
         mine, settings = await _mine(hub, user, apps), data.get("settings") is True
         if apps and not mine and not settings:
             raise HubError("admin")
-        did = await hub.restore(mine, settings)
+        did = await hub.restore(mine, settings, data.get("preview", ""))
         no = ("har sine egne administratorer og er, som den var"
               if hub.danish else "has its own administrators and is unchanged")  # fmt: skip
         return {"did": [*did, *(f"{NAMES.get(a, a)} {no}" for a in apps if a not in mine)]}
@@ -807,7 +835,11 @@ class ScanView(HomeAssistantView):
             if len(raw) > MAX_PHOTO:
                 return self.json_message("photo", 413)
         try:
-            return self.json(await hub.scan(bytes(raw)))
+            return self.json(
+                await hub.scan(
+                    bytes(raw), request[KEY_HASS_USER].id, request.headers.get("X-Mate-Provider")
+                )
+            )
         except HubError as err:
             return self.json_message(str(err), 400)
 
