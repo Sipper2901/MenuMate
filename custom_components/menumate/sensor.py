@@ -52,6 +52,7 @@ class MenuSensor(MenuMateEntity, SensorEntity):
             "votes",
             "freezer_meals",
             "parties",
+            "guest_cards",
             "saved_weeks",
             "week_nutrition",
         }
@@ -91,6 +92,7 @@ class MenuSensor(MenuMateEntity, SensorEntity):
             "extras": manager.extras_state(),
             "freezer_meals": manager.freezer_state(),
             "parties": manager.party_state(),
+            "guest_cards": manager.guests_state(),
             "saved_weeks": manager.weeks_state(),
             "week_nutrition": manager.week_nutrition(),
             "timers": list(manager.timers),

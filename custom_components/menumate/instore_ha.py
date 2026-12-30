@@ -145,6 +145,9 @@ class StoreNoticeMixin(_Base):
         for task in (*tasks, self._shops_task):
             if task is not None and not task.done():
                 task.cancel()
+        # Blev butikkerne ved at blive hentet, må der prøves igen med det samme.
+        if self._shops_task is not None and not self._shops_task.done():
+            self._shops_task, self._shops_retry = None, 0.0
         self._visits.clear()
         self._ask_tasks.clear()
 

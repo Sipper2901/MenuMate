@@ -21,6 +21,8 @@ from .const import (
     SERVICE_LUNCHES,
     SERVICE_PARTY,
     SERVICE_REMOVE_FROZEN,
+    SERVICE_REMOVE_GUEST,
+    SERVICE_SAVE_GUEST,
     SERVICE_THROW_OUT,
 )
 from .engine.allergy import MAX_NAME, MAX_PER_PERSON
@@ -28,6 +30,7 @@ from .engine.pantry import split_commas
 from .engine.portions import MAX_GUESTS
 from .engine.purchases import CATEGORIES
 from .freezer_ha import MAX_FREEZE
+from .guests_ha import MAX_CARDS, MAX_NOTE
 from .spend_ha import MAX_LIMIT
 from .undo_ha import regret
 
@@ -89,7 +92,14 @@ def register(hass: HomeAssistant, manager: Callable[[HomeAssistant], MenuMateMan
             at=d.get("time"),
             lights=d["lights"],
             keep_dish=d["keep_dish"],
+            guests=d["guests"],
         )
+
+    async def save_guest(call: ServiceCall) -> ServiceResponse:
+        return await manager(hass).async_save_guest(dict(call.data))
+
+    async def remove_guest(call: ServiceCall) -> None:
+        await manager(hass).async_remove_guest(call.data["id"])
 
     async def cancel(call: ServiceCall) -> None:
         await manager(hass).async_cancel_party(call.data["date"])
@@ -143,6 +153,7 @@ def register(hass: HomeAssistant, manager: Callable[[HomeAssistant], MenuMateMan
     for name, handler, field in (
         (SERVICE_REMOVE_FROZEN, remove, "meal"),
         (SERVICE_THROW_OUT, throw_out, "name"),
+        (SERVICE_REMOVE_GUEST, remove_guest, "id"),
     ):
         hass.services.async_register(
             DOMAIN,
@@ -151,6 +162,23 @@ def register(hass: HomeAssistant, manager: Callable[[HomeAssistant], MenuMateMan
             schema=vol.Schema({vol.Required(field): cv.string}),
             supports_response=SupportsResponse.OPTIONAL,
         )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_SAVE_GUEST,
+        save_guest,
+        schema=vol.Schema(
+            {
+                vol.Optional("id"): cv.string,
+                vol.Optional("name"): cv.string,
+                vol.Optional("adults"): _COUNT,
+                vol.Optional("children"): _COUNT,
+                vol.Optional("allergies"): _ITEMS,
+                vol.Optional("avoid"): _ITEMS,
+                vol.Optional("note"): vol.All(cv.string, vol.Length(max=MAX_NOTE)),
+            }
+        ),
+        supports_response=SupportsResponse.OPTIONAL,
+    )
     hass.services.async_register(
         DOMAIN,
         SERVICE_LUNCHES,
@@ -174,6 +202,7 @@ def register(hass: HomeAssistant, manager: Callable[[HomeAssistant], MenuMateMan
                 vol.Optional("children", default=0): _COUNT,
                 vol.Optional("wishes", default=""): _WISHES,
                 vol.Optional("allergies", default=""): _ITEMS,
+                vol.Optional("guests", default=""): vol.All(_names, vol.Length(max=MAX_CARDS)),
                 vol.Optional("starter", default=False): cv.boolean,
                 vol.Optional("dessert", default=True): cv.boolean,
                 vol.Optional("drinks_per_guest", default=2): vol.All(

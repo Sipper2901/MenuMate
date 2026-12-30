@@ -52,6 +52,12 @@ tilbud i butikkerne i nærheden.
   sæt teksten ind under *Fra en besked*.
 - **Enkel visning:** tryk *Enkel visning* nederst på kortet, så er der kun aftensmaden, indkøbslisten
   og lageret. Den vælges på hver skærm eller med `view: simple`.
+- ♻️ **Brug det op:** ét tryk laver en hel menu af det, I har hjemme, også fra fryseren. Kokken laver
+  flere forslag, end der er brug for, og de retter, der bruger mest op og kræver færrest indkøb, bliver
+  valgt. Bagefter står der, hvor meget af lageret menuen bruger, og hvor få ting I skal købe.
+- 👥 **Gæstekort:** lav et kort til mormor eller familien Holm med det, de ikke tåler, og det, de ikke kan
+  lide. Tryk på kortet, når de kommer. Så holder kokken sig fra det og laver noget andet, end de fik de
+  tre seneste gange. MenuMate skriver selv på kortet, hvad der kom på bordet. Navnene bliver ikke sendt til AI'en.
 - **Aften med gæster:** skriv dato, hvor mange der kommer, og hvad de ikke tåler. Kokken laver hovedret og
   gerne forret og dessert. Har I [BarMate](https://github.com/Sipper2901/BarMate) (0.7.0 eller nyere),
   vælger den drinks, og alt kommer på den samme indkøbsliste. Har I
@@ -491,6 +497,8 @@ Tryk på ✨ øverst. Menuen er den samme i alle syv apps og viser kun det, dine
 - 📅 **Ugens overblik.** Affald, aftaler, opgaver, aftensmad, fødselsdage og garanti de næste syv dage. Vælg en telefon, så kommer det også som én besked om ugen.
 - ↩️ **Fortryd.** Når du sletter noget, er der en knap til at lægge det tilbage lige bagefter.
 - 🚀 **Kom i gang.** Se, hvad appen selv har fundet i dit Home Assistant, og sæt det op med ét tryk.
+- 🌙 **Godnat.** Det sidste, før I går i seng: hvad der er åbent eller tændt, hvad der sker i morgen, og hvad der skal op af fryseren.
+- 🩺 **Sundhedstjek.** Ét tryk viser, om alle apps har det godt, og hvad du kan gøre, hvis noget driller. Kan en app ikke gemme eller hente data i et døgn, får du besked på den telefon, du vælger.
 - 💾 **Backup af alle apps.** Ét tryk giver én fil med det hele fra alle dine Mate-apps, også fotos, kvitteringer og 3D-modeller. Når du henter den ind igen, ser du først, hvad der er i den, og vælger, hvilke apps den skal bruges til. Adgangskoder og nøgler er ikke med. Gem filen et sted, hvor kun du kan komme til den.
 - 🗓️ **Backup af sig selv.** Slå det til, så bliver der gemt en backup hver uge i mappen `mates_backup` ved siden af din opsætning, og de fire nyeste bliver gemt. Tryk *Prøv*, så ser du, om den kan bruges, uden at noget bliver ændret. Tag en kopi ned på din computer en gang imellem, for mappen ligger på den samme disk.
 
@@ -642,7 +650,7 @@ opsætning, entitets-id'er og en testguide.
 | `menumate.check_stock` / `answer_stock_check` / `set_check_date` | Spørg om lageret nu. Svar med `answer` (`yes`, `gone`, `later`) og evt. `names`. Vælg en dato for én vare med `name` og `date` (tom = automatisk) |
 | `menumate.check_weeks` | Se nu, om varerne til de gemte uger er på tilbud |
 | `menumate.check_bargains` | Se nu, om noget, I tit køber, er usædvanlig billigt |
-| `menumate.generate_plan` | Lav en ny menu. Valgfrit, kun for denne gang: `dinners`, `max_minutes`, `wishes`, `start_date` eller `period` (`rest_of_week`, `next_week`), `diets` (liste), `spice`, `saving` (sparemodus til/fra), `max_stores` (0 = ingen grænse), `favorite_stores` (højst to navne) |
+| `menumate.generate_plan` | Lav en ny menu. Valgfrit, kun for denne gang: `dinners`, `max_minutes`, `wishes`, `start_date` eller `period` (`rest_of_week`, `next_week`), `diets` (liste), `spice`, `saving` (sparemodus til/fra), `max_stores` (0 = ingen grænse), `favorite_stores` (højst to navne), `use_up` (lav menuen af det, I har hjemme) |
 | `menumate.replace_dish` | Skift retter på menuen. `dishes` (navne) og/eller `dates`, valgfrit `wishes` til de nye retter |
 | `menumate.set_cooking_time` | Hvor lang tid maden må tage: `minutes`. Uden `days` er det standardtiden; med `days` (fx `[sat, sun]`) kun de dage, og `minutes: 0` sætter dem tilbage til standarden |
 | `menumate.add_favorite_item` / `remove_favorite_item` | Ting, I gerne vil have i maden (`name`, gerne flere med komma). `always: true` = i alle retter, hvor det passer |
@@ -671,7 +679,8 @@ opsætning, entitets-id'er og en testguide.
 | `menumate.eat_from_freezer` / `remove_freezer_meal` | Læg et færdigt måltid på en dag: `meal` (id fra attributten `freezer_meals` på *Ugens menu*) og `date`. Eller fjern ét måltid |
 | `menumate.save_week` / `use_week` / `remove_week` | Gem retterne på menuen: valgfrit `name` og `dates`. Brug dem igen: `id` (fra attributten `saved_weeks` på *Ugens menu*) og `period` (`rest_of_week` eller `next_week`). Eller slet en gemt uge med `id` |
 | `menumate.make_lunches` | Madpakker til `dates` (op til 7), evt. `people` og `wishes` |
-| `menumate.plan_party` / `cancel_party` | Aften med gæster: `date`, `adults`, `children`, `time`, `wishes`, `allergies`, `starter`, `dessert`, `drinks_per_guest`, `lights` og `keep_dish`. Aflys med `date` |
+| `menumate.save_guest` / `remove_guest` | Lav et gæstekort: `name`, og evt. `adults`, `children`, `allergies`, `avoid` og `note`. Ret eller slet det med `id` (fra attributten `guest_cards` på *Ugens menu*) |
+| `menumate.plan_party` / `cancel_party` | Aften med gæster: `date`, `guests` (navne på gæstekort), `adults`, `children`, `time`, `wishes`, `allergies`, `starter`, `dessert`, `drinks_per_guest`, `lights` og `keep_dish`. Aflys med `date` |
 | `menumate.guests_tonight` | Gæster i aften med ét tryk: ret, drinks og lys ud fra jeres sidste aften med gæster. Valgfrit `adults` og `children` |
 | `menumate.save_to_fixmate` | Gem linje nummer `line` fra kvitteringen `id` som en ting i FixMate |
 | `menumate.cheap_oven` | Billigste tid til langtidsretten den dag (`date`). Kræver WattMate |

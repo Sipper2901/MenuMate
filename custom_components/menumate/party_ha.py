@@ -23,12 +23,15 @@ from . import mates
 from .const import WEEKDAYS
 from .engine.ai_output import Dish, Ingredient
 from .engine.allergy import allergen_in, allergen_name, clean_allergies
+from .engine.avoid import avoided_in
 from .engine.cookbook import MAX_AHEAD_DAYS, Extra
+from .engine.history import same_dish
 from .engine.lists import manual_key
 from .engine.planner import PlannedDinner
 from .engine.portions import MAX_GUESTS, day_units, household_portions
 from .engine.service import PlanError, PlanOutcome, replace_dishes
 from .engine.sides import DESSERT, LUNCH, STARTER, make_sides
+from .guests_ha import latest
 
 if TYPE_CHECKING:
     from .manager import MenuMateManager as _Base
@@ -51,7 +54,7 @@ def _unsafe_drink(drink: dict[str, Any], cannot: tuple[str, ...]) -> bool:
 class PartyMixin(_Base):
     def setup_party(self) -> None:
         # dato -> {"adults", "children", "allergies", "time", "lights", "lit", "drinks",
-        #          "rows", "extras", "ice"}
+        #          "rows", "extras", "ice", "notes", "cards"}
         self.parties: dict[str, dict[str, Any]] = {}
         self.lunch_people: list[str] = []  # dem, der fik madpakke sidst
         self.last_guests: tuple[int, int] = (2, 0)  # voksne og børn sidst, til gæsteknappen
@@ -164,11 +167,16 @@ class PartyMixin(_Base):
         at: time | None = None,
         lights: bool = True,
         keep_dish: bool = False,
+        guests: Iterable[str] = (),
     ) -> dict[str, Any]:
         """Menu, drinks, én indkøbsliste og lyset til en aften med gæster."""
         today, key = dt_util.now().date(), day.isoformat()
         if not today <= day <= today + timedelta(days=MAX_AHEAD_DAYS):
             raise ServiceValidationError(self.tr("extra_day", n=MAX_AHEAD_DAYS))
+        cards = self.cards(guests)
+        if not adults + children:  # så er det dem på kortene
+            adults = min(MAX_GUESTS, sum(c["adults"] for c in cards))
+            children = min(MAX_GUESTS, sum(c["children"] for c in cards))
         if not (0 <= adults <= MAX_GUESTS and 0 <= children <= MAX_GUESTS and adults + children):
             raise ServiceValidationError(self.tr("party_guests", n=MAX_GUESTS))
         if key in self.cooked:
@@ -180,12 +188,17 @@ class PartyMixin(_Base):
             keep_dish = False
         if keep_dish and current is None:
             raise ServiceValidationError(self.tr("party_no_dish"))
-        cannot = list(clean_allergies({"guests": list(allergies)}).get("guests", ()))
+        # Hvert kort for sig: der er en grænse for, hvor meget én kan have på sin liste
+        rows = [list(allergies), *(c["allergies"] for c in cards)]
+        clean = clean_allergies({str(i): row for i, row in enumerate(rows)})
+        cannot = list(dict.fromkeys(a for found in clean.values() for a in found))
+        had = [d for c in cards for v in latest(c, key) for d in v["dishes"]]
         base = self.settings
         unsafe = tuple(dict.fromkeys((*base.allergies, *cannot)))
         settings = replace(
             base,
             allergies=unsafe,
+            avoid=tuple(dict.fromkeys((*base.avoid, *(a for c in cards for a in c["avoid"])))),
             max_minutes=max(base.max_minutes, PARTY_MINUTES),
             day_minutes=(),
             date_minutes=(),
@@ -198,8 +211,8 @@ class PartyMixin(_Base):
         dinner = current or PlannedDinner(day, Dish(self.tr("party_dish"), 1, "", (), ()))
         dinner = replace(dinner, extra_adults=adults, extra_children=children)
         dinners = [*(d for d in self.dinners if d.day != day), dinner]
-        guests = self._guest_text(adults, children)
-        wish = self.tr("party_wish", guests=guests) + (f" {wishes.strip()}" if wishes else "")
+        coming = self._guest_text(adults, children)
+        wish = self.tr("party_wish", guests=coming) + (f" {wishes.strip()}" if wishes else "")
         notes: list[str] = []
         sides: list[tuple[str, Dish]] = []
 
@@ -220,18 +233,20 @@ class PartyMixin(_Base):
                 prices=self._price_book(today),
                 shelves=self.shelves,
                 done=self.done_days(self.dinners) - {day},
+                unwanted=had,
             )
             main = next(d.dish for d in outcome.dinners if d.day == day)
             if not main.ingredients:
                 raise PlanError(self.tr("party_failed"))
-            await self._courses(sides, notes, settings, main, wish, starter, dessert)
+            await self._courses(sides, notes, settings, main, wish, starter, dessert, had)
             return outcome
 
         async def only_sides() -> None:
             await self.async_pick_ai()
-            await self._courses(sides, notes, settings, dinner.dish, wish, starter, dessert)
+            await self._courses(sides, notes, settings, dinner.dish, wish, starter, dessert, had)
 
         if keep_dish:
+            notes += self._card_notes(dinner.dish, cards, key)
             if starter or dessert:
                 await self._locked(only_sides)
             self.dinners = sorted(dinners, key=lambda d: d.day)
@@ -277,11 +292,26 @@ class PartyMixin(_Base):
             "rows": [t for t in dict.fromkeys(map(str, bar.get("shopping") or ())) if t not in own],
             "extras": extras,
             "notes": notes,
+            "cards": [c["id"] for c in cards],
         }
         for text in self.parties[key]["rows"]:
             self.add_manual(text)
         await self._sides_changed()
         return self.party_state()[key]
+
+    def _card_notes(self, dish: Dish, cards: list[dict[str, Any]], day: str) -> list[str]:
+        """Bliver retten på dagen, siges det, hvis gæsterne lige har fået den eller ikke kan lide
+        den."""
+        notes = []
+        for card in cards:
+            if item := avoided_in(dish, card["avoid"]):
+                notes.append(self.tr("guest_avoid", dish=dish.name, item=item, names=card["name"]))
+            for visit in latest(card, day):
+                if any(same_dish(dish.name, d) for d in visit["dishes"]):
+                    on = f"{date.fromisoformat(visit['date']):%d.%m.%Y}"
+                    notes.append(self.tr("guest_had", names=card["name"], dish=dish.name, day=on))
+                    break
+        return notes
 
     def _guest_text(self, adults: int, children: int) -> str:
         parts = []
@@ -300,6 +330,7 @@ class PartyMixin(_Base):
         wish: str,
         starter: bool,
         dessert: bool,
+        had: list[str],
     ) -> None:
         """Forret og dessert. Finder kokken ikke på noget, bliver hovedretten stående."""
         for kind, wanted in ((STARTER, starter), (DESSERT, dessert)):
@@ -312,7 +343,7 @@ class PartyMixin(_Base):
                     1,
                     settings,
                     context=[main.name, *(d.name for _, d in sides)],
-                    already=[main.name, *(d.name for _, d in sides)],
+                    already=[main.name, *(d.name for _, d in sides), *had],
                     wishes=wish,
                 )
             except PlanError as err:
@@ -359,6 +390,7 @@ class PartyMixin(_Base):
         if self._lock.locked():
             raise ServiceValidationError(self.tr("busy"))
         row = self.parties.pop(key)
+        self.forget_visit(key, row.get("cards") or ())
         self.extras = [e for e in self.extras if e.id not in row["extras"] or e.done]
         self._drop_party_rows(row)
         dinners = [
@@ -396,6 +428,7 @@ class PartyMixin(_Base):
         today = dt_util.now().date().isoformat()
         dishes = {d.day.isoformat(): d.dish.name for d in self.dinners}
         names = {e.id: e.dish.name for e in self.extras}
+        cards = {c["id"]: c["name"] for c in self.guest_cards}
         return {
             day: {
                 "date": day,
@@ -409,6 +442,7 @@ class PartyMixin(_Base):
                 "sides": [names[i] for i in row["extras"] if i in names],
                 "allergies": [allergen_name(a, self.language) for a in row["allergies"]],
                 "notes": row["notes"],
+                "who": [cards[i] for i in row.get("cards") or () if i in cards],
             }
             for day, row in sorted(self.parties.items())
             if day >= today

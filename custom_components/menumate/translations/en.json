@@ -128,7 +128,7 @@
               "organic": "Choose whether the items should be organic. \"Prefer\" uses organic offers when there are any. \"Only\" takes organic offers only and says so when there are none.",
               "preferred_products": "One per line. On the left what the recipe says (several with commas), on the right what you buy. Used in recipes, offers and the shopping list. Can also be changed on the card's Pantry tab.",
               "milk": "When a recipe just says «milk», this one is used. If it says another fresh milk (e.g. whole milk), you are told on the dish and choose yourself. Coconut milk, buttermilk, oat milk etc. are not touched.",
-              "avoid_items": "Separated by commas, e.g. mushrooms, coriander, raisins. The AI is told, and MenuMate itself rejects dishes with it (svampe also covers champignon etc.). Can also be changed on the card.",
+              "avoid_items": "Separated by commas, e.g. mushrooms, coriander, raisins. The AI is told, and MenuMate itself rejects dishes with it (mushrooms also cover champignons etc.). Can also be changed on the card.",
               "in_season": "The chef is told which fruit and vegetables are in season in Denmark now and likes to use them. What you have at home and the offers come first."
             }
           },
@@ -770,6 +770,10 @@
         "theme": {
           "name": "Theme",
           "description": "E.g. Italian. Left out = the theme chosen on the card, otherwise the chef decides"
+        },
+        "use_up": {
+          "name": "Use it up",
+          "description": "Make the menu from what you have at home, and buy as little as possible."
         }
       }
     },
@@ -1162,7 +1166,7 @@
       "fields": {
         "name": {
           "name": "Item",
-          "description": "E.g. svampe or «koriander, rosiner»."
+          "description": "E.g. mushrooms or «coriander, raisins»."
         }
       }
     },
@@ -1172,7 +1176,7 @@
       "fields": {
         "name": {
           "name": "Item",
-          "description": "E.g. svampe."
+          "description": "E.g. mushrooms."
         }
       }
     },
@@ -1748,7 +1752,7 @@
       "fields": {
         "id": {
           "name": "Suggestion",
-          "description": "The suggestion's id from the Estimated price sensor (the review attribute)."
+          "description": "The suggestion's id from the “Estimated shopping cost” sensor (the review attribute)."
         },
         "accept": {
           "name": "Use it",
@@ -2166,7 +2170,7 @@
       "fields": {
         "id": {
           "name": "Id",
-          "description": "The timer id from the menu sensor."
+          "description": "The timer id from the “This week's menu” sensor."
         }
       }
     },
@@ -2378,7 +2382,7 @@
       "fields": {
         "meal": {
           "name": "Meal",
-          "description": "The meal's id from the \"Weekly menu\" sensor (freezer_meals)."
+          "description": "The meal's id from the \"This week's menu\" sensor (freezer_meals)."
         },
         "date": {
           "name": "Date",
@@ -2392,7 +2396,7 @@
       "fields": {
         "meal": {
           "name": "Meal",
-          "description": "The meal's id from the \"Weekly menu\" sensor (freezer_meals)."
+          "description": "The meal's id from the \"This week's menu\" sensor (freezer_meals)."
         }
       }
     },
@@ -2416,7 +2420,7 @@
       "fields": {
         "id": {
           "name": "Week",
-          "description": "The week's id from the “Weekly menu” sensor (saved_weeks)."
+          "description": "The week's id from the “This week's menu” sensor (saved_weeks)."
         },
         "period": {
           "name": "Period",
@@ -2430,7 +2434,7 @@
       "fields": {
         "id": {
           "name": "Week",
-          "description": "The week's id from the “Weekly menu” sensor (saved_weeks)."
+          "description": "The week's id from the “This week's menu” sensor (saved_weeks)."
         }
       }
     },
@@ -2449,6 +2453,50 @@
         "wishes": {
           "name": "Wishes",
           "description": "E.g. \"no rye bread\"."
+        }
+      }
+    },
+    "save_guest": {
+      "name": "Save guest card",
+      "description": "Make a guest card or change one. Fields left empty are not changed.",
+      "fields": {
+        "id": {
+          "name": "ID",
+          "description": "The card to change. Leave empty to make a new one."
+        },
+        "name": {
+          "name": "Name",
+          "description": "E.g. \"Grandma\" or \"The Holms\"."
+        },
+        "adults": {
+          "name": "Adults",
+          "description": "The number of adults on the card."
+        },
+        "children": {
+          "name": "Children",
+          "description": "The number of children on the card."
+        },
+        "allergies": {
+          "name": "Can't have",
+          "description": "E.g. \"gluten, shellfish\"."
+        },
+        "avoid": {
+          "name": "Doesn't like",
+          "description": "E.g. \"mushrooms, coriander\"."
+        },
+        "note": {
+          "name": "Note",
+          "description": "E.g. \"no coffee in the evening\"."
+        }
+      }
+    },
+    "remove_guest": {
+      "name": "Delete guest card",
+      "description": "Can be undone for 10 minutes.",
+      "fields": {
+        "id": {
+          "name": "ID",
+          "description": "The card to delete."
         }
       }
     },
@@ -2499,6 +2547,10 @@
         "keep_dish": {
           "name": "Keep the dish",
           "description": "Use the dish already on that day."
+        },
+        "guests": {
+          "name": "Guest cards",
+          "description": "Names on guest cards, e.g. \"Grandma, The Holms\". Without a number of guests, the number on the cards is used."
         }
       }
     },
@@ -2587,6 +2639,10 @@
     "rema": {
       "title": "MenuMate can't fetch REMA 1000's prices",
       "description": "REMA 1000 hasn't answered for two days, so the prices of its items are estimates. It usually fixes itself."
+    },
+    "disk": {
+      "title": "MenuMate can't save",
+      "description": "The disk is full or can't be written to. What you change in the Mate apps now may be lost. Check storage in Settings → System → Storage."
     }
   }
 }

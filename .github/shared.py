@@ -19,6 +19,7 @@ FILES = {  # filen og de apps, der ikke har den
     "custom_components/{app}/mates.py": (),
     "custom_components/{app}/copies.py": (),
     "custom_components/{app}/problems.py": (),
+    "custom_components/{app}/health.py": (),
     "custom_components/{app}/speak.py": ("BarMate", "MenuMate", "RoomMate"),
     "custom_components/{app}/diagnostics.py": ("MenuMate",),
     "custom_components/{app}/undo.py": ("RoomMate",),
@@ -26,12 +27,15 @@ FILES = {  # filen og de apps, der ikke har den
     "custom_components/{app}/frontend/look.js": (),
     "tests/test_hub.py": (),
     "tests/test_problems.py": (),
+    "tests/test_health.py": (),
     "tests/test_undo.py": ("RoomMate",),
     "tests/test_diagnostics.py": ("MenuMate",),
     ".github/shared.py": (),
     ".github/browser/run.py": (),
     ".github/browser/stress.py": (),
     ".github/lint/eslint.config.mjs": (),
+    ".github/lint/check.mjs": (),
+    ".github/lint/calls.py": (),
     ".github/lint/package.json": (),
     ".github/lint/package-lock.json": (),
 }
@@ -40,6 +44,7 @@ ELSEWHERE = {
     ("RoomMate", "custom_components/{app}/frontend/look.js"): "src/look.js",
     ("MenuMate", "tests/test_hub.py"): "tests/ha/test_hub.py",
     ("MenuMate", "tests/test_problems.py"): "tests/ha/test_problems.py",
+    ("MenuMate", "tests/test_health.py"): "tests/ha/test_health.py",
     ("MenuMate", "tests/test_undo.py"): "tests/ha/test_undo.py",
 }
 

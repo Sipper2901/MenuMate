@@ -25,6 +25,7 @@ PHASES = {
     "adjust": "ai",
     "prices": "shop",
     "cheapest": "shop",
+    "home": "shop",
     "list": "shop",
     "review": "shop",
     "target": "ai",

@@ -49,7 +49,7 @@ class MatesMixin(_Base):
         self.away: dict[str, Any] | None = None
 
     def load_mates(self, data: dict[str, Any]) -> None:
-        away = data.get("away")
+        away, self.away = data.get("away"), None
         if isinstance(away, dict):
             days = [str(d) for d in away.get("days") or []]
             self.away = {"days": days, "back": away.get("back") or None}
@@ -68,6 +68,7 @@ class MatesMixin(_Base):
                 "MenuMate",
                 "",  # kortet bor på et dashboard, så der åbnes en enhed i stedet
                 today=self.mate_today,
+                night=self.mate_night,
                 shop=self.mate_shop,
                 guests=self.async_guests_tonight,
                 dinner=self.mate_dinner,
@@ -143,6 +144,20 @@ class MatesMixin(_Base):
                 text = {"text": row["text"], "note": self.tr("mate_cake"), "level": "today"}
                 rows.append({"id": f"birthday-{row['id']}", "icon": "🎂", **text})
         return [{**row, "entity": entity} for row in rows]
+
+    def mate_night(self) -> list[dict[str, Any]]:
+        """Det, der skal op af fryseren i aften, for at maden kan nå at tø."""
+        today = dt_util.now().date()
+        rows = []
+        for dinner in sorted(self.dinners, key=lambda d: d.day):
+            key = dinner.day.isoformat()
+            if not self.thaw_on or dinner.day <= today or key in self.cooked or key in self.skipped:
+                continue
+            due = [r["text"] for r in self.thaw_info(dinner) if r["take_out"] == today.isoformat()]
+            if due:
+                text = self.tr("mate_thaw", items=", ".join(due))
+                rows.append({"icon": "❄️", "text": text, "note": dinner.dish.name})
+        return rows
 
     def mate_find(self) -> list[dict[str, Any]]:
         """Alt, man kan søge i fra ✨-menuen: menuen, opskrifter, lager, fryser og kvitteringer."""

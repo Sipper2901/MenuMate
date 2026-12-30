@@ -1,8 +1,8 @@
 """✨-menuen: det, Mate-apps'ene kan sammen. Filen er ens i alle syv apps.
 
-I dag, scan hvad som helst, gæster, rejse, det sparede, beskeder, kom i gang og backup. Hver app
-melder selv, hvad den kan være med til (se mates.py), og her bliver det kun samlet. Den app, der
-starter først, laver menuen, og den lever, til den sidste app er stoppet.
+I dag, godnat, scan hvad som helst, gæster, rejse, det sparede, beskeder, kom i gang, backup og
+sundhedstjek. Hver app melder selv, hvad den kan være med til (se mates.py), og her bliver det kun
+samlet. Den app, der starter først, laver menuen, og den lever, til den sidste app er stoppet.
 """
 
 from __future__ import annotations
@@ -34,7 +34,7 @@ from homeassistant.helpers.http import KEY_HASS
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from . import copies, mates, post
+from . import copies, health, mates, post
 
 _LOGGER = logging.getLogger(__name__)
 KEY = "mates_hub"
@@ -43,6 +43,7 @@ ATTACHMENTS = 2  # en AI, der kan se billeder (AITaskEntityFeature.SUPPORT_ATTAC
 MAX_PHOTO = 12 * 1024 * 1024
 KEEP = timedelta(hours=1)  # så længe ligger en backup klar til at blive hentet eller brugt
 WEEKLY = 7  # dage mellem de backupper, der kommer af sig selv
+ALARM = 9  # klokken, der bliver sagt til, når noget har været galt længe
 WEEK = {"phones": [], "day": 6, "hour": 18}  # ugens overblik: søndag kl. 18
 MAX_FOUND, MAX_WEEK = 40, 60
 LEVELS = {"now": 0, "today": 1, "running": 2, "info": 3}
@@ -162,6 +163,10 @@ class Hub:
         self.bad = ""  # hvorfor den sidste ikke lykkedes
         self.week: dict[str, Any] = dict(WEEK)
         self.week_told = ""
+        self.alarm: list[
+            str
+        ] = []  # telefoner, der får besked, når noget bliver ved med at være galt
+        self.alarmed: list[str] = []  # det, der er sagt til om
 
     async def load(self) -> None:
         async with self._lock:
@@ -172,6 +177,8 @@ class Hub:
             self.auto, self.bad = data.get("auto") is not False, str(data.get("bad") or "")
             self.week = {**WEEK, **(data.get("week") or {})}
             self.week_told = str(data.get("week_told") or "")
+            self.alarm = [str(p) for p in data.get("alarm") or []]
+            self.alarmed = [str(p) for p in data.get("alarmed") or []]
             with suppress(copies.CopyError):
                 self.kept = await copies.kept(self.hass)
             self.brain.away = bool(self.trip)
@@ -202,7 +209,8 @@ class Hub:
     async def _save(self) -> None:
         await self._store.async_save(
             {"trip": self.trip, "ai": self.ai, "auto": self.auto, "bad": self.bad,
-             "week": self.week, "week_told": self.week_told}
+             "week": self.week, "week_told": self.week_told, "alarm": self.alarm,
+             "alarmed": self.alarmed}
         )  # fmt: skip
 
     async def _minute(self, now: datetime) -> None:
@@ -216,6 +224,10 @@ class Hub:
                 await self.tell_week(local.date())
             if self.auto and (local.hour, local.minute) == (3, 40) and self._due(local.date()):
                 await self.weekly()
+            if local.minute == 1:
+                await health.check_disk(self.hass)
+                if local.hour == ALARM:
+                    await self.tell_wrong()
         if not self._copying.locked():
             await self._drop_old(dt_util.utcnow())
             if now.minute == 0:
@@ -294,11 +306,35 @@ class Hub:
         if text := self._week_text(today):
             await self._tell("Ugen, der kommer" if self.danish else "The week ahead", text)
 
-    async def _tell(self, title: str, text: str) -> None:
-        data = {"title": f"📅 {title}", "message": text, "data": {"tag": "mates-week"}}
-        for phone in self.week["phones"]:
+    async def _tell(self, title: str, text: str, tag: str = "week") -> None:
+        icon, phones = ("📅", self.week["phones"]) if tag == "week" else ("🩺", self.alarm)
+        data = {"title": f"{icon} {title}", "message": text, "data": {"tag": f"mates-{tag}"}}
+        for phone in phones:
             with suppress(HomeAssistantError):
                 await post.send(self.hass, phone, data)
+
+    def age(self, day: str) -> int:
+        """Dage siden den dag."""
+        return (dt_util.now().date() - date.fromisoformat(day)).days
+
+    async def tell_wrong(self) -> None:
+        """Noget har været galt længe. Det bliver sagt én gang, og igen, hvis det kommer tilbage."""
+        if not self.alarm:
+            return
+        found = await health.lasting(self, NAMES)
+        new = [text for key, text in found.items() if key not in self.alarmed]
+        if sorted(found) != sorted(self.alarmed):
+            self.alarmed = list(found)
+            await self._save()
+        if new:
+            title = "Noget trænger til et kig" if self.danish else "Something needs a look"
+            await self._tell(title, "\n".join(f"• {t}" for t in new[:10]), "wrong")
+
+    async def set_alarm(self, data: Mapping[str, Any]) -> None:
+        known = set(post.phones(self.hass).values()) | set(self.alarm)
+        self.alarm = [p for p in dict.fromkeys(map(str, data["phones"])) if p in known]
+        self.alarmed = []
+        await self._save()
 
     async def set_week(self, data: Mapping[str, Any]) -> None:
         known = set(post.phones(self.hass).values()) | set(self.week["phones"])
@@ -326,7 +362,8 @@ class Hub:
             "apps": mates.apps(hass),
             "part": "morning" if 4 <= now.hour < 11 else "night" if now.hour >= 20 else "day",
             "today": self.today(),
-            "night": mates.ask(hass, "night").get("roommate", []),
+            "night": (night := mates.ask(hass, "night")).get("roommate", []),
+            "also_night": [r for app, rows in night.items() if app != "roommate" for r in rows],
             "can_night": mates.has(hass, "roommate", "shut_down"),
             "can_guests": mates.has(hass, "menumate", "guests"),
             "trip": self.trip,
@@ -344,7 +381,10 @@ class Hub:
             "can_find": any("find" in a["offers"] for a in mates.apps(hass).values()),
             "week": self.coming(),
             "week_to": self.week if admin else None,
-            "phones": sorted({*post.phones(hass).values(), *self.week["phones"]}) if admin else [],
+            "phones": sorted({*post.phones(hass).values(), *self.week["phones"], *self.alarm})
+            if admin
+            else [],
+            "alarm": self.alarm if admin else None,
             "auto": self.auto,
             "kept": self.kept if admin else [],
             "auto_bad": self.bad if admin else "",
@@ -475,7 +515,8 @@ class Hub:
                 if (path := await mates.call(self.hass, app, "backup")) is None:
                     raise HubError("make")
                 parts[app] = path
-            settings = {"post": self.brain.settings, "ai": self.ai, "week": self.week}
+            settings = {"post": self.brain.settings, "ai": self.ai, "week": self.week,
+                        "alarm": {"phones": self.alarm}}  # fmt: skip
             path = await copies.pack(self.hass, parts, settings)
             if keep:
                 return path
@@ -541,6 +582,7 @@ class Hub:
                 self.ai = str(box.settings.get("ai") or "")[:255]
                 with suppress(HubError, KeyError, TypeError, ValueError, AttributeError):
                     await self.set_week(box.settings["week"])
+                    await self.set_alarm(box.settings["alarm"])
                 await self._save()
                 did.append("Beskeder er hentet" if self.danish else "Notifications are restored")
             if not did:
@@ -697,6 +739,10 @@ async def _act(hub: Hub, action: str, data: dict[str, Any], user: User) -> Any:
         return None
     if action == "week":
         return await hub.set_week(data)
+    if action == "health":
+        return {"rows": await health.look(hub, NAMES)}
+    if action == "alarm":
+        return await hub.set_alarm(data)
     if action == "auto":
         hub.auto = data["on"] is True
         return await hub._save()
@@ -715,8 +761,8 @@ async def _act(hub: Hub, action: str, data: dict[str, Any], user: User) -> Any:
 
 
 ACTIONS = ("trip", "guests", "night", "place", "find", "undo", "post", "ai", "setup", "backup",
-           "restore", "week", "auto", "try")  # fmt: skip
-ADMIN = ("post", "ai", "setup", "backup", "restore", "week", "auto", "try")
+           "restore", "week", "auto", "try", "health", "alarm")  # fmt: skip
+ADMIN = ("post", "ai", "setup", "backup", "restore", "week", "auto", "try", "health", "alarm")
 
 
 @websocket_api.websocket_command(

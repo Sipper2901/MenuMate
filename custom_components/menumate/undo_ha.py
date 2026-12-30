@@ -28,7 +28,7 @@ else:
 
 BOOK = ("recipes", "recipe_info", "recipe_bin")
 NAMES = ("options", "pantry", "meals", "ledger", "prices", "manual_items", "manual_stores", "weeks",
-         "thrown", *BOOK)  # fmt: skip
+         "thrown", "guest_cards", *BOOK)  # fmt: skip
 
 
 def _named(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -77,6 +77,7 @@ class UndoMixin(_Base):
             manual_stores=dict(self.manual_stores),
             weeks=deepcopy(self.weeks),
             thrown=list(self.thrown),
+            guest_cards=deepcopy(self.guest_cards),
             recipes=_named(book["recipes"]),
             recipe_info=deepcopy(book["recipe_info"]),
             recipe_bin=deepcopy(book["recipe_bin"]),
@@ -120,7 +121,7 @@ class UndoMixin(_Base):
             self.ledger = Ledger.from_dict(new.ledger)
         if "prices" in changed:
             self.prices = PriceBook.from_dict(new.prices)
-        for name in ("meals", "manual_items", "manual_stores", "weeks", "thrown"):
+        for name in ("meals", "manual_items", "manual_stores", "weeks", "thrown", "guest_cards"):
             if name in changed:
                 setattr(self, name, getattr(new, name))
         if changed.intersection(BOOK):

@@ -13,6 +13,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # Tjekket henter filer fra GitHub og kan fejle, hvis GitHub hikker. Så prøves der én gang til,
+      # og der kommer kun en fejlmail, hvis det også går galt anden gang.
       - uses: hacs/action@main
+        id: first
+        continue-on-error: true
         with:
           category: integration
+          ignore: topics # emneord sættes i hånden på repoets forside
+      - if: steps.first.outcome == 'failure'
+        run: sleep 90
+      - if: steps.first.outcome == 'failure'
+        uses: hacs/action@main
+        with:
+          category: integration
+          ignore: topics

@@ -70,6 +70,10 @@ generate_plan:
       required: false
       selector:
         boolean:
+    use_up:
+      required: false
+      selector:
+        boolean:
     days:
       required: false
       selector:
@@ -1739,12 +1743,48 @@ make_lunches:
     wishes:
       selector:
         text:
+save_guest:
+  fields:
+    id:
+      selector:
+        text:
+    name:
+      selector:
+        text:
+    adults:
+      selector:
+        number:
+          min: 0
+          max: 20
+    children:
+      selector:
+        number:
+          min: 0
+          max: 20
+    allergies:
+      selector:
+        text:
+    avoid:
+      selector:
+        text:
+    note:
+      selector:
+        text:
+remove_guest:
+  fields:
+    id:
+      required: true
+      selector:
+        text:
 plan_party:
   fields:
     date:
       required: true
       selector:
         date:
+    guests:
+      selector:
+        text:
     adults:
       default: 0
       selector:
