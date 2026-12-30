@@ -27,6 +27,8 @@ jobs:
       - run: python .github/requirements.py > ha.txt && pip install -r ha.txt
       - run: ruff check .
       - run: ruff format --check .
+      - if: matrix.part == 'tests/ha/test_v0330.py' # én gang er nok
+        run: python .github/lint/calls.py
       - run: python -m pytest ${{ matrix.part }} -q -n auto --dist worksteal
   # Fejl i skærmens kode, som testene ikke trykker sig frem til
   lint:
@@ -38,6 +40,8 @@ jobs:
           node-version: 22
       - run: npm ci --prefix .github/lint
       - run: .github/lint/node_modules/.bin/eslint -c .github/lint/eslint.config.mjs custom_components/menumate/frontend
+      # Kald med forkerte argumenter, og felter, som ingen skriver
+      - run: node .github/lint/check.mjs custom_components/menumate/frontend custom_components/menumate
   # Et rigtigt Home Assistant og en rigtig browser, der trykker løs på siden og kortet
   browser:
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'

@@ -61,6 +61,8 @@ async def test_thaw_reminder_the_evening_before(hass, menu) -> None:
     assert len(await manager.async_check_thaw()) == 1
     assert "hakket svinekød til i morgen: Frikadeller" in phone[0].data["message"]
     assert await manager.async_check_thaw() == [] and len(phone) == 1  # kun én gang om dagen
+    [row] = manager.mate_night()  # og på godnat-siden i ✨-menuen
+    assert row["note"].startswith("Frikadeller") and "hakket svinekød op af" in row["text"]
     await _do(hass, "check_thaw")
     assert len(phone) == 2
 

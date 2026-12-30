@@ -227,6 +227,7 @@ GENERATE_SCHEMA = vol.Schema(
         ),
         vol.Optional("days"): vol.All(cv.ensure_list, [vol.In(DAY_KEYS)], vol.Length(min=1)),
         vol.Optional("leftovers"): vol.In(LEFTOVERS_CHOICES),
+        vol.Optional("use_up", default=False): cv.boolean,
     }
 )
 DAYS_SCHEMA = vol.Schema(
@@ -772,6 +773,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             if "days" in call.data
             else None,
             leftovers=_leftovers(call.data.get("leftovers")),
+            use_up=call.data["use_up"],
         )
 
     async def replace(call: ServiceCall) -> None:

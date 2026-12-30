@@ -415,6 +415,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "step_prices": "finder priser på {items} varer til {dishes} retter",
         "step_cheapest": "vælger de {n} billigste af {total} retter",
         "step_list": "skriver indkøbslisten",
+        "step_home": "vælger de {n} af {total} retter, der bruger mest af det, I har",
         "step_ask_saving_first": "beder AI'en om {asked} forslag",
         "step_ask_saving": "beder AI'en om {asked} forslag mere – har {have} af {want}",
         "step_got_saving": "har {have} af {want} forslag",
@@ -487,6 +488,12 @@ MESSAGES: dict[str, dict[str, str]] = {
         "lunch_days": "Vælg 1-{n} dage fra i dag og frem",
         "party_guests": "Skriv, hvor mange gæster der kommer (1-{n})",
         "party_exists": "Der er allerede planlagt gæster den dag. Aflys først",
+        "guest_unknown": "Der er ikke noget gæstekort til {name}",
+        "guest_name": "Skriv, hvad gæsten hedder",
+        "guest_exists": "{name} har allerede et gæstekort",
+        "guests_full": "Der kan højst gemmes {n} gæstekort. Slet et først",
+        "guest_had": "{names} fik {dish} den {day}",
+        "guest_avoid": "{dish} indeholder {item}, som {names} ikke kan lide",
         "party_none": "Der er ikke planlagt gæster den dag",
         "party_no_dish": "Der er ingen ret at beholde den dag",
         "party_dish": "Gæstemiddag",
@@ -498,6 +505,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "mate_guests": "Gæster: {guests} {time}",
         "mate_receipt": "Kvittering {store}",
         "mate_failed": "{app} kunne ikke gemme den. Prøv igen.",
+        "mate_thaw": "Tag {items} op af fryseren",
         "mate_cake": "Skal der kage eller livretten på menuen?",
         "mate_recipe": "Opskrift",
         "mate_pantry": "På lager",
@@ -546,6 +554,16 @@ MESSAGES: dict[str, dict[str, str]] = {
         "milk_note": "{day}: {dish} bruger {recipe}, men I plejer at bruge {usual}",
         "no_milk_chosen": "Vælg først, hvilken mælk I plejer at bruge",
         "milk_not_in_dish": "{recipe} står ikke i retten den dag",
+        "use_up_wish": (
+            "Hele menuen skal laves af det, vi har hjemme. Køb så lidt som muligt: højst to eller "
+            "tre billige ting pr. ret, og gerne ingen. Brug forskellige ting i hver ret, så så "
+            "meget som muligt bliver brugt op."
+        ),
+        "use_up_empty": "Der er ikke noget på lageret at lave en menu af. Skriv det ind først",
+        "use_up_used": "♻️ Menuen bruger {n} af de {total} ting, I har hjemme.",
+        "use_up_buy": "Der skal kun købes {n} varer.",
+        "use_up_buy_one": "Der skal kun købes 1 vare.",
+        "use_up_buy_none": "Der skal ikke købes noget.",
         "leftovers_wish": (
             "Én af retterne laves i dobbelt portion, så resterne kan spises dagen efter. Lav "
             "mindst én ret, der er god som rester og kan varmes op, fx en gryderet eller lasagne."
@@ -1334,6 +1352,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "step_prices": "finding prices for {items} items for {dishes} dishes",
         "step_cheapest": "picking the {n} cheapest of {total} dishes",
         "step_list": "writing the shopping list",
+        "step_home": "picking the {n} of {total} dishes that use the most of what you have",
         "step_ask_saving_first": "asking the AI for {asked} suggestions",
         "step_ask_saving": "asking the AI for {asked} more suggestions – has {have} of {want}",
         "step_got_saving": "has {have} of {want} suggestions",
@@ -1407,6 +1426,12 @@ MESSAGES: dict[str, dict[str, str]] = {
         "lunch_days": "Choose 1-{n} days from today onwards",
         "party_guests": "Enter how many guests are coming (1-{n})",
         "party_exists": "Guests are already planned that day. Cancel first",
+        "guest_unknown": "There is no guest card for {name}",
+        "guest_name": "Enter the guest's name",
+        "guest_exists": "{name} already has a guest card",
+        "guests_full": "{n} guest cards can be saved at most. Delete one first",
+        "guest_had": "{names} had {dish} on {day}",
+        "guest_avoid": "{dish} contains {item}, which {names} doesn't like",
         "party_none": "No guests are planned that day",
         "party_no_dish": "There is no dish to keep that day",
         "party_dish": "Guest dinner",
@@ -1418,6 +1443,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "mate_guests": "Guests: {guests} {time}",
         "mate_receipt": "Receipt {store}",
         "mate_failed": "{app} could not save it. Try again.",
+        "mate_thaw": "Take {items} out of the freezer",
         "mate_cake": "Time for cake, or their favourite dinner?",
         "mate_recipe": "Recipe",
         "mate_pantry": "In stock",
@@ -1467,6 +1493,16 @@ MESSAGES: dict[str, dict[str, str]] = {
         "milk_note": "{day}: {dish} uses {recipe}, but you usually use {usual}",
         "no_milk_chosen": "First choose which milk you usually use",
         "milk_not_in_dish": "{recipe} is not in the dish that day",
+        "use_up_wish": (
+            "The whole menu must be made from what we have at home. Buy as little as possible: at "
+            "most two or three cheap things per dish, and preferably none. Use different things in "
+            "each dish, so as much as possible is used up."
+        ),
+        "use_up_empty": "There is nothing in the pantry to make a menu from. Enter it first",
+        "use_up_used": "♻️ The menu uses {n} of the {total} things you have at home.",
+        "use_up_buy": "You only need to buy {n} items.",
+        "use_up_buy_one": "You only need to buy 1 item.",
+        "use_up_buy_none": "You don't need to buy anything.",
         "leftovers_wish": (
             "One of the dishes is made as a double portion, so the leftovers can be eaten the "
             "next day. Make at least one dish that is good as leftovers and can be reheated, "

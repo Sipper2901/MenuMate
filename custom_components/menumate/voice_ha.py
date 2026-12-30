@@ -86,7 +86,9 @@ class VoiceMixin(_Base):
             "MenuMate",
             _LOGGER.log,
         )
-        if unsub is not None:
+        if unsub is not None and self._closed:
+            unsub()  # integrationen blev lukket imens
+        elif unsub is not None:
             self._voice_unsub.append(unsub)
 
     async def _heard(

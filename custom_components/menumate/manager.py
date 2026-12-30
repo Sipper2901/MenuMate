@@ -215,6 +215,7 @@ from .engine.why import keyed
 from .extras import ExtrasMixin
 from .feedback_ha import FeedbackMixin, OwnPurchaseMixin
 from .freezer_ha import FreezerMixin
+from .guests_ha import GuestsMixin
 from .instore_ha import StoreNoticeMixin
 from .kitchen_ha import KitchenMixin
 from .list_ha import NoticeMixin, OwnPriceMixin
@@ -291,6 +292,7 @@ class MenuMateManager(
     AllergyMixin,
     FreezerMixin,
     WeeksMixin,
+    GuestsMixin,
     PartyMixin,
 ):
     """Ejer personer, lager, historik, ugens menu og indkøbsliste."""
@@ -331,6 +333,7 @@ class MenuMateManager(
         self.setup_freezer()
         self.setup_weeks()
         self.setup_party()
+        self.setup_guests()
         self.setup_mates()
         self.setup_undo()
 
@@ -366,6 +369,7 @@ class MenuMateManager(
         self.last_error: str | None = None
         self._ai_calls = 0
         self._target: tuple[int, int] = (0, 0)  # (retter, forslag) i den menu, der laves nu
+        self._from_home = False  # brug det op: de bliver ikke valgt efter prisen
         self._work_task: asyncio.Task[PlanOutcome] | None = None
         # Kokkens sjove tekst skifter jævnligt; den nyttige del (fx "har 3 af 7 retter") bliver.
         self._phrases = PhraseBag()
@@ -853,6 +857,7 @@ class MenuMateManager(
         self.load_freezer(data)
         self.load_weeks(data)
         self.load_party(data)
+        self.load_guests(data)
         self.thaw_told = [str(x) for x in data.get("thaw_told") or []]
         approved = data.get("approved_at")
         self.approved_at = dt_util.parse_datetime(approved) if approved else None
@@ -930,6 +935,7 @@ class MenuMateManager(
             "weeks": self.weeks,
             "week_offers": self.week_offers,
             "week_told": self.week_told,
+            **self.save_guests(),  # før save_party: den glemmer de aftener, der er gået
             **self.save_party(),
             **self.save_mates(),
             "milk_ok": self.milk_ok,
@@ -1187,6 +1193,7 @@ class MenuMateManager(
             return
         if step == "target":
             self._target = (int(values.get("count") or 0), int(values.get("pool") or 0))
+            self._from_home = bool(values.get("home"))
             return
         phase = PHASES.get(step, "ai")
         count, pool = self._target
@@ -1209,7 +1216,7 @@ class MenuMateManager(
         else:
             key = f"step_{step}"
         detail = self.tr(key, **values)
-        if saving and not whole and step in ("ask", "got"):
+        if saving and not whole and not self._from_home and step in ("ask", "got"):
             extra = "step_saving_one" if count == 1 else "step_saving_many"
             detail = f"{detail} · {self.tr(extra, count=count)}"
         self._phase = phase
@@ -1273,6 +1280,7 @@ class MenuMateManager(
         favorite_stores: list[str] | None = None,
         weekdays: list[int] | None = None,
         leftovers: str | None = None,
+        use_up: bool = False,
         automatic: bool = False,
     ) -> PlanOutcome:
         """Lav en ny menu og indkøbsliste.
@@ -1321,6 +1329,8 @@ class MenuMateManager(
                 overrides["spice"] = valid_spice(spice)
             if saving is not None:
                 overrides["pool_factor"] = max(settings.pool_factor, 2) if saving else 1
+            if use_up:
+                overrides["use_up"] = True
             if max_stores is not None:
                 overrides["max_stores"] = max(0, min(9, int(max_stores)))
             if favorite_stores is not None:

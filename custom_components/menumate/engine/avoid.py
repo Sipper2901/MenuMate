@@ -15,7 +15,7 @@ from .ingredients import normalise_name
 
 MAX_AVOID = 40
 
-# Et ord -> varer, der også hører under det. Kun danske navne: det er dem, der kontrolleres.
+# Et ord -> varer, der også hører under det. De engelske ord står i ENGLISH.
 GROUPS: dict[str, tuple[str, ...]] = {
     "svampe": (
         "svamp",
@@ -69,6 +69,7 @@ GROUPS: dict[str, tuple[str, ...]] = {
 EXCLUDE: dict[str, tuple[str, ...]] = {
     "løg": ("hvid", "forår", "rød", "skalot", "perle", "pur", "sylte"),
     "nødder": ("muskat", "kokos"),
+    "oliven": ("olivenolie",),
     "fisk": ("tørrede",),  # "soltørrede tomater" er ikke ørred
     "ørred": ("tørrede",),
     "svinekød": ("grissini",),
@@ -84,6 +85,36 @@ EXCLUDE: dict[str, tuple[str, ...]] = {
     "bønner": ("kaffebøn",),
     "mælk": ("kokosmælk", "havremælk", "sojamælk", "mandelmælk", "rismælk"),
     "smør": ("jordnøddesmør", "peanutsmør", "mandelsmør", "kakaosmør"),
+}
+# Skrevet på engelsk: det danske ord, hvis varer også skal findes, og engelske navne som hele ord.
+_FISH = (
+    "fish salmon cod tuna mackerel herring trout haddock plaice pollock halibut anchovy anchovies"
+)
+_NUTS = "nut nuts almond almonds walnut walnuts hazelnut hazelnuts cashew cashews pecan pecans"
+_CHEESE = "cheese parmesan mozzarella feta cheddar halloumi ricotta mascarpone gouda brie"
+ENGLISH: dict[str, tuple[str, frozenset[str]]] = {
+    key: (danish, frozenset(words.split()))
+    for keys, danish, words in (
+        (
+            "mushroom mushrooms",
+            "svampe",
+            "mushroom mushrooms champignon champignons chanterelle chanterelles portobello",
+        ),
+        ("nut nuts", "nødder", f"{_NUTS} pistachio pistachios macadamia macadamias"),
+        ("fish", "fisk", _FISH),
+        (
+            "shellfish seafood",
+            "skaldyr",
+            "shellfish shrimp shrimps prawn prawns mussel mussels crab lobster squid clam clams",
+        ),
+        ("cheese", "ost", _CHEESE),
+        ("egg eggs", "æg", "egg eggs"),
+        ("pork", "svinekød", "pork bacon ham gammon prosciutto pancetta chorizo"),
+        ("raisin raisins", "rosiner", "raisin raisins"),
+        ("olive olives", "oliven", "olives"),
+        ("coriander cilantro", "koriander", "coriander cilantro"),
+    )
+    for key in keys.split()
 }
 # Ord, der kun rammer sig selv som et helt ord, ikke sidst i et sammensat ord.
 WHOLE_WORD = frozenset({"løg", "te"})
@@ -116,6 +147,26 @@ def _terms(item: str) -> tuple[str, ...]:
     return tuple(dict.fromkeys([key, stem, short, *extra]))
 
 
+def _single(key: str) -> str:
+    """Engelsk ental: "tomatoes" skal også fange "tomato". Tomt, når ordet ikke er i flertal."""
+    one = key[:-2] if key.endswith("oes") else key[:-1] if key.endswith("s") else ""
+    return one if len(one) > 3 else ""
+
+
+def _matches(names: Iterable[str], item: str) -> bool:
+    """Hører et af navnene under det, der står på listen?"""
+    names, key = list(names), normalise_name(item)
+    if key in ENGLISH:
+        danish, words = ENGLISH[key]
+        # «Eggplant» og «olive oil» er noget andet, så de engelske ord skal stå for sig selv
+        found = any(words & set(normalise_name(n).split()) for n in names)
+        return found or _matches(names, danish)
+    exclude, one = EXCLUDE.get(key, ()), _single(key)
+    if one and any(w.endswith(one) for n in names for w in normalise_name(n).split()):
+        return True
+    return any(_hit(n, t, exclude) for n in names for t in _terms(item))
+
+
 def _hit(name: str, term: str, exclude: tuple[str, ...] = ()) -> bool:
     if not term:
         return False
@@ -131,18 +182,12 @@ def _hit(name: str, term: str, exclude: tuple[str, ...] = ()) -> bool:
 
 def avoids_name(name: str, avoid: Iterable[str]) -> bool:
     """Er varen en af dem på listen?"""
-    return any(
-        _hit(name, t, EXCLUDE.get(normalise_name(item), ())) for item in avoid for t in _terms(item)
-    )
+    return any(_matches([name], item) for item in avoid)
 
 
 def avoided_in(dish: Dish, avoid: Iterable[str]) -> str | None:
     """Det første fra listen, retten indeholder, ellers None."""
     for item in avoid:
-        terms = _terms(item)
-        exclude = EXCLUDE.get(normalise_name(item), ())
-        for ingredient in dish.ingredients:
-            names = [ingredient.name, ingredient.match_name]
-            if any(_hit(n, t, exclude) for n in names for t in terms):
-                return item
+        if any(_matches([i.name, i.match_name], item) for i in dish.ingredients):
+            return item
     return None

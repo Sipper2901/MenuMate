@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 import pytest
 from homeassistant.exceptions import ServiceValidationError
 from pytest_homeassistant_custom_component.common import async_mock_service
@@ -72,6 +74,27 @@ async def test_only_the_one_in_the_store_gets_the_list(hass, shopping) -> None:
     assert await _wait(hass, manager, IDA) is True
     await manager.async_load()  # huskes over en genstart
     assert len(manager.store_told) == 2 and manager.shops == [SHOP, OTHER]
+
+
+async def test_a_new_person_does_not_stop_the_shops(hass, shopping, monkeypatch) -> None:
+    """Vælges der en til, mens butikkerne bliver hentet, bliver de hentet alligevel."""
+    manager, _ = shopping
+    manager.async_stop_stores()
+    manager.shops, manager._shops_retry = [], 0.0
+    gate, loads = asyncio.Event(), []
+
+    async def load() -> None:
+        loads.append(1)
+        await gate.wait()
+        manager.shops = [SHOP]
+
+    monkeypatch.setattr(manager, "_load_shops", load)
+    manager.watch_stores()
+    await asyncio.sleep(0)
+    await _do(hass, "set_store_notice", person=BO, phone="")
+    gate.set()
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert manager.shops == [SHOP] and len(loads) == 2
 
 
 async def test_driving_past_gives_nothing(hass, shopping) -> None:

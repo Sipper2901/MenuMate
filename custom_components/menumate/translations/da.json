@@ -770,6 +770,10 @@
         "theme": {
           "name": "Tema",
           "description": "Fx italiensk. Udeladt = det tema, der er valgt på kortet, ellers bestemmer kokken"
+        },
+        "use_up": {
+          "name": "Brug det op",
+          "description": "Lav menuen af det, I har hjemme, og køb så lidt som muligt."
         }
       }
     },
@@ -1748,7 +1752,7 @@
       "fields": {
         "id": {
           "name": "Forslag",
-          "description": "Forslagets id fra sensoren Skønnet pris (attributten review)."
+          "description": "Forslagets id fra sensoren Skønnet pris for indkøb (attributten review)."
         },
         "accept": {
           "name": "Brug det",
@@ -2452,6 +2456,50 @@
         }
       }
     },
+    "save_guest": {
+      "name": "Gem gæstekort",
+      "description": "Lav et gæstekort, eller ret et. Det, der ikke er udfyldt, bliver ikke ændret.",
+      "fields": {
+        "id": {
+          "name": "Id",
+          "description": "Kortet, der skal rettes. Tomt laver et nyt."
+        },
+        "name": {
+          "name": "Navn",
+          "description": "Fx «Mormor» eller «Familien Holm»."
+        },
+        "adults": {
+          "name": "Voksne",
+          "description": "Så mange voksne er der på kortet."
+        },
+        "children": {
+          "name": "Børn",
+          "description": "Så mange børn er der på kortet."
+        },
+        "allergies": {
+          "name": "Tåler ikke",
+          "description": "Fx «gluten, skaldyr»."
+        },
+        "avoid": {
+          "name": "Kan ikke lide",
+          "description": "Fx «svampe, koriander»."
+        },
+        "note": {
+          "name": "Note",
+          "description": "Fx «drikker ikke kaffe om aftenen»."
+        }
+      }
+    },
+    "remove_guest": {
+      "name": "Slet gæstekort",
+      "description": "Kan fortrydes i 10 minutter.",
+      "fields": {
+        "id": {
+          "name": "Id",
+          "description": "Kortet, der skal slettes."
+        }
+      }
+    },
     "plan_party": {
       "name": "Aften med gæster",
       "description": "Menu, drinks fra BarMate, indkøb og hyggelys i RoomMate til en aften med gæster.",
@@ -2499,6 +2547,10 @@
         "keep_dish": {
           "name": "Behold retten",
           "description": "Brug den ret, der allerede står på dagen."
+        },
+        "guests": {
+          "name": "Gæstekort",
+          "description": "Navne på gæstekort, fx «Mormor, Familien Holm». Uden antal gæster bruges antallet på kortene."
         }
       }
     },
@@ -2587,6 +2639,10 @@
     "rema": {
       "title": "MenuMate kan ikke hente REMA 1000's priser",
       "description": "REMA 1000 har ikke svaret i to døgn, så prisen på deres varer bliver skønnet. Det går som regel over af sig selv."
+    },
+    "disk": {
+      "title": "MenuMate kan ikke gemme",
+      "description": "Disken er fuld, eller der kan ikke skrives på den. Det, du ændrer i Mate-apps'ene nu, kan gå tabt. Se efter lageret under Indstillinger → System → Lager."
     }
   }
 }

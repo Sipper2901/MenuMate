@@ -3,7 +3,7 @@
 Hver app svarer på, hvad der er galt lige nu: {"nøgle": (timer, {navne til teksten})}. Er det
 stadig galt efter så mange timer, bliver det vist, og det forsvinder af sig selv, når det er i
 orden igen. Står nøglen som "phone:mobile_app_anna", er teksten den, der hedder "phone".
-Teksterne er i appens translations under "issues".
+Teksterne er i appens translations under "issues". Sundhedstjekket i ✨-menuen spørger også her.
 """
 
 from __future__ import annotations
@@ -19,6 +19,8 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
 _LOGGER = logging.getLogger(__name__)
+KEY = "mates_problems"  # {app: Problems}
+DISK = "mates_disk"  # True, når der ikke kan gemmes (se health.py)
 STEP = timedelta(minutes=10)
 DAY = 24  # timer. En telefon eller en enhed kan være væk lidt, mens noget bliver opdateret
 type Found = dict[str, tuple[float, Mapping[str, str]]]
@@ -31,17 +33,17 @@ class Problems:
         self.find = find
         self.since: dict[str, datetime] = {}
         self.shown: set[str] = set()
+        self.found: Found = {}
+        hass.data.setdefault(KEY, {})[self.domain] = self
         entry.async_on_unload(async_track_time_interval(hass, self.look, STEP))
         entry.async_on_unload(self.stop)
 
     @callback
     def look(self, _now: datetime | None = None) -> None:
         now = dt_util.utcnow()
-        try:
-            found = self.find()
-        except Exception:  # det her må aldrig vælte appen
-            _LOGGER.warning("%s kunne ikke se efter problemer", self.domain, exc_info=True)
+        if (found := self._ask()) is None:
             return
+        self.found = found
         self.since = {key: self.since.get(key, now) for key in found}
         for key in self.shown - found.keys():
             self._gone(key)
@@ -59,6 +61,25 @@ class Problems:
                 translation_placeholders={k: str(v) for k, v in names.items()},
             )
 
+    def _ask(self) -> Found | None:
+        try:
+            found = dict(self.find())
+        except Exception:  # det her må aldrig vælte appen
+            _LOGGER.warning("%s kunne ikke se efter problemer", self.domain, exc_info=True)
+            return None
+        # Disken er fælles, så kun den første app siger det
+        if self.hass.data.get(DISK) and self.domain == min(self.hass.data[KEY]):
+            found["disk"] = (0, {})
+        return found
+
+    def now(self) -> Found:
+        """Det, der er galt lige nu, også når det lige er begyndt."""
+        return self._ask() or {}
+
+    def lasting(self) -> Found:
+        """Det, der har varet ved og står under Reparationer."""
+        return {k: self.found[k] for k in sorted(self.shown) if k in self.found}
+
     @callback
     def _gone(self, key: str) -> None:
         self.shown.discard(key)
@@ -66,6 +87,8 @@ class Problems:
 
     @callback
     def stop(self) -> None:
+        if self.hass.data[KEY].get(self.domain) is self:
+            del self.hass.data[KEY][self.domain]
         for key in list(self.shown):
             self._gone(key)
 

@@ -6,3 +6,4 @@ ruff
 gazetteer-matcher
 hassil
 home-assistant-intents
+mypy==2.5.0

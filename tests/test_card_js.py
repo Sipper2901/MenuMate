@@ -105,6 +105,8 @@ def test_every_service_the_card_calls_exists():
         "make_lunches",
         "plan_party",
         "cancel_party",
+        "save_guest",
+        "remove_guest",
         "remove_avoid_item",
         "set_chef_name",
         "swap_dishes",

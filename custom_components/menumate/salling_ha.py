@@ -186,7 +186,7 @@ class SallingMixin(_Base):
                 if self.salling.covers(b.name)
             ]
             found = await provider.find_stores(self.location, radius, [b.id for b in groceries])
-        except ProviderError as err:
+        except (ProviderError, PlanError) as err:
             raise ServiceValidationError(self.tr("stores_failed", err=err)) from err
         nearest = {s.business_id: s for s in reversed(found)}
         await self.salling.prepare([(b.name, nearest.get(b.id)) for b in groceries], today)

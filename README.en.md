@@ -51,6 +51,12 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
   paste the text under *From a message*.
 - **Simple view:** tap *Simple view* at the bottom of the card, and only dinner, the shopping list and
   the pantry are left. It is chosen on each screen or with `view: simple`.
+- ♻️ **Use it up:** one tap makes a whole menu from what you have at home, including the freezer. The chef
+  makes more suggestions than needed, and the dishes that use up the most and need the fewest purchases are
+  picked. Afterwards you see how much of the pantry the menu uses and how few things you need to buy.
+- 👥 **Guest cards:** make a card for grandma or the Holms with what they can't have and what they don't
+  like. Tap the card when they are coming. The chef then avoids it and makes something other than what they
+  had the last three times. MenuMate notes on the card what was served. The names are not sent to the AI.
 - **Evening with guests:** enter the date, how many are coming and what they can't have. The chef makes a main
   course, and a starter and dessert if you like. With [BarMate](https://github.com/Sipper2901/BarMate) (0.7.0 or
   later) it picks drinks, and everything goes on the same shopping list. With
@@ -376,12 +382,12 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
 - **Staples you can see:** things you always have (salt, oil, milk …) are on the card's
   *Pantry* tab. Tap one when it runs out, and it goes on the shopping list in your favourite
   store. Add new ones on the card or with ☆ next to a pantry item.
-- **Things you do not want:** write e.g. *svampe, koriander* under *Avoid* on the card (or under
+- **Things you do not want:** write e.g. *mushrooms, coriander* under *Avoid* on the card (or under
   *Food and taste*). The AI is told, and MenuMate itself rejects dishes with them and makes new
-  ones. Some words cover several items: *svampe* (mushrooms) also covers champignon, *fisk*
-  (fish) also salmon and cod, and *nødder* (nuts) also almonds and cashews. *Løg* (onions) is
-  only ordinary onions – not garlic, spring onions, red onions, shallots or chives. Write those
-  on their own if you want to avoid them.
+  ones. Some words cover several items: *mushrooms* also covers champignons and chanterelles,
+  *fish* also salmon and cod, *pork* also bacon and ham, and *nuts* also almonds and cashews. Danish
+  words work too. *Løg* (onions) is only ordinary onions – not garlic, spring onions, red onions,
+  shallots or chives. Write those on their own if you want to avoid them.
 - **Things you would like:** write e.g. *chicken, lemon* under *Use often* on the card, and it
   shows up often in the week's dishes. With ⭐ *Always* it goes in every dish where it fits (e.g.
   garlic). Tap an item on the list to switch between often and always.
@@ -482,6 +488,8 @@ Tap ✨ at the top. The menu is the same in all seven apps and only shows what y
 - 📅 **The week ahead.** Bins, appointments, tasks, dinners, birthdays and warranties for the next seven days. Choose a phone to get it as one weekly message too.
 - ↩️ **Undo.** When you delete something, a button right afterwards puts it back.
 - 🚀 **Get started.** See what the app has found in your Home Assistant and set it up with one tap.
+- 🌙 **Good night.** The last things before bed: what is open or switched on, what happens tomorrow, and what needs to come out of the freezer.
+- 🩺 **Health check.** One tap shows whether all your apps are well and what you can do if something isn't. If an app can't save or fetch data for a day, you're told on the phone you choose.
 - 💾 **Backup of all apps.** One tap gives you one file with everything from all your Mate apps, including photos, receipts and 3D models. When you import it again, you first see what is in it and choose which apps to use it for. Passwords and keys are not included. Keep the file where only you can get to it.
 - 🗓️ **Automatic backup.** Switch it on, and a backup is saved every week in the folder `mates_backup` next to your configuration. The four newest are kept. Tap *Try* to see whether one works without changing anything. Download a copy to your computer now and then, because the folder is on the same disk.
 
@@ -631,7 +639,7 @@ walkthrough are in [`docs/dashboard.md`](docs/dashboard.md) (Danish).
 | `menumate.check_stock` / `answer_stock_check` / `set_check_date` | Ask about the pantry now. Answer with `answer` (`yes`, `gone`, `later`) and optionally `names`. Set a date for one item with `name` and `date` (empty = automatic) |
 | `menumate.check_weeks` | See now whether the items for the saved weeks are on offer |
 | `menumate.check_bargains` | See now whether something you often buy is unusually cheap |
-| `menumate.generate_plan` | Make a new menu. Optional, for this time only: `dinners`, `max_minutes`, `wishes`, `start_date` or `period` (`rest_of_week`, `next_week`), `diets` (list), `spice`, `saving` (saving mode on/off), `max_stores` (0 = no limit), `favorite_stores` (at most two names) |
+| `menumate.generate_plan` | Make a new menu. Optional, for this time only: `dinners`, `max_minutes`, `wishes`, `start_date` or `period` (`rest_of_week`, `next_week`), `diets` (list), `spice`, `saving` (saving mode on/off), `max_stores` (0 = no limit), `favorite_stores` (at most two names), `use_up` (make the menu from what you have at home) |
 | `menumate.replace_dish` | Swap dishes on the menu. `dishes` (names) and/or `dates`, optional `wishes` for the new dishes |
 | `menumate.set_cooking_time` | How long the food may take: `minutes`. Without `days` it is the standard time; with `days` (e.g. `[sat, sun]`) only those days, and `minutes: 0` puts them back to the standard |
 | `menumate.add_favorite_item` / `remove_favorite_item` | Things you would like in the food (`name`, several with commas). `always: true` = in every dish where it fits |
@@ -657,10 +665,11 @@ walkthrough are in [`docs/dashboard.md`](docs/dashboard.md) (Danish).
 | `menumate.stop_generation` | Stop the chef. The old menu stays |
 | `menumate.set_allergies` | What a person can't have: `person` and `items` (several with commas). Empty = remove everything |
 | `menumate.set_freezer_meals` / `set_freezer_day` | Make extra meals for the freezer: `date` and `meals` (0-4). Or every week: `day` (`mon`-`sun` or `off`) and `meals` |
-| `menumate.eat_from_freezer` / `remove_freezer_meal` | Put a ready-made meal on a day: `meal` (id from the `freezer_meals` attribute on *Weekly menu*) and `date`. Or remove one meal |
-| `menumate.save_week` / `use_week` / `remove_week` | Save the dishes on the menu: optionally `name` and `dates`. Use them again: `id` (from the `saved_weeks` attribute on *Weekly menu*) and `period` (`rest_of_week` or `next_week`). Or delete a saved week with `id` |
+| `menumate.eat_from_freezer` / `remove_freezer_meal` | Put a ready-made meal on a day: `meal` (id from the `freezer_meals` attribute on *This week's menu*) and `date`. Or remove one meal |
+| `menumate.save_week` / `use_week` / `remove_week` | Save the dishes on the menu: optionally `name` and `dates`. Use them again: `id` (from the `saved_weeks` attribute on *This week's menu*) and `period` (`rest_of_week` or `next_week`). Or delete a saved week with `id` |
 | `menumate.make_lunches` | Packed lunches for `dates` (up to 7), optionally `people` and `wishes` |
-| `menumate.plan_party` / `cancel_party` | Evening with guests: `date`, `adults`, `children`, `time`, `wishes`, `allergies`, `starter`, `dessert`, `drinks_per_guest`, `lights` and `keep_dish`. Cancel with `date` |
+| `menumate.save_guest` / `remove_guest` | Make a guest card: `name`, and optionally `adults`, `children`, `allergies`, `avoid` and `note`. Change or delete it with `id` (from the `guest_cards` attribute on *This week's menu*) |
+| `menumate.plan_party` / `cancel_party` | Evening with guests: `date`, `guests` (names on guest cards), `adults`, `children`, `time`, `wishes`, `allergies`, `starter`, `dessert`, `drinks_per_guest`, `lights` and `keep_dish`. Cancel with `date` |
 | `menumate.guests_tonight` | Guests tonight in one tap: dish, drinks and lights based on your last evening with guests. Optional `adults` and `children` |
 | `menumate.save_to_fixmate` | Save line number `line` from the receipt `id` as a thing in FixMate |
 | `menumate.cheap_oven` | Cheapest time for that day's slow dish (`date`). Needs WattMate |

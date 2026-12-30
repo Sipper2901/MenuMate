@@ -24,7 +24,8 @@ Til ✨-menuen (se hub.py):
   saved()          -> det, appen har sparet: {id, icon, text, note, month, year, guess}
   trip(on, back)   -> hjemmet på pause eller i gang igen. Svarer med linjer om, hvad der skete
   party(data)      -> gæster i aften: {adults, children, tidy}. Svarer med linjer
-  night()          -> det, der mangler, før man går i seng: {icon, text}
+  night()          -> det, der mangler, før man går i seng: {icon, text}. Det fra RoomMate er det,
+                      shut_down klarer
   shut_down()      -> sluk og lås
   receipt(foto, endelse) -> læg en kvittering klar. Svarer med {url} eller {did}
   backup()         -> alt i appen som en fil i sin egen mappe (se copies.py)

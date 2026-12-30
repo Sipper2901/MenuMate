@@ -3,6 +3,8 @@
     "person.anna": {"state": "$[home|not_home]", "attributes": {"friendly_name": "Anna"}}
   },
   "calls": [
+    {"service": "save_guest", "data": {"name": "$[Mormor|Bo|Familien <b>]", "adults": 2, "children": 1, "allergies": "$[gluten|fisk|]", "avoid": "$[svampe|]", "note": "Test"}},
+    {"service": "remove_guest", "data": {"id": "$[Mormor|Bo]"}},
     {"service": "add_pantry_item", "data": {"name": "$[mælk|smør|løg|kartofler]", "amount": 2, "unit": "kg", "expires": "$day"}},
     {"service": "update_pantry_item", "data": {"name": "$[mælk|smør|løg|kartofler]", "amount": "$n"}},
     {"service": "update_pantry_item", "data": {"name": "$[mælk|smør|løg|kartofler]", "change": -1}},

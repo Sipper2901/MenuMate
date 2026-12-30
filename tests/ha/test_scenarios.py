@@ -48,6 +48,17 @@ async def test_fuzz(hass: HomeAssistant, setup: MockConfigEntry, seed: int) -> N
         ("save_week", dict),
         ("use_week", lambda: {"id": week(), "period": rng.choice(["rest_of_week", "next_week"])}),
         ("remove_week", lambda: {"id": week()}),
+        ("generate_plan", lambda: {"use_up": True, "dinners": rng.randint(1, 4)}),
+        (
+            "save_guest",
+            lambda: {"name": rng.choice(["Mormor", "Bo"]), "adults": rng.randint(0, 3)},
+        ),
+        (
+            "plan_party",
+            lambda: {"date": day(), "guests": rng.choice(["Mormor", "Bo"]), "drinks_per_guest": 0},
+        ),
+        ("cancel_party", lambda: {"date": day()}),
+        ("remove_guest", lambda: {"id": rng.choice(["Mormor", "Bo"])}),
         ("rate_dish", lambda: {"verdict": rng.choice(["hit", "fine", "dislike"])}),
         (
             "add_pantry_item",

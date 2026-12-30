@@ -73,7 +73,7 @@ class Tracker:
         elif step == "got":
             self._learn(int(values.get("new") or 0) + int(values.get("rejected") or 0), now)
             self.have = int(values.get("have") or 0)
-        elif step in ("prices", "cheapest", "list"):
+        elif step in ("prices", "cheapest", "home", "list"):
             # Priserne slås op efter hver runde. Først når alle retter er der, er vi ved slutningen.
             if self.phase == "ai" and (step == "list" or self.done >= self.total):
                 self.phase = "tail"
