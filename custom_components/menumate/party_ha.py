@@ -236,11 +236,15 @@ class PartyMixin(_Base):
                 await self._locked(only_sides)
             self.dinners = sorted(dinners, key=lambda d: d.day)
             self.carried.discard(key)
+            if key in self.skipped:  # den var sprunget over, men nu skal den laves
+                self.skipped.discard(key)
+                self.history.record_served(dinner.dish.name, day)
         else:
             self._apply(await self._locked(work))
             self.milk_ok.pop(key, None)
             for days in (self.skipped, self.shifted, self.carried):
                 days.discard(key)
+        self.eating_out.pop(key, None)  # I spiser hjemme alligevel
         # Gik det galt før her, er intet ændret. Resten kan undværes, hvis noget ikke svarer.
         portions = household_portions(self.persons, today)
         units = day_units(

@@ -178,7 +178,7 @@ class BooksMixin(_Base):
             self.pantry.add(item)
         self.ledger.forget_meal(day)
         self.archive.days.pop(key, None)
-        if not dinner.is_leftovers:
+        if dinner.counts:
             self._unserve(dinner)
         self.milk_ok.pop(key, None)
         self.skipped.discard(key)
@@ -208,7 +208,7 @@ class BooksMixin(_Base):
         self.check_new_dishes(dinners)
         self.dropped = {}
         self.eating_out.pop(first.day.isoformat(), None)
-        if not first.is_leftovers:
+        if first.counts:
             self.history.record_served(first.dish.name, first.day)
         done = await self._recount(dinners, quiet=True)
         return {"dish": first.dish.name, "list_updated": done}

@@ -94,6 +94,12 @@ class PlannedDinner:
     def is_leftovers(self) -> bool:
         return self.leftovers_from is not None
 
+    @property
+    def counts(self) -> bool:
+        """Skal dagen med i "det har vi spist"? Rester er en del af gårsdagens ret, men et måltid
+        fra fryseren er spist den dag, det kommer på bordet."""
+        return not self.is_leftovers or bool(self.frozen)
+
     def to_dict(self) -> dict[str, Any]:
         data: dict[str, Any] = {"day": self.day.isoformat(), "dish": self.dish.to_dict()}
         if self.has_changes:

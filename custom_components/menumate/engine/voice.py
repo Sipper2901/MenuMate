@@ -359,7 +359,9 @@ def _to_day(word: str, today: date, lang: str) -> date:
         return today + timedelta(days=1)
     for number, name in enumerate(_DAYS[lang]):
         if name in word:
-            return today + timedelta(days=(number - today.weekday()) % 7)
+            ahead = (number - today.weekday()) % 7
+            # "Næste fredag" sagt på en fredag er om en uge, ikke i dag
+            return today + timedelta(days=ahead or (7 if re.search("næste|next", word) else 0))
     return today
 
 

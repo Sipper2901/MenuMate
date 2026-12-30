@@ -634,6 +634,7 @@ async def test_weekly_backup_is_checked_and_the_latest_four_are_kept(
     hass, menu, tmp_path, monkeypatch
 ):
     monkeypatch.setattr(hass.config, "config_dir", str(tmp_path))
+    menu.kept = []  # en anden test kan have lagt en i den fælles mappe
     good = [True]
 
     async def make():

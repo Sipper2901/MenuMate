@@ -2069,8 +2069,10 @@ class MenuMateManager(
             # Ikke spist: retten må gerne komme igen snart.
             self._unserve(dinner)
         else:
+            if key in self.skipped:  # måltidet kan være lagt på en anden dag imens
+                self.check_frozen([dinner])
             self.skipped.discard(key)
-            if not dinner.is_leftovers:
+            if dinner.counts:
                 self.history.record_served(dinner.dish.name, day)
         dinners = self.dinners if self._lock.locked() else self._shift_leftovers(day, skipped)
         if (day >= dt_util.now().date() or dinners != self.dinners) and not self._lock.locked():
@@ -2698,7 +2700,7 @@ class MenuMateManager(
             self.history = History()
             self.archive = Archive()
             for dinner in self.dinners:
-                if not dinner.is_leftovers and dinner.day.isoformat() not in self.skipped:
+                if dinner.counts and dinner.day.isoformat() not in self.skipped:
                     self.history.record_served(dinner.dish.name, dinner.day)
         if "prices" in chosen:
             self.prices = PriceBook()
@@ -3085,7 +3087,7 @@ class MenuMateManager(
             dinners.extend(restored.values())
             dinners.sort(key=lambda d: d.day)
             for row in rows:
-                if not row.is_leftovers:
+                if row.counts:
                     self.history.record_served(row.dish.name, row.day)
             try:
                 await self._recount(dinners)
@@ -3116,7 +3118,7 @@ class MenuMateManager(
         dinners, affected = self._without(day)
         self.eating_out[key] = affected
         history, milk = list(self.history.entries), self.milk_ok.get(key)
-        if not dinner.is_leftovers:
+        if dinner.counts:
             self._unserve(dinner)
         self.milk_ok.pop(key, None)
         try:
