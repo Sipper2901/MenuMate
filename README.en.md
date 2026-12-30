@@ -38,6 +38,7 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
 - **Save a good week:** *Saved weeks* on the card saves the dishes on the menu. One tap puts them on the rest of
   the week or on next week, on the same weekdays. Offers, prices and the shopping list are today's, and the AI
   is not used. Guests, days out and meals from the freezer stay, and a dish someone can't have is skipped.
+  When many of the items for a saved week are on offer, you get a suggestion to use it, once a week at most.
 - **The week's nutrition:** average calories, protein, fat and carbohydrates per dinner, how many dinners have
   fish, and how much fruit and vegetables there is. The card says how many of the dinners the numbers cover.
 - **Packed lunches:** the chef makes one for each day from the dinner the evening before and what you have at
@@ -116,6 +117,9 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
   does not count twice. Prices paid are remembered for later estimates when the receipt shows the weight or
   the item is otherwise unknown; offers and odd prices are skipped. A receipt only replaces the estimate for what was bought in the same store on
   those days; the rest still counts. If you delete the receipt, its items leave the pantry again.
+- **See where the money goes:** *Spent and bought* under *Economy* splits what you bought into meat, fish, fruit,
+  vegetables, dairy, sweets and 23 other kinds, with the amount for a week, a month or a year. Tap one to see
+  the items. It is based on your receipts, and otherwise on an estimate from what you have checked off.
 - **Correct a receipt:** tap the receipt to see its lines, and tap a line to correct name, amount,
   price or category, or to delete it. You can also add an item that is missing. The pantry follows, and the correction is remembered. At REMA 1000 items are found in the
   chain's own range from price and text, so name and weight are right; if in doubt, the AI's suggestion
@@ -621,6 +625,7 @@ walkthrough are in [`docs/dashboard.md`](docs/dashboard.md) (Danish).
 | `menumate.find_offers` | Returns this week's leaflet offers nearby for a list of items (`items`). BarMate uses it to show offers on what the bar is missing |
 | `menumate.find_barcode` / `add_scanned_item` | Look up a barcode (`code`), and add the item to the pantry (`code`, `name`, `amount`) |
 | `menumate.check_stock` / `answer_stock_check` / `set_check_date` | Ask about the pantry now. Answer with `answer` (`yes`, `gone`, `later`) and optionally `names`. Set a date for one item with `name` and `date` (empty = automatic) |
+| `menumate.check_weeks` | See now whether the items for the saved weeks are on offer |
 | `menumate.check_bargains` | See now whether something you often buy is unusually cheap |
 | `menumate.generate_plan` | Make a new menu. Optional, for this time only: `dinners`, `max_minutes`, `wishes`, `start_date` or `period` (`rest_of_week`, `next_week`), `diets` (list), `spice`, `saving` (saving mode on/off), `max_stores` (0 = no limit), `favorite_stores` (at most two names) |
 | `menumate.replace_dish` | Swap dishes on the menu. `dishes` (names) and/or `dates`, optional `wishes` for the new dishes |

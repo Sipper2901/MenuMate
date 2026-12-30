@@ -2205,6 +2205,10 @@
         }
       }
     },
+    "check_weeks": {
+      "name": "Check offers for the saved weeks",
+      "description": "Checks if many of the items for a saved week are on offer now."
+    },
     "check_bargains": {
       "name": "Check the price watch now",
       "description": "Checks if anything you often buy is unusually cheap."

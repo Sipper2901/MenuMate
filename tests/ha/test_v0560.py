@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta
 
 import pytest
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.util import dt as dt_util
 
 from custom_components.menumate.engine.ai_output import Dish, Ingredient
@@ -169,3 +169,74 @@ async def test_oedelagte_uger_vaelter_ikke_starten(hass, kitchen):
         {"weeks": [{**row, "dishes": [good]}, {**row, "dishes": [{"weekday": 9}]}, row, 3, None]}
     )
     assert [w["id"] for w in manager.weeks] == ["a"]
+
+
+def _offers(names, today, price=2.0):
+    """Et tilbud på hver vare, langt under en normalpris på 10 kr."""
+    from custom_components.menumate.engine.smart import Bargain
+
+    return [
+        Bargain(n, f"{n} tilbud", "Netto", price, price, "kg", 10.0, today, f"id-{n}")
+        for n in names
+    ]
+
+
+async def test_en_gemt_uge_bliver_foreslaaet(hass, monday, kitchen, monkeypatch):
+    from custom_components.menumate import weeks_ha
+
+    manager = await saved(hass, kitchen, name="Den gode")
+    sent = []
+
+    async def send(title, message, **more):
+        sent.append((title, message))
+
+    monkeypatch.setattr(manager, "async_send_notification", send)
+    asked = {}
+
+    def bargains(names, offers, book, today, *limits):
+        asked["names"] = names
+        return _offers(names[: asked["n"]], today + timedelta(days=2))
+
+    monkeypatch.setattr(weeks_ha, "find_bargains", bargains)
+    asked["n"] = 99
+    await manager.async_check_weeks()
+    week = menu_state(hass, kitchen)["saved_weeks"][0]
+    assert week["offers"] and not week["tip"]  # den er lige gemt, så I har lige spist den
+    asked["n"] = 2  # for få
+    manager.weeks[0]["saved"] = (monday - timedelta(days=20)).isoformat()
+    await manager.async_check_weeks()
+    week = menu_state(hass, kitchen)["saved_weeks"][0]
+    assert not week["tip"] and len(week["offers"]) == 2 and not sent
+    asked["n"] = 99
+    manager.dinners = manager.dinners[:2]
+    await manager.async_check_weeks()
+    await manager.async_check_weeks()
+    week = menu_state(hass, kitchen)["saved_weeks"][0]
+    assert week["tip"] and week["offers"][0]["percent"] == 80
+    assert len(sent) == 1 and sent[0][0].startswith("⭐ Den gode: ")  # kun én gang om ugen
+    assert "salt" not in asked["names"]
+    # En uge, der lige er brugt, bliver ikke foreslået
+    manager.weeks[0]["used"] = monday.isoformat()
+    assert manager.week_tip() is None
+    found = (await do(hass, "check_weeks", answer=True))["weeks"]
+    assert not found[0]["tip"] and found[0]["offers"]
+
+
+async def test_uden_net_bliver_de_gamle_tilbud_staaende(hass, monday, kitchen, monkeypatch):
+    from custom_components.menumate import weeks_ha
+    from custom_components.menumate.engine.providers.base import ProviderError
+
+    manager = await saved(hass, kitchen)
+    key = manager.weeks[0]["id"]
+    manager.weeks[0]["saved"] = "2020-01-01"
+    row = {"name": "løg", "store": "Netto", "percent": 40, "until": "2000-01-01"}
+    manager.week_offers = {key: {"goods": 1, "found": [row, {**row, "until": None}]}}
+
+    async def down(*args, **more):
+        raise ProviderError("nede")
+
+    monkeypatch.setattr(weeks_ha, "_open_market", down)
+    assert await manager.async_check_weeks() == []
+    with pytest.raises(HomeAssistantError):
+        await do(hass, "check_weeks")
+    assert len(manager._on_offer(key)) == 1  # det, der er udløbet, er væk

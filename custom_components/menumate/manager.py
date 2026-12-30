@@ -923,6 +923,8 @@ class MenuMateManager(
             **self.save_stock(),
             **self.save_freezer(),
             "weeks": self.weeks,
+            "week_offers": self.week_offers,
+            "week_told": self.week_told,
             **self.save_party(),
             **self.save_mates(),
             "milk_ok": self.milk_ok,

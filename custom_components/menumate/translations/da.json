@@ -2205,6 +2205,10 @@
         }
       }
     },
+    "check_weeks": {
+      "name": "Se tilbud på de gemte uger",
+      "description": "Ser, om mange af varerne til en gemt uge er på tilbud nu."
+    },
     "check_bargains": {
       "name": "Tjek prisvagten nu",
       "description": "Ser, om noget af det, I tit køber, er usædvanligt billigt."
