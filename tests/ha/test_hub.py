@@ -709,6 +709,8 @@ async def test_an_app_with_its_own_administrators(hass, menu):
     with pytest.raises(hub.HubError, match="admin"):
         await hub._act(menu, "setup", want, "gæst")
     await hub._act(menu, "setup", want, "ejer")
+    with pytest.raises(hub.HubError, match="failed"):  # en liste i stedet for app -> valg
+        await hub._act(menu, "setup", {"picked": [100, "aaa"]}, "ejer")
     assert picked == [["phones"]]
     await menu.backup()
     await upload(hass, menu, menu.made[0])

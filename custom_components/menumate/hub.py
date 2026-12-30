@@ -706,6 +706,8 @@ async def _act(hub: Hub, action: str, data: dict[str, Any], user: User) -> Any:
         hub.ai = str(data["ai"])[:255]
         return await hub._save()
     picked = data["picked"]
+    if not isinstance(picked, dict):
+        raise HubError("failed")
     mine = await _mine(hub, user, picked)
     if picked and not mine:
         raise HubError("admin")
