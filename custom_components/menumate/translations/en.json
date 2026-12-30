@@ -121,13 +121,15 @@
               "organic": "Organic",
               "preferred_products": "Preferred items (e.g. milk = skimmed milk)",
               "milk": "The milk you usually use",
-              "avoid_items": "We do not want this in the food"
+              "avoid_items": "We do not want this in the food",
+              "in_season": "Use what's in season"
             },
             "data_description": {
               "organic": "Choose whether the items should be organic. \"Prefer\" uses organic offers when there are any. \"Only\" takes organic offers only and says so when there are none.",
               "preferred_products": "One per line. On the left what the recipe says (several with commas), on the right what you buy. Used in recipes, offers and the shopping list. Can also be changed on the card's Pantry tab.",
               "milk": "When a recipe just says «milk», this one is used. If it says another fresh milk (e.g. whole milk), you are told on the dish and choose yourself. Coconut milk, buttermilk, oat milk etc. are not touched.",
-              "avoid_items": "Separated by commas, e.g. mushrooms, coriander, raisins. The AI is told, and MenuMate itself rejects dishes with it (svampe also covers champignon etc.). Can also be changed on the card."
+              "avoid_items": "Separated by commas, e.g. mushrooms, coriander, raisins. The AI is told, and MenuMate itself rejects dishes with it (svampe also covers champignon etc.). Can also be changed on the card.",
+              "in_season": "The chef is told which fruit and vegetables are in season in Denmark now and likes to use them. What you have at home and the offers come first."
             }
           },
           "menu": {

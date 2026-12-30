@@ -372,6 +372,9 @@ nearby stores. The offers come from Danish supermarkets, so the app is for Denma
 - **Things you would like:** write e.g. *chicken, lemon* under *Use often* on the card, and it
   shows up often in the week's dishes. With ⭐ *Always* it goes in every dish where it fits (e.g.
   garlic). Tap an item on the list to switch between often and always.
+- **In season:** the chef is told which fruit and vegetables are in season in Denmark now and likes to
+  use them. What you have at home and the offers come first, and what you don't want or can't have is never
+  suggested. The list is on the card, and you can turn it off under *Diet and taste*.
 - **Chilli and seasoning separately:** *Chilli* is how hot the food may be. *Seasoning* is how
   much flavour and spices it should have (mild, normal, well seasoned, richly spiced).
 - **Time per day:** under *Time* you choose how long the food may take at most. It applies to

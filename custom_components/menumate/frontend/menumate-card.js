@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry", "economy", "recipes" eller "wall": vis kun den ene fane, fx et rent lagerkort eller en vægskærm). */
 
-const CARD_VERSION = "0.54.0";
+const CARD_VERSION = "0.55.0";
 const MAX_BON = 8; // billeder ad gangen
 const MAX_PAGES = 6; // billeder af den samme opskrift
 
@@ -545,6 +545,7 @@ const TEXT = {
     favoriteAlways: "Altid",
     favoriteAdded: "Bruges gerne fra næste menu",
     favoriteToggle: "Tryk for at skifte mellem tit og altid",
+    inSeason: "I sæson nu",
     seasoning: "Krydring",
     seasoningLevels: { light: "Mild", normal: "Normal", rich: "Godt krydret", bold: "Meget krydret" },
     time: "Tid",
@@ -1218,6 +1219,7 @@ const TEXT = {
     favoriteAlways: "Always",
     favoriteAdded: "Used often from the next menu",
     favoriteToggle: "Tap to switch between often and always",
+    inSeason: "In season now",
     seasoning: "Seasoning",
     seasoningLevels: { light: "Mild", normal: "Normal", rich: "Well seasoned", bold: "Richly spiced" },
     time: "Time",
@@ -3528,6 +3530,7 @@ class MenuMateCard extends HTMLElement {
         <div class="line"><span>${esc(t.wishesNext)}</span>
           <input data-input="wishes" data-enter="wishes-save" placeholder="${esc(t.wishesPlaceholder)}" value="${esc(wish)}">
           <button class="btn primary" data-act="wishes-save" ${this._busy ? "disabled" : ""}>${esc(t.save)}</button></div>
+        ${(prefs.season || []).length ? `<div class="line"><span>🥕 ${esc(t.inSeason)}</span><small>${esc(prefs.season.join(", "))}</small></div>` : ""}
         ${this._batchLine(prefs, names)}
         ${this._timeLine(prefs)}
         ${this._moreLines(prefs, names)}

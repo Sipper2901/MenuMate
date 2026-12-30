@@ -145,6 +145,10 @@ MESSAGES: dict[str, dict[str, str]] = {
             "Lav retterne ud fra så mange af dem som muligt, og lad dem gå forud for tilbuddene. "
             "Hvis en ting er angivet med en mængde, så brug højst så meget."
         ),
+        "prompt_season": (
+            "I sæson i Danmark lige nu: {items}. Brug gerne noget af det i nogle af retterne, hvor "
+            "det passer. Det, vi har hjemme, og tilbuddene går forud."
+        ),
         "prompt_freezer": (
             "I fryseren har vi: {items}. Det holder længe og haster ikke: brug det gerne i en "
             "eller to retter, hvis det passer, men lad det andet, vi har hjemme, gå forud."
@@ -1033,6 +1037,10 @@ MESSAGES: dict[str, dict[str, str]] = {
             "IMPORTANT: We already have these at home, and they must be used first: {items}. "
             "Build the dishes around as many of them as possible, and put them before the "
             "offers. If an item has an amount, use no more than that."
+        ),
+        "prompt_season": (
+            "In season in Denmark right now: {items}. Feel free to use some of it in a few of the "
+            "dishes where it fits. What we have at home and the offers come first."
         ),
         "prompt_freezer": (
             "In the freezer we have: {items}. It keeps for long and is not urgent: feel free to "

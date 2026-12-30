@@ -121,13 +121,15 @@
               "organic": "Økologi",
               "preferred_products": "Foretrukne varer (fx: mælk = skummælk)",
               "milk": "Den mælk, I plejer at bruge",
-              "avoid_items": "Det vil vi ikke have i maden"
+              "avoid_items": "Det vil vi ikke have i maden",
+              "in_season": "Brug det, der er i sæson"
             },
             "data_description": {
               "organic": "Vælg, om varerne skal være økologiske. «Helst» bruger økologiske tilbud, når der er nogen. «Kun» tager kun økologiske tilbud og siger det, hvis der ikke er noget.",
               "preferred_products": "Én pr. linje. Til venstre det, opskriften skriver (flere med komma), til højre det, I køber. Bruges i opskrifter, tilbud og indkøbsliste. Kan også rettes på kortets Lager-fane.",
               "milk": "Står der bare «mælk» i en opskrift, bruges denne. Står der en anden frisk mælk (fx sødmælk), får du besked på retten og vælger selv. Kokosmælk, kærnemælk, havremælk osv. røres ikke.",
-              "avoid_items": "Adskilt med komma, fx svampe, koriander, rosiner. AI'en får det at vide, og MenuMate afviser selv retter med det (svampe dækker også champignon osv.). Kan også rettes i kortet."
+              "avoid_items": "Adskilt med komma, fx svampe, koriander, rosiner. AI'en får det at vide, og MenuMate afviser selv retter med det (svampe dækker også champignon osv.). Kan også rettes i kortet.",
+              "in_season": "Kokken får at vide, hvilke frugter og grøntsager der er i sæson i Danmark nu, og bruger dem gerne. Det, I har hjemme, og tilbuddene går forud."
             }
           },
           "menu": {

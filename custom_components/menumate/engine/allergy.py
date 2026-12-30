@@ -402,6 +402,11 @@ def _free(text: str, key: str) -> bool:
     return pattern is not None and pattern.search(text.casefold()) is not None
 
 
+def allergens_in_name(name: str, allergies: Iterable[str]) -> bool:
+    """Er varen selv noget, der ikke tåles?"""
+    return any(_hits(name, key) for key in allergies)
+
+
 def allergen_in(dish: Dish, allergies: Iterable[str]) -> tuple[str, str] | None:
     """(allergen, ordet der afslørede det) for det første, retten indeholder, ellers None."""
     for key in allergies:

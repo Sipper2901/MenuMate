@@ -44,6 +44,7 @@ from .progress import report
 from .providers.base import OfferProvider, ProviderError, Shelf
 from .recipes import pick_own
 from .savings import DishCost, any_prices, apply_final_list, choose_cheapest, price_dishes
+from .season import in_season
 from .shopping import ShoppingList, build_shopping_list
 from .stores import (
     FAVORITE_HINTS,
@@ -120,6 +121,7 @@ class PlanSettings:
     dinner_time: time | None = None
     freezer_first: bool = False  # skal det i fryseren også bruges først?
     stock_repeat: bool = True  # må en ret komme igen, når den bruger noget fra lageret?
+    in_season: bool = True  # brug gerne frugt og grønt, der er i sæson i Danmark
     kitchen: tuple[str, ...] = ()  # køkkenmaskiner, fx "ovn", "Ooni Koda 16"
     feedback: tuple[str, ...] = ()  # det, I har sagt om tidligere retter, se ``feedback``
     themes: tuple[tuple[int, str], ...] = ()  # faste dage: ((ugedag, "pizza"), ...)
@@ -146,6 +148,13 @@ class PlanSettings:
     def unsafe(self, dish: Dish) -> str | None:
         """Hvorfor nogen ikke tåler retten, ellers None."""
         return allergy_violation(dish, self.allergies, self.language) if self.allergies else None
+
+    def season(self, day: date) -> tuple[str, ...]:
+        """Det i sæson den dag, uden det I ikke vil have eller ikke tåler."""
+        if not self.in_season:
+            return ()
+        avoid = (*self.avoid, *self.soft_avoid)
+        return in_season(day.month, self.language, avoid, self.allergies)
 
     @property
     def count(self) -> int:
@@ -520,6 +529,7 @@ def _request(
         food_waste=settings.food_waste,
         kitchen=settings.kitchen,
         feedback=settings.feedback,
+        season=settings.season(today),
         must=must,
     )
 

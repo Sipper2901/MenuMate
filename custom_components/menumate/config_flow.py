@@ -55,6 +55,7 @@ from .const import (
     CONF_FOOD_WASTE,
     CONF_FREEZER_FIRST,
     CONF_HISTORY_DAYS,
+    CONF_IN_SEASON,
     CONF_INCLUDE_ONLINE,
     CONF_KITCHEN,
     CONF_LANGUAGE,
@@ -783,6 +784,7 @@ class MenuMateOptionsFlow(OptionsFlow):
                 CONF_PREFERRED: str(food.get(CONF_PREFERRED) or "").strip(),
                 CONF_MILK: valid_milk(food.get(CONF_MILK)),
                 CONF_AVOID: format_avoid(parse_avoid(food.get(CONF_AVOID))),
+                CONF_IN_SEASON: bool(food.get(CONF_IN_SEASON, True)),
                 CONF_MENU_DAYS: sorted(
                     {str(d) for d in menu.get(CONF_MENU_DAYS) or []} or {str(d) for d in range(7)}
                 ),
@@ -927,6 +929,9 @@ class MenuMateOptionsFlow(OptionsFlow):
             vol.Optional(
                 CONF_AVOID, description={"suggested_value": val("food", CONF_AVOID, "")}
             ): selector.TextSelector(),
+            vol.Required(
+                CONF_IN_SEASON, default=val("food", CONF_IN_SEASON, True)
+            ): selector.BooleanSelector(),
             vol.Required(CONF_MILK, default=valid_milk(val("food", CONF_MILK, "none"))): (
                 MILK_SELECTOR
             ),

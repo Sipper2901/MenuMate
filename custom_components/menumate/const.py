@@ -17,6 +17,7 @@ FOOD_WASTE_CHOICES = ("off", "show", "notify")
 CONF_AI_REVIEW = "ai_review"  # gennemgå listen med AI efter den automatiske menu
 CONF_FREEZER_FIRST = "freezer_first"  # brug også det i fryseren først
 CONF_STOCK_REPEAT = "stock_repeat"  # retter må gentages, når de bruger lageret op
+CONF_IN_SEASON = "in_season"  # kokken bruger gerne det, der er i sæson
 CONF_CHANGE_NOTICE = "change_notice"  # vis ændringer under Notifikationer i HA
 CONF_STORE_NOTICE = "store_notice"  # besked, når man står i en butik
 CONF_STORE_PEOPLE = "store_people"  # {"person.x": ["notify.y"]}
