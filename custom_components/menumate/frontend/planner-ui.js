@@ -94,10 +94,12 @@ export function panel(hass, title, da, options={}) {
   const status=node(dialog,"p");
   status.className="status";
   status.setAttribute("role","status");
+  let notifyView=()=>{};
   function saveView() {
     try {
       if(!key) throw Error();
       storage.setItem(key,JSON.stringify({...prefs,stars:[...favorites]}));
+      notifyView();
       status.textContent=sample?t("Kun i demoen","Demo only"):t("Visning gemt på denne enhed","View saved on this device");
     } catch { status.textContent=t("Kun i dette vindue. Tjek browserens lager.","This window only. Check browser storage."); }
   }
@@ -210,6 +212,65 @@ export function panel(hass, title, da, options={}) {
       setup.open=true;
       undo.hidden=!previous;
     };
+    const remoteKey="mate.view."+options.app;
+    const enabled=node(node(group,"label"),"input");
+    enabled.type="checkbox";
+    node(enabled.parentNode,"span",t("Synkronisér visning via min konto ved åbning","Sync view via my account on open"));
+    const syncStatus=node(group,"small");
+    syncStatus.setAttribute("role","status");
+    let base, saving=false, serial=0, dirty=false;
+    const validView=v=>v?.app===options.app && v.version===1 && ["basic","expert"].includes(v.mode) &&
+      typeof v.large==="boolean" && typeof v.contrast==="boolean" && Array.isArray(v.stars) &&
+      v.stars.every(id=>blocks.some(b=>b.id===id));
+    const request=(type,extra={})=>hass.callWS({type:"frontend/"+type+"_user_data",key:remoteKey,...extra});
+    async function exchange(initial=false) {
+      if(!enabled.checked || saving)return;
+      saving=true;
+      const run=serial;
+      try{
+        const start=snapshot();
+        const {value}=await request("get");
+        if(run!==serial || !enabled.checked)return;
+        if(value && !validView(value))throw Error();
+        if((initial && !same(start,snapshot())) || (!initial && !same(value,base) && !same(value,start))){
+          dirty=false;
+          syncStatus.textContent=t("Ændret andetsteds. Slå synkronisering fra og til for at vælge kopi.","Changed elsewhere. Turn sync off and on to choose a copy.");
+          return;
+        }
+        if(initial && value && !same(start,value)){
+          if(!dialog.open)return;
+          if(window.confirm(t("Brug kontoens visning på denne enhed? Annullér for at beholde din lokale visning uden synkronisering.","Use the account view on this device? Cancel to keep this local view without sync."))){
+            previous=start;
+            apply(value);
+          }else{
+            enabled.checked=false;
+            storage.removeItem(key+".auto");
+            return;
+          }
+        }
+        base=snapshot();
+        if(!same(value,base))await request("set",{value:base});
+        if(run!==serial)return;
+        storage.setItem(key+".auto","1");
+        syncStatus.textContent=t("Visning synkroniseret","View synced");
+      }catch{
+        syncStatus.textContent=t("Kun lokalt. Tjek forbindelsen og prøv igen.","Local only. Check the connection and retry.");
+      }finally{
+        saving=false;
+        if(dirty){dirty=false;exchange();}
+      }
+    }
+    enabled.onchange=()=>{
+      serial++;
+      if(enabled.checked)exchange(true);
+      else {
+        try{storage.removeItem(key+".auto");}catch{ /* optional */ }
+        syncStatus.textContent=t("Synkronisering slået fra","Sync off");
+      }
+    };
+    notifyView=()=>{if(saving)dirty=true;else exchange();};
+    try{enabled.checked=storage.getItem(key+".auto")==="1";}catch{ /* optional */ }
+    if(enabled.checked)queueMicrotask(()=>exchange(true));
     button(group,t("Hent visning","Download view"),()=>{
       const a=node(group,"a");
       a.download=options.app+"-view.json";
@@ -230,9 +291,7 @@ export function panel(hass, title, da, options={}) {
       try {
         if(selected.size>16384)throw Error();
         const view=JSON.parse(await selected.text());
-        if(view.app!==options.app || view.version!==1 || !["basic","expert"].includes(view.mode) ||
-          typeof view.large!=="boolean" || typeof view.contrast!=="boolean" ||
-          !Array.isArray(view.stars) || !view.stars.every(id=>blocks.some(b=>b.id===id))) throw Error();
+        if(!validView(view)) throw Error();
         if(dialog.open && window.confirm(t("Erstat visningen i ","Replace view in ")+options.app+"?")){
           previous=snapshot();
           apply(view);
@@ -343,7 +402,7 @@ export function panel(hass, title, da, options={}) {
   }
 
   function notes(box, label, key, read = null, changed = null) {
-    if(!sample) node(box,"p",t("Lokalt som standard. Automatisk synkronisering deler listen via din konto, mens den er åben.", "Local by default. Automatic sync shares this list through your account while open."));
+    if(!sample) node(box,"p",t("Kladder gemmes i denne browser. Lokalt som standard. Automatisk synkronisering deler listen via din konto, mens den er åben.", "Drafts saved in this browser. Local by default. Automatic sync shares this list through your account while open."));
     const field = read ? null : input(box,label);
     const tracked=field?[field]:[...box.querySelectorAll("input")].filter(x=>x.type!=="checkbox");
     const defaults=tracked.map(x=>x.value);
@@ -353,6 +412,34 @@ export function panel(hass, title, da, options={}) {
     warning.setAttribute("role","status");
     const owner = hass.user?.id;
     const id = "mate.planner."+key+"."+owner;
+    const draftKey=id+".draft";
+    const discard=button(box,t("Slet kladde","Discard draft"),()=>{
+      tracked.forEach((x,i)=>{x.value=defaults[i];});
+      try{storage.removeItem(draftKey);}catch{warning.textContent=t("Kunne ikke slette kladden.","Could not discard draft.");return;}
+      drafts.delete(box);
+      discard.hidden=true;
+      tracked[0]?.dispatchEvent(new Event("input",{bubbles:true}));
+    });
+    discard.hidden=true;
+    if(owner && !sample){
+      try{
+        const draft=JSON.parse(storage.getItem(draftKey));
+        if(Array.isArray(draft)&&draft.length===tracked.length&&draft.every(v=>typeof v==="string")){
+          tracked.forEach((x,i)=>{x.value=draft[i];});
+          edited();
+          tracked[0]?.dispatchEvent(new Event("input",{bubbles:true}));
+          discard.hidden=false;
+          warning.textContent=t("Lokal kladde gendannet. Tjek felterne.","Local draft recovered. Review fields.");
+        }
+      }catch{ /* optional */ }
+      tracked.forEach(x=>x.addEventListener("input",()=>{
+        try{
+          if(drafts.has(box))storage.setItem(draftKey,JSON.stringify(tracked.map(el=>el.value)));
+          else storage.removeItem(draftKey);
+          discard.hidden=!drafts.has(box);
+        }catch{warning.textContent=t("Kladde ikke gemt. Tjek browserlageret.","Draft not saved. Check browser storage.");}
+      }));
+    }
     const marker = id+".sync";
     const previous = id+".previous";
     let rows = [], pending = false, closed = false, generation = 0, invalid = false;
@@ -472,7 +559,7 @@ export function panel(hass, title, da, options={}) {
       const value = read ? read() : field.value.trim();
       if(value && value===last && Date.now()-lastAt<750) return;
       if(value) {
-        if(save([...rows,value])) { if(field) field.value=""; drafts.delete(box); last=value; lastAt=Date.now(); }
+        if(save([...rows,value])) { if(field) field.value=""; drafts.delete(box); discard.hidden=true; try{storage.removeItem(draftKey);}catch{ /* optional */ } last=value; lastAt=Date.now(); }
       } else warning.textContent=t("Tjek felterne.","Check the fields.");
     });
     toggle.onchange=()=>{
@@ -488,6 +575,39 @@ export function panel(hass, title, da, options={}) {
       } catch { toggle.checked=false; warning.textContent=t("Tjek browserlageret.","Check browser storage."); }
     };
     if(sample) return;
+    if(!sample && owner){
+      const backup=node(box,"details");
+      node(backup,"summary",t("Lokal sikkerhedskopi","Local backup"));
+      node(backup,"small",t("Filen indeholder listens tekst. Gem den privat. Kladder følger ikke med.","File contains list text. Keep it private. Drafts are excluded."));
+      button(backup,t("Gem liste som fil","Download list"),()=>{
+        const a=node(backup,"a");
+        a.download=key+".json";
+        a.href=URL.createObjectURL(new Blob([JSON.stringify({key,rows})],{type:"application/json"}));
+        a.click();a.remove();
+        setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+      });
+      const upload=node(backup,"input");
+      upload.type="file";
+      upload.accept=".json";
+      upload.hidden=true;
+      button(backup,t("Gendan liste fra fil","Restore list"),()=>upload.click());
+      upload.onchange=async()=>{
+        const selected=upload.files[0];
+        upload.value="";
+        if(!selected)return;
+        try{
+          if(selected.size>1000000)throw Error();
+          const copy=JSON.parse(await selected.text());
+          if(copy.key!==key || !valid(copy.rows) || copy.rows.length>300 ||
+              copy.rows.some(v=>!v || v.length>500))throw Error();
+          if(!dialog.open || !window.confirm(t("Erstat listen og slå synkronisering fra? Antal linjer · ","Replace list and disable sync? Lines · ")+copy.rows.length))return;
+          toggle.checked=false;
+          toggle.onchange();
+          save(copy.rows);
+        }catch{warning.textContent=t("Tjek filen. Vælg en kopi af samme liste.","Check file. Choose a copy of this list.");}
+      };
+    }
+
     const timer=setInterval(sync,30000);
     window.addEventListener("online",sync);
     document.addEventListener("visibilitychange",sync);
@@ -498,6 +618,14 @@ export function panel(hass, title, da, options={}) {
       document.removeEventListener("visibilitychange",sync);
     },{once:true});
     sync();
+  }
+  if(!sample && key){
+    const family=section(t("Familieprofiler","Family profiles"),"family");
+    node(family,"p",t("Valgfri profiler på tværs af Mate-appene for din bruger. Kladder gemmes i browseren.","Optional profiles across Mate apps for your account. Drafts are stored in this browser."));
+    const nickname=input(family,t("Kaldenavn","Nickname"));
+    const likes=input(family,t("Interesser (valgfrit)","Interests (optional)"));
+    const food=input(family,t("Smag (valgfrit)","Taste (optional)"));
+    notes(family,t("Gem profil","Save profile"),"family.profiles",()=>nickname.value.trim()&&[nickname,likes,food].map(x=>x.value.trim()).filter(Boolean).join(" · "));
   }
   document.body.append(host);
   dialog.onclose=()=>host.remove();

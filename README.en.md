@@ -933,9 +933,9 @@ Open **Get started → Try demo** to practice with fictional data. Close the dem
 
 ## Cookbook and web search
 
-Choose **Customize cookbook** for themes, card size, featured image and favorites. In the three new themes, adjust servings and save notes and ratings in this browser by account and recipe name. These do not follow renames or exports. Choose items and confirm transfer to a writable to-do list such as Bring. Matching open lines are skipped. Different quantities count as different items.
+Choose **Customize cookbook** for themes, card size, featured image and favorites. In the five photo themes, adjust servings and save notes and ratings in this browser by account and recipe name. These do not follow renames or exports. Choose items and confirm transfer to a writable to-do list such as Bring. Matching open lines are skipped. Different quantities count as different items.
 
-**Search Danish recipe sites** sends your term only on search to Gourministeriet, Mummum, Madmusen, Madens Verden and Madbanditten. Sites can see your server IP. Results may include articles. Import a draft from structured data without AI. Check the source, quantities and allergens and fill in missing fields before saving.
+**Search Danish recipe sites** sends your term only on search to the selected sites among Gourministeriet, Mummum, Madmusen, Madens Verden and Madbanditten. Sites can see your server IP. Results may include articles. Import a draft from structured data without AI. Check the source, quantities and allergens and fill in missing fields before saving.
 
 ### Transfer your view
 
@@ -946,3 +946,9 @@ Under **Get started → Transfer or reset view**, download shortcuts, mode, text
 Select an existing person under the household changes in Configure. Enter a birth date or copy a known date once from PostMate. This overrides age. February 29 counts as February 28 in non-leap years. Clearing the date keeps the current age. Explicit child or adult portion choices still apply.
 
 Under **Recipes → Week from my recipes**, plan saved dinners over the next seven days without AI. Favorites come first. Adjust dishes and servings, skip dates with — and confirm. MenuMate checks the selection before adding meals and recalculates the shopping list once.
+
+## Planner and personal data
+
+Optionally sync your view and family profiles across devices on your account. Nicknames, interests and tastes are shared across Mate apps for the same user. List drafts stay in the browser. Under **Local backup**, export or restore an individual list. The file contains private text. Restoring turns off sync for that list.
+
+Select sites and **Suggest week from web** in Recipes. MenuMate reads up to seven results without AI, skips known repeats from the last 21 days and prioritizes pantry and current shopping list deal matches. Budget uses per-dish estimates. Check ingredients, allergens and sources before confirming. Proposals expire after 15 minutes. In Notes, save or load notes and ratings via your account. Ocean and Berry are new themes.

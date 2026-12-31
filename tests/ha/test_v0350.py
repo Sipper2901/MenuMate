@@ -497,3 +497,38 @@ async def test_only_saved_week(hass, setup):
     assert _items(manager)["pasta"] == 0.4  # kg
     with pytest.raises(ServiceValidationError):
         await _plan(hass, name="Demo", week=[])
+
+
+async def test_selected_web_week(hass, setup, ai_calls):
+    manager = setup.runtime_data
+    page = (
+        PAGE.replace("Æblekage", "Grøntsagssuppe")
+        .replace("8 stykker", "4 personer")
+        .replace("250 g mel", "400 g pasta")
+    )
+    links = [{"source": "Mummum", "url": "https://mummum.dk/demo/", "title": "Suppe"}]
+    with patch.object(manager, "_fetch_page", AsyncMock(return_value=(page, links[0]["url"]))):
+        preview = await manager.preview_web_week(links, 2, 0)
+    assert len(preview["rows"]) == 1
+    assert not manager.extras
+    row = preview["rows"][0]
+    await _ask(
+        hass,
+        "plan_recipe",
+        name=row["name"],
+        date=row["date"],
+        people=2,
+        week=[],
+        preview=preview["code"],
+    )
+    assert len(manager.extras) == 1 and not ai_calls
+    with pytest.raises(ServiceValidationError):
+        await _ask(
+            hass,
+            "plan_recipe",
+            name=row["name"],
+            date=row["date"],
+            people=2,
+            week=[],
+            preview=preview["code"],
+        )

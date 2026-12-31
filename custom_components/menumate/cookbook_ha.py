@@ -64,6 +64,7 @@ from .engine.pictures import (
     web_url,
 )
 from .engine.recipes import MAX_RECIPES, make_recipe, recipe_from_dict, recipe_to_dict
+from .engine.savings import price_dishes
 from .engine.service import PlanError
 from .engine.steps import scaled_steps
 from .engine.webrecipe import (
@@ -130,7 +131,9 @@ def recipe_links(host: str, rows: list[Any]) -> list[dict[str, str]]:
     ]
 
 
-async def search_recipes(hass: HomeAssistant, query: str) -> dict[str, Any]:
+async def search_recipes(
+    hass: HomeAssistant, query: str, sources: list[str] | None = None
+) -> dict[str, Any]:
     """One explicit lookup, independent timeouts, no account or pantry data."""
     session = async_get_clientsession(hass)
 
@@ -154,11 +157,12 @@ async def search_recipes(hass: HomeAssistant, query: str) -> dict[str, Any]:
         except (ClientError, TimeoutError, ValueError, RecursionError):
             return None
 
-    groups = await asyncio.gather(*(one(host) for host in SITES))
+    sites = {host: name for host, name in SITES.items() if sources is None or name in sources}
+    groups = await asyncio.gather(*(one(host) for host in sites))
     return {
         "results": [item for group in groups if group for item in group],
         "unavailable": [
-            name for name, group in zip(SITES.values(), groups, strict=True) if group is None
+            name for name, group in zip(sites.values(), groups, strict=True) if group is None
         ],
     }
 
@@ -870,12 +874,128 @@ class CookbookMixin(_Base):
             return
         await self._recount(self.dinners, quiet=True)
 
-    async def async_recipe_week(self, rows: list[dict[str, Any]], people: float) -> list[str]:
+    async def preview_web_week(
+        self, links: list[dict[str, str]], people: int, budget: float
+    ) -> dict:
+        """Read at most seven public recipe pages after an explicit request. No AI or writes."""
+        today = dt_util.now().date()
+        recent = {
+            e.dish.casefold()
+            for e in self.history.entries
+            if today - timedelta(days=21) <= e.served_on
+        }
+        recent.update(
+            e.dish.name.casefold() for e in self.extras if today - timedelta(days=21) <= e.day
+        )
+        occupied = {d.day for d in self.dinners} | set(self.settings.skip_dates)
+        days = [d for i in range(7) if (d := today + timedelta(days=i)) not in occupied]
+        deals = {
+            i.name.casefold()
+            for i in self.shopping.items
+            if i.on_offer and (not i.valid_until or i.valid_until >= today)
+        }
+        order = sorted(
+            links, key=lambda x: sum(y["source"] == x["source"] for y in links[: links.index(x)])
+        )
+        gate = asyncio.Semaphore(3)
+
+        async def read(row):
+            try:
+                async with gate, asyncio.timeout(8):
+                    draft = await self._read_link(row["url"], structured_only=True)
+                if (
+                    draft.missing
+                    or draft.unread
+                    or draft.makes
+                    or draft.kind != DINNER
+                    or draft.name.casefold() in recent
+                    or len(draft.ingredients) > 80
+                    or len(draft.steps) > 80
+                ):
+                    return None
+                dish = make_recipe(
+                    draft.name,
+                    draft.minutes or 1,
+                    draft.ingredients,
+                    draft.steps,
+                    servings=draft.servings or 1,
+                )
+                if self.avoided(dish) or self.allergy_hits(dish):
+                    return None
+                return dish, row["url"]
+            except (
+                TimeoutError,
+                HomeAssistantError,
+                ValueError,
+                TypeError,
+                OverflowError,
+                ClientError,
+            ):
+                return None
+
+        found = await asyncio.gather(*(read(x) for x in order[:7])) if days else []
+        picks = {d.name: (d, url) for d, url in filter(None, found)}
+        costs = price_dishes(
+            [d for d, url in picks.values()],
+            people,
+            self.pantry,
+            {},
+            prices=self._price_book(today),
+            language=self.language,
+            staples=self.staples,
+        )
+        ranked = []
+        for d, url in picks.values():
+            stock = sum(bool(self.pantry.find(i.name)) for i in d.ingredients)
+            offers = sum(i.name.casefold() in deals for i in d.ingredients)
+            cost = round(costs[d.name].estimated, 2)
+            ranked.append((-(stock + offers), cost, d.name, stock, offers, url))
+        rows = []
+        dishes = {}
+        total = 0.0
+        for _, cost, name, stock, offers, url in sorted(ranked):
+            if len(rows) >= len(days):
+                break
+            if budget and total + cost > budget:
+                continue
+            dish = picks[name][0]
+            day = days[len(rows)]
+            if self.allergy_hits(dish, day):
+                continue
+            rows.append(
+                {
+                    "name": name,
+                    "date": day.isoformat(),
+                    "url": url,
+                    "price": cost,
+                    "stock": stock,
+                    "offers": offers,
+                    "steps": list(dish.steps),
+                    "ingredients": self._shown(dish.ingredients, people / dish.base_servings),
+                }
+            )
+            dishes[name] = dish
+            total += cost
+        code = uuid.uuid4().hex
+        previews = getattr(self, "_web_previews", {})
+        self._web_previews = {k: v for k, v in list(previews.items())[-7:] if v[0] > monotonic()}
+        if rows:
+            self._web_previews[code] = (monotonic() + 900, people, dishes)
+        return {"rows": rows, "code": code, "total": round(total, 2), "people": people}
+
+    async def async_recipe_week(
+        self, rows: list[dict[str, Any]], people: float, preview: str = ""
+    ) -> list[str]:
         """Validate the entire selection before adding any dinners or recounting groceries."""
         if self._lock.locked():
             raise ServiceValidationError(self.tr("busy"))
         occupied = {d.day for d in self.dinners} | set(self.settings.skip_dates)
         candidates = {r.name: r for r in self.dinner_recipes()}
+        if preview:
+            cached = getattr(self, "_web_previews", {}).get(preview)
+            if not cached or cached[0] < monotonic() or people != cached[1]:
+                raise ServiceValidationError(self.tr("week_changed"))
+            candidates = cached[2]
         today = dt_util.now().date()
         pending = []
         for row in rows:
@@ -892,6 +1012,8 @@ class CookbookMixin(_Base):
             self.refuse_unsafe(recipe, day)
             occupied.add(day)
             pending.append(Extra(uuid.uuid4().hex[:8], day, recipe, people, DINNER, ""))
+        if preview:
+            self._web_previews.pop(preview, None)
         self.extras.extend(pending)
         self.extras.sort(key=lambda e: e.day)
         if not self.shopping.items:
