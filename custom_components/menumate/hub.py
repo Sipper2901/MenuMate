@@ -152,6 +152,8 @@ class Hub:
         self.access: dict[str, dict[str, Any]] = {}
         self.users = 0
         self._store: Store[dict[str, Any]] = Store(hass, 1, KEY)
+        self._personal: dict[str, dict[str, Any]] = {}
+        self._personal_store: Store[dict[str, dict[str, Any]]] = Store(hass, 1, "mates_personal")
         self._plans: dict[str, list[str]] = {}
         self._plan_store: Store[dict[str, list[str]]] = Store(hass, 1, "mates_plan_steps")
         self._lock = asyncio.Lock()
@@ -179,6 +181,8 @@ class Hub:
             if self._loaded:
                 return
             data = await self._store.async_load() or {}
+            personal = await self._personal_store.async_load()
+            self._personal = personal if isinstance(personal, dict) else {}
             saved = await self._plan_store.async_load()
             self._plans = saved if isinstance(saved, dict) else {}
             self.access = dict(data.get("access") or {})
@@ -384,6 +388,89 @@ class Hub:
                 return "count"
         return "blocked"
 
+    async def personal(self, user: User, data: dict[str, Any]) -> dict[str, Any]:
+        """Én valgt liste pr. konto. Afvis en gammel kopi i stedet for at miste nye trin."""
+        key = data.get("key")
+        if key not in (
+            "menu.portions",
+            "print.models",
+            "room.work",
+            "fix.stock",
+            "fix.projects",
+            "layout",
+        ):
+            raise HubError("failed")
+        async with self._lock:
+            if self.access_for(user) != "normal":
+                raise HubError("restricted")
+            mine = self._personal.get(user.id, {})
+            current = mine.get(key, {"revision": 0, "rows": []})
+            if "rows" not in data:
+                return current
+            if data.get("revision") != current["revision"]:
+                raise HubError("changed")
+            rows = data["rows"]
+            if (
+                not isinstance(rows, list)
+                or len(rows) > 300
+                or any(not isinstance(x, str) or not x or len(x) > 500 for x in rows)
+            ):
+                raise HubError("failed")
+            if key == "layout":
+                if len(rows) > 40 or any(not re.fullmatch(r"[a-zA-Z]{1,32}", x) for x in rows):
+                    raise HubError("failed")
+            elif key == "menu.portions" and any(not 0 < float(x) <= 1e7 for x in rows):
+                raise HubError("failed")
+            updated = {"revision": current["revision"] + 1, "rows": rows}
+            all_data = {**self._personal, user.id: {**mine, key: updated}}
+            try:
+                await self._personal_store.async_save(all_data)
+            except Exception as err:
+                raise HubError("failed") from err
+            self._personal = all_data
+            return updated
+
+    async def connections(self, user: User) -> dict[str, Any]:
+        """Kun forslag. Ingen ændringer i menuer, køer eller maskiner."""
+        dinners = mates.ask(self.hass, "dinner").get("menumate", [])
+        menu = []
+        for meal in dinners[:7]:
+            if not meal.get("dish") or meal.get("done"):
+                continue
+            drinks = await mates.call(self.hass, "barmate", "pairing", meal["dish"])
+            menu.append(
+                {
+                    "day": meal.get("day"),
+                    "dish": meal["dish"],
+                    "minutes": meal.get("minutes"),
+                    "drinks": drinks or [],
+                }
+            )
+        return {
+            "menu": menu,
+            "mine": await mates.call(self.hass, "postmate", "brief", user.id),
+            "parts": await mates.call(self.hass, "fixmate", "part_names") or [],
+            "models": await mates.call(self.hass, "printmate", "model_names") or [],
+        }
+
+    async def energy_window(self, data: dict[str, Any]) -> dict[str, Any]:
+        minutes, kwh = float(data["minutes"]), float(data["kwh"])
+        limit = float(data["within"])
+        if not (1 <= minutes <= 5760 and 0 < kwh <= 1000 and minutes <= limit <= 5760):
+            raise HubError("failed")
+        until = dt_util.utcnow() + timedelta(minutes=limit)
+        estimate = await mates.call(
+            self.hass, "wattmate", "best", {"hours": minutes / 60, "kwh": kwh, "before": until}
+        )
+        if not estimate or estimate["end"] > until:
+            return {}
+        return {
+            "start": estimate["start"].isoformat(),
+            "end": estimate["end"].isoformat(),
+            "cost": estimate["cost"],
+            "now": estimate.get("now"),
+        }
+
     def _plan_keys(self) -> set[str]:
         today = dt_util.now().date()
         return {
@@ -454,7 +541,12 @@ class Hub:
     def for_user(self, user: User) -> dict[str, Any]:
         mode = self.access_for(user)
         if mode == "normal":
-            return {**self.public(user.is_admin), "plan_sync": True, "plan_live": True}
+            return {
+                **self.public(user.is_admin),
+                "plan_sync": True,
+                "plan_live": True,
+                "connect_tools": True,
+            }
         # Ingen navne, enheder eller beskrivelser i et begrænset svar.
         count = 0
         if mode == "count":
@@ -933,6 +1025,12 @@ async def _mine(hub: Hub, user: User, apps: Iterable[str]) -> list[str]:
 
 
 async def _act(hub: Hub, action: str, data: dict[str, Any], user: User) -> Any:
+    if action == "personal":
+        return await hub.personal(user, data)
+    if action == "connections":
+        return await hub.connections(user)
+    if action == "energy_window":
+        return await hub.energy_window(data)
     if action == "plan":
         return {"steps": await hub.plan(user, data)}
     if action == "accounts":
@@ -1009,6 +1107,9 @@ ACTIONS = (
     "accounts",
     "access",
     "plan",
+    "connections",
+    "energy_window",
+    "personal",
 )
 ADMIN = (
     "post",

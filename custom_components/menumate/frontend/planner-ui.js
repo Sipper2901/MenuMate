@@ -64,7 +64,7 @@ export function panel(hass, title, da) {
   };
   // Only explicitly saved notes are persisted. Never store HA objects or camera data.
   function notes(box, label, key, read = null, changed = null) {
-    node(box,"p",t("Gemmes kun i denne browser for din bruger.","Saved only in this browser for your account."));
+    node(box,"p",t("Gemmes i din browser. Kopiér manuelt via ✨ → Mine data.","Saved in your browser. Copy manually via ✨ → My data."));
     const field = read ? null : input(box,label);
     const warning = node(box,"p");
     warning.setAttribute("role","status");
@@ -83,6 +83,11 @@ export function panel(hass, title, da) {
     function save(next) {
       try {
         if(!hass.user?.id) throw Error();
+        const current = JSON.parse(localStorage.getItem(id) || "[]");
+        if (JSON.stringify(current) !== JSON.stringify(rows)) {
+          warning.textContent=t("Listen er ændret. Åbn listen igen.","List changed. Reopen the list.");
+          return;
+        }
         localStorage.setItem(id,JSON.stringify(next));
         rows=next;
         warning.textContent="";
