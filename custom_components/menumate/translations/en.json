@@ -107,6 +107,10 @@
               "new_name": "New person: name",
               "new_kind": "New person: adult or child",
               "new_sex": "New person: sex (only used for portion size)",
+              "birthday_person": "Birthday for",
+              "birthday_date": "Date of birth (overrides age)",
+              "birthday_copy": "Or copy date from PostMate",
+              "birthday_clear": "Or clear birthday and keep age",
               "new_age": "New person: age",
               "add_more": "Save, then add one more person"
             }
@@ -345,6 +349,7 @@
       "name_required": "Enter a name",
       "name_exists": "Someone with that name is already in the household",
       "last_person": "At least one person must stay in the household",
+      "birthday_invalid": "Select a person and one valid birth date or clear it.",
       "age_required": "Enter an age for the new person",
       "too_many_favorites": "Pick at most two favourite stores",
       "max_below_favorites": "You picked more favourite stores than the limit allows. Raise the limit or remove a favourite",
@@ -1488,6 +1493,10 @@
       "name": "Put a recipe on a day",
       "description": "Put a saved recipe on a day for a number of people. The items go on the shopping list.",
       "fields": {
+        "week": {
+          "name": "Week plan",
+          "description": "Additional dinners with name and date. Only free days in the next seven days."
+        },
         "name": {
           "name": "Name",
           "description": "The name of the recipe."

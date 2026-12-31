@@ -870,6 +870,35 @@ class CookbookMixin(_Base):
             return
         await self._recount(self.dinners, quiet=True)
 
+    async def async_recipe_week(self, rows: list[dict[str, Any]], people: float) -> list[str]:
+        """Validate the entire selection before adding any dinners or recounting groceries."""
+        if self._lock.locked():
+            raise ServiceValidationError(self.tr("busy"))
+        occupied = {d.day for d in self.dinners} | set(self.settings.skip_dates)
+        candidates = {r.name: r for r in self.dinner_recipes()}
+        today = dt_util.now().date()
+        pending = []
+        for row in rows:
+            recipe = candidates.get(row["name"])
+            day = row["date"]
+            if (
+                not recipe
+                or day in occupied
+                or not today <= day <= today + timedelta(days=6)
+                or not 0 < people <= MAX_PEOPLE
+                or self.avoided(recipe)
+            ):
+                raise ServiceValidationError(self.tr("week_changed"))
+            self.refuse_unsafe(recipe, day)
+            occupied.add(day)
+            pending.append(Extra(uuid.uuid4().hex[:8], day, recipe, people, DINNER, ""))
+        self.extras.extend(pending)
+        self.extras.sort(key=lambda e: e.day)
+        if not self.shopping.items:
+            self.list_stale = False
+        await self._extras_updated()
+        return [e.id for e in pending]
+
     async def async_plan_recipe(
         self,
         name: str,

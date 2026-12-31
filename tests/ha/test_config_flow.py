@@ -440,3 +440,20 @@ async def test_a_person_whose_name_is_a_number(hass: HomeAssistant) -> None:
     hass.states.async_set("person.a", "home", {"friendly_name": 2})
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
     assert result["type"] is FlowResultType.FORM
+
+
+async def test_real_birthday(hass, setup):
+    from custom_components.menumate.engine.models import Person
+
+    flow = await open_options(hass, setup)
+    person = setup.options["persons"][0]
+    await submit(
+        hass,
+        flow["flow_id"],
+        change={"birthday_person": person["id"], "birthday_date": "2008-02-29"},
+    )
+    await hass.async_block_till_done()
+    saved = Person.from_dict(setup.options["persons"][0])
+    assert saved.age_on(date(2026, 2, 27)) == 17
+    assert saved.age_on(date(2026, 2, 28)) == 18
+    assert saved.age_on(date(2028, 2, 28)) == 19

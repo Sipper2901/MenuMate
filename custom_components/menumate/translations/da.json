@@ -107,6 +107,10 @@
               "new_name": "Ny person: navn",
               "new_kind": "Ny person: voksen eller barn",
               "new_sex": "Ny person: køn (bruges kun til portionsstørrelse)",
+              "birthday_person": "Fødselsdag for",
+              "birthday_date": "Fødselsdato (erstatter alder)",
+              "birthday_copy": "Eller kopiér dato fra PostMate",
+              "birthday_clear": "Eller fjern fødselsdato og behold alder",
               "new_age": "Ny person: alder",
               "add_more": "Gem, og tilføj en person mere bagefter"
             }
@@ -345,6 +349,7 @@
       "name_required": "Skriv et navn",
       "name_exists": "Der er allerede en med det navn i husstanden",
       "last_person": "Der skal mindst være én person i husstanden",
+      "birthday_invalid": "Vælg en person og én gyldig dato eller fjern datoen.",
       "age_required": "Skriv en alder til den nye person",
       "too_many_favorites": "Vælg højst to faste butikker",
       "max_below_favorites": "Du har valgt flere faste butikker, end der må handles i. Hæv grænsen, eller fjern en fast butik",
@@ -1488,6 +1493,10 @@
       "name": "Læg en opskrift på en dag",
       "description": "Sæt en gemt opskrift på en dag til et bestemt antal. Varerne kommer på indkøbslisten.",
       "fields": {
+        "week": {
+          "name": "Ugeplan",
+          "description": "Ekstra aftensmåltider med name og date. Kun ledige dage i de næste syv dage."
+        },
         "name": {
           "name": "Navn",
           "description": "Opskriftens navn."

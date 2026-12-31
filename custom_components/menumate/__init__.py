@@ -410,6 +410,9 @@ MARK_RECIPE_SCHEMA = vol.Schema(
 )
 PLAN_RECIPE_SCHEMA = vol.Schema(
     {
+        vol.Optional("week"): vol.All(
+            [{vol.Required("name"): cv.string, vol.Required("date"): cv.date}], vol.Length(max=6)
+        ),
         vol.Required("name"): cv.string,
         vol.Required("date"): cv.date,
         vol.Required("people"): vol.All(vol.Coerce(float), vol.Range(min=0.5, max=MAX_PEOPLE)),
@@ -1007,6 +1010,12 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         await _manager(hass).async_mark_recipe(**call.data)
 
     async def plan_recipe(call: ServiceCall) -> ServiceResponse:
+        if "week" in call.data:
+            first = {"name": call.data["name"], "date": call.data["date"]}
+            ids = await _manager(hass).async_recipe_week(
+                [first, *call.data["week"]], call.data["people"]
+            )
+            return {"id": ids[0], "ids": ids}
         extra = await _manager(hass).async_plan_recipe(
             call.data["name"],
             call.data["date"],

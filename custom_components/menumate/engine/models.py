@@ -41,6 +41,7 @@ class Person:
     age: int
     age_as_of: date  # dato, hvor alderen blev oplyst
     kind: Kind | None = None  # None = afgøres af alderen
+    born: date | None = None
 
     def __post_init__(self) -> None:
         if not self.name.strip():
@@ -49,7 +50,13 @@ class Person:
             raise ValueError("Alder skal være mellem 0 og 120 år")
 
     def age_on(self, today: date) -> int:
-        """Alder på en given dag. Alderen stiger hvert år på datoen, den blev oplyst."""
+        """Alder på en given dag. Brug fødselsdagen eller årsdagen for oplysningen."""
+        if self.born:
+            try:
+                anniversary = self.born.replace(year=today.year)
+            except ValueError:
+                anniversary = date(today.year, 2, 28)
+            return max(0, today.year - self.born.year - int(today < anniversary))
         if today <= self.age_as_of:
             return self.age
         years = today.year - self.age_as_of.year
@@ -71,6 +78,8 @@ class Person:
             "age": self.age,
             "age_as_of": self.age_as_of.isoformat(),
         }
+        if self.born:
+            data["born"] = self.born.isoformat()
         if self.kind is not None:
             data["kind"] = self.kind.value
         return data
@@ -83,6 +92,7 @@ class Person:
             sex=Sex(data.get("sex", Sex.OTHER)),
             age=int(data["age"]),
             age_as_of=date.fromisoformat(data["age_as_of"]),
+            born=date.fromisoformat(data["born"]) if data.get("born") else None,
             kind=Kind(data["kind"]) if data.get("kind") in ("adult", "child") else None,
         )
 
