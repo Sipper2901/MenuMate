@@ -1408,7 +1408,13 @@
     },
     "get_recipes": {
       "name": "Get recipes",
-      "description": "The whole recipe collection with kinds, tags and a waiting draft."
+      "description": "The whole recipe collection with kinds, tags and a waiting draft.",
+      "fields": {
+        "search": {
+          "name": "Danish web search",
+          "description": "Send only the search term to five Danish food blogs instead of returning the collection."
+        }
+      }
     },
     "share_recipe": {
       "name": "Share a recipe",
@@ -1445,6 +1451,10 @@
         "text": {
           "name": "Text",
           "description": "A recipe as text, e.g. from a message."
+        },
+        "structured_only": {
+          "name": "Read link without AI",
+          "description": "Only use structured data for links. Complete missing fields yourself."
         }
       }
     },

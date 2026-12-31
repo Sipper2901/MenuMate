@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry", "economy", "recipes" eller "wall": vis kun den ene fane, fx et rent lagerkort eller en vægskærm). */
 
-const CARD_VERSION = "0.63.0";
+const CARD_VERSION = "0.64.0";
 const MAX_BON = 8; // billeder ad gangen
 const MAX_PAGES = 6; // billeder af den samme opskrift
 
@@ -1548,6 +1548,48 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .prow .editing select { font: inherit; padding: 7px 8px; border-radius: 10px; border: 1px solid var(--mm-line); background: var(--card-background-color, #fff); color: inherit; }
 .prow .editing button { width: auto; height: auto; border-radius: 999px; font-size: .88rem; padding: 8px 14px; }
 .prow .editing button.ok { background: var(--mm-green); color: var(--mm-on-a, #fff); }
+.studio {container-type:inline-size;--ink:#fff8eb;--muted:#e0d6c6;--gold:#ffca78;--goldink:#342211;--paper:#151515;--panel:#24211f;--border:#ffffff32;background:var(--paper);color:var(--ink);border-radius:20px;padding:clamp(10px,2vw,22px);overflow-wrap:anywhere;--primary-text-color:var(--ink);--secondary-text-color:var(--muted);--mm-line:var(--border);--mm-green:var(--gold);--mm-on-a:var(--goldink);--card-background-color:var(--panel)}
+.studio.light {--ink:#30251d;--muted:#635445;--gold:#994128;--goldink:#fff;--paper:#fffaf0;--panel:#fff;--border:#49332338}
+.studio.green {--ink:#f2fff9;--muted:#c0dace;--gold:#a9e3be;--goldink:#102c23;--paper:#102821;--panel:#1b3a31}
+.studio *{box-sizing:border-box;min-width:0}
+.studio .tools12,.themes12,.studio .tabs12{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.themes12{margin:.65rem 0}
+.themes12 button,.studio button,.studio a{min-height:44px;font:inherit;color:inherit}
+.themes12 button,.studio .tools12 button,.studio .tabs12 button,.studio .web12 button{border:1px solid var(--border,#8887);border-radius:24px;padding:8px 13px;background:transparent;cursor:pointer;font-size:.88rem}
+.themes12 button[aria-pressed=true],.studio button[aria-pressed=true],.studio .tools12 .primary,.studio .tabs12 .active{background:var(--gold,var(--primary-color));color:var(--goldink,var(--text-primary-color));font-weight:700}
+.studio input:not([type=checkbox]),.studio select,.studio textarea{background:var(--panel);color:var(--ink);border:1px solid var(--border);border-radius:13px;font:inherit;min-height:44px;padding:10px;width:100%}
+.studio input::placeholder{color:var(--muted)}
+.spread12{display:grid;grid-template-columns:1fr;gap:12px;margin:12px 0}
+.feature12{position:relative;isolation:isolate;overflow:hidden;border-radius:20px;background:linear-gradient(135deg,#503927,#192c29);color:#fff7e8;display:flex;flex-direction:column;justify-content:flex-end;align-items:start;gap:14px;padding:clamp(16px,4cqw,38px);min-height:320px}
+.feature12 img,.feature12::after{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.feature12::after{content:"";z-index:-1;background:linear-gradient(90deg,#090908d9,transparent 95%),linear-gradient(0deg,#0b0a09c9,transparent)}
+.feature12 strong{font-size:clamp(1.7rem,5cqw,3rem);font-weight:850;line-height:1.04;letter-spacing:-.04em;font-style:italic;max-width:95%}
+.feature12 small{font-weight:bold;letter-spacing:.14em;text-transform:uppercase;color:#ffd69a}
+.studio .feature12 p{color:#fff8ee;max-width:43ch;font-size:1rem}
+.feature12 .tools12 button{background:#151412b8;border-color:#fff7;color:#fff}
+.side12{padding:14px;background:var(--panel);border-radius:20px;border:1px solid var(--border);max-height:34rem;overflow:auto}
+.side12 label{display:flex;align-items:center;min-height:44px;gap:10px;border-bottom:1px solid var(--border)}
+.side12 input[type=checkbox]{width:21px;height:21px;flex:none;accent-color:var(--gold)}
+.side12 .tools12{margin:10px 0}
+.side12 ol{padding-inline-start:1.3rem;line-height:1.55}
+.side12 li{margin-block:.5rem}
+.studio .recs{grid-template-columns:repeat(auto-fill,minmax(min(100%,165px),1fr));gap:10px}
+.studio.compact .recs{grid-template-columns:repeat(auto-fill,minmax(min(100%,128px),1fr))}
+.studio .rec{background:var(--panel);position:relative;display:grid;align-content:stretch;overflow:hidden}
+.studio .rec.chosen{outline:2px solid var(--gold);outline-offset:-2px}
+.studio .rec>button:first-child{display:grid;padding:0;gap:0;align-content:start;width:100%}
+.studio .rec .thumb{width:100%;height:110px;border-radius:0;background:linear-gradient(135deg,#9b7049,#263930);font-size:2rem}
+.studio.compact .rec .thumb{height:78px}
+.studio .rec .rt{padding:10px}
+.studio .rec .star{position:absolute;top:6px;right:6px;border-radius:50%;background:#151515d9;color:white}
+.studio .rec .star.on{color:#ffcb78}
+.studio .rec[hidden]{display:none}
+.studio .bookfoot .link,.studio .bookhead h3,.studio .filters button:not(.on){color:var(--ink)}
+.web12{padding:.75rem 0}
+.web12 summary{min-height:44px;cursor:pointer;line-height:1.5;padding:.5rem 0;font-weight:650}
+.web12 .result12{display:flex;gap:12px;align-items:center;justify-content:space-between;border-top:1px solid #8885;padding:.5rem 0;flex-wrap:wrap}
+.web12 a{color:inherit;text-decoration:underline}
+@container (min-width:710px){.spread12{grid-template-columns:minmax(0,1.55fr) minmax(290px,1fr)}.feature12{min-height:405px}}
 .book h3 { margin: 0; font-size: 1.05rem; }
 .book h4 { margin: 14px 0 6px; font-size: .92rem; }
 .book p { margin: 4px 0 8px; font-size: .84rem; color: var(--secondary-text-color); line-height: 1.4; }
@@ -3978,7 +4020,130 @@ class MenuMateCard extends HTMLElement {
     return `<div class="bookhead"><h3>${esc(title)}</h3><button class="link" data-act="${act}">${this._icon("arrow-left")}${esc(this.t.bk.back)}</button></div>`;
   }
 
+  _studioSettings() {
+    const key=this._hass.user?.id && "menumate.studio."+this._hass.user.id;
+    if(this._studio && this._studio.key===key) return this._studio;
+    let saved;
+    try { saved=key && JSON.parse(localStorage.getItem(key)); } catch { /* Optional preferences */ }
+    this._studio={key,theme:["classic","light","green","gold"].includes(saved?.theme)?saved.theme:"gold",
+      compact:!!saved?.compact,hide:!!saved?.hide,favorites:!!saved?.favorites};
+    this._rb.fav=this._studio.favorites;
+    this._prep=new Map();
+    this._web=null;
+    return this._studio;
+  }
+
+  _stylePicker() {
+    const st=this._studioSettings(), da=this._lang()==="da";
+    const themes={gold:da?"Midnatsguld":"Midnight gold",light:da?"Nordisk lys":"Nordic light",green:da?"Skov":"Forest",classic:da?"Klassisk":"Classic"};
+    const choice=(key,label,on)=>`<button data-act="rb-style" data-id="${key}" aria-pressed="${on}">${label}</button>`;
+    return `<details class="web12" ${this._picker?"open":""}><summary>${da?"Tilpas opskriftsbog":"Customize cookbook"} · ${themes[st.theme]}</summary>
+      <div class="themes12">${Object.entries(themes).map(([k,label])=>choice(k,label,st.theme===k)).join("")}</div>
+      <div class="themes12">${st.theme==="classic"?"":choice("compact",da?"Små kort":"Small cards",st.compact)+choice("hide",da?"Skjul stort billede":"Hide feature",st.hide)}
+      ${choice("favorites",da?"Start med favoritter":"Start with favorites",st.favorites)}</div></details>`;
+  }
+
+  _webPanel() {
+    const da=this._lang()==="da", state=this._web;
+    const label=da?"Søg på danske madsider":"Search Danish recipe sites";
+    return `<details class="web12" ${state?"open":""}><summary>⌕ ${label}</summary>
+      <p>${da?"Når du søger, sendes søgeordet til":"Searching sends the term to"} Gourministeriet, Mummum, Madmusen, Madens Verden ${da?"og":"and"} Madbanditten. ${da?"Importér som udkast uden AI. Tjek ingredienser og allergener før du gemmer.":"Import drafts without AI. Verify ingredients and allergens before saving."}</p>
+      <input data-input="rbweb" data-enter="rb-web" type="search" maxlength="80" aria-label="${label}" placeholder="${da?"Fx tomatsuppe":"Try tomatsuppe"}" value="${esc(this._in.rbweb||"")}">
+      <div class="acts"><button class="btn" data-act="rb-web" ${state?.busy?"disabled":""}>${label}</button>${state?`<button class="btn" data-act="rb-clear-web">${da?"Ryd":"Clear"}</button>`:""}</div>
+      <p role="status">${state?esc(state.message):""}</p>
+      ${(state?.results||[]).map((x,i)=>`<div class="result12"><span>${esc(x.source)} · <a target="_blank" rel="noopener noreferrer" href="${esc(x.url)}">${esc(x.title)}</a></span>
+       <button class="btn" data-act="rb-web-import" data-i="${i}" ${this._busy || this._book.draft || this._prefs().recipe_job?.state==="reading"?"disabled":""}>${da?"Hent udkast":"Import draft"}</button></div>`).join("")}</details>`;
+  }
+
+  async _searchSites() {
+    if(this._web?.busy) return;
+    const da=this._lang()==="da", search=(this._in.rbweb||"").trim();
+    if(search.length<2) return this._say(da?"Skriv mindst to tegn.":"Enter at least two characters.",true);
+    const state=this._web={busy:true,message:da?"Søger…":"Searching…"};
+    this._render();
+    try {
+      const result=await this._service("get_recipes",{search});
+      if(!Array.isArray(result.results)) throw Error();
+      state.results=result.results.filter(x=>/^https:\/\/(www\.)?(gourministeriet|mummum|madmusen|madensverden|madbanditten)\.dk\//i.test(x.url));
+      state.message=search+" · "+state.results.length+(da?" resultater":" results");
+      if(result.unavailable?.length) state.message+=(da?" · Intet svar fra ":" · Unavailable: ")+result.unavailable.join(", ");
+    } catch { state.message=da?"Søgning mislykkedes. Prøv igen eller indsæt et link under Ny opskrift.":"Search failed. Retry or paste a link under New recipe."; }
+    state.busy=false;
+    if(this._web===state) this._render();
+  }
+
+  _prepFor(r) {
+    const signature=JSON.stringify([r.servings,r.shown]);
+    if(this._prep.get(r.name)?.signature!==signature) this._prep.set(r.name,{signature,tab:"ing",n:r.servings,checks:new Set()});
+    const p=this._prep.get(r.name);
+    p.lines=r.shown.map((line,i)=>{
+      const x=r.quantities?.[i];
+      if(!x || !Number.isFinite(x.amount) || !r.servings || p.n===r.servings || x.unit==="knsp") return line;
+      return (x.amount*p.n/r.servings).toLocaleString(this._lang()==="da"?"da-DK":"en-GB",{maximumFractionDigits:3})+" "+(x.unit?x.unit+" ":"")+x.name;
+    });
+    return p;
+  }
+
+  _feature(r) {
+    if(!r || this._studio.hide || this._studio.theme==="classic") return "";
+    const da=this._lang()==="da", b=this.t.bk, p=this._prepFor(r), name=esc(r.name);
+    const act=(action,label,more="")=>`<button data-act="rb-${action}" data-name="${name}" ${more}>${esc(label)}</button>`;
+    const tabs=[["ing",b.ing],["how",b.how],["notes",da?"Noter":"Notes"]];
+    const photo=r.picture?`<img src="${esc(this._pic(r.picture))}" referrerpolicy="no-referrer" alt="">`:"";
+    let rating="", note="";
+    try { if(this._studio.key) rating=localStorage.getItem(this._studio.key+".rating."+r.name)||""; } catch { /* optional */ }
+    try { if(this._studio.key) note=localStorage.getItem(this._studio.key+".note."+r.name)||""; } catch { /* storage disabled */ }
+    const lists=Object.keys(this._hass.states).filter(k=>k.startsWith("todo.") && (this._hass.states[k].attributes.supported_features&1));
+    const list=lists.length?`<label>${da?"Indkøbsliste":"Shopping list"}<select data-destination><option value="">${da?"Vælg liste":"Choose list"}</option>${lists.map(k=>`<option value="${esc(k)}" ${this._destination===k?"selected":""}>${esc(this._hass.states[k].attributes.friendly_name||k)}</option>`).join("")}</select></label>
+      ${act("send-items",da?"Overfør valgte varer":"Transfer selected items",this._sending?"disabled":"")}`:"";
+    const ingredients=`<div class="tools12">${r.quantities && !r.makes?act("less","−",`aria-label="${da?"Færre":"Fewer"}"`):""}<b>${esc(this._forN(p.n,r.makes))}</b>${r.quantities && !r.makes?act("more","+",`aria-label="${da?"Flere":"More"}"`):""}</div>
+      ${p.lines.map((line,i)=>`<label><input type="checkbox" data-grocery="${i}" data-name="${name}" ${p.checks.has(i)?"checked":""}>${esc(line)}</label>`).join("")}${list}`;
+    return `<div class="spread12"><div class="feature12">${photo}<small>${esc(r.favorite?b.favs:this._kindNames(r))}</small>
+      <strong>${name}</strong><b>${esc(this._time(r.minutes))} · ${esc(this._forN(r.servings,r.makes))}</b>
+      ${r.description?`<p>${esc(r.description.slice(0,200))}</p>`:""}
+      <div class="tools12">${act("open",da?"Se opskrift":"View recipe",'class="primary"')}${act("star",r.favorite?"★ "+b.fav:"☆ "+b.fav)}${act("feature-edit",b.edit)}${act("feature-plan",b.plan)}</div></div>
+      <aside class="side12">${this._allergyBox(r.allergy)}${this._avoidNote(r)}
+      <div class="tabs12">${tabs.map(([k,label])=>act("part",label,`data-id="${k}" aria-pressed="${p.tab===k}"`)).join("")}</div>
+      ${p.tab==="ing"?ingredients:p.tab==="how"?r.steps.length?`<ol>${this._listLines(r.steps)}</ol>`:`<p>${da?"Tilføj trin under Redigér.":"Add steps using Edit."}</p>`:
+      `<label>${da?"Min bedømmelse":"My rating"}<select data-rating data-name="${name}"><option value="">—</option>${[1,2,3,4,5].map(i=>`<option value="${i}" ${String(i)===rating?"selected":""}>${i} ★</option>`).join("")}</select></label><p>${da?"Privat note på denne enhed":"Private note on this device"}</p><textarea maxlength="1500" data-chef-note data-name="${name}" aria-label="${da?"Noter":"Notes"}">${esc(note)}</textarea><small role="status" data-note-status></small>`}</aside></div>`;
+  }
+
+  async _sendItems(r) {
+    if(this._sending || !r) return;
+    const da=this._lang()==="da", p=this._prepFor(r);
+    const entity_id=this.shadowRoot.querySelector("[data-destination]")?.value;
+    if(!entity_id || !p.checks.size) return this._say(da?"Vælg varer og en liste.":"Select items and a list.",true);
+    const dest=this._hass.states[entity_id]?.attributes.friendly_name||entity_id;
+    if(!window.confirm((da?"Send valgte varer til ":"Send selected items to ")+dest+"?")) return;
+    this._sending=true;
+    const selected=[...p.checks], lines=[...p.lines];
+    let added=0;
+    try {
+      const found=await this._hass.callWS({type:"call_service",domain:"todo",service:"get_items",service_data:{entity_id,status:["needs_action"]},return_response:true});
+      const items=found.response?.[entity_id]?.items;
+      if(!Array.isArray(items)) throw Error();
+      const norm=x=>String(x).trim().toLowerCase().replace(/\s+/g," ");
+      const existing=new Set(items.map(x=>norm(x.summary)));
+      for(const i of selected) {
+        const item=lines[i];
+        if(!item) continue;
+        if(!existing.has(norm(item))) {
+          await this._hass.callService("todo","add_item",{entity_id,item});
+          existing.add(norm(item));
+          added++;
+        }
+        if(p.lines[i]===item) p.checks.delete(i);
+      }
+      this._say((da?"Tilføjet · ":"Added · ")+added+(da?" · Dubletter sprunget over · ":" · Duplicates skipped · ")+(selected.length-added));
+    } catch { this._say((da?"Tjek listen og prøv igen. Tilføjet · ":"Check the list and retry. Added · ")+added,true); }
+    finally { this._sending=false; this._render(); }
+  }
+
+
   _bookList() {
+    const st=this._studioSettings();
+    const theme=st.theme==="classic"?"":"studio "+st.theme+(st.compact?" compact":"");
+    const start=`<div class="${theme}">${this._stylePicker()}`;
     const b = this.t.bk;
     const all = this._book.recipes || [];
     const f = this._rb;
@@ -3988,7 +4153,7 @@ class MenuMateCard extends HTMLElement {
     const bin = `<div class="acts bookfoot">${binned ? `<button class="link" data-act="rb-bin">${this._icon("trash-can-outline")}${esc(b.bin)} · ${binned}</button>` : ""}
         ${all.length ? `<button class="link" data-act="rb-save-file" ${off}>${this._icon("download")}${esc(b.save_file)}</button>` : ""}
         <label class="link filebtn ${off}">${this._icon("upload")}${esc(b.load_file)}<input type="file" accept=".json,application/json" data-load-recipes ${off}></label></div>`;
-    if (!all.length) return `${head}<div class="empty">${esc(b.none)}</div>${bin}`;
+    if (!all.length) return `${start}${head}${this._webPanel()}<div class="empty">${esc(b.none)}</div>${bin}</div>`;
     const kinds = (this._book.kinds || []).filter((k) => all.some((r) => this._kinds(r).includes(k.value)));
     const used = [...new Set(all.filter((r) => !f.kind || this._kinds(r).includes(f.kind)).flatMap((r) => r.tags))].sort((x, y) => x.localeCompare(y));
     const filters = `<div class="filters">
@@ -3997,14 +4162,16 @@ class MenuMateCard extends HTMLElement {
         ${all.some((r) => r.favorite) ? `<button class="${f.fav ? "on" : ""}" data-act="rb-favs">★ ${esc(b.favs)}</button>` : ""}
         ${kinds.map((k) => `<button class="${f.kind === k.value ? "on" : ""}" data-act="rb-kind" data-kind="${k.value}">${this._kindIcon(k.value)} ${esc(k.label)}</button>`).join("")}</div>
         ${used.length ? `<div class="filters">${used.map((x) => `<button class="${f.tags.has(x) ? "on" : ""}" data-act="rb-tag" data-tag="${esc(x)}">${esc(this._tagName(x))}</button>`).join("")}</div>` : ""}`;
+    const lead=all.find(r=>r.name===f.feature && this._bookHit(r)) || all.find(r=>r.favorite && this._bookHit(r)) || all.find(r=>this._bookHit(r));
+    const show=!!theme && !st.hide;
     const rows = [...all]
       .sort((x, y) => Number(y.favorite) - Number(x.favorite) || x.name.localeCompare(y.name))
-      .map((r) => `<div class="rec" data-rec="${esc(r.name)}" ${this._bookHit(r) ? "" : "hidden"}><button data-act="rb-open" data-name="${esc(r.name)}">${this._thumb(r)}<span class="rt"><b>${esc(r.name)}</b><small>${esc([this._kindNames(r), this._time(r.minutes), this._forN(r.servings, r.makes)].join(" · "))}</small></span></button>
+      .map((r) => `<div class="rec${lead===r && show?" chosen":""}" data-rec="${esc(r.name)}" ${this._bookHit(r) ? "" : "hidden"}><button data-act="${show?"rb-feature":"rb-open"}" data-name="${esc(r.name)}">${this._thumb(r)}<span class="rt"><b>${esc(r.name)}</b><small>${esc([this._kindNames(r), this._time(r.minutes), this._forN(r.servings, r.makes)].join(" · "))}</small></span></button>
           <button class="star ${r.favorite ? "on" : ""}" data-act="rb-star" data-name="${esc(r.name)}" aria-pressed="${!!r.favorite}" aria-label="${esc(b.fav)}: ${esc(r.name)}">${r.favorite ? "★" : "☆"}</button></div>`)
       .join("");
     const none = all.some((r) => this._bookHit(r));
-    return `${head}<input data-booksearch data-input="rbq" type="search" placeholder="${esc(b.search)}" aria-label="${esc(b.search)}" value="${esc(this._in.rbq || "")}">${filters}
-        <div class="recs">${rows}</div><div class="empty" data-nohits ${none ? "hidden" : ""}>${esc(b.noHits)}</div>${bin}`;
+    return `${start}${head}<input data-booksearch data-input="rbq" type="search" placeholder="${esc(b.search)}" aria-label="${esc(b.search)}" value="${esc(this._in.rbq || "")}">${this._webPanel()}<div data-spot>${this._feature(lead)}</div>${filters}
+        <div class="recs">${rows}</div><div class="empty" data-nohits ${none ? "hidden" : ""}>${esc(b.noHits)}</div>${bin}</div>`;
   }
 
   /** Slettede opskrifter, der kan hentes tilbage i 30 dage. */
@@ -4039,6 +4206,37 @@ class MenuMateCard extends HTMLElement {
   }
 
   // Mens man skriver, skjules rækkerne bare. Så mister feltet ikke markøren.
+  _bindActions(root) {
+    root.querySelectorAll("[data-act]").forEach((el) =>
+      el.addEventListener("click", (ev) => {
+        // Kun det inderste: en knap inde i en række må ikke også krydse rækken af.
+        if (ev.target.closest("[data-act]") !== el) return;
+        if (ev.target !== el && ev.target.closest("input, select, textarea")) return;
+        // Nogle telefoner lader markøren stå i feltet, når man trykker på en knap. Så blev kortet
+        // ikke tegnet om, og det, der lige var gemt, stod der stadig.
+        const field = this.shadowRoot.activeElement;
+        if (field && field !== el && /^(INPUT|TEXTAREA|SELECT)$/.test(field.tagName)) field.blur();
+        this._act(el);
+      })
+    );
+  }
+
+  _wireSpot(root) {
+    root.querySelectorAll("[data-grocery]").forEach(el=>el.addEventListener("change",()=>{
+      const checks=this._prepFor(this._recipe(el.dataset.name)).checks;
+      if(el.checked) checks.add(+el.dataset.grocery); else checks.delete(+el.dataset.grocery);
+    }));
+    root.querySelector("[data-destination]")?.addEventListener("change",e=>{this._destination=e.target.value;});
+    for(const field of root.querySelectorAll("[data-chef-note],[data-rating]")) field.addEventListener("input",e=>{
+      const status=root.querySelector("[data-note-status]");
+      try {
+        if(!this._studio.key) throw Error();
+        localStorage.setItem(this._studio.key+(field.hasAttribute("data-rating")?".rating.":".note.")+e.target.dataset.name,e.target.value);
+        status.textContent=this._lang()==="da"?"Gemt lokalt":"Saved locally";
+      } catch { status.textContent=this._lang()==="da"?"Ikke gemt. Kopiér teksten.":"Unsaved. Copy the text."; }
+    });
+  }
+
   _bookFilter() {
     let hits = 0;
     this.shadowRoot.querySelectorAll("[data-rec]").forEach((row) => {
@@ -4048,6 +4246,16 @@ class MenuMateCard extends HTMLElement {
     });
     const none = this.shadowRoot.querySelector("[data-nohits]");
     if (none) none.hidden = hits > 0;
+    const spot=this.shadowRoot.querySelector("[data-spot]");
+    if(spot && !this._studio.hide && this._studio.theme!=="classic") {
+      const first=this.shadowRoot.querySelector("[data-rec]:not([hidden])");
+      const name=first?.dataset.rec;
+      this._rb.feature=name;
+      this.shadowRoot.querySelectorAll("[data-rec]").forEach(row=>row.classList.toggle("chosen",row===first));
+      spot.innerHTML=this._feature(this._recipe(name));
+      this._wireSpot(spot);
+      this._bindActions(spot);
+    }
   }
 
   _bookAdd(job) {
@@ -4510,6 +4718,46 @@ class MenuMateCard extends HTMLElement {
       return next;
     };
     switch (act) {
+      case "rb-style": {
+        const st=this._studioSettings();
+        if(["gold","green","light","classic"].includes(id)) st.theme=id;
+        else if(["favorites","compact","hide"].includes(id)) st[id]=!st[id];
+        if(id==="favorites") this._rb.fav=st.favorites;
+        this._picker=true;
+        try {
+          if(!st.key) throw Error();
+          localStorage.setItem(st.key,JSON.stringify(st));
+        } catch { this._say(this._lang()==="da"?"Kun i dette vindue":"Only in this window"); }
+        return go({});
+      }
+      case "rb-web": return this._searchSites();
+      case "rb-clear-web": this._web=null; delete this._in.rbweb; return go({});
+      case "rb-web-import": {
+        const result=this._web?.results?.[+el.dataset.i];
+        if(!result || this._book.draft) return;
+        this._web=null;
+        return this._import({url:result.url,structured_only:true});
+      }
+      case "rb-feature": {
+        go({feature:name});
+        this.shadowRoot.querySelector("[data-spot]")?.scrollIntoView({block:"nearest"});
+        return;
+      }
+      case "rb-send-items": return this._sendItems(this._recipe(name));
+      case "rb-feature-edit": this._rb.name=name; return this._fillForm(this._recipe(name),name,"rb-list");
+      case "rb-feature-plan": {
+        const r=this._recipe(name);
+        this._in.rbpeople=this._num(this._prepFor(r).n);
+        return go({view:"open",name,share:null,plan:{day:this._todayIso(),swap:false}});
+      }
+      case "rb-part":
+      case "rb-more":
+      case "rb-less": {
+        const p=this._prepFor(this._recipe(name));
+        if(act==="rb-part") p.tab=id;
+        else p.n=Math.max(1,Math.min(100,p.n+(act==="rb-more"?1:-1)));
+        return go({feature:name});
+      }
       case "rb-list": return go({ view: "list", plan: null, form: null });
       case "rb-add": return go({ view: "add" });
       case "rb-quick20": return go({ quick20: !this._rb.quick20 });
@@ -6562,6 +6810,7 @@ class MenuMateCard extends HTMLElement {
         if (file) this._loadFile(file);
       })
     );
+    this._wireSpot(root);
     root.querySelectorAll("[data-booksearch]").forEach((input) =>
       input.addEventListener("input", () => {
         this._in.rbq = input.value;
@@ -6712,18 +6961,7 @@ class MenuMateCard extends HTMLElement {
         this._render();
       })
     );
-    root.querySelectorAll("[data-act]").forEach((el) =>
-      el.addEventListener("click", (ev) => {
-        // Kun det inderste: en knap inde i en række må ikke også krydse rækken af.
-        if (ev.target.closest("[data-act]") !== el) return;
-        if (ev.target !== el && ev.target.closest("input, select, textarea")) return;
-        // Nogle telefoner lader markøren stå i feltet, når man trykker på en knap. Så blev kortet
-        // ikke tegnet om, og det, der lige var gemt, stod der stadig.
-        const field = root.activeElement;
-        if (field && field !== el && /^(INPUT|TEXTAREA|SELECT)$/.test(field.tagName)) field.blur();
-        this._act(el);
-      })
-    );
+    this._bindActions(root);
     // En anden dag har en anden ret at beholde til gæsterne
     const guests = root.querySelector('input[data-input="hmDate"]');
     if (guests) guests.addEventListener("change", () => {

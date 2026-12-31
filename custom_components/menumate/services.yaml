@@ -994,7 +994,12 @@ delete_binned_recipe:
       required: true
       selector:
         text:
-get_recipes: {}
+get_recipes:
+  fields:
+    search:
+      required: false
+      selector:
+        text:
 share_recipe:
   fields:
     name:
@@ -1009,6 +1014,10 @@ stop_sharing_recipe:
         text:
 import_recipe:
   fields:
+    structured_only:
+      required: false
+      selector:
+        boolean:
     text:
       required: false
       selector:
