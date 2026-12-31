@@ -44,24 +44,39 @@ export function openPlanner(app) {
   button(timers,t("Start","Start"),()=>{
     if(!minutes.value || !minutes.reportValidity()) return;
     const row=node(timers,"div");
-    node(row,"span",name.value||t("Ur","Timer"));
+    row.style.flexWrap="wrap";
+    node(row,"span",name.value||t("Ur","Timer")).style.flexBasis="100%";
     const clock=node(row,"span");
-    active.set(clock,Date.now()+minutes.value*60000);
+    const state={end:Date.now()+minutes.value*60000, remaining:null, pause:null};
+    state.pause=button(row,t("Pause","Pause"),()=>{
+      const now=Date.now();
+      if(state.remaining===null) {
+        if(now>=state.end) return tick();
+        state.remaining=state.end-now;
+        state.pause.textContent=t("Fortsæt","Resume");
+      } else {
+        state.end=now+state.remaining;
+        state.remaining=null;
+        state.pause.textContent=t("Pause","Pause");
+      }
+      tick();
+    });
+    active.set(clock,state);
     button(row,t("Stop","Stop"),()=>{active.delete(clock);row.remove();});
     tick();
   });
   function tick() {
-    for(const [clock,end] of active) {
-      const n=Math.ceil((end-Date.now())/1000);
-      if(n<=0) {clock.setAttribute("role","alert"); active.delete(clock);}
+    for(const [clock,state] of active) {
+      const n=Math.ceil((state.remaining ?? (state.end-Date.now()))/1000);
+      if(n<=0) {state.pause.remove(); clock.setAttribute("role","alert"); active.delete(clock);}
       clock.textContent=n>0?Math.floor(n/60)+":"+String(n%60).padStart(2,"0"):t("Færdig","Done");
     }
   }
   dialog.addEventListener("cancel", event => {
     tick();
     if (active.size && !window.confirm(t(
-      "Der er stadig minuture i gang. Vil du stoppe dem og lukke køkkenpiloten?",
-      "Timers are still running. Stop them and close the kitchen pilot?"
+      "Der er stadig aktive eller pausede minuture. Vil du stoppe dem og lukke køkkenpiloten?",
+      "Timers are running or paused. Stop them and close the kitchen pilot?"
     ))) event.preventDefault();
   });
   const timer=setInterval(tick,500);
