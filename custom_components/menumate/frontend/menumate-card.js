@@ -1408,6 +1408,7 @@ const THEME_KEY = "menumate-theme";
 let LOOK = null;
 const lookReady = import(`/menumate_static/look.js?v=${CARD_VERSION}`).then((m) => (LOOK = m), () => null);
 // Kan en af de andre filer ikke hentes, mangler kun det, den bruges til.
+let PLANNER = null;
 let HUB = null; // ✨-menuen, fælles for alle Mate-apps
 // Sletninger, der svarer med en nøgle til at fortryde
 const UNDO = new Set(["remove_freezer_meal", "remove_guest", "throw_out", "remove_week", "remove_receipt", "remove_favorite_item", "remove_pantry_item", "remove_kitchen_item", "remove_staple", "remove_avoid_item", "remove_preferred_product", "remove_recipe"]);
@@ -1415,7 +1416,8 @@ let QR = null;
 let OFF = null; // indkøbslisten uden forbindelse
 let OUT = null;
 const part = (file) => import(`/menumate_static/${file}?v=${CARD_VERSION}`).catch(() => null);
-const partsReady = Promise.all([part("hub.js"), part("qr.js"), part("offline.js")]).then(([hub, qr, off]) => {
+const partsReady = Promise.all([part("hub.js"), part("qr.js"), part("offline.js"), part("planner.js")]).then(([hub, qr, off, planner]) => {
+  PLANNER = planner;
   HUB = hub;
   QR = qr;
   OFF = off;
@@ -2761,6 +2763,7 @@ class MenuMateCard extends HTMLElement {
           <div class="top">
             ${LOGO}
             <div class="name"><h2><span>${this._titleHtml()}</span>${this._versionBadge(prefs.version)}</h2><div class="sub">${sub}</div></div>
+            ${PLANNER ? `<button class="paint" data-act="planner" aria-label="${this._lang() === "da" ? "Køkkenpilot" : "Kitchen pilot"}">⏱️</button>` : ""}
             ${HUB ? `<button class="paint" data-act="hub" title="${esc(this.m.hub)}" aria-label="${esc(this.m.hub)}">✨</button>` : ""}
             ${this._config.show_palette === false ? "" : `<button class="paint" data-act="palette" title="${esc(t.colors)}" aria-label="${esc(t.colors)}">${this._icon("palette-outline")}</button>`}
             ${makeBtn}
@@ -6773,6 +6776,9 @@ class MenuMateCard extends HTMLElement {
           /* fx privat vindue: valget gælder så kun, til siden genindlæses */
         }
         this._render();
+        break;
+      case "planner":
+        PLANNER.openPlanner(this);
         break;
       case "hub":
         HUB.openHub(this._hass);

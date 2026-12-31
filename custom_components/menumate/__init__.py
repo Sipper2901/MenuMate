@@ -647,7 +647,10 @@ async def _register_card(hass: HomeAssistant) -> None:
 
         files = [
             CARD_FILE,
-            *(CARD_FILE.with_name(x) for x in ("look.js", "hub.js", "qr.js", "offline.js")),
+            *(
+                CARD_FILE.with_name(x)
+                for x in ("look.js", "hub.js", "qr.js", "offline.js", "planner.js", "planner-ui.js")
+            ),
         ]
         await http.async_register_static_paths(
             [StaticPathConfig(f"/menumate_static/{x.name}", str(x), False) for x in files]
