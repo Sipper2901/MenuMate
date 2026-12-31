@@ -2511,8 +2511,17 @@ class MenuMateCard extends HTMLElement {
     return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
   }
 
-  _todayIso() {
-    const n = new Date();
+  _todayIso(n = new Date()) {
+    const timeZone = this._hass?.config?.time_zone;
+    if (timeZone) {
+      try {
+        return new Intl.DateTimeFormat("sv-SE", {
+          timeZone, year: "numeric", month: "2-digit", day: "2-digit",
+        }).format(n);
+      } catch {
+        // Brug browserens dato, hvis tidszonen ikke understøttes.
+      }
+    }
     const p = (v) => String(v).padStart(2, "0");
     return `${n.getFullYear()}-${p(n.getMonth() + 1)}-${p(n.getDate())}`;
   }
