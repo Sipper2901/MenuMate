@@ -936,3 +936,13 @@ Open **Get started → Try demo** to practice with fictional data. Close the dem
 Choose **Customize cookbook** for themes, card size, featured image and favorites. In the three new themes, adjust servings and save notes and ratings in this browser by account and recipe name. These do not follow renames or exports. Choose items and confirm transfer to a writable to-do list such as Bring. Matching open lines are skipped. Different quantities count as different items.
 
 **Search Danish recipe sites** sends your term only on search to Gourministeriet, Mummum, Madmusen, Madens Verden and Madbanditten. Sites can see your server IP. Results may include articles. Import a draft from structured data without AI. Check the source, quantities and allergens and fill in missing fields before saving.
+
+### Transfer your view
+
+Under **Get started → Transfer or reset view**, download shortcuts, mode, text size and contrast as JSON. Load the file in the same app on another device. No lists or user IDs are included. Undo a transfer or reset while the planner is open.
+
+## Birth date and week plan
+
+Select an existing person under the household changes in Configure. Enter a birth date or copy a known date once from PostMate. This overrides age. February 29 counts as February 28 in non-leap years. Clearing the date keeps the current age. Explicit child or adult portion choices still apply.
+
+Under **Recipes → Week from my recipes**, plan saved dinners over the next seven days without AI. Favorites come first. Adjust dishes and servings, skip dates with — and confirm. MenuMate checks the selection before adding meals and recalculates the shopping list once.

@@ -195,6 +195,62 @@ export function panel(hass, title, da, options={}) {
     }
   }
   update();
+  if(!sample && key) {
+    const group=node(setup,"details");
+    node(group,"summary",t("Flyt eller nulstil visning","Transfer or reset view"));
+    node(group,"p",t("Kun genveje, tekststørrelse, kontrast og tilstand i denne planlægger. Ingen persondata eller lister.","Only shortcuts, text size, contrast and mode in this planner. No personal data or lists."));
+    const snapshot=()=>({app:options.app,version:1,mode:beginner?"basic":"expert",large:!!prefs.large,contrast:!!prefs.contrast,stars:blocks.filter(b=>favorites.has(b.id)).map(b=>b.id)});
+    let previous;
+    const apply=view=>{
+      favorites.clear();
+      for(const id of view.stars) favorites.add(id);
+      prefs.large=view.large;
+      prefs.contrast=view.contrast;
+      choose(view.mode==="basic");
+      setup.open=true;
+      undo.hidden=!previous;
+    };
+    button(group,t("Hent visning","Download view"),()=>{
+      const a=node(group,"a");
+      a.download=options.app+"-view.json";
+      a.href=URL.createObjectURL(new Blob([JSON.stringify(snapshot())],{type:"application/json"}));
+      a.click();
+      a.remove();
+      setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+    });
+    const file=node(group,"input");
+    file.type="file";
+    file.hidden=true;
+    file.accept=".json";
+    button(group,t("Indlæs visning","Load view"),()=>file.click());
+    file.onchange=async()=>{
+      const selected=file.files[0];
+      if(!selected)return;
+      file.value="";
+      try {
+        if(selected.size>16384)throw Error();
+        const view=JSON.parse(await selected.text());
+        if(view.app!==options.app || view.version!==1 || !["basic","expert"].includes(view.mode) ||
+          typeof view.large!=="boolean" || typeof view.contrast!=="boolean" ||
+          !Array.isArray(view.stars) || !view.stars.every(id=>blocks.some(b=>b.id===id))) throw Error();
+        if(dialog.open && window.confirm(t("Erstat visningen i ","Replace view in ")+options.app+"?")){
+          previous=snapshot();
+          apply(view);
+        }
+      } catch { status.textContent=t("Ugyldig fil. Brug en visning fra ","Invalid file. Choose a view from ")+options.app; }
+    };
+    button(group,t("Nulstil visning","Reset view"),()=>{
+      previous=snapshot();
+      apply({stars:[],mode:"expert",large:false,contrast:false});
+    });
+    const undo=button(group,t("Fortryd visningsskift","Undo view change"),()=>{
+      const before=previous;
+      previous=null;
+      apply(before);
+    });
+    undo.hidden=true;
+  }
+
   const section = (label,id) => {
     const card=node(grid,"section");
     const line=node(card,"h3");

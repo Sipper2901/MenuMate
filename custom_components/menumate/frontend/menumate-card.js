@@ -3,7 +3,7 @@
  * Valgfrit: entity (ugens menu-sensor), title, show_shopping (true), show_pantry (true), show_steps (true),
  * view ("menu", "today", "shopping", "pantry", "economy", "recipes" eller "wall": vis kun den ene fane, fx et rent lagerkort eller en vægskærm). */
 
-const CARD_VERSION = "0.64.0";
+const CARD_VERSION = "0.65.0";
 const MAX_BON = 8; // billeder ad gangen
 const MAX_PAGES = 6; // billeder af den samme opskrift
 
@@ -4140,6 +4140,33 @@ class MenuMateCard extends HTMLElement {
   }
 
 
+  _weekPicker() {
+    const da=this._lang()==="da";
+    const choices=this._book.recipes.filter(r=>r.on_menu&&!r.allergy?.length&&!r.avoid?.length)
+      .sort((a,b)=>Number(b.favorite)-Number(a.favorite)||a.minutes-b.minutes);
+    if(!choices.length)return "";
+    const a=this._hass.states[this._ids().menu]?.attributes||{};
+    const taken=new Set([...(a.dinners||[]),...(a.eating_out||[]),...(a.extras||[]).filter(e=>e.kind==="dinner")].map(d=>d.date));
+    const days=this._nextDays(7).filter(day=>!taken.has(day));
+    return `<details class="web12"><summary>${da?"Ugeplan fra egne opskrifter · uden AI":"Week from my recipes · no AI"}</summary>
+      <p>${da?"Ledige dage fra i dag. Favoritter først, derefter hurtige retter. Vælg — for at springe en dag over. Tjek allergener inden du gemmer.":"Open days from today. Favorites first, then quick meals. Choose — to skip a day. Check allergens before saving."}</p>
+      ${days.length?`<label>${da?"Personer pr. dag":"Servings per day"}<input type="number" min="1" max="200" data-week-count value="${esc(choices[0].servings||2)}"></label>
+      ${days.map((day,i)=>`<label>${esc(this._longDay(day))}<select data-week-day="${day}"><option value="">—</option>${choices.map((r,j)=>`<option value="${esc(r.name)}" ${i===j?"selected":""}>${esc(r.name)} · ${esc(this._time(r.minutes))}</option>`).join("")}</select></label>`).join("")}
+      <button class="btn" data-act="rb-week" ${this._busy?"disabled":""}>${da?"Gem plan og opdatér indkøbslisten":"Save plan and update shopping list"}</button>`:(da?"Ingen ledige dage":"No open days")}</details>`;
+  }
+
+  _saveWeek() {
+    if(this._busy)return;
+    const da=this._lang()==="da",root=this.shadowRoot;
+    const people=Number(root.querySelector("[data-week-count]").value);
+    const [first,...week]=[...root.querySelectorAll("[data-week-day]")].filter(x=>x.value)
+      .map(x=>({date:x.dataset.weekDay,name:x.value}));
+    if(!first||!Number.isInteger(people)||people<1||people>200)return this._say(da?"Vælg retter og antal personer.":"Choose meals and servings.",true);
+    if(!window.confirm([first,...week].map(x=>x.date+" · "+x.name+" × "+people).join("\n")))return;
+    return this._call("menumate","plan_recipe",{...first,people,week},da?"Ugeplan gemt":"Week saved");
+  }
+
+
   _bookList() {
     const st=this._studioSettings();
     const theme=st.theme==="classic"?"":"studio "+st.theme+(st.compact?" compact":"");
@@ -4170,7 +4197,7 @@ class MenuMateCard extends HTMLElement {
           <button class="star ${r.favorite ? "on" : ""}" data-act="rb-star" data-name="${esc(r.name)}" aria-pressed="${!!r.favorite}" aria-label="${esc(b.fav)}: ${esc(r.name)}">${r.favorite ? "★" : "☆"}</button></div>`)
       .join("");
     const none = all.some((r) => this._bookHit(r));
-    return `${start}${head}<input data-booksearch data-input="rbq" type="search" placeholder="${esc(b.search)}" aria-label="${esc(b.search)}" value="${esc(this._in.rbq || "")}">${this._webPanel()}<div data-spot>${this._feature(lead)}</div>${filters}
+    return `${start}${head}<input data-booksearch data-input="rbq" type="search" placeholder="${esc(b.search)}" aria-label="${esc(b.search)}" value="${esc(this._in.rbq || "")}">${this._webPanel()}${this._weekPicker()}<div data-spot>${this._feature(lead)}</div>${filters}
         <div class="recs">${rows}</div><div class="empty" data-nohits ${none ? "hidden" : ""}>${esc(b.noHits)}</div>${bin}</div>`;
   }
 
@@ -4730,6 +4757,7 @@ class MenuMateCard extends HTMLElement {
         } catch { this._say(this._lang()==="da"?"Kun i dette vindue":"Only in this window"); }
         return go({});
       }
+      case "rb-week": return this._saveWeek();
       case "rb-web": return this._searchSites();
       case "rb-clear-web": this._web=null; delete this._in.rbweb; return go({});
       case "rb-web-import": {

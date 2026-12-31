@@ -758,6 +758,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "recipe_page_failed": "Siden kunne ikke hentes ({err}). Tag evt. et skærmbillede, "
         "eller skriv den selv",
         "extra_unknown": "Den opskrift ligger ikke på nogen dag mere",
+        "week_changed": "Tjek retter og ledige dage. Intet er tilføjet.",
         "extra_day": "Vælg en dag fra i dag og højst {n} dage frem",
         "extra_people": "Skriv et antal mellem 1 og {n}",
         "extra_item": "«{name}» er ikke en af varerne til opskriften",
@@ -1699,6 +1700,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "recipe_page_failed": "The page could not be fetched ({err}). Take a screenshot, "
         "or write it yourself",
         "extra_unknown": "That recipe is no longer on any day",
+        "week_changed": "Check recipes and free days. Nothing added.",
         "extra_day": "Choose a day from today and at most {n} days ahead",
         "extra_people": "Write a number between 1 and {n}",
         "extra_item": "“{name}” is not one of the items for the recipe",

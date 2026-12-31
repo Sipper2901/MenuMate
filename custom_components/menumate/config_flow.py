@@ -19,7 +19,7 @@ from homeassistant.data_entry_flow import section
 from homeassistant.helpers import selector
 from homeassistant.util import dt as dt_util
 
-from . import post
+from . import mates, post
 from .const import (
     CONF_AI_ENTITY,
     CONF_AI_REVIEW,
@@ -732,7 +732,7 @@ class MenuMateOptionsFlow(OptionsFlow):
             ):
                 data["kind"] = chosen
             age = people_in.get(self._age_key(person))
-            if age is not None and int(age) != person.age_on(today):
+            if not person.born and age is not None and int(age) != person.age_on(today):
                 data["age"] = int(age)
                 data["age_as_of"] = today.isoformat()
             updated.append(data)
@@ -758,6 +758,25 @@ class MenuMateOptionsFlow(OptionsFlow):
             )
         if not updated:
             return options, {"base": "last_person"}
+        target = change.get("birthday_person")
+        typed = change.get("birthday_date")
+        copied = change.get("birthday_copy")
+        clear = change.get("birthday_clear")
+        if target or typed or copied or clear:
+            row = next((x for x in updated if x["id"] == target), None)
+            if row is None or sum(map(bool, (typed, copied, clear))) != 1:
+                return options, {"base": "birthday_invalid"}
+            if clear:
+                row["age"] = Person.from_dict(row).age_on(today)
+                row["age_as_of"] = today.isoformat()
+                row.pop("born", None)
+            else:
+                born = date.fromisoformat(str(typed or copied))
+                if born > today or today.year - born.year > 120:
+                    return options, {"base": "birthday_invalid"}
+                row["born"] = born.isoformat()
+                row["age"] = Person.from_dict(row).age_on(today)
+                row["age_as_of"] = today.isoformat()
         options[CONF_PERSONS] = updated
 
         food = ui.get("food", {})
@@ -917,6 +936,28 @@ class MenuMateOptionsFlow(OptionsFlow):
             vol.Optional("add_more", default=False): selector.BooleanSelector(),
         }
 
+        change_fields[vol.Optional("birthday_person")] = selector.SelectSelector(
+            selector.SelectSelectorConfig(
+                options=[
+                    selector.SelectOptionDict(
+                        value=p.id, label=p.name + (f" · {p.born.isoformat()}" if p.born else "")
+                    )
+                    for p in persons
+                ]
+            )
+        )
+        change_fields[vol.Optional("birthday_date")] = selector.DateSelector()
+        change_fields[vol.Optional("birthday_clear")] = selector.BooleanSelector()
+        known = mates.ask(self.hass, "birth_dates").get("postmate", [])
+        if known:
+            change_fields[vol.Optional("birthday_copy")] = selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=[
+                        selector.SelectOptionDict(value=day, label=f"{name} · {day}")
+                        for day, name in {x["born"]: x["name"] for x in known}.items()
+                    ]
+                )
+            )
         food_fields: dict[Any, Any] = {
             vol.Optional(CONF_DIETS, default=val("food", CONF_DIETS, [])): DIET_SELECTOR,
             vol.Required(CONF_SPICE, default=val("food", CONF_SPICE, Spice.NONE.value)): (

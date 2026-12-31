@@ -483,3 +483,17 @@ async def test_structured_only_skips_ai(hass, setup) -> None:
     ):
         await _ask(hass, "import_recipe", url="https://k.example", structured_only=True)
         ai.assert_not_called()
+
+
+async def test_only_saved_week(hass, setup):
+    manager = setup.runtime_data
+    await _do(hass, "add_recipe", name="Demo", minutes=20, ingredients="400 g pasta", servings=4)
+    later = (_today() + timedelta(days=2)).isoformat()
+    with pytest.raises(ServiceValidationError):
+        await _plan(hass, name="Demo", week=[{"name": "Missing", "date": later}])
+    assert not manager.extras
+    await _plan(hass, name="Demo", people=2, week=[{"name": "Demo", "date": later}])
+    assert len(manager.extras) == 2
+    assert _items(manager)["pasta"] == 0.4  # kg
+    with pytest.raises(ServiceValidationError):
+        await _plan(hass, name="Demo", week=[])

@@ -957,3 +957,13 @@ Vælg **Vis først** eller **Skjul typen** i planlæggeren. Valg huskes lokalt p
 Vælg **Tilpas opskriftsbog** for at skifte tema, kortstørrelse, stort billede og favoritfilter. I de tre nye temaer kan du ændre portioner og gemme noter og stjerner i browseren pr. bruger og opskriftsnavn. De følger ikke med ved omdøbning eller eksport. Vælg varer og bekræft overførsel til en skrivbar opgaveliste, fx Bring. Ens tekst på åbne varer springes over. Forskellige mængder tæller som forskellige varer.
 
 **Søg på danske madsider** sender først ved søgning dit søgeord til Gourministeriet, Mummum, Madmusen, Madens Verden og Madbanditten. Siderne kan se din servers IP-adresse. Resultater kan også være artikler. Hent et udkast uden AI fra sidens strukturerede data. Kontrollér kilde, mængder og allergener, og udfyld manglende felter før du gemmer.
+
+### Flyt din visning
+
+Under **Kom i gang → Flyt eller nulstil visning** kan du hente genveje, tilstand, tekststørrelse og kontrast til en JSON-fil. Indlæs den i samme app på en anden enhed. Filen indeholder ingen lister eller bruger-id'er. Et skift eller en nulstilling kan fortrydes, mens planlæggeren er åben.
+
+## Fødselsdato og ugeplan
+
+Vælg en person under **Konfigurér → Tilføj eller fjern personer**. Angiv fødselsdatoen, eller kopiér en kendt dato fra PostMate én gang. Datoen går forud for alder. I år uden skuddag tæller 29. februar som 28. februar. Fjerner du datoen, bevares den aktuelle alder. Manuelt valg af voksen- eller børneportion gælder fortsat.
+
+Under **Opskrifter → Ugeplan fra egne opskrifter** kan du fordele gemte aftensmåltider på de næste syv dage uden AI. Favoritter kommer først. Tilpas retter og antal personer, spring dage over med — og bekræft. MenuMate kontrollerer dagene og retterne før tilføjelse og beregner indkøbslisten samlet.

@@ -1066,6 +1066,9 @@ mark_recipe:
           multiple: true
 plan_recipe:
   fields:
+    week:
+      selector:
+        object:
     name:
       required: true
       selector:
