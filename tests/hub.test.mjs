@@ -356,3 +356,18 @@ test("Samspil og demo holder eksempler og egne data adskilt", async () => {
   h.act("preset","simple");
   assert.equal(make("demo").layout.simple,true);
 });
+
+test("Synkronisering af store lister og samtidige ændringer", async () => {
+  const {syncChoice}=await import("../custom_components/menumate/frontend/planner-ui.js");
+  const rows=Array.from({length:300},(_,i)=>"Demo "+i);
+  const base={revision:1,rows};
+  const newer={revision:2,rows:["B"]};
+  assert.equal(syncChoice(rows,{},base),"equal");
+  assert.equal(syncChoice([],{},base),"pull");
+  assert.equal(syncChoice(rows,{},newer),"conflict");
+  assert.equal(syncChoice(rows,{}, {revision:0,rows:[]}),"push");
+  assert.equal(syncChoice(rows,base,newer),"pull");
+  assert.equal(syncChoice([],base,base),"push");
+  assert.equal(syncChoice(["A"],base,newer),"conflict");
+  assert.equal(syncChoice(["C"],newer,base),"conflict");
+});

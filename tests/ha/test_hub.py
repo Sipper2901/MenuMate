@@ -910,3 +910,38 @@ async def test_together(hass, menu):
     assert (await menu.energy_window(request))["cost"] == 1
     with pytest.raises(hub.HubError):
         await menu.energy_window({**request, "within": 29})
+
+
+async def test_restore_safety_copy(hass, menu, tmp_path, monkeypatch):
+    monkeypatch.setattr(hass.config, "config_dir", str(tmp_path))
+    current = {"demo": 1}
+    with_copies(hass, A, current)
+    await menu.backup()
+    _, seen = await upload(hass, menu, menu.made[0])
+    current["demo"] = 2
+    with (
+        patch.object(copies, "keep", side_effect=copies.CopyError("disk")),
+        pytest.raises(hub.HubError, match="disk"),
+    ):
+        await menu.restore([A], False, seen["preview"])
+    assert current == {"demo": 2}
+    await menu.restore([A], False, seen["preview"])
+    assert current == {"demo": 1}
+    assert menu._due(dt_util.now().date())
+    await menu.weekly()
+    assert len(menu.kept) == 2
+    before = await menu.use_kept(copies.BEFORE)
+    await menu.restore([A], False, before["preview"])
+    assert current == {"demo": 2}
+
+
+async def test_large_personal_list_and_concurrent_writes(hass, menu):
+    user = await hass.auth.async_create_user("Demo")
+    data = {"key": "print.models", "revision": 0, "rows": [f"Demo {i}" for i in range(300)]}
+    answers = await asyncio.gather(
+        *(menu.personal(user, data) for _ in range(30)), return_exceptions=True
+    )
+    assert sum(isinstance(answer, hub.HubError) for answer in answers) == 29
+    with pytest.raises(hub.HubError):
+        await menu.personal(user, {**data, "revision": 1, "rows": [*data["rows"], "extra"]})
+    assert (await menu.personal(user, {"key": "print.models"}))["rows"] == data["rows"]

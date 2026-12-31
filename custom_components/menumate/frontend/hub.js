@@ -670,7 +670,7 @@ export class Hub {
     ];
     const { remote, local, key, pending, done } = this.transfer || {};
     const preview = (title,rows) => `<details><summary>${title} · ${rows.length}</summary><ul>${rows.map(x=>`<li>${esc(x.startsWith("fav") && key==="layout" ? this.t(x.slice(3)) : key==="layout" ? this.t(x) : x)}</li>`).join("")}</ul></details>`;
-    return `<p>${t("Kopiér én liste ad gangen via din konto. Ændringer synkroniseres ikke automatisk. Åbn listen igen efter hentning.", "Copy one list at a time through your account. Changes do not sync automatically. Reopen the list after downloading.")}</p>
+    return `<p>${t("Kopiér én liste ad gangen via din konto. Automatisk synkronisering kan vælges i selve listen. Åbn listen igen efter hentning.", "Copy one list at a time through your account. Enable automatic sync in the list itself. Reopen the list after downloading.")}</p>
       <label class="field">${t("Vælg liste","Choose list")}<select name="transferKey" ${pending?"disabled":""}>
       ${choices.map(([id,label])=>`<option value="${id}" ${key===id?"selected":""}>${label}</option>`).join("")}</select></label>
       ${pending ? `<p role="status">${this.t("loading")}</p>` : `<button class="wide" data-a="refreshData">${t("Sammenlign igen","Compare again")}</button>`}
@@ -707,8 +707,12 @@ export class Hub {
           ...Object.fromEntries(flags.map(x=>[x,remote.rows.includes(x)])),
           favorites:remote.rows.filter(x=>x.startsWith("fav")).map(x=>x.slice(3)),
         };
+        if (key !== "layout") localStorage.setItem(address+".previous",JSON.stringify(local));
         localStorage.setItem(address,JSON.stringify(value));
         if (key === "layout") this.layout = value;
+      }
+      if (direction && key !== "layout" && localStorage.getItem(address+".sync")) {
+        localStorage.setItem(address+".sync",JSON.stringify(remote));
       }
       Object.assign(state,{local:direction==="downloadData"?remote.rows:local, remote, raw:localStorage.getItem(address),address,done:!!direction});
       if (direction !== "downloadData" && raw !== state.raw) {
@@ -1276,13 +1280,14 @@ export class Hub {
     if (!this.box) return `<p>${this.t("backupHint")}</p><button type="button" class="wide go" data-a="backup">💾 ${this.t("backupMake")}</button>${this.note ? `<p role="status" style="margin-top:10px">✓ ${esc(this.note)}</p>` : ""}
       <label class="row"><input type="checkbox" name="auto" ${this.data.auto ? "checked" : ""}><span>🔁 ${this.t("auto")}<small>${this.t("autoHint")}</small></span></label><p role="status" class="ok"></p>
       ${this.data.auto_bad ? `<p>⚠️ ${this.t("autoBad")} ${esc(this.why({ code: this.data.auto_bad }))}</p>` : ""}${this.data.auto && !this.data.kept.length && !this.data.auto_bad ? `<p>${this.t("autoNone")}</p>` : ""}
-      ${this.data.kept.map((k) => { const when = day(this.hass, k.day); return `<div class="row"><i aria-hidden="true">🗄️</i><span>${esc(when)}<small>${this.size(k.size)}</small></span><div class="pair"><button type="button" data-a="try" data-v="${esc(k.name)}" aria-label="${this.t("tryItLong", { day: esc(when) })}">${this.t("tryIt")}</button><button type="button" data-a="get" data-v="${esc(k.name)}" aria-label="${this.t("getIt", { day: esc(when) })}">⬇️</button></div></div>`; }).join("")}
+      ${this.data.kept.map((k) => { const when = (k.before ? this.phrase("Før gendannelse · ","Before restore · ") : "") + day(this.hass, k.day); return `<div class="row"><i aria-hidden="true">🗄️</i><span>${esc(when)}<small>${this.size(k.size)}</small></span><div class="pair"><button type="button" data-a="try" data-v="${esc(k.name)}" aria-label="${this.t("tryItLong", { day: esc(when) })}">${this.t("tryIt")}</button><button type="button" data-a="get" data-v="${esc(k.name)}" aria-label="${this.t("getIt", { day: esc(when) })}">⬇️</button></div></div>`; }).join("")}
       <h3>${this.t("backupUse")}</h3><label class="pickfile wide">📂 ${this.t("backupPick")}<input type="file" accept=".zip,application/zip"></label>`;
     const tick = (name, value, text, note, ok) => `<label class="row"><input type="checkbox" name="${name}" value="${esc(value)}" ${ok ? "checked" : "disabled"}><span>${esc(text)}${note ? `<small>${esc(note)}</small>` : ""}</span></label>`;
     if (!this.box.preview) return `<p role="alert">${this.t("incompatible")}</p>`;
     const works = this.box.apps.every((a) => a.state === "ok");
     return `<p role="status">${works ? "✅" : "⚠️"} ${this.t(works ? "tryOk" : "tryBad")}</p><h3>${this.t("backupUse")}</h3><p>${this.t("backupFrom", { day: day(this.hass, this.box.made.slice(0, 10)) })}</p><form>${this.box.apps.map((a) => tick("app", a.app, a.name, a.state === "ok" ? a.text : this.t(a.state === "bad" ? "backupBad" : "backupMissing"), a.state === "ok")).join("")}
       ${this.box.settings ? tick("settings", "1", this.t("post"), "", true) : ""}<p style="margin-top:12px">⚠️ ${this.t("backupWarn")}</p>
+      <p>${this.phrase("Vi gemmer en kontrolleret kopi før gendannelse. Den erstatter den tidligere før-kopi.", "We save a verified copy before restoring. This replaces the previous pre-restore copy.")}</p>
       <label class="row"><input type="checkbox" name="approve"><span>${this.t("approveRestore")}</span></label></form><button type="button" class="wide go" data-a="restore" disabled>${this.t("backupGo")}</button>`;
   }
 
@@ -1572,8 +1577,17 @@ export function openHub(hass, page = "home") {
   const refreshPlans = () => {
     if (dialog.open && hub.page === "plans" && hub.synced && !document.hidden) hub.syncPlan();
   };
+  const recover = () => {
+    if (!dialog.open || document.hidden || hub.busy) return;
+    if (hub.offline) hub.load();
+    else if (hub.page === "plans" && hub.planError) refreshPlans();
+  };
+  const retry = setInterval(recover, 30000);
+  window.addEventListener("online", recover);
   document.addEventListener("visibilitychange", refreshPlans);
   dialog.addEventListener("close", () => {
+    clearInterval(retry);
+    window.removeEventListener("online", recover);
     hub.planClosed = true;
     hub.stopPlanWatch();
     document.removeEventListener("visibilitychange", refreshPlans);

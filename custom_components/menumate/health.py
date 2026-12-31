@@ -126,6 +126,23 @@ async def look(hub: Any, names: Mapping[str, str]) -> list[dict[str, str]]:
             ("De bliver sendt, når der ikke er ro mere, eller når du er hjemme.",
              "They are sent when quiet time ends or you are home."))  # fmt: skip
 
+    for domain in ("sensor", "binary_sensor"):
+        states = hass.states.async_all(domain)
+        offline = sum(s.state == "unavailable" for s in states)
+        unknown = sum(s.state == "unknown" for s in states)
+        if offline or unknown:
+            add(
+                "info",
+                "📡",
+                (
+                    f"{domain} · utilgængelige: {offline}, ukendte: {unknown}",
+                    f"{domain} · unavailable: {offline}, unknown: {unknown}",
+                ),
+                (
+                    "Alle i hjemmet. Tjek forbindelsen og seneste måling før brug.",
+                    "Across the home. Check connectivity and the last reading before use.",
+                ),
+            )
     lost = [s for s in hass.states.async_all("ai_task") if s.state == "unavailable"]
     for state in lost:
         add(
@@ -142,7 +159,7 @@ async def look(hub: Any, names: Mapping[str, str]) -> list[dict[str, str]]:
             (", ".join(s.name for s in found),) * 2,
         )
 
-    last = hub.kept[0]["day"] if hub.kept else ""
+    last = next((row["day"] for row in hub.kept if not row.get("before")), "")
     if hub.bad:
         add("bad", "💾", ("Den sidste backup lykkedes ikke", "The last backup failed"),
             ("Åbn Backup for at se hvorfor.", "Open Backup to see why."))  # fmt: skip
