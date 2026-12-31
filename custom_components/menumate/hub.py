@@ -151,6 +151,8 @@ class Hub:
         self.access: dict[str, dict[str, Any]] = {}
         self.users = 0
         self._store: Store[dict[str, Any]] = Store(hass, 1, KEY)
+        self._plans: dict[str, list[str]] = {}
+        self._plan_store: Store[dict[str, list[str]]] = Store(hass, 1, "mates_plan_steps")
         self._lock = asyncio.Lock()
         self._move = asyncio.Lock()  # man kan ikke rejse og komme hjem på samme tid
         self._loaded = False
@@ -176,6 +178,8 @@ class Hub:
             if self._loaded:
                 return
             data = await self._store.async_load() or {}
+            saved = await self._plan_store.async_load()
+            self._plans = saved if isinstance(saved, dict) else {}
             self.access = dict(data.get("access") or {})
             self.trip, self.ai = data.get("trip"), str(data.get("ai") or "")
             self.auto, self.bad = data.get("auto") is not False, str(data.get("bad") or "")
@@ -228,6 +232,10 @@ class Hub:
                 await self.tell_week(local.date())
             if self.auto and (local.hour, local.minute) == (3, 40) and self._due(local.date()):
                 await self.weekly()
+            if local.hour == 0 and local.minute == 1 and self._plans:
+                async with self._lock:
+                    with suppress(HubError):
+                        await self._save_plans(self._current_plans(self._plan_keys()))
             if local.minute == 1:
                 await health.check_disk(self.hass)
                 if local.hour == ALARM:
@@ -375,10 +383,74 @@ class Hub:
                 return "count"
         return "blocked"
 
+    def _plan_keys(self) -> set[str]:
+        today = dt_util.now().date()
+        return {
+            f"{today + timedelta(days=n)}/{plan}/{app}"
+            for n in range(7)
+            for plan in ("evening", "away", "workshop")
+            for app in NAMES
+        }
+
+    async def _save_plans(self, plans: dict[str, list[str]]) -> None:
+        if plans != self._plans:
+            try:
+                await self._plan_store.async_save(plans)
+            except Exception as err:
+                raise HubError("failed") from err
+            self._plans = plans
+
+    def _current_plans(self, allowed: set[str]) -> dict[str, list[str]]:
+        result = {}
+        for owner, rows in self._plans.items():
+            if isinstance(rows, list):
+                valid = {x for x in rows if isinstance(x, str) and x in allowed}
+                if valid:
+                    result[owner] = sorted(valid)
+        return result
+
+    async def plan(self, user: User, data: dict[str, Any]) -> list[str]:
+        """Ret kun den indloggede brugers trin. To enheder kan arbejde på samme liste."""
+        async with self._lock:
+            if self.access_for(user) != "normal":
+                raise HubError("restricted")
+            allowed = self._plan_keys()
+            plans = self._current_plans(allowed)
+            rows = set(plans.get(user.id, []))
+            if data.keys() == {"add"}:
+                add = data["add"]
+                if (
+                    not isinstance(add, list)
+                    or len(add) > len(allowed)
+                    or any(not isinstance(key, str) or key not in allowed for key in add)
+                ):
+                    raise HubError("failed")
+                rows.update(add)
+            elif data.keys() == {"step", "checked"}:
+                step = data["step"]
+                if (
+                    not isinstance(step, str)
+                    or step not in allowed
+                    or type(data["checked"]) is not bool
+                ):
+                    raise HubError("failed")
+                if data["checked"]:
+                    rows.add(step)
+                else:
+                    rows.discard(step)
+            elif data:
+                raise HubError("failed")
+            if rows:
+                plans[user.id] = sorted(rows)
+            else:
+                plans.pop(user.id, None)
+            await self._save_plans(plans)
+            return sorted(rows)
+
     def for_user(self, user: User) -> dict[str, Any]:
         mode = self.access_for(user)
         if mode == "normal":
-            return self.public(user.is_admin)
+            return {**self.public(user.is_admin), "plan_sync": True}
         # Ingen navne, enheder eller beskrivelser i et begrænset svar.
         count = 0
         if mode == "count":
@@ -819,6 +891,8 @@ async def _mine(hub: Hub, user: User, apps: Iterable[str]) -> list[str]:
 
 
 async def _act(hub: Hub, action: str, data: dict[str, Any], user: User) -> Any:
+    if action == "plan":
+        return {"steps": await hub.plan(user, data)}
     if action == "accounts":
         return {"accounts": await hub.accounts()}
     if action == "access":
@@ -873,8 +947,27 @@ async def _act(hub: Hub, action: str, data: dict[str, Any], user: User) -> Any:
     return await hub.use_setup({a: picked[a] for a in mine})
 
 
-ACTIONS = ("trip", "guests", "night", "place", "find", "undo", "post", "ai", "setup", "backup",
-           "restore", "week", "auto", "try", "health", "alarm", "accounts", "access")  # fmt: skip
+ACTIONS = (
+    "trip",
+    "guests",
+    "night",
+    "place",
+    "find",
+    "undo",
+    "post",
+    "ai",
+    "setup",
+    "backup",
+    "restore",
+    "week",
+    "auto",
+    "try",
+    "health",
+    "alarm",
+    "accounts",
+    "access",
+    "plan",
+)
 ADMIN = (
     "post",
     "ai",

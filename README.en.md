@@ -516,7 +516,11 @@ Update all installed Mate apps together, restart Home Assistant and reload the b
 
 Open **✨ → Shared plans**, choose Guests, Before a trip or Maintenance, and pick a date in the next seven days. The checklist adapts to connected apps and shows that day's weekly entries. Arrows open apps with dedicated panels.
 
-Checking a step only updates the list. Checks are saved per date and account in this browser and are visible from the other updated Mate apps. Without local storage, checks last only while the window is open. Appointment text is never stored with checks.
+Checking a step only updates the list. Checks are local to your account in this browser by default. Without local storage, local checks last only while the window is open.
+
+**For multiple devices**, choose **Sync on this device → Enable sync** in Shared plans on each device using the same Home Assistant account. Local checks are added to existing account checks. Home Assistant stores checked steps by date and list for your account, without appointment text. The window covers today and the next six days.
+
+Checks refresh when you open the list, return to the tab or select **Refresh checks**. After a connection failure, refresh and verify your change. **Use this browser only** starts a blank local list and keeps account checks. If the option is missing, update all installed Mate apps and restart Home Assistant.
 
 In **✨ → The week**, filter by app or show simultaneous starts. The marker requires the same date and time in at least two apps. It does not compare durations.
 

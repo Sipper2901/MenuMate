@@ -237,3 +237,58 @@ test("Ugefilter finder samme start i forskellige apps, også med en app valgt", 
   assert.match(hub.weekPage(), /Demo A/);
   assert.equal(hub.weekClash, false);
 });
+
+test("Synkronisering kræver et valg, bevarer lokale trin ved fejl og sender kun det ændrede trin", async () => {
+  const values = new Map(), calls = [];
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
+    getItem: key => values.get(key), setItem: (key, value) => values.set(key, value),
+    removeItem: key => values.delete(key),
+  } });
+  const a = "2026-12-30/evening/fixmate", b = "2026-12-30/away/postmate";
+  const server = new Set([b]);
+  let fail = true;
+  const device = () => {
+    const hub = make("demo");
+    hub.homeDate = () => "2026-12-30";
+    hub.data = { ...sample, plan_sync: true, apps: { fixmate: { name: "FixMate" } } };
+    hub.hass.callWS = async request => {
+      const { action, data } = request;
+      assert.equal(action, "plan");
+      calls.push(data);
+      if (fail) throw Error();
+      for (const step of data.add || []) server.add(step);
+      if (data.step) {
+        if (data.checked) server.add(data.step);
+        else server.delete(data.step);
+      }
+      return { steps: [...server] };
+    };
+    return hub;
+  };
+  const first = device();
+  await first.act("go", "plans");
+  first.toggleStep("fixmate", true);
+  assert.deepEqual(calls, []);
+  await first.act("syncEnable");
+  assert.match(first.root.innerHTML, /Kunne ikke bekræfte/);
+  assert.equal(JSON.parse(values.get(first.planKey()))[a], true);
+  fail = false;
+  await first.act("syncEnable");
+  assert.deepEqual(calls.at(-1), { add: [a] });
+  assert.equal(first.progress[b], true);
+  assert.deepEqual(JSON.parse(values.get(first.planKey())), { sync: true });
+  const next = device();
+  await next.act("go", "plans");
+  assert.equal(next.progress[a], true);
+  fail = true;
+  await next.toggleStep("fixmate", false);
+  assert.equal(next.progress[a], true);
+  fail = false;
+  await next.toggleStep("fixmate", false);
+  assert.deepEqual(calls.at(-1), { step: a, checked: false });
+  await first.act("syncRefresh");
+  assert.deepEqual(first.progress, { [b]: true });
+  first.act("syncOff");
+  assert.equal(values.has(first.planKey()), false);
+  assert.deepEqual([...server], [b]);
+});

@@ -1,6 +1,16 @@
 // ✨-menuen: det, Mate-apps'ene kan sammen. Filen er ens i alle syv apps.
 // Åbnes fra knappen ✨ i hver app og findes også som kortet "mates-card" til dashboards.
 const TEXT = {
+  syncDevice: ["Synkronisering på denne enhed", "Sync on this device"],
+  syncHint: ["Føj lokale flueben for de næste syv dage til din Home Assistant-konto. Vælg også dette på dine andre enheder. Kun dato, liste og trin gemmes.", "Add local checks for the next seven days to your Home Assistant account. Enable this on each device. Only dates, lists and steps are saved."],
+  syncEnable: ["Slå synkronisering til", "Enable sync"],
+  syncRefresh: ["Hent seneste flueben", "Refresh checks"],
+  syncOff: ["Brug kun denne browser", "Use this browser only"],
+  syncOffHint: ["Start en tom lokal liste. Dine flueben i Home Assistant bevares.", "Start a blank local list. Checks in Home Assistant are kept."],
+  syncWorking: ["Synkroniserer…", "Syncing…"],
+  syncAccount: ["Min Home Assistant-konto", "My Home Assistant account"],
+  syncSession: ["Konto tilsluttet i dette vindue", "Account connected for this window"],
+  syncFailed: ["Kunne ikke bekræfte ændringerne. Prøv igen.", "Could not confirm changes. Try again."],
   plans: ["Fælles planer", "Shared plans"],
   scenario: ["Vælg en tjekliste", "Choose a checklist"],
   planDay: ["Dato", "Date"],
@@ -306,6 +316,7 @@ export class Hub {
         this.activeDialog?.close();
         Object.assign(this, { page: "home", accounts: null, did: null, box: null, found: null, hits: null });
       }
+      if (this.page === "plans") return this.openPlan();
       if (this.page === "accounts") return this.loadAccounts();
       if (this.page === "health") return void this.check();
     } catch (err) {
@@ -672,11 +683,13 @@ export class Hub {
   }
 
   readPlan() {
+    this.synced = false;
     this.progress = {};
     this.temporary = !this.planKey();
     if (this.temporary) return;
     try {
       const saved = JSON.parse(localStorage.getItem(this.planKey()) || "{}");
+      if (saved?.sync === true && this.data?.plan_sync) { this.synced = true; return; }
       for (const date of this.planDates()) {
         for (const [plan, config] of Object.entries(PLANS)) {
           for (const app of Object.keys(config.steps)) {
@@ -688,15 +701,89 @@ export class Hub {
     } catch { this.temporary = true; }
   }
 
+  // Each browser opts in. Keep local checks until the server confirms the merge.
+  openPlan() {
+    if (this.planPending || this.privateMode || this.data?.access) return;
+    if (!this.temporary) this.readPlan();
+    this.planError = "";
+    if (this.synced) return this.syncPlan();
+    this.draw();
+  }
+
+  async syncPlan(change = {}) {
+    if (this.planPending || !this.data?.plan_sync || this.data.access || this.privateMode || !this.planKey()) return;
+    const owner = this.planKey();
+    const enabling = !this.synced;
+    if (enabling && !change.add) return;
+    this.planPending = true;
+    this.planError = "";
+    if (this.page === "plans") this.draw();
+    try {
+      const result = await this.send("plan", change);
+      if (owner !== this.planKey() || this.data?.access || this.privateMode) return;
+      if (!Array.isArray(result?.steps)) throw Error();
+      const progress = Object.fromEntries(result.steps.map(step => [step, true]));
+      if (enabling) {
+        this.synced = true;
+        this.temporary = false;
+        try { localStorage.setItem(owner, JSON.stringify({ sync: true })); }
+        catch { this.temporary = true; }
+      }
+      this.progress = progress;
+    } catch (err) {
+      this.planError = this.t("syncFailed");
+      if (err?.code === "restricted") {
+        this.progress = null;
+        this.page = "home";
+        this.data = null;
+        await this.load();
+      }
+    } finally {
+      this.planPending = false;
+      if (this.page === "plans" && owner === this.planKey() && this.data && !this.data.access) {
+        this.draw();
+        if (change.step) {
+          const app = change.step.split("/").pop();
+          this.root.querySelector(`[name="planStep"][value="${app}"]`)?.focus();
+        }
+      }
+    }
+  }
+
+  disconnectPlan() {
+    if (!this.synced || this.planPending) return;
+    try {
+      localStorage.removeItem(this.planKey());
+      this.synced = false;
+      this.temporary = false;
+      this.progress = {};
+      this.planError = "";
+    } catch { this.planError = this.t("storage"); }
+    this.draw();
+  }
+
+  planControls() {
+    if (!this.data.plan_sync || !this.planKey()) return "";
+    const action = (key) => `<button type="button" class="wide" data-a="${key}" ${this.planPending ? "disabled" : ""}>${this.t(key)}</button>`;
+    const controls = this.synced
+      ? action("syncRefresh") + `<details><summary>${this.t("syncDevice")}</summary><p>${this.t("syncOffHint")}</p>${action("syncOff")}</details>`
+      : `<details><summary>${this.t("syncDevice")}</summary><p>${this.t("syncHint")}</p>${action("syncEnable")}</details>`;
+    return (this.planError ? `<p role="alert">${this.planError}</p>` : "") + controls;
+  }
+
+
   toggleStep(app, checked) {
     if (!this.progress || this.data?.access || this.privateMode || !this.data?.apps?.[app] ||
         !Object.hasOwn(PLANS[this.scenario].steps, app) || !this.planDates().includes(this.planDate)) return;
+    if (this.planPending) return;
+    const step = [this.planDate, this.scenario, app].join("/");
+    if (this.synced) return this.syncPlan({ step, checked });
     const previous = this.progress;
     if (!this.temporary) this.readPlan();
+    if (this.synced) return this.syncPlan();
     if (this.temporary) this.progress = previous;
-    const id = [this.planDate, this.scenario, app].join("/");
-    if (checked) this.progress[id] = true;
-    else delete this.progress[id];
+    if (checked) this.progress[step] = true;
+    else delete this.progress[step];
     if (!this.temporary) {
       try { localStorage.setItem(this.planKey(), JSON.stringify(this.progress)); }
       catch { this.temporary = true; }
@@ -721,7 +808,7 @@ export class Hub {
       `<option value="${date}" ${this.planDate === date ? "selected" : ""}>${date === dates[0] ? this.t("day") : esc(day(this.hass, date))}</option>`);
     const checks = steps.map(([app, text]) => {
       const name = esc(apps[app].name || app);
-      return `<div class="planLine"><label class="row"><input type="checkbox" name="planStep" value="${app}" ${done(app) ? "checked" : ""}><span>${text[lang]}<small>${name}</small></span></label>${this.appLink(app)}</div>`;
+      return `<div class="planLine"><label class="row"><input type="checkbox" name="planStep" value="${app}" ${this.planPending ? "disabled" : ""} ${done(app) ? "checked" : ""}><span>${text[lang]}<small>${name}</small></span></label>${this.appLink(app)}</div>`;
     });
     const agenda = (this.data.week || []).filter(r => r.day === this.planDate);
     const count = steps.filter(([app]) => done(app)).length;
@@ -730,7 +817,8 @@ export class Hub {
     return `<label class="field">${this.t("scenario")}<select name="scenario">${choices.join("")}</select></label>
       <label class="field">${this.t("planDay")}<select name="planDate">${days.join("")}</select></label>
       <p>${this.t("planHint")}</p>
-      <p role="status">${this.t("planProgress", { count, total: steps.length })} · ${this.t(this.temporary ? "planTemporary" : "planLocal")}</p>
+      <p role="status">${this.t("planProgress", { count, total: steps.length })} · ${this.t(this.planPending ? "syncWorking" : this.synced ? (this.temporary ? "syncSession" : "syncAccount") : this.temporary ? "planTemporary" : "planLocal")}</p>
+      ${this.planControls()}
       ${checks.join("")}
       ${next && this.planDate === dates[0] ? `<button type="button" class="wide" data-a="go" data-v="${next}">${this.t(next)} ›</button>` : ""}
       <h3>${this.t("planAgenda")}</h3>
@@ -1002,6 +1090,15 @@ export class Hub {
   }
 
   act(a, v, error = "") {
+    if (this.page === "plans" && !this.privateMode && !this.data?.access) {
+      if (a === "syncEnable" && !this.synced) {
+        const dates = this.planDates();
+        const add = Object.keys(this.progress).filter(key => dates.includes(key.split("/")[0]));
+        return this.syncPlan({ add });
+      }
+      if (a === "syncRefresh" && this.synced) return this.syncPlan();
+      if (a === "syncOff") return this.disconnectPlan();
+    }
     if (a === "copyReport") return this.copyReport();
     if (a === "practice") { this.solved = !this.solved; return this.draw(); }
     if (a === "editAccess" && !this.busy) {
@@ -1030,11 +1127,11 @@ export class Hub {
     }
     if (a === "close") return this.close();
     if (a === "go") {
-      if (v === "plans" && !this.temporary) this.progress = null;
       clearTimeout(this.typing);
       this.asking = (this.asking || 0) + 1;
       Object.assign(this, { page: v, solved: false, accounts: null, editing: null, nightRequested: false, did: null, found: null, hits: null, words: "", box: null, note: "", error });
       if (this.onpage && v !== "home") return this.onpage(v); // kortet åbner vinduet
+      if (v === "plans") return this.openPlan();
       if (v === "accounts") return this.loadAccounts();
       if (v === "health") return this.check();
       return this.draw();
@@ -1139,7 +1236,14 @@ export function openHub(hass, page = "home") {
   dialog.addEventListener("click", (e) => {
     if (e.target === dialog) dialog.close();
   });
-  dialog.addEventListener("close", () => host.remove());
+  const refreshPlans = () => {
+    if (dialog.open && hub.page === "plans" && hub.synced && !document.hidden) hub.syncPlan();
+  };
+  document.addEventListener("visibilitychange", refreshPlans);
+  dialog.addEventListener("close", () => {
+    document.removeEventListener("visibilitychange", refreshPlans);
+    host.remove();
+  });
   hub.draw();
   dialog.showModal();
   hub.load();
