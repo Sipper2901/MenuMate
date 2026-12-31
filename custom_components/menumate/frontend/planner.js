@@ -4,20 +4,44 @@ export function portion(values) {
   return samples.length? Math.ceil(samples.reduce((a,b)=>a+b)/samples.length):null;
 }
 
+export function kitchen(dinners,items,today) {
+  const valid=dinners.filter(x=>x.date>=today && !x.skipped && !x.cooked && x.verdict!=="dislike" && !x.allergy?.length && !x.leftovers_from);
+  const hits=new Set(dinners.filter(x=>x.verdict==="hit").map(x=>x.dish));
+  const ranked=valid.map(m=>{
+    const lines=(m.ingredients||[]).join(" ").toLowerCase();
+    const matches=items.filter(i=>i.name && i.expires>=m.date && lines.includes(i.name.toLowerCase()));
+    return {m,matches,liked:hits.has(m.dish)};
+  }).sort((a,b)=>b.matches.length-a.matches.length || Number(b.liked)-Number(a.liked));
+  const cheap=valid.filter(m=>Number.isFinite(m.estimated_cost) && m.estimated_cost>=0).sort((a,b)=>a.estimated_cost-b.estimated_cost);
+  return {best:ranked[0],cheap:cheap.length>1?cheap[0]:null};
+}
+
 export function openPlanner(app) {
   const h=app._hass, ids=app._ids(), today=app._todayIso();
-  const {section,t,node,dialog,input,live,notes,button}=panel(h,app._lang()==="da"?"Køkkenpilot":"Kitchen pilot",app._lang()==="da");
-  const meals=(h.states[ids.menu]?.attributes.dinners||[]).filter(x=>x.date>=today&&!x.cooked);
+  const {section,t,node,dialog,input,live,notes,button,advice}=panel(h,app._lang()==="da"?"Køkkenpilot":"Kitchen pilot",app._lang()==="da");
+  const meals=(h.states[ids.menu]?.attributes.dinners||[]).filter(x=>x.date>=today&&!x.skipped && !x.cooked);
   const box=section(t("Madbudget","Food budget"));
   const budget=input(box,t("Budget for planen (kr.)","Plan budget (kr.)"),"","number");
   const spent=input(box,t("Allerede brugt (kr.)","Already spent (kr.)"),0,"number");
   live(box,()=>{
     const left=budget.value-spent.value;
-    return left<0?t("Over budget · ","Over budget · ")+app._fmtPrice(-left): meals.length ? app._fmtPrice(left/meals.length)+t(" pr. resterende middag"," per remaining dinner"):t("Ingen resterende middage.","No remaining dinners.");
+    const known=meals.filter(m=>Number.isFinite(m.estimated_cost) && !m.leftovers_from);
+    const total=known.reduce((sum,m)=>sum+m.estimated_cost,0);
+    const gap=total>left && left>=0 && known.length ? t(" · Kendte skøn overstiger resten med "," · Available estimates exceed remaining budget by ")+app._fmtPrice(total-left) : "";
+    return left<0?t("Over budget · ","Over budget · ")+app._fmtPrice(-left): meals.length ? app._fmtPrice(left/meals.length)+t(" pr. resterende middag"," per remaining dinner")+gap:t("Ingen resterende middage.","No remaining dinners.");
   });
   const day=section(t("Brug først","Use first"));
   const soon=app._addDay(app._addDay(today));
   const items=(h.states[ids.pantry]?.attributes.items||[]).filter(x=>x.expires && x.expires<=soon).sort((a,b)=>a.expires.localeCompare(b.expires));
+  const dinners=h.states[ids.menu]?.attributes.dinners||[];
+  const {best,cheap}=kitchen(dinners,items,today);
+  const rest=meals.find(m=>m.leftovers_from && !m.allergy?.length && m.verdict!=="dislike");
+  advice("menu",[
+    rest && ["rest",rest.dish,t("Planlagte rester fra ","Planned leftovers from ")+rest.leftovers_from+t(". Tjek opbevaring og holdbarhed.",". Check storage and shelf life.")],
+    best?.matches.length && ["pantry",best.m.dish,t("Mulige match blandt varer tæt på udløb · ","Possible near-expiry matches · ")+best.matches.map(x=>x.name).join(", ")],
+    cheap && ["budget",cheap.dish,t("Laveste kendte skøn i planen · ","Lowest available plan estimate · ")+app._fmtPrice(cheap.estimated_cost)],
+    best?.liked && ["taste",best.m.dish,t("Samme ret er vurderet som et hit.","This dish has a positive rating.")],
+  ],t("Tilføj priser eller varer med udløbsdato.","Add prices or dated pantry items."));
   for(const item of items) {
     const match=meals.find(m=>m.date<=item.expires && m.dish?.toLowerCase().includes(item.name.toLowerCase()));
     node(day,"p",[item.expires,item.name,item.expires<today?t("Dato overskredet","Past date"):match?.dish||t("Planlæg inden datoen","Plan before date")].join(" · "));
