@@ -838,9 +838,11 @@ async def test_personal_plan_steps(hass, menu, freezer):
     ]:
         with pytest.raises(hub.HubError):
             await menu.plan(user, bad)
-    with patch.object(menu._plan_store, "async_save", side_effect=OSError):
-        with pytest.raises(hub.HubError):
-            await menu.plan(user, {"add": [a]})
+    with (
+        patch.object(menu._plan_store, "async_save", side_effect=OSError),
+        pytest.raises(hub.HubError),
+    ):
+        await menu.plan(user, {"add": [a]})
     assert await menu.plan(user, {}) == [b]
     await menu.set_access({"id": other.id, "mode": "count"})
     assert "plan_sync" not in menu.for_user(other)
