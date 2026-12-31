@@ -523,6 +523,21 @@ private: true
 
 Opdatér alle installerede Mate-apps sammen, genstart Home Assistant og genindlæs browseren. Gendannelse kræver, at du bekræfter dit valg. Hvis en anden fil er blevet åbnet, eller der er gået en time, skal du vælge filen igen. Opbevar backupfiler privat. Brug kun opdigtede oplysninger i fejlrapporter.
 
+### Adgang til fællesmenuen
+
+Som Home Assistant-administrator kan du åbne ✨ → Privatliv → Adgang til fællesmenuen. Vælg en konto og gem ét af disse valg.
+
+- **Almindelig adgang** er standard for eksisterende og nye konti.
+- **Kun antal** viser hvor mange punkter der er vigtige i dag. Serveren udelader detaljer og afviser handlinger, søgning og scanning i fællesmenuen.
+- **Kun antal i 1, 8 eller 24 timer** lukker automatisk adgangen bagefter.
+- **Ingen adgang** lukker også for antallet.
+
+Valget gælder ✨ og mates-card på tværs af de opdaterede apps. Administratorer har altid adgang. Indstillingerne begrænser ikke adgangen direkte til hver app, til notifikationer eller til resten af Home Assistant. Luk åbne visninger efter en ændring, da allerede hentede oplysninger kan være synlige indtil næste indlæsning. Opdatér alle installerede Mate-apps sammen før brug.
+
+Vælg ✨ → Prøv med eksempler for at finde sammenfald i en fiktiv kalender uden at ændre noget i hjemmet.
+
+I **Sundhedstjek** kan du kopiere en rapport med faste kategorier og antal. Den udelader navne, enheds-id’er og logtekst. Læs den før deling.
+
 ## Sammen med de andre Mate-apps
 
 - 🎂 **[PostMate](https://github.com/Sipper2901/PostMate):** Er der fødselsdag inden for tre dage, foreslår MenuMate kage eller livretten.

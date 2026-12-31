@@ -743,3 +743,62 @@ async def test_an_app_with_its_own_administrators(hass, menu):
         )
     )["did"]
     assert len(did) == 2 and "PostMate" in did[1]
+
+
+async def test_hub_access_is_minimal_and_persistent(hass, menu, monkeypatch):
+    await hass.auth.async_create_user("Demo Owner")
+    user = await hass.auth.async_create_user("Demo A")
+    admin = SimpleNamespace(is_admin=True)
+    monkeypatch.setattr(
+        menu,
+        "today",
+        lambda: [{"text": "Demo B", "level": "today"}, {"text": "Demo C", "level": "info"}],
+    )
+    assert menu.access_for(user) == "normal"
+    key = menu._remember_photo(user.id, JPG, "jpg")
+    await menu.set_access({"id": user.id, "mode": "count"})
+    assert key not in menu.photos
+    limited = menu.for_user(user)
+    assert limited["count"] == 1 and not limited["today"]
+    assert "Demo" not in str(limited) and "apps" not in limited
+    assert menu.access_for(admin) == "normal"
+    again = hub.Hub(hass)
+    await again.load()
+    assert again.access_for(user) == "count"
+    await menu.set_access({"id": user.id, "mode": "guest", "hours": 1})
+    assert menu.access_for(user) == "count"
+    assert any(row["id"] == user.id and row["mode"] == "guest" for row in await menu.accounts())
+    menu.access[user.id]["until"] = 1
+    assert menu.access_for(user) == "blocked" and menu.for_user(user)["count"] == 0
+    await menu.set_access({"id": user.id, "mode": "normal"})
+    assert menu.access_for(user) == "normal"
+    for hours in (0, True, 9, "8"):
+        with pytest.raises(hub.HubError):
+            await menu.set_access({"id": user.id, "mode": "guest", "hours": hours})
+
+
+async def test_hub_permissions_cover_websocket_and_scan(
+    hass, hass_ws_client, hass_client, hass_admin_user
+):
+    assert await async_setup_component(hass, "http", {})
+    entry = MockConfigEntry(domain="test")
+    entry.add_to_hass(hass)
+    menu = await hub.attach(hass, entry)
+    web, ws = await hass_client(), await hass_ws_client(hass)
+    try:
+        await ws.send_json_auto_id({"type": "mates/do", "action": "accounts"})
+        assert (await ws.receive_json())["success"]
+        with pytest.raises(hub.HubError, match="admin"):
+            await menu.set_access({"id": hass_admin_user.id, "mode": "blocked"})
+        hass_admin_user.groups = []
+        hass_admin_user.invalidate_cache()
+        await menu.set_access({"id": hass_admin_user.id, "mode": "blocked"})
+        await ws.send_json_auto_id({"type": "mates/hub"})
+        assert (await ws.receive_json())["result"]["access"] == "blocked"
+        for action in hub.ACTIONS:
+            await ws.send_json_auto_id({"type": "mates/do", "action": action})
+            assert (await ws.receive_json())["error"]["code"] in ("admin", "restricted")
+        assert (await web.post("/api/mates/scan", data=JPG)).status == 403
+    finally:
+        for unload in entry._on_unload or []:
+            unload()

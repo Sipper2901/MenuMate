@@ -1,6 +1,29 @@
 // ✨-menuen: det, Mate-apps'ene kan sammen. Filen er ens i alle syv apps.
 // Åbnes fra knappen ✨ i hver app og findes også som kortet "mates-card" til dashboards.
 const TEXT = {
+  report: ["Rapport uden navne og logtekst", "Report without names or log text"],
+  reportHelp: ["Kun kategorier og antal fra det viste tjek. Læs rapporten før du deler den. Intet sendes automatisk.", "Only categories and counts from the displayed checks. Review before sharing. Nothing is sent automatically."],
+  reportKey: ["Kræver handling / Information / OK", "Needs attention / Information / OK"],
+  reportCopy: ["Kopiér rapport", "Copy report"], copied: ["Kopieret", "Copied"],
+  manualCopy: ["Markér teksten og kopiér den manuelt.", "Select the text and copy it manually."],
+  appCheck: ["Apps", "Apps"], connectionCheck: ["Forbindelser", "Connections"],
+  phoneCheck: ["Telefoner", "Phones"], messageCheck: ["Beskeder", "Notifications"],
+  diskCheck: ["Lagerplads", "Storage"], logCheck: ["Log", "Log"], otherCheck: ["Andet", "Other"],
+  accounts: ["Adgang til fællesmenuen", "Shared menu access"],
+  scope: ["Gælder kun ✨ og mates-card. Hver app og resten af Home Assistant har egne rettigheder. Administratorer har altid adgang.", "Applies only to ✨ and mates-card. Individual apps and Home Assistant have separate permissions. Administrators always have access."],
+  normal: ["Almindelig adgang", "Standard access"], count: ["Kun antal", "Count only"], blocked: ["Ingen adgang", "No access"],
+  guest: ["Midlertidigt antal", "Temporary count"], guestHour: ["Kun antal i 1 time", "Count only for 1 hour"], guestHours: ["Kun antal i {n} timer", "Count only for {n} hours"],
+  limits: ["Kun antal skjuler detaljer og blokerer handlinger. Når tiden udløber, lukkes adgangen. Luk allerede åbne visninger på delte skærme.", "Count only hides details and blocks actions. When the time expires, access is blocked. Close any existing views on shared displays."],
+  emptyUsers: ["Ingen aktive brugere uden administratorrettigheder.", "No active non-administrator accounts."],
+  e_restricted: ["Din konto har ikke adgang til fællesmenuen. Kontakt en administrator.", "Your account cannot access the shared menu. Contact an administrator."],
+  permissionSave: ["Gem adgang", "Save access"], permissionEdit: ["Ret adgang", "Edit access"],
+  accessSaved: ["Adgang gemt", "Access saved"], untilTime: ["Udløber {time}", "Expires {time}"],
+  learn: ["Prøv med eksempler", "Try examples"], examples: ["Fiktive data. Du kan øve dig her uden at ændre noget i hjemmet.", "Fictional data. Practice here without changing anything in your home."],
+  practice: ["Prøv at finde de to aftaler med samme starttid.", "Find the two events that start at the same time."],
+  sampleA: ["Demo · Hent pakke", "Demo · Collect parcel"], sampleB: ["Demo · Aflever bog", "Demo · Return book"], sampleC: ["Demo · Køb frugt", "Demo · Buy fruit"],
+  explain: ["Begge aftaler starter kl. 16. Tjek hvem der deltager, før du flytter en aftale.", "Both events start at 16:00. Check who is attending before moving either one."],
+  solution: ["Vis sammenfald", "Show overlaps"], restart: ["Prøv igen", "Start over"],
+
   e_provider: ["Billedtjenesten er ændret. Åbn menuen igen, og tjek modtageren.", "Image provider changed. Reopen the menu and check the recipient."],
   e_expired_scan: ["Billedet er ikke længere tilgængeligt. Scan igen.", "This photo is no longer available. Scan it again."],
   shortKeep: ["Et scannet billede kan bruges i op til fem minutter. Din billedtjeneste kan have egne regler om opbevaring.", "A scan is available here for up to five minutes. Your provider may have its own retention policy."],
@@ -151,6 +174,9 @@ export class Hub {
     });
     root.addEventListener("change", (e) => {
       if (e.target.type === "file" && e.target.files[0]) this[this.page === "backup" ? "lookIn" : "scan"](e.target.files[0]);
+      else if (this.page === "accounts" && e.target.name === "mode") {
+        root.querySelector('[data-a="saveAccess"]').disabled = this.busy || !e.target.value;
+      }
       else if (this.page === "post") this.savePost();
       else if (this.page === "week") this.saveWeek();
       else if (this.page === "health") this.saveAlarm();
@@ -193,6 +219,11 @@ export class Hub {
       this.lastLoaded = new Date();
       this.offline = false;
       this.error = "";
+      if (data.access) {
+        this.activeDialog?.close();
+        Object.assign(this, { page: "home", accounts: null, did: null, box: null, found: null, hits: null });
+      }
+      if (this.page === "accounts") return this.loadAccounts();
       if (this.page === "health") return void this.check();
     } catch (err) {
       if (version !== this.version) return;
@@ -233,12 +264,78 @@ export class Hub {
     return defaults;
   }
 
+  learnPage() {
+    const rows = [["15:00", "sampleC"], ["16:00", "sampleA"], ["16:00", "sampleB"]];
+    return `<p>${this.t("examples")}</p><h3>${this.t("practice")}</h3>
+      ${rows.map(([time, key]) => this.row({ text: this.t(key), icon: "📅", level: "info",
+        note: this.solved && time === "16:00" ? time + " · " + this.t("overlap") : time })).join("")}
+      <p role="status">${this.solved ? this.t("explain") : ""}</p>
+      <button type="button" class="wide go" data-a="practice">${this.t(this.solved ? "restart" : "solution")}</button>
+      <button type="button" class="wide" data-a="go" data-v="assistant">${this.t("assistant")}</button>`;
+  }
+
+  accountsPage() {
+    const scope = `<p>${this.t("scope")}</p><p>${this.t("limits")}</p>`;
+    if (!this.data.admin) return `<p>${this.t("e_admin")}</p>`;
+    if (!this.accounts) return scope + (this.error
+      ? `<button type="button" class="wide" data-a="go" data-v="accounts">${this.t("retry")}</button>`
+      : `<p role="status">${this.t("loading")}</p>`);
+    const status = (u) => u.mode === "guest" ? this.t("untilTime", { time: new Date(u.until * 1000).toLocaleString(da(this.hass) ? "da" : "en") }) : this.t(u.mode);
+    return scope + `<p role="status">${this.accessSaved ? this.t("accessSaved") : ""}</p>`
+      + (this.accounts.map((u) => {
+        const name = esc(u.name);
+        if (this.editing !== u.id) return `<button class="row" type="button" data-a="editAccess" data-v="${esc(u.id)}"><span>${name}<small>${esc(status(u))}</small></span><b>›</b></button>`;
+        const choices = [["normal", this.t("normal")], ["count", this.t("count")], ["blocked", this.t("blocked")],
+          ["1", this.t("guestHour")], ["8", this.t("guestHours", {n: 8})], ["24", this.t("guestHours", {n: 24})]];
+        return `<form><label class="field">${this.t("permissionEdit")} · ${name}<select name="mode">
+          <option value="" selected disabled>${esc(status(u))}</option>
+          ${choices.map(([value, title]) => `<option value="${value}">${title}</option>`).join("")}</select></label>
+          <button type="button" class="wide go" data-a="saveAccess" disabled>${this.t("permissionSave")}</button></form>`;
+      }).join("") || `<p>${this.t("emptyUsers")}</p>`);
+  }
+
+  async loadAccounts(saved = false) {
+    if (!this.data?.admin) return this.draw();
+    const turn = this.accountTurn = (this.accountTurn || 0) + 1;
+    this.accounts = null;
+    this.editing = null;
+    this.accessSaved = saved;
+    this.error = "";
+    this.draw();
+    try {
+      const result = await this.send("accounts");
+      if (turn === this.accountTurn && this.page === "accounts") this.accounts = result.accounts;
+    } catch (err) {
+      if (turn === this.accountTurn && this.page === "accounts") this.error = this.why(err);
+    }
+    if (turn === this.accountTurn && this.page === "accounts") this.draw();
+  }
+
+  async saveAccess() {
+    if (this.busy || !this.data.admin || !this.editing) return;
+    const value = this.form().get("mode");
+    if (!value) return;
+    const id = this.editing, hours = Number(value);
+    this.busy = true;
+    const button = this.root.querySelector('[data-a="saveAccess"]');
+    if (button) button.disabled = true;
+    try {
+      await this.send("access", hours ? { id, mode: "guest", hours } : { id, mode: value });
+      if (this.page === "accounts") await this.loadAccounts(true);
+    } catch (err) {
+      if (this.page === "accounts") {
+        this.error = this.why(err);
+        this.draw();
+      }
+    } finally { this.busy = false; }
+  }
+
   privacyPage() {
     const d = this.data;
     const ai = d.ais?.find((x) => x.id === d.ai) || d.ais?.[0];
     const layout = this.layout;
     const enabled = ["large", "simple", "agenda", "balance"].filter((key) => layout[key]);
-    return `<h3>${this.t("device")}</h3><p>${this.t("deviceHint")}</p>
+    return `${d.admin ? `<button type="button" class="wide" data-a="go" data-v="accounts">${this.t("accounts")}</button>` : ""}<h3>${this.t("device")}</h3><p>${this.t("deviceHint")}</p>
       <p>${enabled.map((key) => this.t(key)).join(" · ") || this.t("standard")}</p>
       <button type="button" class="wide" data-a="go" data-v="personalize">${this.t("personalize")}</button>
       <h3>${this.t("scan")}</h3><p>${ai ? this.t("photoTo", { name: esc(ai.name) }) : this.t("noAi")}</p><p>${this.t("shortKeep")}</p>
@@ -303,7 +400,7 @@ export class Hub {
       ["sleep", "🌙", d.also_night?.length || d.can_night], ["find", "🔎", d.can_find], ["scan", "📷", true],
       ["week", "📅", true], ["guests", "🎉", d.can_guests], ["trip", "🧳", !d.trip],
       ["assistant", "💬", true], ["privacy", "🔏", true], ["saved", "💰", true], ["post", "🔔", d.admin], ["setup", "🚀", d.admin && d.setup.length],
-      ["backup", "💾", d.can_backup], ["health", "🩺", d.alarm],
+      ["learn", "🎓", true], ["backup", "💾", d.can_backup], ["health", "🩺", d.alarm],
     ].filter((item) => item[2]);
   }
 
@@ -377,6 +474,35 @@ export class Hub {
       <h3>📅 ${this.t("tomorrow")}</h3>${plan.map((r) => row(r, r.time)).join("") || `<p>${this.t("tomorrowNone")}</p>`}`;
   }
 
+  reportText() {
+    // Ingen fritekst fra sundhedstjekket må komme med i rapporten.
+    const labels = new Map([["🧩", "appCheck"], ["🔌", "connectionCheck"], ["📱", "phoneCheck"],
+      ["🔔", "messageCheck"], ["✨", "aiPick"], ["💾", "backup"], ["💽", "diskCheck"], ["📜", "logCheck"]]);
+    const groups = new Map();
+    for (const row of this.checked || []) {
+      const key = labels.get(row.icon) || "otherCheck";
+      const counts = groups.get(key) || [0, 0, 0];
+      counts[row.state === "ok" ? 2 : row.state === "info" ? 1 : 0]++;
+      groups.set(key, counts);
+    }
+    const lines = [...groups].map(([key, counts]) => this.t(key) + " · " + counts.join(" / "));
+    return ["Mate · " + this.t("health"), this.t("reportKey"), ...lines].join("\n");
+  }
+
+  async copyReport() {
+    const field = this.root.querySelector("[data-report]");
+    const status = this.root.querySelector("[data-copy-status]");
+    if (!field || !status) return;
+    try {
+      await navigator.clipboard.writeText(this.reportText());
+      status.textContent = this.t("copied");
+    } catch {
+      field.focus();
+      field.select();
+      status.textContent = this.t("manualCopy");
+    }
+  }
+
   healthPage() {
     const d = this.data;
     if (!this.checked) return `<p class="wait" role="status">🩺 ${this.t("healthLook")}</p>`;
@@ -384,6 +510,9 @@ export class Hub {
     const mark = { ok: "✅", bad: "⚠️", info: "ℹ️" };
     return `<h3 style="margin-top:0" role="status">${bad ? `⚠️ ${this.t(bad === 1 ? "healthBad1" : "healthBad", { n: bad })}` : `✅ ${this.t("healthOk")}`}</h3>${this.checked.map((r) => `<div class="row"><i aria-hidden="true">${esc(r.icon)}</i><span>${esc(r.text)}<small>${esc(r.note)}</small></span><b aria-hidden="true">${mark[r.state]}</b></div>`).join("")}
       <button type="button" class="wide" data-a="go" data-v="health">${this.t("healthAgain")}</button>
+      <details><summary>${this.t("report")}</summary><p>${this.t("reportHelp")}</p>
+        <textarea readonly data-report rows="9" style="width:100%;font:inherit" aria-label="${this.t("report")}">${esc(this.reportText())}</textarea>
+        <button type="button" class="wide" data-a="copyReport">${this.t("reportCopy")}</button><p role="status" data-copy-status></p></details>
       <h3>🔔 ${this.t("alarm")}</h3><p>${this.t("alarmHint")}</p><form>${this.phones(d.alarm)}</form><p role="status" class="ok"></p>`;
   }
 
@@ -571,6 +700,13 @@ export class Hub {
   }
 
   draw() {
+    if (this.data?.access) {
+      const label = this.offline ? this.t("failed") : this.data.access === "count"
+        ? this.t("privateCount", { n: this.data.count }) : this.t("e_restricted");
+      this.root.innerHTML = `<div class="head"><h2>${this.t("title")}</h2>${this.close ? `<button class="icon" data-a="close" aria-label="${this.t("close")}">✕</button>` : ""}</div>
+        <div class="box"><p role="status">🔏 ${esc(label)}</p>${this.offline ? `<button class="wide" data-a="retry">${this.t("retry")}</button>` : ""}</div>`;
+      return;
+    }
     if (this.privateMode) {
       const count = this.data?.today.filter((r) => ["now", "today"].includes(r.level)).length;
       const label = this.offline ? this.t("failed") : count == null ? this.t("loading") : this.t("privateCount", { n: count });
@@ -685,6 +821,16 @@ export class Hub {
   }
 
   act(a, v, error = "") {
+    if (a === "copyReport") return this.copyReport();
+    if (a === "practice") { this.solved = !this.solved; return this.draw(); }
+    if (a === "editAccess" && !this.busy) {
+      this.editing = v;
+      this.accessSaved = false;
+      this.draw();
+      this.root.querySelector('[name="mode"]')?.focus();
+      return;
+    }
+    if (a === "saveAccess") return this.saveAccess();
     if (a === "ask") return this.ask(v);
     if (a === "retry") return this.load();
     if (a === "apply" || a === "reset") {
@@ -705,8 +851,9 @@ export class Hub {
     if (a === "go") {
       clearTimeout(this.typing);
       this.asking = (this.asking || 0) + 1;
-      Object.assign(this, { page: v, nightRequested: false, did: null, found: null, hits: null, words: "", box: null, note: "", error });
+      Object.assign(this, { page: v, solved: false, accounts: null, editing: null, nightRequested: false, did: null, found: null, hits: null, words: "", box: null, note: "", error });
       if (this.onpage && v !== "home") return this.onpage(v); // kortet åbner vinduet
+      if (v === "accounts") return this.loadAccounts();
       if (v === "health") return this.check();
       return this.draw();
     }

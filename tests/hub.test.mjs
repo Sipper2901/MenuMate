@@ -129,3 +129,57 @@ test("Gendannelse kræver godkendelse og id fra den viste fil", async () => {
   await hub.act("restore");
   assert.deepEqual(sent,[{action:"restore",data:{preview:"demo",apps:["demo"],settings:false}}]);
 });
+
+test("Begrænset adgang viser hverken genveje eller gamle data", async () => {
+  const hub = make();
+  hub.data = {...sample,today:[{text:"Demo",level:"now"}]};
+  hub.hass.callWS = async () => ({access:"count", count:2, today:[]});
+  await hub.load();
+  assert.match(hub.root.innerHTML, /i dag: 2/);
+  assert.doesNotMatch(hub.root.innerHTML, /Demo|data-v=/);
+  hub.hass.callWS = async () => ({access:"blocked",count:0,today:[]});
+  await hub.load();
+  assert.match(hub.root.innerHTML,/ikke adgang/);
+  assert.doesNotMatch(hub.root.innerHTML,/i dag:|Demo|data-v=/);
+});
+test("Kun administratoren ser brugerlisten og navnene behandles som tekst", async () => {
+  const hub = make();
+  hub.data = sample;
+  assert.doesNotMatch(hub.privacyPage(), /data-v="accounts"/);
+  hub.data = {...sample,admin:true};
+  const calls = [];
+  hub.hass.callWS = async msg => {
+    calls.push(msg);
+    return { accounts:[{name:"<Demo>",id:"demo",mode:"normal"}] };
+  };
+  await hub.act("go","accounts");
+  assert.doesNotMatch(hub.root.innerHTML,/<Demo>/);
+  assert.match(hub.root.innerHTML,/&#60;Demo&#62;/);
+  hub.act("editAccess","demo");
+  hub.form = () => new Map([["mode","8"]]);
+  await hub.act("saveAccess");
+  assert.deepEqual(calls[1].data, {id:"demo",mode:"guest",hours:8});
+  assert.equal(calls[1].action,"access");
+});
+test("Øvelsen fungerer uden netværkskald eller adgang til hjemmeoplysninger", () => {
+  const hub = make();
+  hub.data = sample;
+  hub.act("go","learn");
+  hub.act("practice");
+  assert.match(hub.root.innerHTML,/Begge aftaler/);
+  hub.act("practice");
+  assert.doesNotMatch(hub.root.innerHTML,/Begge aftaler/);
+});
+
+test("Rapporten bruger kun faste kategorier og antal", () => {
+  const hub = make();
+  hub.checked = [
+    {icon:"📜",state:"bad",text:"Demo A",note:"Fiktiv loglinje"},
+    {icon:"📜",state:"ok",note:"Demo B"},
+    {icon:"Demo C",state:"info",text:"Demo D"},
+  ];
+  const report = hub.reportText();
+  assert.match(report,/Log · 1 \/ 0 \/ 1/);
+  assert.match(report,/Andet · 0 \/ 1 \/ 0/);
+  assert.doesNotMatch(report,/Demo|Fiktiv/);
+});

@@ -512,6 +512,21 @@ private: true
 
 Update all installed Mate apps together, restart Home Assistant and reload the browser. Restoring requires confirmation. Select the file again if another preview has replaced it or an hour has passed. Keep backups private. Use only fictional information in bug reports.
 
+### Shared menu access
+
+As a Home Assistant administrator, open ✨ → Privacy → Shared menu access. Select an account and save one of these options.
+
+- **Standard access** is the default for existing and new accounts.
+- **Count only** shows the number of important items today. The server omits details and blocks shared menu actions, searches and scans.
+- **Count only for 1, 8 or 24 hours** blocks access automatically when time runs out.
+- **No access** also hides the count.
+
+These controls apply to ✨ and mates-card across updated apps. Administrators retain access. They do not restrict individual apps, notifications or other Home Assistant features. Close existing views after changing access because previously loaded data may remain visible until the next refresh. Update all installed Mate apps together before use.
+
+Open ✨ → Try examples to find overlapping events in a fictional calendar without changing anything in your home.
+
+In **Health check**, copy a report containing fixed categories and counts. It excludes names, entity IDs and log text. Review it before sharing.
+
 ## Together with the other Mate apps
 
 - 🎂 **[PostMate](https://github.com/Sipper2901/PostMate):** When there is a birthday within three days, MenuMate suggests a cake or their favourite dinner.
