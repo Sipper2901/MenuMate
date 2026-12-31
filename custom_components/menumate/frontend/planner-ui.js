@@ -75,6 +75,52 @@ export function panel(hass, title, da) {
     return update;
   };
   // Only explicitly saved notes are persisted. Never store HA objects or camera data.
+  // Store category preferences only. Advice text stays in the dialog.
+  function advice(app, entries, empty) {
+    const box=section(t("Forslag til dig","Suggestions for you"));
+    const key=hass.user?.id && "mate.tips."+app+"."+hass.user.id;
+    let settings={};
+    try {
+      const saved=key && JSON.parse(localStorage.getItem(key));
+      if(saved && typeof saved==="object" && !Array.isArray(saved)) settings=saved;
+    } catch { /* Optional on this browser. */ }
+    const list=node(box,"article");
+    const status=node(box,"small");
+    status.setAttribute("role","status");
+    function change(next) {
+      settings=next;
+      try {
+        if(!key) throw Error();
+        localStorage.setItem(key,JSON.stringify(next));
+        status.textContent=t("Gemt i denne browser.","Saved in this browser.");
+      } catch { status.textContent=t("Gælder kun dette vindue.","Only applied in this window."); }
+      render();
+      status.tabIndex=-1;
+      status.focus();
+    }
+    function render() {
+      list.replaceChildren();
+      const seen=new Set();
+      const rows=entries.filter(x=>x && !seen.has(x[0]) && seen.add(x[0]) && settings[x[0]]!==-1)
+        .sort((a,b)=>Number(settings[b[0]]===1)-Number(settings[a[0]]===1));
+      for(const [kind,title,reason] of rows.slice(0,3)) {
+        const card=node(list,"article");
+        card.style.marginBlock=".6rem";
+        node(card,"strong",title);
+        node(card,"p",reason);
+        const first=settings[kind]===1;
+        const pin=button(card,t("Vis først","Show first"),()=>change({...settings,[kind]:first?0:1}));
+        pin.setAttribute("aria-pressed",String(first));
+        if(first) pin.textContent="✓ "+pin.textContent;
+        button(card,t("Skjul typen","Hide category"),()=>change({...settings,[kind]:-1}));
+      }
+      if(!rows.length) node(list,"p",entries.some(Boolean)?t("Forslag er skjult.","Suggestions hidden."):empty);
+      if(Object.keys(settings).length) button(list,t("Nulstil forslag","Reset suggestions"),()=>change({}));
+    }
+    render();
+    return box;
+  }
+
   function notes(box, label, key, read = null, changed = null) {
     node(box,"p",t("Lokalt som standard. Automatisk synkronisering deler listen via din konto, mens den er åben.", "Local by default. Automatic sync shares this list through your account while open."));
     const field = read ? null : input(box,label);
@@ -229,5 +275,5 @@ export function panel(hass, title, da) {
   document.body.append(host);
   dialog.onclose=()=>host.remove();
   dialog.showModal();
-  return {node,dialog,section,button,input,select,live,notes,t};
+  return {advice,node,dialog,section,button,input,select,live,notes,t};
 }

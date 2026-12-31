@@ -941,3 +941,9 @@ I de fem lister kan du slå automatisk synkronisering til pr. enhed og liste. De
 **Fortryd** henter den seneste lokale kopi. Reparation af en ulæselig liste beholder den beskadigede kopi lokalt og bruger den forrige liste eller en tom liste. Synkronisering slås fra ved reparation.
 
 Før gendannelse via fællesmenuen gemmes en særskilt, kontrolleret sikkerhedskopi af de aktuelle appdata i installationen. Den erstattes ved næste gendannelse og påvirker ikke de ugentlige kopier. Lokale browserlister er ikke med i appbackuppen.
+
+## Forslag til dig
+
+Køkkenpilot kombinerer vurderinger, planlagte rester, skønnede priser og tekstmatch mellem ingredienser og varer tæt på udløb. Kontrollér holdbarhed og allergener.
+
+Vælg **Vis først** eller **Skjul typen** i planlæggeren. Valg huskes lokalt pr. bruger og kan nulstilles. Forslag beregnes uden ekstern AI og sender ingen notifikationer.

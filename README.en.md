@@ -920,3 +920,9 @@ Enable automatic sync separately on each device and for each of the five lists. 
 **Undo** restores the last local copy. Repair keeps the damaged copy locally and restores the previous list or an empty list. Repair disables sync.
 
 Before a shared restore, a separate verified copy of current app data is saved in the installation. It is replaced at the next restore and does not rotate weekly copies. Local browser lists are outside the app backup.
+
+## Suggestions for you
+
+Kitchen pilot uses ratings, planned leftovers, estimated prices and text matches for near-expiry items. Verify dates and allergens.
+
+Choose **Show first** or **Hide category** in the planner. Preferences are stored locally per user and can be reset. Suggestions use no external AI and send no notifications.
