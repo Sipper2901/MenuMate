@@ -523,6 +523,14 @@ private: true
 
 Opdatér alle installerede Mate-apps sammen, genstart Home Assistant og genindlæs browseren. Gendannelse kræver, at du bekræfter dit valg. Hvis en anden fil er blevet åbnet, eller der er gået en time, skal du vælge filen igen. Opbevar backupfiler privat. Brug kun opdigtede oplysninger i fejlrapporter.
 
+### Planlæg på tværs af apps
+
+Åbn **✨ → Fælles planer**, vælg Gæster, Inden ferien eller Vedligeholdelse, og vælg en dato inden for de næste syv dage. Listen tilpasser sig de tilsluttede apps og viser dagens punkter fra ugeoversigten. Pilen åbner en app, hvis den har sit eget panel.
+
+Et flueben ændrer kun listen. Dine valg gemmes pr. dato og bruger i samme browser og kan ses fra de andre opdaterede Mate-apps. Uden lokal lagring gælder de kun i det åbne vindue. Aftaletekster gemmes ikke med fluebenene.
+
+I **✨ → Ugen** kan du filtrere efter app og se samtidige starttider. Markeringen kræver samme dato og klokkeslæt i mindst to apps. Den tager ikke højde for varighed.
+
 ### Adgang til fællesmenuen
 
 Som Home Assistant-administrator kan du åbne ✨ → Privatliv → Adgang til fællesmenuen. Vælg en konto og gem ét af disse valg.

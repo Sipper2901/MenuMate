@@ -512,6 +512,14 @@ private: true
 
 Update all installed Mate apps together, restart Home Assistant and reload the browser. Restoring requires confirmation. Select the file again if another preview has replaced it or an hour has passed. Keep backups private. Use only fictional information in bug reports.
 
+### Plan across apps
+
+Open **✨ → Shared plans**, choose Guests, Before a trip or Maintenance, and pick a date in the next seven days. The checklist adapts to connected apps and shows that day's weekly entries. Arrows open apps with dedicated panels.
+
+Checking a step only updates the list. Checks are saved per date and account in this browser and are visible from the other updated Mate apps. Without local storage, checks last only while the window is open. Appointment text is never stored with checks.
+
+In **✨ → The week**, filter by app or show simultaneous starts. The marker requires the same date and time in at least two apps. It does not compare durations.
+
 ### Shared menu access
 
 As a Home Assistant administrator, open ✨ → Privacy → Shared menu access. Select an account and save one of these options.
