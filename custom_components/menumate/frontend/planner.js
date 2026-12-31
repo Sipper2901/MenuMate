@@ -57,6 +57,13 @@ export function openPlanner(app) {
       clock.textContent=n>0?Math.floor(n/60)+":"+String(n%60).padStart(2,"0"):t("Færdig","Done");
     }
   }
+  dialog.addEventListener("cancel", event => {
+    tick();
+    if (active.size && !window.confirm(t(
+      "Der er stadig minuture i gang. Vil du stoppe dem og lukke køkkenpiloten?",
+      "Timers are still running. Stop them and close the kitchen pilot?"
+    ))) event.preventDefault();
+  });
   const timer=setInterval(tick,500);
   dialog.addEventListener("close",()=>clearInterval(timer));
 }

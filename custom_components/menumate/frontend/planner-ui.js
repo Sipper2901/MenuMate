@@ -31,7 +31,9 @@ export function panel(hass, title, da) {
     b.onclick = click;
     return b;
   };
-  button(head,"×",()=>dialog.close()).setAttribute("aria-label",t("Luk","Close"));
+  button(head,"×",()=>{
+    if (dialog.dispatchEvent(new Event("cancel", {cancelable:true}))) dialog.close();
+  }).setAttribute("aria-label",t("Luk","Close"));
   const section = label => {
     const box = node(dialog,"section");
     node(box,"h3",label);
