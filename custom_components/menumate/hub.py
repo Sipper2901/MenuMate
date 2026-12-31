@@ -148,6 +148,7 @@ class Hub:
         self.hass = hass
         self.trip: dict[str, Any] | None = None  # {since, back, did}
         self.ai = ""
+        self.access: dict[str, dict[str, Any]] = {}
         self.users = 0
         self._store: Store[dict[str, Any]] = Store(hass, 1, KEY)
         self._lock = asyncio.Lock()
@@ -175,6 +176,7 @@ class Hub:
             if self._loaded:
                 return
             data = await self._store.async_load() or {}
+            self.access = dict(data.get("access") or {})
             self.trip, self.ai = data.get("trip"), str(data.get("ai") or "")
             self.auto, self.bad = data.get("auto") is not False, str(data.get("bad") or "")
             self.week = {**WEEK, **(data.get("week") or {})}
@@ -212,7 +214,7 @@ class Hub:
         await self._store.async_save(
             {"trip": self.trip, "ai": self.ai, "auto": self.auto, "bad": self.bad,
              "week": self.week, "week_told": self.week_told, "alarm": self.alarm,
-             "alarmed": self.alarmed}
+             "alarmed": self.alarmed, "access": self.access}
         )  # fmt: skip
 
     async def _minute(self, now: datetime) -> None:
@@ -355,6 +357,85 @@ class Hub:
             for app, found in mates.ask(self.hass, "setup").items()
             if (rows := [{**r, "value": None} for r in found if not r.get("done")])
         ]
+
+    def access_for(self, user: User) -> str:
+        """Kun fællesmenuen. En administrator kan altid rette indstillingerne."""
+        if user.is_admin:
+            return "normal"
+        rule = self.access.get(user.id)
+        if rule is None:
+            return "normal"
+        if not isinstance(rule, dict):
+            return "blocked"
+        if rule.get("mode") == "count":
+            return "count"
+        if rule.get("mode") == "guest":
+            until = rule.get("until")
+            if isinstance(until, int) and until > dt_util.utcnow().timestamp():
+                return "count"
+        return "blocked"
+
+    def for_user(self, user: User) -> dict[str, Any]:
+        mode = self.access_for(user)
+        if mode == "normal":
+            return self.public(user.is_admin)
+        # Ingen navne, enheder eller beskrivelser i et begrænset svar.
+        count = 0
+        if mode == "count":
+            count = sum(r["level"] in ("now", "today") for r in self.today())
+        return {
+            "access": mode,
+            "count": count,
+            "today": [],
+            "part": "day",
+            "admin": False,
+            "week": [],
+            "setup": [],
+            "ais": [],
+            "saved": [],
+            "night": [],
+            "also_night": [],
+        }
+
+    async def accounts(self) -> list[dict[str, Any]]:
+        rows = []
+        for user in await self.hass.auth.async_get_users():
+            if user.is_admin or user.system_generated or not user.is_active:
+                continue
+            mode = self.access_for(user)
+            until = 0
+            if mode == "count" and self.access[user.id].get("mode") == "guest":
+                mode = "guest"
+                until = self.access[user.id]["until"]
+            rows.append({"id": user.id, "name": user.name or "–", "mode": mode, "until": until})
+        return rows
+
+    async def set_access(self, data: Mapping[str, Any]) -> None:
+        key, mode = str(data.get("id", "")), data.get("mode")
+        if mode not in ("normal", "count", "blocked", "guest"):
+            raise HubError("failed")
+        hours = data.get("hours", 1)
+        if mode == "guest" and (type(hours) is not int or hours not in (1, 8, 24)):
+            raise HubError("failed")
+        async with self._lock:
+            user = await self.hass.auth.async_get_user(key)
+            if not user or user.is_admin or user.system_generated or not user.is_active:
+                raise HubError("admin")
+            previous = self.access.copy()
+            if mode == "normal":
+                self.access.pop(key, None)
+            else:
+                until = int(dt_util.utcnow().timestamp()) + hours * 3600 if mode == "guest" else 0
+                self.access[key] = {"mode": mode, "until": until}
+            try:
+                await self._save()
+            except Exception:
+                self.access = previous
+                raise
+            if mode != "normal":
+                for token, item in list(self.photos.items()):
+                    if item[0] == key:
+                        del self.photos[token]
 
     def public(self, admin: bool) -> dict[str, Any]:
         hass, now = self.hass, dt_util.now()
@@ -725,7 +806,7 @@ def ws_hub(
     if (hub := _hub(hass)) is None:
         connection.send_error(msg["id"], "not_loaded", "not_loaded")
     else:
-        connection.send_result(msg["id"], hub.public(connection.user.is_admin))
+        connection.send_result(msg["id"], hub.for_user(connection.user))
 
 
 async def _mine(hub: Hub, user: User, apps: Iterable[str]) -> list[str]:
@@ -738,6 +819,10 @@ async def _mine(hub: Hub, user: User, apps: Iterable[str]) -> list[str]:
 
 
 async def _act(hub: Hub, action: str, data: dict[str, Any], user: User) -> Any:
+    if action == "accounts":
+        return {"accounts": await hub.accounts()}
+    if action == "access":
+        return await hub.set_access(data)
     if action == "trip":
         return {"did": await (hub.leave_home(data.get("back")) if data["on"] else hub.home())}
     if action == "guests":
@@ -789,8 +874,21 @@ async def _act(hub: Hub, action: str, data: dict[str, Any], user: User) -> Any:
 
 
 ACTIONS = ("trip", "guests", "night", "place", "find", "undo", "post", "ai", "setup", "backup",
-           "restore", "week", "auto", "try", "health", "alarm")  # fmt: skip
-ADMIN = ("post", "ai", "setup", "backup", "restore", "week", "auto", "try", "health", "alarm")
+           "restore", "week", "auto", "try", "health", "alarm", "accounts", "access")  # fmt: skip
+ADMIN = (
+    "post",
+    "ai",
+    "setup",
+    "backup",
+    "restore",
+    "week",
+    "auto",
+    "try",
+    "health",
+    "alarm",
+    "accounts",
+    "access",
+)
 
 
 @websocket_api.websocket_command(
@@ -809,6 +907,9 @@ async def ws_do(
         return
     if msg["action"] in ADMIN and not connection.user.is_admin:
         connection.send_error(msg["id"], "admin", "admin")
+        return
+    if hub.access_for(connection.user) != "normal":
+        connection.send_error(msg["id"], "restricted", "restricted")
         return
     try:
         result = await _act(hub, msg["action"], msg["data"], connection.user)
@@ -829,11 +930,15 @@ class ScanView(HomeAssistantView):
     async def post(self, request: web.Request) -> web.Response:
         if (hub := _hub(request.app[KEY_HASS])) is None:
             return self.json_message("not_loaded", 404)
+        if hub.access_for(request[KEY_HASS_USER]) != "normal":
+            return self.json_message("restricted", 403)
         raw = bytearray()
         async for chunk in request.content.iter_chunked(65536):
             raw += chunk
             if len(raw) > MAX_PHOTO:
                 return self.json_message("photo", 413)
+        if hub.access_for(request[KEY_HASS_USER]) != "normal":
+            return self.json_message("restricted", 403)
         try:
             return self.json(
                 await hub.scan(
