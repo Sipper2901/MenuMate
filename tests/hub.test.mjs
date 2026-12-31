@@ -183,3 +183,57 @@ test("Rapporten bruger kun faste kategorier og antal", () => {
   assert.match(report,/Andet · 0 \/ 1 \/ 0/);
   assert.doesNotMatch(report,/Demo|Fiktiv/);
 });
+
+test("Planer følger bruger, dato og aktivitet uden at gemme aftaletekst", () => {
+  const values = new Map();
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
+    getItem: key => values.get(key), setItem: (key, value) => values.set(key, value),
+  } });
+  const plan = (id) => {
+    const hub = make(id);
+    hub.homeDate = () => "2026-12-30";
+    hub.data = { ...sample, apps: { fixmate: { name: "FixMate", url: "/fixmate" } },
+      week: [{ app: "fixmate", day: "2026-12-30", text: "<Demo>" }] };
+    hub.act("go", "plans");
+    return hub;
+  };
+  const first = plan("a");
+  assert.equal(first.planDates()[2], "2027-01-01");
+  assert.match(first.root.innerHTML, /&#60;Demo&#62;/);
+  assert.doesNotMatch(first.root.innerHTML, /value="menumate"/);
+  first.toggleStep("fixmate", true);
+  assert.doesNotMatch([...values.values()].join(""), /Demo/);
+  const next = plan("a");
+  assert.match(next.root.innerHTML, /1 af 1 klaret/);
+  assert.match(plan("b").root.innerHTML, /0 af 1 klaret/);
+  next.planDate = "2026-12-31";
+  assert.match(next.plansPage(), /0 af 1 klaret/);
+  next.planDate = "2026-12-30";
+  next.scenario = "away";
+  assert.match(next.plansPage(), /0 af 1 klaret/);
+  first.toggleStep("fixmate", false);
+  assert.match(plan("a").root.innerHTML, /0 af 1 klaret/);
+  first.data.access = "count";
+  first.draw();
+  assert.doesNotMatch(first.root.innerHTML, /Demo|planStep/);
+});
+
+test("Ugefilter finder samme start i forskellige apps, også med en app valgt", () => {
+  const hub = make();
+  const entry = { app:"postmate", day:"2026-06-02", time:"09:00", text:"Demo A" };
+  hub.data = { ...sample, apps: { postmate: { name:"PostMate", url:"//invalid" } }, week: [
+    entry, {...entry, app:"wattmate", text:"Demo B"},
+    ...["C","D"].map(x=>({...entry, time:"10:00",text:"Demo "+x})),
+    {...entry, day:"2026-06-03", text:"Demo E"},
+    {...entry, time:"", text:"Demo F"}, {...entry, time:"", app:"wattmate", text:"Demo G"},
+  ] };
+  hub.weekClash = true;
+  hub.weekSource = "postmate";
+  const page = hub.weekPage();
+  assert.match(page, /Demo A/);
+  assert.match(page, /Samme tid i en anden app/);
+  assert.doesNotMatch(page, /Demo [B-G]|invalid/);
+  hub.data.week = [entry];
+  assert.match(hub.weekPage(), /Demo A/);
+  assert.equal(hub.weekClash, false);
+});

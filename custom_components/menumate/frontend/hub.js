@@ -1,6 +1,22 @@
 // ✨-menuen: det, Mate-apps'ene kan sammen. Filen er ens i alle syv apps.
 // Åbnes fra knappen ✨ i hver app og findes også som kortet "mates-card" til dashboards.
 const TEXT = {
+  plans: ["Fælles planer", "Shared plans"],
+  scenario: ["Vælg en tjekliste", "Choose a checklist"],
+  planDay: ["Dato", "Date"],
+  planHint: ["Et flueben ændrer kun din tjekliste. Åbn appen med pilen for at udføre opgaven.", "Checks only update this list. Use the arrow to open an app and do the task."],
+  planProgress: ["{count} af {total} klaret", "{count} of {total} done"],
+  planTemporary: ["Kun i dette vindue", "Only in this window"],
+  planLocal: ["Gemt i denne browser for din bruger", "Saved in this browser for your account"],
+  planAgenda: ["På den valgte dag", "On the selected day"],
+  planOpen: ["Åbn {app}", "Open {app}"],
+  noAgenda: ["Ingen punkter i ugeoversigten denne dag.", "No weekly entries for this day."],
+  noPlanApps: ["Ingen tilsluttede apps til tjeklisten.", "No connected apps for this checklist."],
+  crossTime: ["Samme tid i en anden app", "Same time in another app"],
+  allSources: ["Alle apps", "All apps"],
+  weekFilter: ["Vis i ugeoversigten", "Show in weekly view"],
+  onlyClashes: ["Kun samtidige starttider på tværs af apps", "Only simultaneous starts across apps"],
+  noMatchesWeek: ["Ingen punkter passer til dit valg.", "No entries match your selection."],
   report: ["Rapport uden navne og logtekst", "Report without names or log text"],
   reportHelp: ["Kun kategorier og antal fra det viste tjek. Læs rapporten før du deler den. Intet sendes automatisk.", "Only categories and counts from the displayed checks. Review before sharing. Nothing is sent automatically."],
   reportKey: ["Kræver handling / Information / OK", "Needs attention / Information / OK"],
@@ -109,6 +125,7 @@ summary { cursor: pointer; padding: 14px 0; }
 .tiles button { display: grid; justify-items: center; gap: 2px; padding: 10px 4px; font-size: .9rem; }
 .tiles b { font-size: 1.5rem; font-weight: 400; line-height: 1.2; }
 .row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 4px; border: 0; border-bottom: 1px solid var(--divider-color, #ddd); border-radius: 0; text-align: left; color: inherit; }
+.planLine { display: flex; align-items: center; } .planLine label { flex: 1; min-width: 0; } .planLine .icon, .row .icon { flex: none; }
 .row > i { font-style: normal; font-size: 1.3rem; width: 1.6em; text-align: center; flex: none; }
 .row span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .row small { display: block; color: var(--secondary-text-color, #565b62); }
@@ -126,6 +143,59 @@ ul { margin: 0; padding-left: 20px; } li { margin: 6px 0; }
 .card { padding: 14px 18px 18px; } .card h2 { font-size: 1.2rem; margin-bottom: 6px; }
 @media (prefers-reduced-motion: no-preference) { .wait { animation: wait 1.2s infinite alternate; } @keyframes wait { to { opacity: .45; } } }
 `;
+
+// Kun faste trin gemmes. Tekster fra dagens aftaler forlader aldrig visningen.
+const PLANS = {
+  evening: {
+    title: ["Gæster", "Guests"],
+    steps: {
+      postmate: ["Tjek aftaler og ankomsttider", "Check arrivals and appointments"],
+      menumate: ["Tjek portioner og allergier", "Check servings and allergies"],
+      barmate: ["Planlæg drikke og alkoholfrie valg", "Plan drinks and alcohol-free options"],
+      roommate: ["Tjek siddepladser og indeklima", "Review seating and indoor climate"],
+      wattmate: ["Planlæg opvasken", "Schedule the dishwasher"],
+      fixmate: ["Tjek køkkenudstyr", "Check kitchen equipment"],
+      printmate: ["Tjek om print er færdige inden besøget", "Check print finish times before guests arrive"],
+    },
+  },
+  away: {
+    title: ["Inden ferien", "Before a trip"],
+    steps: {
+      postmate: ["Tjek pakker og afgangstid", "Check deliveries and departure time"],
+      menumate: ["Brug eller frys mad med kort holdbarhed", "Use or freeze food close to expiry"],
+      barmate: ["Tjek åbne flasker og frisk frugt", "Check opened bottles and fresh fruit"],
+      fixmate: ["Tjek returfrister og serviceaftaler", "Check return deadlines and service bookings"],
+      wattmate: ["Gennemgå planlagte kørsler", "Review scheduled runs"],
+      printmate: ["Tjek printerne før afgang", "Check printers before leaving"],
+      roommate: ["Tjek vinduer, døre og planter", "Check windows, doors and plants"],
+    },
+  },
+  workshop: {
+    title: ["Vedligeholdelse", "Maintenance"],
+    steps: {
+      roommate: ["Vælg rum og tjek mål", "Choose a room and check dimensions"],
+      fixmate: ["Tjek servicefrister og reservedele", "Check maintenance dates and parts"],
+      printmate: ["Tjek model, materiale og printtid", "Check model, material and print time"],
+      wattmate: ["Find et billigt tidsrum til maskinerne", "Find low-cost hours for equipment"],
+      postmate: ["Fordel opgaver og aftal levering", "Assign tasks and arrange deliveries"],
+      menumate: ["Vælg en nem ret til arbejdsdagen", "Choose a quick meal for the workday"],
+      barmate: ["Gennemgå lageret og rengør udstyret", "Review stock and clean bar tools"],
+    },
+  },
+};
+
+function simultaneous(rows) {
+  const first = new Map(), matches = new Set();
+  for (const row of rows) {
+    if (!row.app || !/^([01]\d|2[0-3]):[0-5]\d$/.test(row.time)) continue;
+    const slot = row.day + " " + row.time;
+    const other = first.get(slot);
+    if (!other) first.set(slot, row);
+    else if (other.app !== row.app) matches.add(slot);
+  }
+  return (row) => !!row.app && matches.has(row.day + " " + row.time);
+}
+
 
 const day = (hass, iso) => new Date(`${iso}T12:00`).toLocaleDateString(da(hass) ? "da" : (hass.locale && hass.locale.language) || "en", { weekday: "short", day: "numeric", month: "short" });
 
@@ -178,6 +248,19 @@ export class Hub {
         root.querySelector('[data-a="saveAccess"]').disabled = this.busy || !e.target.value;
       }
       else if (this.page === "post") this.savePost();
+      else if (this.page === "plans" && e.target.name === "planStep") this.toggleStep(e.target.value, e.target.checked);
+      else if (this.page === "plans" && ["scenario", "planDate"].includes(e.target.name)) {
+        const name = e.target.name;
+        this[name] = e.target.value;
+        this.draw();
+        root.querySelector(`[name="${name}"]`)?.focus();
+      }
+      else if (this.page === "week" && ["weekSource", "weekClash"].includes(e.target.name)) {
+        const name = e.target.name;
+        this[name] = name === "weekSource" ? e.target.value : e.target.checked;
+        this.draw();
+        root.querySelector(`[name="${name}"]`)?.focus();
+      }
       else if (this.page === "week") this.saveWeek();
       else if (this.page === "health") this.saveAlarm();
       else if (this.page === "backup" && this.box) {
@@ -398,7 +481,7 @@ export class Hub {
     const d = this.data;
     return [
       ["sleep", "🌙", d.also_night?.length || d.can_night], ["find", "🔎", d.can_find], ["scan", "📷", true],
-      ["week", "📅", true], ["guests", "🎉", d.can_guests], ["trip", "🧳", !d.trip],
+      ["week", "📅", true], ["plans", "📋", true], ["guests", "🎉", d.can_guests], ["trip", "🧳", !d.trip],
       ["assistant", "💬", true], ["privacy", "🔏", true], ["saved", "💰", true], ["post", "🔔", d.admin], ["setup", "🚀", d.admin && d.setup.length],
       ["learn", "🎓", true], ["backup", "💾", d.can_backup], ["health", "🩺", d.alarm],
     ].filter((item) => item[2]);
@@ -577,20 +660,118 @@ export class Hub {
     this.root.querySelector(".err").textContent = error;
   }
 
+  planDates() {
+    const start = new Date(this.homeDate() + "T12:00:00Z");
+    return Array.from({ length: 7 }, (_, i) =>
+      new Date(start.getTime() + i * 864e5).toISOString().slice(0, 10));
+  }
+
+  planKey() {
+    const id = this.hass.user?.id;
+    return id ? "mates.plans.v1." + id : "";
+  }
+
+  readPlan() {
+    this.progress = {};
+    this.temporary = !this.planKey();
+    if (this.temporary) return;
+    try {
+      const saved = JSON.parse(localStorage.getItem(this.planKey()) || "{}");
+      for (const date of this.planDates()) {
+        for (const [plan, config] of Object.entries(PLANS)) {
+          for (const app of Object.keys(config.steps)) {
+            const id = [date, plan, app].join("/");
+            if (saved?.[id] === true) this.progress[id] = true;
+          }
+        }
+      }
+    } catch { this.temporary = true; }
+  }
+
+  toggleStep(app, checked) {
+    if (!this.progress || this.data?.access || this.privateMode || !this.data?.apps?.[app] ||
+        !Object.hasOwn(PLANS[this.scenario].steps, app) || !this.planDates().includes(this.planDate)) return;
+    const previous = this.progress;
+    if (!this.temporary) this.readPlan();
+    if (this.temporary) this.progress = previous;
+    const id = [this.planDate, this.scenario, app].join("/");
+    if (checked) this.progress[id] = true;
+    else delete this.progress[id];
+    if (!this.temporary) {
+      try { localStorage.setItem(this.planKey(), JSON.stringify(this.progress)); }
+      catch { this.temporary = true; }
+    }
+    this.draw();
+    this.root.querySelector(`[name="planStep"][value="${app}"]`)?.focus();
+  }
+
+  plansPage() {
+    const apps = this.data.apps || {}, dates = this.planDates();
+    const lang = da(this.hass) ? 0 : 1;
+    if (!this.progress) this.readPlan();
+    if (!dates.includes(this.planDate)) this.planDate = dates[0];
+    const available = Object.entries(PLANS).filter(([, plan]) => Object.keys(plan.steps).some(app => apps[app]));
+    if (!available.length) return `<p>${this.t("noPlanApps")}</p>`;
+    if (!available.some(([id]) => id === this.scenario)) this.scenario = available[0][0];
+    const steps = Object.entries(PLANS[this.scenario].steps).filter(([id]) => apps[id]);
+    const done = app => this.progress[[this.planDate, this.scenario, app].join("/")];
+    const choices = available.map(([key, plan]) =>
+      `<option value="${key}" ${this.scenario === key ? "selected" : ""}>${plan.title[lang]}</option>`);
+    const days = dates.map(date =>
+      `<option value="${date}" ${this.planDate === date ? "selected" : ""}>${date === dates[0] ? this.t("day") : esc(day(this.hass, date))}</option>`);
+    const checks = steps.map(([app, text]) => {
+      const name = esc(apps[app].name || app);
+      return `<div class="planLine"><label class="row"><input type="checkbox" name="planStep" value="${app}" ${done(app) ? "checked" : ""}><span>${text[lang]}<small>${name}</small></span></label>${this.appLink(app)}</div>`;
+    });
+    const agenda = (this.data.week || []).filter(r => r.day === this.planDate);
+    const count = steps.filter(([app]) => done(app)).length;
+    const next = this.scenario === "evening" && this.data.can_guests ? "guests"
+      : this.scenario === "away" && !this.data.trip ? "trip" : "";
+    return `<label class="field">${this.t("scenario")}<select name="scenario">${choices.join("")}</select></label>
+      <label class="field">${this.t("planDay")}<select name="planDate">${days.join("")}</select></label>
+      <p>${this.t("planHint")}</p>
+      <p role="status">${this.t("planProgress", { count, total: steps.length })} · ${this.t(this.temporary ? "planTemporary" : "planLocal")}</p>
+      ${checks.join("")}
+      ${next && this.planDate === dates[0] ? `<button type="button" class="wide" data-a="go" data-v="${next}">${this.t(next)} ›</button>` : ""}
+      <h3>${this.t("planAgenda")}</h3>
+      ${this.agendaRows(agenda, false) || `<p>${this.t("noAgenda")}</p>`}`;
+  }
+
+  appLink(app) {
+    const source = this.data.apps?.[app];
+    if (!/^\/[a-z0-9_-]+$/i.test(source?.url || "")) return "";
+    return `<button type="button" class="icon" data-a="visit" data-v="${esc(source.url)}" aria-label="${esc(this.t("planOpen", { app: source.name || app }))}">↗</button>`;
+  }
+
+  agendaRows(records, headings = true) {
+    const today = this.homeDate();
+    const same = simultaneous(this.data.week || []);
+    let last = "";
+    return records.map(r => {
+      const name = r.day === today ? this.t("day") : (r.day < today ? this.t("late") + " · " : "") + day(this.hass, r.day);
+      const head = !headings || r.day === last ? "" : `<h3>${esc(name)}</h3>`;
+      last = r.day;
+      const note = [r.time, this.data.apps?.[r.app]?.name || r.app, same(r) && this.t("crossTime")].filter(Boolean).join(" · ");
+      return `${head}<div class="row"><i aria-hidden="true">${esc(r.icon)}</i><span>${esc(r.text)}<small>${esc(note)}</small></span>${this.appLink(r.app)}</div>`;
+    }).join("");
+  }
+
+
   weekPage() {
     const d = this.data;
-    const today = this.homeDate();
-    let last = "";
-    const rows = d.week.map((r) => {
-      const name = r.day < today ? this.t("late") : r.day === today ? this.t("day") : day(this.hass, r.day);
-      const head = name === last ? "" : `<h3>${esc(name)}</h3>`;
-      last = name;
-      return `${head}<div class="row"><i aria-hidden="true">${esc(r.icon)}</i><span>${esc(r.text)}${r.time ? `<small>${esc(r.time)}</small>` : ""}</span></div>`;
-    }).join("");
+    const sources = [...new Set(d.week.map(r => r.app).filter(Boolean))];
+    if (!sources.includes(this.weekSource)) this.weekSource = "";
+    if (sources.length < 2) this.weekClash = false;
+    const same = simultaneous(d.week);
+    const rows = this.agendaRows(d.week.filter(r => (!this.weekSource || r.app === this.weekSource) && (!this.weekClash || same(r))));
+    const filters = sources.length > 1 ? `<label class="field">${this.t("weekFilter")}<select name="weekSource">
+      <option value="">${this.t("allSources")}</option>${sources.map(app =>
+        `<option value="${esc(app)}" ${this.weekSource === app ? "selected" : ""}>${esc(d.apps?.[app]?.name || app)}</option>`).join("")}</select></label>
+      <label class="row"><input type="checkbox" name="weekClash" ${this.weekClash ? "checked" : ""}><span>${this.t("onlyClashes")}</span></label>` : "";
     const to = d.week_to;
     const names = [0, 1, 2, 3, 4, 5, 6].map((n) => new Date(2024, 0, 1 + n).toLocaleDateString(da(this.hass) ? "da" : (this.hass.locale && this.hass.locale.language) || "en", { weekday: "long" }));
     const pick = (name, list, on) => `<select name="${name}">${list.map((x, i) => `<option value="${i}" ${i === on ? "selected" : ""}>${esc(x)}</option>`).join("")}</select>`;
-    return `${rows || `<p>${this.t("weekNone")}</p>`}${to ? `<h3>🔔 ${this.t("weekSend")}</h3><p>${this.t("weekHint")}</p><form>${this.phones(to.phones)}
+    return `${filters}${rows || `<p>${this.t(d.week.length ? "noMatchesWeek" : "weekNone")}</p>`}${to ? `<h3>🔔 ${this.t("weekSend")}</h3><p>${this.t("weekHint")}</p><form>${this.phones(to.phones)}
       <div class="two"><label class="field">${this.t("weekDay")}${pick("day", names, to.day)}</label><label class="field">${this.t("weekHour")}${pick("hour", Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, "0")}:00`), to.hour)}</label></div></form><p role="status" class="ok"></p>` : ""}`;
   }
 
@@ -849,6 +1030,7 @@ export class Hub {
     }
     if (a === "close") return this.close();
     if (a === "go") {
+      if (v === "plans" && !this.temporary) this.progress = null;
       clearTimeout(this.typing);
       this.asking = (this.asking || 0) + 1;
       Object.assign(this, { page: v, solved: false, accounts: null, editing: null, nightRequested: false, did: null, found: null, hits: null, words: "", box: null, note: "", error });
