@@ -784,7 +784,7 @@ async def test_hub_permissions_cover_websocket_and_scan(
     entry = MockConfigEntry(domain="test")
     entry.add_to_hass(hass)
     menu = await hub.attach(hass, entry)
-    web, ws = await hass_client(), await hass_ws_client(hass)
+    ws, web = await hass_ws_client(hass), await hass_client()
     try:
         await ws.send_json_auto_id({"type": "mates/do", "action": "accounts"})
         assert (await ws.receive_json())["success"]
