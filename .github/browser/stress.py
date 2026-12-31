@@ -460,7 +460,11 @@ class Stress:
             self.bad.append(f"Appen kan ikke læse sin egen backup: {seen}")
             return
         did = await line.ask(
-            {"type": "mates/do", "action": "restore", "data": {"apps": [APP], "settings": True}}
+            {
+                "type": "mates/do",
+                "action": "restore",
+                "data": {"apps": [APP], "settings": True, "preview": seen["preview"]},
+            }
         )
         if not did["success"] or len(did["result"]["did"]) != 2:
             self.bad.append(f"Backuppen kunne ikke hentes ind: {did}")
