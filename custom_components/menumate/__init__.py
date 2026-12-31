@@ -182,7 +182,7 @@ from .const import (
     SERVICE_WEEKLY,
     SERVICE_WISHES,
 )
-from .cookbook_ha import PICTURE_DIR, search_recipes
+from .cookbook_ha import PICTURE_DIR, SITES, search_recipes
 from .engine.archive import KEEP_CHOICES
 from .engine.cookbook import DINNER, KINDS, MAX_PEOPLE
 from .engine.diet import Diet, Spice
@@ -410,6 +410,7 @@ MARK_RECIPE_SCHEMA = vol.Schema(
 )
 PLAN_RECIPE_SCHEMA = vol.Schema(
     {
+        vol.Optional("preview"): vol.All(cv.string, vol.Length(min=32, max=32)),
         vol.Optional("week"): vol.All(
             [{vol.Required("name"): cv.string, vol.Required("date"): cv.date}], vol.Length(max=6)
         ),
@@ -982,7 +983,12 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def get_recipes(call: ServiceCall) -> ServiceResponse:
         manager = _manager(hass)
         if query := call.data.get("search"):
-            return await search_recipes(hass, query)
+            result = await search_recipes(hass, query, call.data.get("sources"))
+            if people := call.data.get("week_people"):
+                result["preview"] = await manager.preview_web_week(
+                    result["results"], people, call.data.get("budget", 0)
+                )
+            return result
         return manager.cookbook()
 
     async def import_recipe(call: ServiceCall) -> ServiceResponse:
@@ -1013,7 +1019,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         if "week" in call.data:
             first = {"name": call.data["name"], "date": call.data["date"]}
             ids = await _manager(hass).async_recipe_week(
-                [first, *call.data["week"]], call.data["people"]
+                [first, *call.data["week"]], call.data["people"], call.data.get("preview", "")
             )
             return {"id": ids[0], "ids": ids}
         extra = await _manager(hass).async_plan_recipe(
@@ -1581,7 +1587,20 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             SERVICE_GET_RECIPES,
             get_recipes,
             vol.Schema(
-                {vol.Optional("search"): vol.All(cv.string, str.strip, vol.Length(min=2, max=80))}
+                {
+                    vol.Optional("search"): vol.All(
+                        cv.string, str.strip, vol.Length(min=2, max=80)
+                    ),
+                    vol.Optional("sources"): vol.All(
+                        [vol.In(tuple(SITES.values()))], vol.Length(min=1, max=5)
+                    ),
+                    vol.Optional("week_people"): vol.All(
+                        vol.Coerce(int), vol.Range(min=1, max=MAX_PEOPLE)
+                    ),
+                    vol.Optional("budget"): vol.All(
+                        vol.Coerce(float), vol.Range(min=0, max=1000000)
+                    ),
+                }
             ),
             SupportsResponse.ONLY,
         ),

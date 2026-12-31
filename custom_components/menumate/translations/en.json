@@ -1415,9 +1415,21 @@
       "name": "Get recipes",
       "description": "The whole recipe collection with kinds, tags and a waiting draft.",
       "fields": {
+        "budget": {
+          "name": "Estimated budget",
+          "description": "Estimated budget."
+        },
+        "week_people": {
+          "name": "People for week preview",
+          "description": "People for week preview."
+        },
+        "sources": {
+          "name": "Selected sites",
+          "description": "Selected sites."
+        },
         "search": {
           "name": "Danish web search",
-          "description": "Send only the search term to five Danish food blogs instead of returning the collection."
+          "description": "Send only the search term to selected Danish food blogs instead of returning the collection."
         }
       }
     },
@@ -1493,6 +1505,10 @@
       "name": "Put a recipe on a day",
       "description": "Put a saved recipe on a day for a number of people. The items go on the shopping list.",
       "fields": {
+        "preview": {
+          "name": "Week preview code",
+          "description": "Week preview code."
+        },
         "week": {
           "name": "Week plan",
           "description": "Additional dinners with name and date. Only free days in the next seven days."

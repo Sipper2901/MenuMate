@@ -664,7 +664,7 @@ export class Hub {
   transferPage() {
     const t = (a,b) => this.phrase(a,b);
     const choices = [
-      ["layout",this.t("personalize")], ["menu.portions","MenuMate · "+t("Portioner","Portions")],
+      ["family.profiles",t("Familieprofiler","Family profiles")], ["layout",this.t("personalize")], ["menu.portions","MenuMate · "+t("Portioner","Portions")],
       ["print.models","PrintMate · "+t("Modeller","Models")], ["room.work","RoomMate · "+t("Arbejde","Work")],
       ["fix.projects","FixMate · "+t("Projekter","Projects")], ["fix.stock","FixMate · "+t("Lager","Stock")],
     ];

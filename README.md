@@ -954,9 +954,9 @@ Vælg **Vis først** eller **Skjul typen** i planlæggeren. Valg huskes lokalt p
 
 ## Opskriftsbog og websøgning
 
-Vælg **Tilpas opskriftsbog** for at skifte tema, kortstørrelse, stort billede og favoritfilter. I de tre nye temaer kan du ændre portioner og gemme noter og stjerner i browseren pr. bruger og opskriftsnavn. De følger ikke med ved omdøbning eller eksport. Vælg varer og bekræft overførsel til en skrivbar opgaveliste, fx Bring. Ens tekst på åbne varer springes over. Forskellige mængder tæller som forskellige varer.
+Vælg **Tilpas opskriftsbog** for at skifte tema, kortstørrelse, stort billede og favoritfilter. I de fem billedtemaer kan du ændre portioner og gemme noter og stjerner i browseren pr. bruger og opskriftsnavn. De følger ikke med ved omdøbning eller eksport. Vælg varer og bekræft overførsel til en skrivbar opgaveliste, fx Bring. Ens tekst på åbne varer springes over. Forskellige mængder tæller som forskellige varer.
 
-**Søg på danske madsider** sender først ved søgning dit søgeord til Gourministeriet, Mummum, Madmusen, Madens Verden og Madbanditten. Siderne kan se din servers IP-adresse. Resultater kan også være artikler. Hent et udkast uden AI fra sidens strukturerede data. Kontrollér kilde, mængder og allergener, og udfyld manglende felter før du gemmer.
+**Søg på danske madsider** sender først ved søgning dit søgeord til de valgte sider blandt Gourministeriet, Mummum, Madmusen, Madens Verden og Madbanditten. Siderne kan se din servers IP-adresse. Resultater kan også være artikler. Hent et udkast uden AI fra sidens strukturerede data. Kontrollér kilde, mængder og allergener, og udfyld manglende felter før du gemmer.
 
 ### Flyt din visning
 
@@ -967,3 +967,9 @@ Under **Kom i gang → Flyt eller nulstil visning** kan du hente genveje, tilsta
 Vælg en person under **Konfigurér → Tilføj eller fjern personer**. Angiv fødselsdatoen, eller kopiér en kendt dato fra PostMate én gang. Datoen går forud for alder. I år uden skuddag tæller 29. februar som 28. februar. Fjerner du datoen, bevares den aktuelle alder. Manuelt valg af voksen- eller børneportion gælder fortsat.
 
 Under **Opskrifter → Ugeplan fra egne opskrifter** kan du fordele gemte aftensmåltider på de næste syv dage uden AI. Favoritter kommer først. Tilpas retter og antal personer, spring dage over med — og bekræft. MenuMate kontrollerer dagene og retterne før tilføjelse og beregner indkøbslisten samlet.
+
+## Planlægger og personlige data
+
+Du kan vælge at synkronisere visning og familieprofiler på tværs af enheder på din egen konto. Listen med kaldenavne, interesser og smag er fælles for Mate-appene for samme bruger. Kladder til listefelter gemmes i browseren. Under **Lokal sikkerhedskopi** kan du eksportere og gendanne en enkelt liste. Filen indeholder privat tekst. Gendannelse slår listesynkronisering fra.
+
+Vælg madsider under **Opskrifter**, og tryk **Foreslå uge fra nettet**. MenuMate læser op til syv søgeresultater uden AI, springer kendte gengangere fra de seneste 21 dage over og prioriterer match med lager og kendte tilbud på indkøbslisten. Budgettet bruger prisoverslag pr. ret. Tjek ingredienser, allergener og kilder før du bekræfter. Forslaget udløber efter 15 minutter. Under Noter kan du gemme eller hente note og bedømmelse via din konto. Hav og Bær er nye temaer.

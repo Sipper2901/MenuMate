@@ -996,6 +996,23 @@ delete_binned_recipe:
         text:
 get_recipes:
   fields:
+    sources:
+      selector:
+        select:
+          multiple: true
+          options: [Gourministeriet, Mummum, Madmusen, Madens Verden, Madbanditten]
+    week_people:
+      selector:
+        number:
+          min: 1
+          max: 200
+          mode: box
+    budget:
+      selector:
+        number:
+          min: 0
+          max: 1000000
+          mode: box
     search:
       required: false
       selector:
@@ -1066,6 +1083,9 @@ mark_recipe:
           multiple: true
 plan_recipe:
   fields:
+    preview:
+      selector:
+        text:
     week:
       selector:
         object:

@@ -1415,9 +1415,21 @@
       "name": "Hent opskrifter",
       "description": "Hele opskriftssamlingen med typer, mærker og et udkast, der venter.",
       "fields": {
+        "budget": {
+          "name": "Budget for prisoverslag",
+          "description": "Budget for prisoverslag."
+        },
+        "week_people": {
+          "name": "Personer til ugeforslag",
+          "description": "Personer til ugeforslag."
+        },
+        "sources": {
+          "name": "Valgte madsider",
+          "description": "Valgte madsider."
+        },
         "search": {
           "name": "Dansk websøgning",
-          "description": "Sender kun søgeordet til fem danske madblogs i stedet for at åbne samlingen."
+          "description": "Sender kun søgeordet til de valgte danske madblogs i stedet for at åbne samlingen."
         }
       }
     },
@@ -1493,6 +1505,10 @@
       "name": "Læg en opskrift på en dag",
       "description": "Sæt en gemt opskrift på en dag til et bestemt antal. Varerne kommer på indkøbslisten.",
       "fields": {
+        "preview": {
+          "name": "Kode til ugeforslag",
+          "description": "Kode til ugeforslag."
+        },
         "week": {
           "name": "Ugeplan",
           "description": "Ekstra aftensmåltider med name og date. Kun ledige dage i de næste syv dage."

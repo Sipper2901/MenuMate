@@ -397,6 +397,7 @@ class Hub:
             "room.work",
             "fix.stock",
             "fix.projects",
+            "family.profiles",
             "layout",
         ):
             raise HubError("failed")
