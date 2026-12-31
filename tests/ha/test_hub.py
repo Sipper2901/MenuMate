@@ -861,3 +861,52 @@ async def test_personal_plan_steps(hass, menu, freezer):
     menu._plans[user.id].append(f"{today - timedelta(days=1)}/away/fixmate")
     assert await menu.plan(user, {}) == [b]
     assert menu._plans[user.id] == [b]
+
+
+async def test_personal_snapshots(hass, menu):
+    user = await hass.auth.async_create_user("Demo A")
+    other = await hass.auth.async_create_user("Demo B")
+    data = {"key": "fix.stock", "revision": 0, "rows": ["Demo"]}
+    assert (await menu.personal(user, data))["revision"] == 1
+    with pytest.raises(hub.HubError, match="changed"):
+        await menu.personal(user, data)
+    with pytest.raises(hub.HubError):
+        await menu.personal(user, {**data, "revision": 1, "rows": [{}]})
+    again = hub.Hub(hass)
+    await again.load()
+    assert (await again.personal(user, {"key": "fix.stock"}))["rows"] == ["Demo"]
+    assert (await again.personal(other, {"key": "fix.stock"}))["rows"] == []
+    again.access[other.id] = {"mode": "count"}
+    with pytest.raises(hub.HubError):
+        await again.personal(other, data)
+
+
+async def test_together(hass, menu):
+    user = await hass.auth.async_create_user("Demo A")
+    assert menu.for_user(user)["connect_tools"]
+    meal = {"day": "2027-01-01", "dish": "Demo", "minutes": 30}
+    mates.join(hass, "menumate", "MenuMate", "", dinner=lambda: [meal, {**meal, "done": True}])
+    mates.join(hass, "barmate", "BarMate", "", pairing=lambda dish: [dish + " zero"])
+    mates.join(
+        hass, "postmate", "PostMate", "", brief=lambda uid: ["Demo"] if uid == user.id else []
+    )
+    result = await menu.connections(user)
+    assert result["menu"] == [{**meal, "drinks": ["Demo zero"]}]
+    assert result["mine"] == ["Demo"]
+    request = {"minutes": 30, "kwh": 2, "within": 60}
+    assert await menu.energy_window(request) == {}
+    now = dt_util.utcnow()
+    mates.join(
+        hass,
+        "wattmate",
+        "WattMate",
+        "",
+        best=lambda data: {
+            "start": now,
+            "end": data["before"],
+            "cost": data["kwh"] * data["hours"],
+        },
+    )
+    assert (await menu.energy_window(request))["cost"] == 1
+    with pytest.raises(hub.HubError):
+        await menu.energy_window({**request, "within": 29})

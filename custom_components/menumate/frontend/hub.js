@@ -1,6 +1,8 @@
 // ✨-menuen: det, Mate-apps'ene kan sammen. Filen er ens i alle syv apps.
 // Åbnes fra knappen ✨ i hver app og findes også som kortet "mates-card" til dashboards.
 const TEXT = {
+  intro: ["Kom i gang","Get started"], together: ["Samspil","Together"], transfer: ["Mine data","My data"],
+  e_changed: ["Listen er ændret. Sammenlign igen.","List changed. Compare again."],
   onlyRemaining: ["Vis kun det, der mangler", "Show remaining steps only"],
   planComplete: ["Alle trin er klaret. Slå filteret fra for at rette et flueben.", "All steps complete. Turn off the filter to change a check."],
   liveUnavailable: ["Automatisk opdatering er afbrudt. Hent seneste flueben for at prøve igen.", "Live updates stopped. Refresh checks to retry."],
@@ -154,6 +156,11 @@ label.row { cursor: pointer; }
 .pickfile input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 ul { margin: 0; padding-left: 20px; } li { margin: 6px 0; }
 .card { padding: 14px 18px 18px; } .card h2 { font-size: 1.2rem; margin-bottom: 6px; }
+.head, .box, .tiles button { overflow-wrap: anywhere; }
+.head h2, .two > *, .field, .field select, .field input { min-width: 0; max-width: 100%; }
+.field select, .field input { min-height: 44px; }
+@media (max-width: 390px) { .two, .large .two { grid-template-columns: 1fr; } .box { padding-inline: 12px; } }
+@media (min-width: 700px) { dialog { width: min(660px, 94vw); } .tiles { gap: 12px; } }
 @media (prefers-reduced-motion: no-preference) { .wait { animation: wait 1.2s infinite alternate; } @keyframes wait { to { opacity: .45; } } }
 `;
 
@@ -256,7 +263,16 @@ export class Hub {
       if (b) this.act(b.dataset.a, b.dataset.v);
     });
     root.addEventListener("change", (e) => {
-      if (e.target.type === "file" && e.target.files[0]) this[this.page === "backup" ? "lookIn" : "scan"](e.target.files[0]);
+      if (e.target.name === "sampleStep") {
+        root.querySelector("[data-sample]").textContent = root.querySelectorAll("[name=sampleStep]:checked").length+" / 7";
+      }
+      else if (e.target.name === "transferKey") this.transferData(e.target.value);
+      else if (e.target.name === "activity") {
+        const mins = Number(e.target.selectedOptions[0].dataset.mins);
+        e.target.form.elements.minutes.value = mins;
+        e.target.form.elements.within.value = Math.max(240,mins);
+      }
+      else if (e.target.type === "file" && e.target.files[0]) this[this.page === "backup" ? "lookIn" : "scan"](e.target.files[0]);
       else if (this.page === "accounts" && e.target.name === "mode") {
         root.querySelector('[data-a="saveAccess"]').disabled = this.busy || !e.target.value;
       }
@@ -288,6 +304,11 @@ export class Hub {
       else if (e.target.name === "auto") this.saveAuto(e.target.checked);
     });
     root.addEventListener("input", (e) => {
+      if (this.page === "together") {
+        this.energyToken = null;
+        const output = root.querySelector("[data-result]");
+        if (output) output.textContent = "";
+      }
       if (e.target.name !== "find") return;
       clearTimeout(this.typing);
       // Efter eventet kan target være skiftet til værten for shadow DOM.
@@ -297,7 +318,8 @@ export class Hub {
     });
     root.addEventListener("submit", (e) => {
       e.preventDefault();
-      if (this.page === "assistant") this.ask();
+      if (this.page === "together") this.calculateEnergy(e.target);
+      else if (this.page === "assistant") this.ask();
     });
   }
 
@@ -324,6 +346,8 @@ export class Hub {
         this.activeDialog?.close();
         Object.assign(this, { page: "home", accounts: null, did: null, box: null, found: null, hits: null });
       }
+      if (this.page === "together") return this.loadTogether();
+      if (this.page === "transfer") return this.transferData();
       if (this.page === "plans") return this.openPlan();
       if (this.page === "accounts") return this.loadAccounts();
       if (this.page === "health") return void this.check();
@@ -496,9 +520,214 @@ export class Hub {
     this.root.querySelector(".answer").innerHTML = this.answer(input.value);
   }
 
+  phrase(danish, english) {
+    return da(this.hass) ? danish : english;
+  }
+
+  introPage() {
+    const t = (a,b) => this.phrase(a,b);
+    const step = this.introStep || 0;
+    const go = (v, label) => `<button type="button" class="wide" data-a="introStep" data-v="${v}">${label}</button>`;
+    const pages = [
+      `<h3>${t("Hvad kan mine apps sammen?", "How do my apps work together?")}</h3>
+       <p>${t("Samspil viser dagens aftaler, opgaver og forslag fra tilsluttede apps. Forslag starter ingen maskiner.", "Together shows the day's appointments, tasks and suggestions from connected apps. Suggestions never start equipment.")}</p>
+       <p>${t("Tilsluttet", "Connected")} · ${Object.values(this.data.apps || {}).map(x => esc(x.name)).join(", ") || "–"}</p>
+       ${go(1, t("Prøv en fiktiv dag", "Try a fictional day"))}`,
+      `<h3>${t("Demo · kun eksempler", "Demo · fictional examples only")}</h3>
+       <p>${t("Prøv at krydse af. Intet gemmes.", "Try checking a step. Nothing is saved.")}</p>
+       ${[["PostMate", "16:00 · "+t("Hent en pakke", "Collect a parcel")], ["MenuMate", "18:00 · "+t("Tomatsuppe", "Tomato soup")],
+         ["BarMate", t("Alkoholfri hyldeblomst", "Alcohol-free elderflower")], ["RoomMate", t("Luft ud i stuen", "Air the living room")],
+         ["FixMate", t("Skift en skuffeknop", "Replace a drawer knob")], ["PrintMate", t("Find modellen til knoppen", "Find the knob model")],
+         ["WattMate", t("Se elprisen kl. 14", "Check the 2 pm price")]].map(([app,label]) =>
+         `<label class="row"><input type="checkbox" name="sampleStep"><span>${label}<small>${app}</small></span></label>`).join("")}
+       <p role="status" data-sample>0 / 7</p>
+       ${go(2,t("Vælg visning", "Choose view"))}${go(0,this.t("back"))}`,
+      `<h3>${t("Vælg din startskærm", "Choose your start screen")}</h3>
+       <p>${t("Gælder ✨ på denne enhed. Kan ændres under Tilpas.", "Applies to ✨ on this device. Change it in Personalize.")}</p>
+       <button class="wide" data-a="preset" data-v="simple">${t("Begynder · store knapper, Samspil og planer", "Beginner · large buttons, Together and plans")}</button>
+       <button class="wide" data-a="preset" data-v="expert">${t("Ekspert · alle værktøjer, dagsplan og økonomi", "Expert · all tools, agenda and savings")}</button>
+       ${go(1,this.t("back"))}`,
+    ];
+    return `<p role="status">${step+1} / 3</p>${pages[step]}`;
+  }
+
+  preset(simple) {
+    const key = this.layoutKey();
+    const layout = { simple, large: simple, agenda: true, balance: !simple,
+      favorites: simple ? ["together", "plans", "week"] : [] };
+    try {
+      if (!key) throw Error();
+      localStorage.setItem(key, JSON.stringify(layout));
+      this.layout = layout;
+      this.act("go", "home");
+    } catch { this.error = this.t("storage"); this.draw(); }
+  }
+
+  async loadTogether() {
+    const token = this.connectToken = {};
+    this.overview = null;
+    this.error = "";
+    this.draw();
+    try {
+      const result = await this.send("connections");
+      if (token !== this.connectToken || this.page !== "together" || this.data?.access) return;
+      this.overview = result;
+    } catch (err) {
+      if (token !== this.connectToken || this.page !== "together") return;
+      this.error = this.why(err);
+    }
+    this.draw();
+  }
+
+  matchedParts(parts, models) {
+    const words = text => String(text).toLowerCase().replace(/\.(stl|3mf|obj)$/i,"").split(/[^\p{L}\p{N}]+/u).filter(w => w.length >= 4);
+    const options = [...new Set(models)].slice(0,500).map(name => [name, words(name)]);
+    const hits = [];
+    for (const part of parts) {
+      const terms = words(part);
+      const found = options.find(([, tokens]) => terms.length && terms.every(w => tokens.includes(w)));
+      if (found) hits.push([part, found[0]]);
+    }
+    return hits;
+  }
+
+  togetherPage() {
+    if (!this.overview) return this.error ? `<button class="wide" data-a="go" data-v="together">${this.t("retry")}</button>` : `<p role="status">${this.t("loading")}</p>`;
+    const t = (a,b) => this.phrase(a,b);
+    const { mine, menu, models, parts } = this.overview;
+    const apps = this.data.apps || {};
+    const today = this.homeDate();
+    const agenda = (this.data.week || []).filter(r => r.day === today && !(r.app === "postmate" && mine?.includes(r.text)));
+    const urgent = this.data.today.filter(r => ["now","today"].includes(r.level) && !(r.app === "postmate" && mine?.includes(r.text)) && !agenda.some(a => a.app === r.app && a.text === r.text));
+    const tasks = !apps.postmate ? "" : mine == null ? `<p>${t("Tilknyt din konto til en person for at se egne opgaver.", "Link your account to a person to see your tasks.")}</p>` :
+      `<h3>${t("Mine opgaver senest i dag", "My tasks due by today")} · ${mine.length}</h3>${mine.map(text => this.row({ text, icon:"📌", level:"today" })).join("")}`;
+    const meals = menu.map(m => `<div class="row"><span>${esc(m.dish)}<small>${esc(day(this.hass,m.day))} · ${esc(m.minutes)} min</small>
+      ${apps.barmate ? `<small>${m.drinks.length ? m.drinks.map(esc).join(" · ") : t("Intet match på lager", "No stock match")}</small>` : ""}</span></div>`).join("");
+    let library = [];
+    try {
+      const saved = JSON.parse(localStorage.getItem("mate.planner.print.models."+this.hass.user.id) || "[]");
+      if (Array.isArray(saved)) library = saved.filter(x => typeof x === "string");
+    } catch { /* Local models are optional. */ }
+    const pairs = this.matchedParts(parts, [...library, ...models]);
+    return `<h3>☀️ ${this.t("morning")} · ${esc(day(this.hass,today))}</h3>
+      ${tasks}${agenda.length || urgent.length ? `<h3>${t("Hjemmet i dag","Household today")}</h3>` : ""}${this.agendaRows(agenda,false)}${urgent.map(r=>this.row(r)).join("")}
+      ${!agenda.length && !urgent.length && !mine?.length ? `<p>${this.t("calm")}</p>` : ""}
+      ${apps.menumate ? `<h3>🍽️ ${t("Mad og drikke", "Food and drinks")}</h3>
+        ${meals || `<p>${t("Lav en madplan i MenuMate først.", "Create a meal plan in MenuMate first.")}</p>`}
+        ${this.data.can_guests ? `<button class="wide" data-a="go" data-v="guests">${this.t("guests")} ›</button>` : ""}` : ""}
+      ${apps.wattmate && (apps.printmate || apps.menumate) ? this.energyForm(menu) : ""}
+      ${apps.fixmate && apps.printmate ? `<h3>🔩 FixMate + PrintMate</h3>
+        <p>${t("Mulige navnematch fra modelbibliotek, kø og tidligere print. Tjek mål og materiale. Brug ikke til sikkerhedskritiske dele.", "Possible name matches from your library, queue and past prints. Verify dimensions and material. Avoid safety-critical parts.")}</p>
+        ${pairs.map(([part, model])=>`<div class="row"><span>${esc(part)}<small>${esc(model)}</small></span>${this.appLink("printmate")}</div>`).join("") || t("Ingen navnematch.", "No name matches.")}` : ""}
+      <button class="wide" data-a="go" data-v="week">📅 ${this.t("week")}</button>`;
+  }
+
+  energyForm(menu) {
+    const t = (a,b) => this.phrase(a,b);
+    const choices = [];
+    if (this.data.apps?.menumate) {
+      for (const m of menu) if (m.minutes > 0) choices.push([m.dish, m.minutes]);
+      choices.push([t("Anden madlavning","Other cooking"),45]);
+    }
+    if (this.data.apps?.printmate) choices.push(["PrintMate",120]);
+    const field = (name,label,value,step) => `<label class="field">${label}<input type="number" name="${name}" min="${step}" max="${name==="kwh"?1000:5760}" step="${step}" value="${value}" required></label>`;
+    return `<h3>⚡ WattMate</h3><form data-energy>
+      <label class="field">${t("Aktivitet", "Activity")}<select name="activity">${choices.map(([label,mins],i)=>`<option value="${i}" data-mins="${esc(mins)}">${esc(label)}</option>`).join("")}</select></label>
+      <div class="two">${field("minutes",t("Varighed i min.", "Duration in min"),choices[0][1],1)}${field("kwh",t("Forbrug i kWh", "Use in kWh"),"",0.001)}</div>
+      ${field("within",t("Færdig inden for (min.)", "Finish within (min)"),Math.max(240,choices[0][1]),1)}
+      <details><summary>${t("Hvordan beregnes det?", "How is this calculated?")}</summary><p>${t("Fra nu, med jævnt forbrug, kendte priser og WattMates indstillinger. Brug apparatets driftstid. 500 W i to timer er 1 kWh. Intet startes.", "From now using constant consumption, known rates and WattMate settings. Use appliance runtime. 500 W for two hours equals 1 kWh. Nothing starts.")}</p></details>
+      <button type="submit" class="wide go">${t("Foreslå starttid","Suggest start time")}</button>
+      <p role="status" data-result></p></form>`;
+  }
+
+  async calculateEnergy(form) {
+    const result = form.querySelector("[data-result]");
+    const values = new FormData(form);
+    const data = Object.fromEntries(["minutes","kwh","within"].map(k=>[k, Number(values.get(k))]));
+    const t = (a,b) => this.phrase(a,b);
+    if (data.within < data.minutes) {
+      result.textContent = t("Fristen er kortere end varigheden.", "Deadline is shorter than duration.");
+      return;
+    }
+    const token = this.energyToken = {};
+    result.textContent = this.t("loading");
+    try {
+      const estimate = await this.send("energy_window",data);
+      if (token !== this.energyToken) return;
+      const at = v => new Date(v).toLocaleString(da(this.hass)?"da":"en-GB",{timeZone:this.hass.config?.time_zone,weekday:"short",hour:"2-digit",minute:"2-digit"});
+      result.textContent = estimate?.start ? [at(estimate.start)+" – "+at(estimate.end),this.money(estimate.cost),
+        Number.isFinite(estimate.now) && t("Start nu · ","Start now · ")+this.money(estimate.now)].filter(Boolean).join(" · ")
+        : t("Ingen ledig tid med kendte priser. Prøv en længere frist.", "No available slot with known prices. Try a later deadline.");
+    } catch (err) { if (token === this.energyToken) result.textContent = this.why(err); }
+  }
+
+  transferPage() {
+    const t = (a,b) => this.phrase(a,b);
+    const choices = [
+      ["layout",this.t("personalize")], ["menu.portions","MenuMate · "+t("Portioner","Portions")],
+      ["print.models","PrintMate · "+t("Modeller","Models")], ["room.work","RoomMate · "+t("Arbejde","Work")],
+      ["fix.projects","FixMate · "+t("Projekter","Projects")], ["fix.stock","FixMate · "+t("Lager","Stock")],
+    ];
+    const { remote, local, key, pending, done } = this.transfer || {};
+    const preview = (title,rows) => `<details><summary>${title} · ${rows.length}</summary><ul>${rows.map(x=>`<li>${esc(x.startsWith("fav") && key==="layout" ? this.t(x.slice(3)) : key==="layout" ? this.t(x) : x)}</li>`).join("")}</ul></details>`;
+    return `<p>${t("Kopiér én liste ad gangen via din konto. Ændringer synkroniseres ikke automatisk. Åbn listen igen efter hentning.", "Copy one list at a time through your account. Changes do not sync automatically. Reopen the list after downloading.")}</p>
+      <label class="field">${t("Vælg liste","Choose list")}<select name="transferKey" ${pending?"disabled":""}>
+      ${choices.map(([id,label])=>`<option value="${id}" ${key===id?"selected":""}>${label}</option>`).join("")}</select></label>
+      ${pending ? `<p role="status">${this.t("loading")}</p>` : `<button class="wide" data-a="refreshData">${t("Sammenlign igen","Compare again")}</button>`}
+      ${remote && !pending ? preview(t("Denne enhed","This device"),local)+preview(t("Min konto","My account"),remote.rows)+
+        (JSON.stringify(local)===JSON.stringify(remote.rows) ? `<p role="status">${t("Kopierne er ens","Copies match")}</p>` :
+        `<button class="wide" data-a="uploadData">${t("Erstat kopien på min konto","Replace my account copy")}</button>
+         ${remote.revision ? `<button class="wide" data-a="downloadData">${t("Erstat på denne enhed","Replace on this device")}</button>` : ""}`) : ""}
+      ${done ? `<p role="status">${t("Gemt","Saved")}</p>` : ""}`;
+  }
+
+  async transferData(key = "layout", direction = "") {
+    if (!this.layoutKey() || this.data?.access || this.privateMode || this.page !== "transfer") return;
+    const prev = this.transfer;
+    if (direction && (!prev?.remote || prev.pending || prev.key !== key ||
+        !window.confirm(this.phrase("Erstat den valgte kopi? Dette kan ikke fortrydes.", "Replace the selected copy? This cannot be undone.")))) return;
+    const state = this.transfer = { key, pending:true };
+    this.error = "";
+    this.draw();
+    const flags = ["simple","large","agenda","balance"];
+    const address = key === "layout" ? this.layoutKey() : "mate.planner."+key+"."+this.hass.user.id;
+    const active = () => this.transfer === state && this.page === "transfer" && !this.data?.access && !this.privateMode;
+    try {
+      const raw = localStorage.getItem(address);
+      const layout = key === "layout" && JSON.parse(raw || "null");
+      const local = key !== "layout" ? JSON.parse(raw || "[]") : layout ?
+        [...flags.filter(x=>layout[x]===true), ...layout.favorites.map(x=>"fav"+x)] : [];
+      if (!Array.isArray(local) || !local.every(x=>typeof x==="string")) throw Error();
+      if (direction && (raw !== prev.raw || address !== prev.address)) throw new Error("changed");
+      const remote = await this.send("personal",direction==="uploadData" ? {key,rows:local,revision:prev.remote.revision} : {key});
+      if (!active()) return;
+      if (direction === "downloadData") {
+        if (remote.revision !== prev.remote.revision || raw !== localStorage.getItem(address)) throw new Error("changed");
+        const value = key !== "layout" ? remote.rows : {
+          ...Object.fromEntries(flags.map(x=>[x,remote.rows.includes(x)])),
+          favorites:remote.rows.filter(x=>x.startsWith("fav")).map(x=>x.slice(3)),
+        };
+        localStorage.setItem(address,JSON.stringify(value));
+        if (key === "layout") this.layout = value;
+      }
+      Object.assign(state,{local:direction==="downloadData"?remote.rows:local, remote, raw:localStorage.getItem(address),address,done:!!direction});
+      if (direction !== "downloadData" && raw !== state.raw) {
+        state.remote = null;
+        this.error = this.t("e_changed");
+      }
+    } catch (err) {
+      if (!active()) return;
+      this.error = this.why(err);
+    }
+    state.pending = false;
+    this.draw();
+  }
+
+
   tools() {
     const d = this.data;
     return [
+      ["intro", "👋", true], ["together", "🌤️", d.connect_tools], ["transfer", "🔄", d.connect_tools && this.layoutKey()],
       ["sleep", "🌙", d.also_night?.length || d.can_night], ["find", "🔎", d.can_find], ["scan", "📷", true],
       ["week", "📅", true], ["plans", "📋", true], ["guests", "🎉", d.can_guests], ["trip", "🧳", !d.trip],
       ["assistant", "💬", true], ["privacy", "🔏", true], ["saved", "💰", true], ["post", "🔔", d.admin], ["setup", "🚀", d.admin && d.setup.length],
@@ -518,12 +747,15 @@ export class Hub {
   }
 
   shortcuts() {
-    const tools = this.tools();
+    let first = false;
+    try { first = this.layoutKey() && !localStorage.getItem(this.layoutKey()); } catch { /* Optional. */ }
+    const tools = this.tools().filter(([name]) => !first || name !== "intro");
     const favorite = ([name]) => this.layout.favorites.includes(name);
     const group = (items) => items.length ? `<div class="tiles">${items.map(([name, icon]) =>
       `<button type="button" data-a="go" data-v="${name}" class="${name === "setup" ? "dot" : ""}"><b aria-hidden="true">${icon}</b>${this.t(name)}</button>`).join("")}</div>` : "";
     const rest = group(tools.filter((item) => !favorite(item)));
-    return group(tools.filter(favorite)) + (this.layout.simple && rest ? `<details><summary>${this.t("more")}</summary>${rest}</details>` : rest)
+    const guide = first ? `<button type="button" class="wide go" data-a="go" data-v="intro">👋 ${this.t("intro")} · ${this.phrase("Prøv en demo", "Try a demo")}</button>` : "";
+    return guide + group(tools.filter(favorite)) + (this.layout.simple && rest ? `<details><summary>${this.t("more")}</summary>${rest}</details>` : rest)
       + `<button type="button" class="wide" data-a="go" data-v="personalize">${this.t("personalize")}</button>`;
   }
 
@@ -1072,7 +1304,7 @@ export class Hub {
     const inside = this.offline ? `<p role="alert">${this.data ? this.t("stale") : this.error}</p>${this.lastLoaded ? `<p>${esc(this.t("refreshed", { time: this.lastLoaded.toLocaleString() }))}</p>` : ""}<button type="button" class="wide go" data-a="retry">${this.t("retry")}</button>${this.data ? this.data.today.map((r) => this.row({ ...r, url: null, entity: null })).join("") : ""}` : !this.data ? `<p role="status">${this.error || this.t("loading")}</p>` : this.did ? `<ul>${this.did.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : this[`${this.page}Page`]();
     const name = this.did ? this.t(this.nightRequested ? "requested" : "ready") : this.page === "home" ? this.t(this.data ? this.data.part : "title") : this.t(this.page);
     const back = this.page !== "home" || this.did;
-    this.root.innerHTML = `<div class="head">${back ? `<button type="button" class="icon" data-a="go" data-v="home" aria-label="${this.t("back")}">‹</button>` : ""}<h2>${name}</h2>${this.close ? `<button type="button" class="icon" data-a="close" aria-label="${this.t("close")}">✕</button>` : ""}</div><div class="box${this.layout.large ? " large" : ""}">${inside}<p class="err" role="alert">${this.data && !this.offline ? this.error || "" : ""}</p></div>`;
+    this.root.innerHTML = `<div class="head">${back ? `<button type="button" class="icon" data-a="go" data-v="home" aria-label="${this.t("back")}">‹</button>` : ""}<h2 tabindex="-1">${name}</h2>${this.close ? `<button type="button" class="icon" data-a="close" aria-label="${this.t("close")}">✕</button>` : ""}</div><div class="box${this.layout.large ? " large" : ""}">${inside}<p class="err" role="alert">${this.data && !this.offline ? this.error || "" : ""}</p></div>`;
     const field = this.page === "find" && !typing && this.root.querySelector("[name=find]");
     if (field) field.focus();
   }
@@ -1185,6 +1417,15 @@ export class Hub {
       if (a === "syncRefresh" && this.synced) return this.syncPlan();
       if (a === "syncOff") return this.disconnectPlan();
     }
+    if (this.page === "intro" && a === "introStep") {
+      this.introStep = Number(v);
+      this.draw();
+      this.root.querySelector("h2")?.focus();
+      return;
+    }
+    if (this.page === "intro" && a === "preset") return this.preset(v === "simple");
+    if (a === "refreshData") return this.transferData(this.transfer?.key);
+    if (a === "uploadData" || a === "downloadData") return this.transferData(this.transfer?.key, a);
     if (a === "copyReport") return this.copyReport();
     if (a === "practice") { this.solved = !this.solved; return this.draw(); }
     if (a === "editAccess" && !this.busy) {
@@ -1213,11 +1454,16 @@ export class Hub {
     }
     if (a === "close") return this.close();
     if (a === "go") {
+      this.introStep = 0;
+      this.transfer = null;
+      this.overview = null;
       if (v !== "plans") this.stopPlanWatch();
       clearTimeout(this.typing);
       this.asking = (this.asking || 0) + 1;
       Object.assign(this, { page: v, solved: false, accounts: null, editing: null, nightRequested: false, did: null, found: null, hits: null, words: "", box: null, note: "", error });
       if (this.onpage && v !== "home") return this.onpage(v); // kortet åbner vinduet
+      if (v === "together") return this.loadTogether();
+      if (v === "transfer") return this.transferData();
       if (v === "plans") return this.openPlan();
       if (v === "accounts") return this.loadAccounts();
       if (v === "health") return this.check();

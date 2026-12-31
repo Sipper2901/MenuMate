@@ -341,3 +341,18 @@ test("En forsinket tilmelding bliver afmeldt når vinduet allerede er lukket", a
   await Promise.resolve();
   assert.equal(stopped, 1);
 });
+
+test("Samspil og demo holder eksempler og egne data adskilt", async () => {
+  const h = make("demo");
+  h.data = { ...sample, connect_tools:true, apps:{menumate:{name:"MenuMate"},fixmate:{},printmate:{}} };
+  h.send = async () => ({mine:null,menu:[{day:"2027-01-01",dish:"<demo>",minutes:15,drinks:[]}],parts:["Skuffeknop"],models:["skuffeknop.stl"]});
+  await h.act("go","together");
+  assert.match(h.root.innerHTML,/&#60;demo&#62;/);
+  assert.match(h.root.innerHTML,/skuffeknop.stl/);
+  h.act("go","intro");
+  h.act("introStep","1");
+  assert.doesNotMatch(h.root.innerHTML,/&#60;demo&#62;/);
+  assert.equal(h.root.innerHTML.match(/name="sampleStep"/g).length,7);
+  h.act("preset","simple");
+  assert.equal(make("demo").layout.simple,true);
+});
