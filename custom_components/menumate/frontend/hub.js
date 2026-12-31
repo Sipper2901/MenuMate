@@ -1,6 +1,9 @@
 // ✨-menuen: det, Mate-apps'ene kan sammen. Filen er ens i alle syv apps.
 // Åbnes fra knappen ✨ i hver app og findes også som kortet "mates-card" til dashboards.
 const TEXT = {
+  onlyRemaining: ["Vis kun det, der mangler", "Show remaining steps only"],
+  planComplete: ["Alle trin er klaret. Slå filteret fra for at rette et flueben.", "All steps complete. Turn off the filter to change a check."],
+  liveUnavailable: ["Automatisk opdatering er afbrudt. Hent seneste flueben for at prøve igen.", "Live updates stopped. Refresh checks to retry."],
   syncDevice: ["Synkronisering på denne enhed", "Sync on this device"],
   syncHint: ["Føj lokale flueben for de næste syv dage til din Home Assistant-konto. Vælg også dette på dine andre enheder. Kun dato, liste og trin gemmes.", "Add local checks for the next seven days to your Home Assistant account. Enable this on each device. Only dates, lists and steps are saved."],
   syncEnable: ["Slå synkronisering til", "Enable sync"],
@@ -135,7 +138,7 @@ summary { cursor: pointer; padding: 14px 0; }
 .tiles button { display: grid; justify-items: center; gap: 2px; padding: 10px 4px; font-size: .9rem; }
 .tiles b { font-size: 1.5rem; font-weight: 400; line-height: 1.2; }
 .row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 4px; border: 0; border-bottom: 1px solid var(--divider-color, #ddd); border-radius: 0; text-align: left; color: inherit; }
-.planLine { display: flex; align-items: center; } .planLine label { flex: 1; min-width: 0; } .planLine .icon, .row .icon { flex: none; }
+.planLine[hidden] { display: none; } .planLine { display: flex; align-items: center; } .planLine label { flex: 1; min-width: 0; } .planLine .icon, .row .icon { flex: none; }
 .row > i { font-style: normal; font-size: 1.3rem; width: 1.6em; text-align: center; flex: none; }
 .row span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .row small { display: block; color: var(--secondary-text-color, #565b62); }
@@ -258,6 +261,10 @@ export class Hub {
         root.querySelector('[data-a="saveAccess"]').disabled = this.busy || !e.target.value;
       }
       else if (this.page === "post") this.savePost();
+      else if (this.page === "plans" && e.target.name === "onlyRemaining") {
+        this.onlyRemaining = e.target.checked;
+        this.updatePlanRows();
+      }
       else if (this.page === "plans" && e.target.name === "planStep") this.toggleStep(e.target.value, e.target.checked);
       else if (this.page === "plans" && ["scenario", "planDate"].includes(e.target.name)) {
         const name = e.target.name;
@@ -313,6 +320,7 @@ export class Hub {
       this.offline = false;
       this.error = "";
       if (data.access) {
+        this.stopPlanWatch();
         this.activeDialog?.close();
         Object.assign(this, { page: "home", accounts: null, did: null, box: null, found: null, hits: null });
       }
@@ -701,7 +709,71 @@ export class Hub {
     } catch { this.temporary = true; }
   }
 
-  // Each browser opts in. Keep local checks until the server confirms the merge.
+  stopPlanWatch() {
+    const watch = this.planWatch;
+    this.planWatch = null;
+    watch?.stop?.();
+  }
+
+  async watchPlan() {
+    const link = this.hass.connection;
+    if (this.planWatch || !this.synced || !this.data?.plan_live || !link?.subscribeMessage ||
+        this.page !== "plans" || this.privateMode || this.data.access || this.planClosed) return;
+    const watch = { owner: this.planKey(), stop: null };
+    this.planWatch = watch;
+    const receive = (message) => {
+      if (this.planWatch !== watch || this.page !== "plans" || watch.owner !== this.planKey() ||
+          !this.synced || this.privateMode || this.data?.access) return;
+      if (message?.restricted) {
+        this.stopPlanWatch();
+        this.progress = null;
+        this.data = null;
+        this.page = "home";
+        this.draw();
+        void this.load();
+        return;
+      }
+      if (!Array.isArray(message?.steps)) return;
+      if (this.planPending) {
+        this.pendingSteps = message.steps;
+        return;
+      }
+      this.progress = Object.fromEntries(message.steps.map(step => [step, true]));
+      this.updatePlanRows();
+    };
+    try {
+      const off = await link.subscribeMessage(receive, { type: "mates/plan_watch" });
+      watch.stop = () => Promise.resolve().then(() => off()).catch(() => {});
+      if (this.planWatch !== watch) watch.stop();
+    } catch (err) {
+      if (this.planWatch !== watch) return;
+      if (err?.code === "restricted") receive({ restricted: true });
+      else {
+        this.planWatch = null;
+        this.planError = this.t("liveUnavailable");
+        this.draw();
+      }
+    }
+  }
+
+  // Keep the user's focus and open settings when a second device ticks a step.
+  updatePlanRows() {
+    const boxes = this.root.querySelectorAll?.('[name="planStep"]');
+    if (!boxes?.length) return;
+    let count = 0;
+    for (const box of boxes) {
+      box.checked = !!this.progress[[this.planDate, this.scenario, box.value].join("/")];
+      if (box.checked) count++;
+      box.closest(".planLine").hidden = !!this.onlyRemaining && box.checked;
+    }
+    const label = this.root.querySelector("[data-plan-count]");
+    const text = this.t("planProgress", { count, total: boxes.length });
+    if (label && label.textContent !== text) label.textContent = text;
+    const complete = this.root.querySelector("[data-plan-done]");
+    if (complete) complete.hidden = !this.onlyRemaining || count !== boxes.length;
+  }
+
+
   openPlan() {
     if (this.planPending || this.privateMode || this.data?.access) return;
     if (!this.temporary) this.readPlan();
@@ -715,12 +787,13 @@ export class Hub {
     const owner = this.planKey();
     const enabling = !this.synced;
     if (enabling && !change.add) return;
+    this.pendingSteps = null;
     this.planPending = true;
     this.planError = "";
     if (this.page === "plans") this.draw();
     try {
       const result = await this.send("plan", change);
-      if (owner !== this.planKey() || this.data?.access || this.privateMode) return;
+      if (!this.data || owner !== this.planKey() || this.data?.access || this.privateMode) return;
       if (!Array.isArray(result?.steps)) throw Error();
       const progress = Object.fromEntries(result.steps.map(step => [step, true]));
       if (enabling) {
@@ -733,6 +806,7 @@ export class Hub {
     } catch (err) {
       this.planError = this.t("syncFailed");
       if (err?.code === "restricted") {
+        this.stopPlanWatch();
         this.progress = null;
         this.page = "home";
         this.data = null;
@@ -741,10 +815,19 @@ export class Hub {
     } finally {
       this.planPending = false;
       if (this.page === "plans" && owner === this.planKey() && this.data && !this.data.access) {
-        this.draw();
+        // Events can arrive while a save is in flight. Read back only on disagreement.
+        const arrived = this.pendingSteps;
+        this.pendingSteps = null;
+        if (arrived && !this.planError && (arrived.length !== Object.keys(this.progress).length ||
+            arrived.some(step => !this.progress[step]))) {
+          void this.syncPlan();
+        } else {
+          this.draw();
+          if (!this.planError) void this.watchPlan();
+        }
         if (change.step) {
           const app = change.step.split("/").pop();
-          this.root.querySelector(`[name="planStep"][value="${app}"]`)?.focus();
+          this.root.querySelector(this.onlyRemaining ? '[name="onlyRemaining"]' : `[name="planStep"][value="${app}"]`)?.focus();
         }
       }
     }
@@ -754,6 +837,7 @@ export class Hub {
     if (!this.synced || this.planPending) return;
     try {
       localStorage.removeItem(this.planKey());
+      this.stopPlanWatch();
       this.synced = false;
       this.temporary = false;
       this.progress = {};
@@ -789,7 +873,7 @@ export class Hub {
       catch { this.temporary = true; }
     }
     this.draw();
-    this.root.querySelector(`[name="planStep"][value="${app}"]`)?.focus();
+    this.root.querySelector(this.onlyRemaining ? '[name="onlyRemaining"]' : `[name="planStep"][value="${app}"]`)?.focus();
   }
 
   plansPage() {
@@ -808,7 +892,7 @@ export class Hub {
       `<option value="${date}" ${this.planDate === date ? "selected" : ""}>${date === dates[0] ? this.t("day") : esc(day(this.hass, date))}</option>`);
     const checks = steps.map(([app, text]) => {
       const name = esc(apps[app].name || app);
-      return `<div class="planLine"><label class="row"><input type="checkbox" name="planStep" value="${app}" ${this.planPending ? "disabled" : ""} ${done(app) ? "checked" : ""}><span>${text[lang]}<small>${name}</small></span></label>${this.appLink(app)}</div>`;
+      return `<div class="planLine" ${this.onlyRemaining && done(app) ? "hidden" : ""}><label class="row"><input type="checkbox" name="planStep" value="${app}" ${this.planPending ? "disabled" : ""} ${done(app) ? "checked" : ""}><span>${text[lang]}<small>${name}</small></span></label>${this.appLink(app)}</div>`;
     });
     const agenda = (this.data.week || []).filter(r => r.day === this.planDate);
     const count = steps.filter(([app]) => done(app)).length;
@@ -817,8 +901,10 @@ export class Hub {
     return `<label class="field">${this.t("scenario")}<select name="scenario">${choices.join("")}</select></label>
       <label class="field">${this.t("planDay")}<select name="planDate">${days.join("")}</select></label>
       <p>${this.t("planHint")}</p>
-      <p role="status">${this.t("planProgress", { count, total: steps.length })} · ${this.t(this.planPending ? "syncWorking" : this.synced ? (this.temporary ? "syncSession" : "syncAccount") : this.temporary ? "planTemporary" : "planLocal")}</p>
+      <p role="status"><span data-plan-count>${this.t("planProgress", { count, total: steps.length })}</span> · ${this.t(this.planPending ? "syncWorking" : this.synced ? (this.temporary ? "syncSession" : "syncAccount") : this.temporary ? "planTemporary" : "planLocal")}</p>
       ${this.planControls()}
+      <label class="row"><input type="checkbox" name="onlyRemaining" ${this.onlyRemaining ? "checked" : ""}><span>${this.t("onlyRemaining")}</span></label>
+      <p data-plan-done ${this.onlyRemaining && count === steps.length ? "" : "hidden"}>${this.t("planComplete")}</p>
       ${checks.join("")}
       ${next && this.planDate === dates[0] ? `<button type="button" class="wide" data-a="go" data-v="${next}">${this.t(next)} ›</button>` : ""}
       <h3>${this.t("planAgenda")}</h3>
@@ -1127,6 +1213,7 @@ export class Hub {
     }
     if (a === "close") return this.close();
     if (a === "go") {
+      if (v !== "plans") this.stopPlanWatch();
       clearTimeout(this.typing);
       this.asking = (this.asking || 0) + 1;
       Object.assign(this, { page: v, solved: false, accounts: null, editing: null, nightRequested: false, did: null, found: null, hits: null, words: "", box: null, note: "", error });
@@ -1241,6 +1328,8 @@ export function openHub(hass, page = "home") {
   };
   document.addEventListener("visibilitychange", refreshPlans);
   dialog.addEventListener("close", () => {
+    hub.planClosed = true;
+    hub.stopPlanWatch();
     document.removeEventListener("visibilitychange", refreshPlans);
     host.remove();
   });
