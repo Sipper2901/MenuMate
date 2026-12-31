@@ -300,8 +300,10 @@ async def test_one_item_from_the_receipt_goes_back(hass, setup, ai) -> None:  # 
 
 
 @pytest.mark.parametrize("seed", range(40))
-async def test_whatever_you_do_it_can_be_made_to_match(hass, menu, seed) -> None:  # noqa: F811
+async def test_whatever_you_do_it_can_be_made_to_match(hass, menu, seed, freezer) -> None:  # noqa: F811
     """Vilkårlige tryk i vilkårlig rækkefølge: summen passer, og alt kan rettes til sidst."""
+    # Købene og perioden nedenfor skal ligge på samme lokale dato, også ved midnat.
+    freezer.move_to(dt_util.now().replace(hour=12, minute=0, second=0, microsecond=0))
     rnd = random.Random(seed)
     manager = menu.runtime_data
     today = dt_util.now().date()
