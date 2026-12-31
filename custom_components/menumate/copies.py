@@ -31,6 +31,7 @@ MAX_JSON = 100 * 1024 * 1024
 MAX_ALL = 4 * 1024 * 1024 * 1024
 KEPT = "mates_backup"  # mappen i Home Assistant med de ugentlige
 MOST, ROOM = 4, 500 * 1024 * 1024  # så mange bliver gemt, og så meget må de fylde i alt
+BEFORE = "mate-backup-before.zip"
 NAMED = re.compile(r"mate-backup-(\d{4}-\d\d-\d\d)\.zip")
 STEP = 1024 * 1024
 BROKEN = (zipfile.BadZipFile, zlib.error, lzma.LZMAError, EOFError, LookupError, TypeError,
@@ -257,14 +258,28 @@ async def kept(hass: HomeAssistant) -> list[dict[str, Any]]:
             {"name": f.name, "day": NAMED.fullmatch(f.name)[1], "size": f.stat().st_size}
             for f in files
         ]
-        return sorted(rows, key=lambda r: r["day"], reverse=True)
+        rows.sort(key=lambda r: r["day"], reverse=True)
+        before = folder / BEFORE
+        if before.is_file():
+            stat = before.stat()
+            rows.append(
+                {
+                    "name": BEFORE,
+                    "before": True,
+                    "size": stat.st_size,
+                    "day": dt_util.as_local(dt_util.utc_from_timestamp(stat.st_mtime))
+                    .date()
+                    .isoformat(),
+                }
+            )
+        return rows
 
     return await _run(hass, read)
 
 
-async def keep(hass: HomeAssistant, path: Path) -> None:
+async def keep(hass: HomeAssistant, path: Path, *, before: bool = False) -> None:
     """Gem den, og smid de ældste ud. Den nyeste bliver altid."""
-    name = f"mate-backup-{dt_util.now():%Y-%m-%d}.zip"
+    name = BEFORE if before else f"mate-backup-{dt_util.now():%Y-%m-%d}.zip"
 
     def write() -> None:
         folder = Path(hass.config.path(KEPT))
@@ -278,6 +293,8 @@ async def keep(hass: HomeAssistant, path: Path) -> None:
             part.replace(folder / name)
         finally:
             part.unlink(missing_ok=True)
+        if before:
+            return
         files = sorted((f for f in folder.glob("*.zip") if NAMED.fullmatch(f.name)), reverse=True)
         total = 0
         for i, file in enumerate(files):
@@ -292,7 +309,7 @@ async def borrow(hass: HomeAssistant, name: str) -> Path:
     """En kopi af en af de ugentlige i sin egen mappe, så den selv ikke bliver rørt."""
 
     def write() -> Path:
-        if not NAMED.fullmatch(name):
+        if name != BEFORE and not NAMED.fullmatch(name):
             raise CopyError("again")
         file = Path(hass.config.path(KEPT)) / name
         if not file.is_file():

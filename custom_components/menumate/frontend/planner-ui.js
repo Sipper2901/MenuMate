@@ -1,3 +1,17 @@
+const same = (left,right) => JSON.stringify(left)===JSON.stringify(right);
+
+// A new device with conflicting data must choose a copy explicitly.
+export function syncChoice(rows, base, remote) {
+  if (same(rows,remote.rows)) return "equal";
+  if (base.revision===undefined) {
+    if (!rows.length) return "pull";
+    return remote.revision===0 && !remote.rows.length ? "push" : "conflict";
+  }
+  if (!Array.isArray(base.rows) || remote.revision<base.revision) return "conflict";
+  if (same(rows,base.rows)) return "pull";
+  return remote.revision===base.revision && same(base.rows,remote.rows) ? "push" : "conflict";
+}
+
 // Native dialog keeps focus inside while the underlying card refreshes.
 export function panel(hass, title, da) {
   const t = (dk, en) => da ? dk : en;
@@ -31,9 +45,7 @@ export function panel(hass, title, da) {
     b.onclick = click;
     return b;
   };
-  button(head,"×",()=>{
-    if (dialog.dispatchEvent(new Event("cancel", {cancelable:true}))) dialog.close();
-  }).setAttribute("aria-label",t("Luk","Close"));
+  button(head,"×",()=>dialog.close()).setAttribute("aria-label",t("Luk","Close"));
   const section = label => {
     const box = node(dialog,"section");
     node(box,"h3",label);
@@ -64,13 +76,25 @@ export function panel(hass, title, da) {
   };
   // Only explicitly saved notes are persisted. Never store HA objects or camera data.
   function notes(box, label, key, read = null, changed = null) {
-    node(box,"p",t("Gemmes i din browser. Kopiér manuelt via ✨ → Mine data.","Saved in your browser. Copy manually via ✨ → My data."));
+    node(box,"p",t("Lokalt som standard. Automatisk synkronisering deler listen via din konto, mens den er åben.", "Local by default. Automatic sync shares this list through your account while open."));
     const field = read ? null : input(box,label);
     const warning = node(box,"p");
     warning.setAttribute("role","status");
-    const id = "mate.planner."+key+"."+hass.user?.id;
-    let rows = [];
+    const owner = hass.user?.id;
+    const id = "mate.planner."+key+"."+owner;
+    const marker = id+".sync";
+    const previous = id+".previous";
+    let rows = [], pending = false, closed = false, generation = 0, invalid = false;
+    const toggle = node(node(box,"label"),"input");
+    toggle.type = "checkbox";
+    node(toggle.parentNode,"span",t("Synkronisér automatisk","Sync automatically"));
     const list = node(box,"article");
+    const undo = button(box,t("Fortryd seneste ændring","Undo last change"),()=>{
+      try {
+        const old = JSON.parse(localStorage.getItem(previous));
+        if (valid(old)) save(old);
+      } catch { warning.textContent=t("Kan ikke læse kopien.","Cannot read copy."); }
+    });
     function render() {
       list.replaceChildren();
       rows.forEach((text,i)=>{
@@ -78,33 +102,129 @@ export function panel(hass, title, da) {
         node(row,"span",text);
         button(row,t("Fjern","Remove"),()=>save(rows.filter((_,j)=>i!==j)));
       });
+      undo.hidden = !localStorage.getItem(previous);
       changed?.(rows);
+    }
+    function valid(data) {
+      return Array.isArray(data) && data.every(x=>typeof x==="string" &&
+        (key!=="menu.portions" || (Number(x)>0 && Number.isFinite(Number(x)))));
+    }
+    function unchanged() {
+      return owner && hass.user?.id===owner && same(JSON.parse(localStorage.getItem(id) ?? "[]"),rows);
+    }
+    function replace(next) {
+      localStorage.setItem(previous,JSON.stringify(rows));
+      localStorage.setItem(id,JSON.stringify(next));
+      rows=next;
+      render();
+    }
+    const conflict = t("Flere ændringer. Sammenlign i ✨ → Mine data.","Conflicting changes. Compare in ✨ → My data.");
+    async function sync() {
+      if (closed || invalid || pending || !toggle.checked || document.hidden) return;
+      const token = generation;
+      const current = () => !closed && toggle.checked && token===generation && owner===hass.user?.id;
+      pending=true;
+      try {
+        const saved = localStorage.getItem(marker);
+        if (!saved) { toggle.checked=false; return; }
+        const base = JSON.parse(saved);
+        const request = data=>hass.callWS({type:"mates/do",action:"personal",data:{key,...data}});
+        let remote = await request({});
+        if (!current()) return;
+        if (!unchanged() || localStorage.getItem(marker)!==saved) {
+          warning.textContent=t("Åbn listen igen.","Reopen the list.");
+          return;
+        }
+        if (!valid(remote.rows) || !Number.isSafeInteger(remote.revision)) throw Error();
+        const choice = syncChoice(rows,base,remote);
+        if (choice==="conflict") { warning.textContent=conflict; return; }
+        if (choice==="pull") replace(remote.rows);
+        if (choice==="push") {
+          const sent=rows;
+          remote=await request({rows:sent,revision:remote.revision});
+          if (!current() || localStorage.getItem(marker)!==saved) return;
+          if (!same(sent,remote.rows)) throw Error();
+        }
+        localStorage.setItem(marker,JSON.stringify(remote));
+        warning.textContent=same(rows,remote.rows)?t("Synkroniseret","Synced"):t("Gemt lokalt","Saved locally");
+      } catch (err) {
+        if (current()) {
+          warning.textContent=err?.code==="changed"?conflict:t("Kun lokalt. Prøver igen, mens listen er åben.","Local only. Retrying while the list is open.");
+          if (err?.code==="restricted") {
+            toggle.checked=false;
+            warning.textContent=t("Adgang afvist","Access denied");
+          }
+        }
+      } finally { pending=false; }
     }
     function save(next) {
       try {
-        if(!hass.user?.id) throw Error();
-        const current = JSON.parse(localStorage.getItem(id) || "[]");
-        if (JSON.stringify(current) !== JSON.stringify(rows)) {
+        if (invalid || !valid(next) || !unchanged()) {
           warning.textContent=t("Listen er ændret. Åbn listen igen.","List changed. Reopen the list.");
-          return;
+          return false;
         }
-        localStorage.setItem(id,JSON.stringify(next));
-        rows=next;
+        replace(next);
         warning.textContent="";
         if(field) field.value="";
-        render();
-      } catch { warning.textContent=t("Kunne ikke gemme lokalt.","Local storage unavailable."); }
+        sync();
+        return true;
+      } catch { warning.textContent=t("Kunne ikke gemme lokalt.","Local storage unavailable."); return false; }
     }
+    let raw;
     try {
-      const data = hass.user?.id && JSON.parse(localStorage.getItem(id)||"[]");
-      if(Array.isArray(data) && data.every(x=>typeof x==="string")) rows=data;
-    } catch { warning.textContent=t("Kan ikke læse listen.","Cannot read list."); }
-    render();
+      if (!owner) throw Error();
+      raw=localStorage.getItem(id);
+      rows=JSON.parse(raw ?? "[]");
+      if (!valid(rows)) throw Error();
+      toggle.checked=!!localStorage.getItem(marker);
+      render();
+    } catch {
+      invalid=true;
+      toggle.disabled=true;
+      undo.hidden=true;
+      warning.textContent=t("Listen kan ikke læses. Reparation gemmer den beskadigede kopi lokalt og stopper synkronisering.","Unreadable list. Repair keeps the damaged copy locally and stops sync.");
+      if (owner && typeof raw==="string") button(box,t("Reparér lokal liste","Repair local list"),()=>{
+        try {
+          if (localStorage.getItem(id)!==raw || hass.user?.id!==owner) return;
+          const old=JSON.parse(localStorage.getItem(previous)||"[]");
+          localStorage.setItem(id+".damaged",raw);
+          localStorage.removeItem(marker);
+          localStorage.setItem(id,JSON.stringify(valid(old)?old:[]));
+          dialog.close();
+        } catch { warning.textContent=t("Kunne ikke reparere.","Repair failed."); }
+      });
+      return;
+    }
+    let last="", lastAt=0;
     button(box,read ? label : t("Tilføj","Add"),()=>{
       const value = read ? read() : field.value.trim();
-      if(value) save([...rows,value]);
-      else warning.textContent=t("Tjek felterne.","Check the fields.");
+      if(value && value===last && Date.now()-lastAt<750) return;
+      if(value) {
+        if(save([...rows,value])) { last=value; lastAt=Date.now(); }
+      } else warning.textContent=t("Tjek felterne.","Check the fields.");
     });
+    toggle.onchange=()=>{
+      generation++;
+      try {
+        if (toggle.checked) {
+          if (!localStorage.getItem(marker)) localStorage.setItem(marker,"{}");
+          sync();
+        } else {
+          localStorage.removeItem(marker);
+          warning.textContent=t("Kun lokalt. Kontokopien bevares.","Local only. Account copy kept.");
+        }
+      } catch { toggle.checked=false; warning.textContent=t("Tjek browserlageret.","Check browser storage."); }
+    };
+    const timer=setInterval(sync,30000);
+    window.addEventListener("online",sync);
+    document.addEventListener("visibilitychange",sync);
+    dialog.addEventListener("close",()=>{
+      closed=true;
+      clearInterval(timer);
+      window.removeEventListener("online",sync);
+      document.removeEventListener("visibilitychange",sync);
+    },{once:true});
+    sync();
   }
   document.body.append(host);
   dialog.onclose=()=>host.remove();

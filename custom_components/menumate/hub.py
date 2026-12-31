@@ -726,7 +726,7 @@ class Hub:
             return await self._pack()
 
     def _due(self, today: date) -> bool:
-        last = self.kept[0]["day"] if self.kept else ""
+        last = next((row["day"] for row in self.kept if not row.get("before")), "")
         return not last or last <= (today - timedelta(days=WEEKLY)).isoformat()
 
     async def weekly(self) -> None:
@@ -816,6 +816,22 @@ class Hub:
                          "text": text or "", "state": state})  # fmt: skip
         return box, rows
 
+    async def _safety_copy(self, selected: set[str]) -> None:
+        """Kun under _copying. Gem en separat kopi uden at rotere de ugentlige."""
+        path = await self._pack(keep=True)
+        box, rows = await self._look(path)
+        try:
+            if not selected.issubset({r["app"] for r in rows if r["state"] == "ok"}):
+                raise HubError("make")
+            if any(r["state"] == "bad" for r in rows):
+                raise HubError("make")
+            await copies.keep(self.hass, box.folder / path.name, before=True)
+            self.kept = await copies.kept(self.hass)
+        except copies.CopyError as err:
+            raise HubError(str(err)) from err
+        finally:
+            await self.hass.async_add_executor_job(copies.clean, box.folder)
+
     async def restore(self, wanted: list[str], settings: bool, preview: str) -> list[str]:
         """Skift det, der er i de valgte apps, ud med det fra filen. En app, der siger nej,
         bliver, som den var."""
@@ -824,10 +840,19 @@ class Hub:
             if self.box is None or preview != self.box[2] or dt_util.utcnow() - self.box[1] >= KEEP:
                 raise HubError("again")
             box, did = self.box[0], []
+            selected = {
+                app
+                for app in box.parts
+                if app in wanted
+                and mates.has(self.hass, app, "use_backup")
+                and mates.has(self.hass, app, "backup")
+            }
+            if selected or (settings and box.settings):
+                await self._safety_copy(selected)
             for app, part in box.parts.items():
                 if app not in wanted or not mates.has(self.hass, app, "use_backup"):
                     continue
-                good = await mates.call(self.hass, app, "use_backup", part)
+                good = app in selected and await mates.call(self.hass, app, "use_backup", part)
                 says = ("er hentet", "is restored") if good else (
                     "kunne ikke hentes og er, som den var", "couldn't be restored and is unchanged"
                 )  # fmt: skip
