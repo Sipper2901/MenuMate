@@ -292,3 +292,52 @@ test("Synkronisering kræver et valg, bevarer lokale trin ved fejl og sender kun
   assert.equal(values.has(first.planKey()), false);
   assert.deepEqual([...server], [b]);
 });
+
+test("Åbne planer følger egne trin og ignorerer beskeder efter lukning", async () => {
+  const hub = make("demo");
+  const key = "2026-12-30/away/fixmate";
+  hub.homeDate = () => "2026-12-30";
+  hub.data = { ...sample, apps: { fixmate: { name: "FixMate" } }, plan_live: true, plan_sync: true };
+  hub.page = "plans";
+  hub.scenario = "away";
+  hub.progress = {};
+  let send, stopped = 0, subscriptions = 0;
+  hub.hass.connection = { subscribeMessage: async (cb, msg) => {
+    subscriptions++;
+    assert.deepEqual(msg, { type: "mates/plan_watch" });
+    send = cb;
+    return () => { stopped++; };
+  } };
+  await hub.watchPlan();
+  assert.equal(subscriptions, 0);
+  hub.synced = true;
+  hub.onlyRemaining = true;
+  await hub.watchPlan();
+  await hub.watchPlan();
+  assert.equal(subscriptions, 1);
+  send({ steps: [key] });
+  assert.match(hub.plansPage(), /class="planLine" hidden/);
+  assert.match(hub.plansPage(), /1 af 1 klaret/);
+  send({ steps: [] });
+  assert.doesNotMatch(hub.plansPage(), /class="planLine" hidden/);
+  hub.act("go", "home");
+  await Promise.resolve();
+  send({ steps: [key] });
+  assert.deepEqual(hub.progress, {});
+  assert.equal(stopped, 1);
+});
+
+test("En forsinket tilmelding bliver afmeldt når vinduet allerede er lukket", async () => {
+  const hub = make("demo");
+  hub.data = { ...sample, plan_live: true };
+  hub.page = "plans";
+  hub.synced = true;
+  let finish, stopped = 0;
+  hub.hass.connection = { subscribeMessage: () => new Promise(resolve => { finish = resolve; }) };
+  const waiting = hub.watchPlan();
+  hub.stopPlanWatch();
+  finish(() => { stopped++; });
+  await waiting;
+  await Promise.resolve();
+  assert.equal(stopped, 1);
+});

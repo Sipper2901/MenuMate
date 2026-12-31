@@ -799,7 +799,17 @@ async def test_hub_permissions_cover_websocket_and_scan(
         assert (await ws.receive_json())["result"] == {"steps": [step]}
         await ws.send_json_auto_id({"type": "mates/do", "action": "plan"})
         assert (await ws.receive_json())["result"] == {"steps": [step]}
+        await ws.send_json_auto_id({"type": "mates/plan_watch"})
+        assert (await ws.receive_json())["success"]
+        assert (await ws.receive_json())["event"] == {"steps": [step]}
+        other = await hass.auth.async_create_user("Demo B")
+        await menu.plan(other, {"add": [step]})
+        await menu.plan(hass_admin_user, {"step": step, "checked": False})
+        assert (await ws.receive_json())["event"] == {"steps": []}
         await menu.set_access({"id": hass_admin_user.id, "mode": "blocked"})
+        assert (await ws.receive_json())["event"] == {"restricted": True}
+        await ws.send_json_auto_id({"type": "mates/plan_watch"})
+        assert (await ws.receive_json())["error"]["code"] == "restricted"
         await ws.send_json_auto_id({"type": "mates/hub"})
         assert (await ws.receive_json())["result"]["access"] == "blocked"
         for action in hub.ACTIONS:

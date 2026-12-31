@@ -29,6 +29,7 @@ from homeassistant.components.http.const import KEY_HASS_USER
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import CALLBACK_TYPE, CoreState, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, Unauthorized
+from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
 from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.http import KEY_HASS
 from homeassistant.helpers.storage import Store
@@ -398,7 +399,10 @@ class Hub:
                 await self._plan_store.async_save(plans)
             except Exception as err:
                 raise HubError("failed") from err
-            self._plans = plans
+            previous, self._plans = self._plans, plans
+            for owner in previous.keys() | plans.keys():
+                if previous.get(owner) != plans.get(owner):
+                    async_dispatcher_send(self.hass, f"mates_plan_{owner}")
 
     def _current_plans(self, allowed: set[str]) -> dict[str, list[str]]:
         result = {}
@@ -450,7 +454,7 @@ class Hub:
     def for_user(self, user: User) -> dict[str, Any]:
         mode = self.access_for(user)
         if mode == "normal":
-            return {**self.public(user.is_admin), "plan_sync": True}
+            return {**self.public(user.is_admin), "plan_sync": True, "plan_live": True}
         # Ingen navne, enheder eller beskrivelser i et begrænset svar.
         count = 0
         if mode == "count":
@@ -505,6 +509,7 @@ class Hub:
                 self.access = previous
                 raise
             if mode != "normal":
+                async_dispatcher_send(self.hass, f"mates_plan_{key}")
                 for token, item in list(self.photos.items()):
                     if item[0] == key:
                         del self.photos[token]
@@ -881,6 +886,43 @@ def ws_hub(
         connection.send_result(msg["id"], hub.for_user(connection.user))
 
 
+@websocket_api.websocket_command({vol.Required("type"): "mates/plan_watch"})
+@callback
+def ws_plan_watch(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Send kun egne flueben, ved åbning og efter en bekræftet ændring."""
+    user, number = connection.user, msg["id"]
+    if (hub := _hub(hass)) is None:
+        connection.send_error(number, "not_loaded", "not_loaded")
+        return
+    if hub.access_for(user) != "normal":
+        connection.send_error(number, "restricted", "restricted")
+        return
+
+    @callback
+    def send() -> None:
+        if number not in connection.subscriptions:
+            return
+        payload: dict[str, Any]
+        if _hub(hass) is not hub or hub.access_for(user) != "normal":
+            payload = {"restricted": True}
+        else:
+            allowed = hub._plan_keys()
+            rows = hub._plans.get(user.id, [])
+            steps = (
+                [x for x in rows if isinstance(x, str) and x in allowed]
+                if isinstance(rows, list)
+                else []
+            )
+            payload = {"steps": steps}
+        connection.send_message(websocket_api.event_message(number, payload))
+
+    connection.subscriptions[number] = async_dispatcher_connect(hass, f"mates_plan_{user.id}", send)
+    connection.send_result(number)
+    send()
+
+
 async def _mine(hub: Hub, user: User, apps: Iterable[str]) -> list[str]:
     """En app kan have sine egne administratorer. De andre må ikke ændre den herfra."""
     return [
@@ -1127,6 +1169,7 @@ async def attach(hass: HomeAssistant, entry: ConfigEntry) -> Hub:
         ready.add("commands")
         websocket_api.async_register_command(hass, ws_hub)
         websocket_api.async_register_command(hass, ws_do)
+        websocket_api.async_register_command(hass, ws_plan_watch)
     if "scan" not in ready and getattr(hass, "http", None):
         ready.add("scan")
         hass.http.register_view(ScanView())
