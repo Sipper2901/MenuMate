@@ -792,6 +792,13 @@ async def test_hub_permissions_cover_websocket_and_scan(
             await menu.set_access({"id": hass_admin_user.id, "mode": "blocked"})
         hass_admin_user.groups = []
         hass_admin_user.invalidate_cache()
+        step = f"{dt_util.now().date()}/away/fixmate"
+        await ws.send_json_auto_id(
+            {"type": "mates/do", "action": "plan", "data": {"step": step, "checked": True}}
+        )
+        assert (await ws.receive_json())["result"] == {"steps": [step]}
+        await ws.send_json_auto_id({"type": "mates/do", "action": "plan"})
+        assert (await ws.receive_json())["result"] == {"steps": [step]}
         await menu.set_access({"id": hass_admin_user.id, "mode": "blocked"})
         await ws.send_json_auto_id({"type": "mates/hub"})
         assert (await ws.receive_json())["result"]["access"] == "blocked"
@@ -802,3 +809,45 @@ async def test_hub_permissions_cover_websocket_and_scan(
     finally:
         for unload in entry._on_unload or []:
             unload()
+
+
+async def test_personal_plan_steps(hass, menu, freezer):
+    freezer.move_to(dt_util.now().replace(hour=12))
+    user = await hass.auth.async_create_user("Demo A")
+    other = await hass.auth.async_create_user("Demo B")
+    today = dt_util.now().date()
+    a, b = f"{today}/away/fixmate", f"{today}/evening/postmate"
+    assert menu.for_user(user)["plan_sync"]
+    await asyncio.gather(
+        menu.plan(user, {"step": a, "checked": True}),
+        menu.plan(user, {"step": b, "checked": True}),
+    )
+    assert await menu.plan(user, {}) == [a, b]
+    assert await menu.plan(other, {}) == []
+    assert await menu.plan(user, {"add": [a, a]}) == [a, b]
+    again = hub.Hub(hass)
+    await again.load()
+    assert await again.plan(user, {}) == [a, b]
+    assert await menu.plan(user, {"step": a, "checked": False}) == [b]
+    for bad in [
+        {"add": [a, "invalid"]},
+        {"step": b, "checked": 0},
+        {"add": [a], "user": other.id},
+        {"add": [f"{today + timedelta(days=7)}/away/fixmate"]},
+        {"add": [f"{today}/away/other"]},
+    ]:
+        with pytest.raises(hub.HubError):
+            await menu.plan(user, bad)
+    with (
+        patch.object(menu._plan_store, "async_save", side_effect=OSError),
+        pytest.raises(hub.HubError),
+    ):
+        await menu.plan(user, {"add": [a]})
+    assert await menu.plan(user, {}) == [b]
+    await menu.set_access({"id": other.id, "mode": "count"})
+    assert "plan_sync" not in menu.for_user(other)
+    with pytest.raises(hub.HubError):
+        await menu.plan(other, {"add": [a]})
+    menu._plans[user.id].append(f"{today - timedelta(days=1)}/away/fixmate")
+    assert await menu.plan(user, {}) == [b]
+    assert menu._plans[user.id] == [b]
