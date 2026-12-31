@@ -17,12 +17,14 @@ import uuid
 from collections.abc import Iterable
 from dataclasses import replace
 from datetime import date, timedelta
+from html import unescape
 from pathlib import Path
 from time import monotonic
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urljoin, urlsplit
 
 from aiohttp import ClientError, ClientTimeout
+from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.util import dt as dt_util
@@ -89,6 +91,76 @@ PICTURE_DIR = ("menumate", "pictures")  # under Home Assistants config, så det 
 PAGE_TIMEOUT = ClientTimeout(total=30)
 _WATER = re.compile(r"(?:^|\s)\w*vand$|\bwater$", re.IGNORECASE)
 _REDIRECT = frozenset({301, 302, 303, 307, 308})
+
+
+SITES = {
+    "gourministeriet.dk": "Gourministeriet",
+    "mummum.dk": "Mummum",
+    "madmusen.dk": "Madmusen",
+    "madensverden.dk": "Madens Verden",
+    "www.madbanditten.dk": "Madbanditten",
+}
+
+
+def recipe_links(host: str, rows: list[Any]) -> list[dict[str, str]]:
+    """Only links on the responding recipe site, never markup from search results."""
+    links: dict[str, str] = {}
+    for row in rows[:10]:
+        if not isinstance(row, dict):
+            continue
+        link, title = row.get("url"), row.get("title")
+        if not isinstance(link, str) or not isinstance(title, str) or len(link) > 1500:
+            continue
+        try:
+            url = urlsplit(link)
+        except ValueError:
+            continue
+        domain = host.removeprefix("www.")
+        if (
+            url.scheme != "https"
+            or url.netloc not in (domain, "www." + domain)
+            or not url.path
+            or "\\" in link
+        ):
+            continue
+        if title.strip():
+            links[link] = unescape(title.strip())[:160]
+    return [{"source": SITES[host], "url": link, "title": title} for link, title in links.items()][
+        :5
+    ]
+
+
+async def search_recipes(hass: HomeAssistant, query: str) -> dict[str, Any]:
+    """One explicit lookup, independent timeouts, no account or pantry data."""
+    session = async_get_clientsession(hass)
+
+    async def one(host: str) -> list[dict[str, str]] | None:
+        try:
+            async with session.get(
+                f"https://{host}/wp-json/wp/v2/search",
+                params={"search": query, "per_page": "5"},
+                allow_redirects=False,
+                timeout=ClientTimeout(total=7),
+            ) as response:
+                if response.status != 200:
+                    return None
+                body = bytearray()
+                async for chunk in response.content.iter_chunked(16384):
+                    body.extend(chunk)
+                    if len(body) > 131072:
+                        return None
+                rows = json.loads(body)
+                return recipe_links(host, rows) if isinstance(rows, list) else None
+        except (ClientError, TimeoutError, ValueError, RecursionError):
+            return None
+
+    groups = await asyncio.gather(*(one(host) for host in SITES))
+    return {
+        "results": [item for group in groups if group for item in group],
+        "unavailable": [
+            name for name, group in zip(SITES.values(), groups, strict=True) if group is None
+        ],
+    }
 
 
 async def is_public_host(host: str, port: int) -> bool:
@@ -570,6 +642,7 @@ class CookbookMixin(_Base):
                     "description": r.description,
                     "ingredients": ingredient_lines(r.ingredients, self.info_for(r.name).sections),
                     "shown": self._shown(r.ingredients, 1.0),
+                    "quantities": [i.to_dict() for i in r.ingredients],
                     "steps": list(r.steps),
                     "avoid": self.avoided(r),
                     "allergy": self.allergy_hits(r),
@@ -607,7 +680,12 @@ class CookbookMixin(_Base):
         self._push()
 
     async def async_import_recipe(
-        self, *, url: str = "", images: list[str] | None = None, text: str = ""
+        self,
+        *,
+        url: str = "",
+        images: list[str] | None = None,
+        text: str = "",
+        structured_only: bool = False,
     ) -> dict[str, Any]:
         """Læs en opskrift fra et link, billeder eller tekst, og læg den klar som udkast.
 
@@ -624,7 +702,7 @@ class CookbookMixin(_Base):
                 elif text:
                     draft = await self._read_text(text)
                 else:
-                    draft = await self._read_link(url)
+                    draft = await self._read_link(url, structured_only=structured_only)
             except HomeAssistantError as err:
                 self._recipe_step("failed", str(err))
                 raise
@@ -688,7 +766,7 @@ class CookbookMixin(_Base):
             _LOGGER.debug("Opskriften kunne ikke læses: %s", err)
             return None
 
-    async def _read_link(self, url: str) -> Draft:
+    async def _read_link(self, url: str, *, structured_only: bool = False) -> Draft:
         url = str(url or "").strip()
         if url and "://" not in url:
             url = f"https://{url}"
@@ -701,7 +779,7 @@ class CookbookMixin(_Base):
             return page.draft
         # Siden har ikke opskriften som data: AI'en læser teksten.
         draft = None
-        if len(page.text) > 80:
+        if not structured_only and len(page.text) > 80:
             self._recipe_step("reading", self.tr("recipe_reading_ai"))
             try:
                 answer = await self.ask_ai(recipe_prompt(self.language, text=page.text))

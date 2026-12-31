@@ -437,3 +437,49 @@ async def test_the_number_you_write_is_the_number_it_becomes(hass, setup) -> Non
     assert manager.pantry.get("hvedemel").text() == "500 g hvedemel"
     await _do(hass, "update_pantry_item", name="hvedemel", amount=0, unit="g")
     assert manager.pantry.get("hvedemel") is None
+
+
+async def test_manual_search_partial_results(hass, setup) -> None:
+    class Page:
+        status = 200
+
+        async def __aenter__(self):
+            self.content = self
+            return self
+
+        async def __aexit__(self, *args):
+            pass
+
+        async def iter_chunked(self, size):
+            yield json.dumps(
+                [
+                    {"title": "Suppe", "url": "https://mummum.dk/demo/"},
+                    {"title": "Other", "url": "https://k.example/demo"},
+                ]
+            ).encode()
+
+    def get(url, **kwargs):
+        assert kwargs["params"]["search"] == "suppe"
+        assert not kwargs["allow_redirects"]
+        if not url.startswith("https://mummum.dk/"):
+            raise TimeoutError
+        return Page()
+
+    with patch.object(cookbook_ha, "async_get_clientsession") as session:
+        session.return_value.get.side_effect = get
+        out = await _ask(hass, "get_recipes", search="suppe")
+    assert out["results"] == [
+        {"source": "Mummum", "title": "Suppe", "url": "https://mummum.dk/demo/"}
+    ]
+    assert len(out["unavailable"]) == 4
+
+
+async def test_structured_only_skips_ai(hass, setup) -> None:
+    manager = setup.runtime_data
+    page = f"<title>Suppe</title><p>{'Ingredienser 3 løg ' * 10}</p>"
+    with (
+        patch.object(manager, "_fetch_page", AsyncMock(return_value=(page, "https://k.example"))),
+        patch.object(manager, "ask_ai", AsyncMock()) as ai,
+    ):
+        await _ask(hass, "import_recipe", url="https://k.example", structured_only=True)
+        ai.assert_not_called()

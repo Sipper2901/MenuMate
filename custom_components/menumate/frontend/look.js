@@ -68,11 +68,37 @@ function listen(hass) {
   });
 }
 
+let sheet;
+function accessSheet() {
+  if(sheet) return sheet;
+  sheet=new CSSStyleSheet();
+  sheet.replaceSync(`
+    :focus-visible{outline:3px solid currentColor!important;outline-offset:2px;box-shadow:0 0 0 5px #17847a!important}
+    :host([data-mate-contrast]){--secondary-text-color:var(--primary-text-color)!important;--divider-color:currentColor!important}
+    :host([data-mate-contrast]) :is(button,input,select,textarea,summary){outline:1px solid currentColor;outline-offset:-2px}
+    :host([data-mate-contrast]) :is(small,label,p,button:not(:disabled)){opacity:1!important}
+    :host([data-mate-still]) *, :host([data-mate-still]) *::before,:host([data-mate-still]) *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+    @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+    @media(pointer:coarse){nav button,.acts button,.page header button{min-height:44px}}
+  `);
+  return sheet;
+}
+
 /** Klæd et element på, nu og hver gang valget ændres. */
 export function wear(el, app, hass, dress) {
-  worn.set(el, () => dress(lookOf(app)));
+  const apply = () => {
+    const look = lookOf(app);
+    dress(look);
+    el.toggleAttribute("data-mate-contrast",look.contrast==="high");
+    el.toggleAttribute("data-mate-still",look.motion==="reduce");
+    const root=el.shadowRoot;
+    if(root && root.adoptedStyleSheets && !root.adoptedStyleSheets.includes(accessSheet())) {
+      root.adoptedStyleSheets=[...root.adoptedStyleSheets,accessSheet()];
+    }
+  };
+  worn.set(el, apply);
   listen(hass);
-  dress(lookOf(app));
+  apply();
 }
 
 /** De fælles variabler: appens farve, baggrund, stil og størrelse. */
@@ -172,17 +198,25 @@ export function openLook(hass, app, { accent = "#4a5560", more = [], use = ["col
   root.attachShadow({ mode: "open" }).innerHTML = `<style>${CSS}</style><dialog aria-label="${t("title")}"></dialog>`;
   document.body.append(root);
   const dialog = root.shadowRoot.querySelector("dialog");
+  use=[...use,"contrast","motion"];
+  let previous=null, pending=false, failed=false, generation=0;
   let everywhere = !store[app] || !Object.keys(store[app]).some((k) => use.includes(k)) ? !!store.all && Object.keys(store.all).length > 0 : false;
   let later = 0;
   const save = () => {
+    const version=++generation;
+    pending=true;
+    failed=false;
     clearTimeout(later);
     later = setTimeout(async () => {
       try {
         await hass.connection.sendMessagePromise({ type: "frontend/set_user_data", key: KEY, value: store });
       } catch {
-        const p = dialog.querySelector("[role=status]");
-        if (p) p.textContent = t("failed");
+        if(version===generation) failed=true;
       }
+      if(version!==generation) return;
+      pending=false;
+      dialog.querySelector("[role=status]").textContent=failed?t("failed"):(n?"Saved":"Gemt");
+      dialog.querySelector("[data-retry]").hidden=!failed;
     }, 250);
   };
   const put = (key, value) => {
@@ -193,6 +227,7 @@ export function openLook(hass, app, { accent = "#4a5560", more = [], use = ["col
     else delete next[place][key];
     if (shared) for (const a of Object.keys(APPS)) if (next[a]) { next[a] = { ...next[a] }; delete next[a][key]; }
     if (!shared && !value && next.all && next.all[key]) next[app][key] = "app"; // appens egen, selv om alle andre har fået en
+    previous=store;
     take(next);
     save();
   };
@@ -205,7 +240,9 @@ export function openLook(hass, app, { accent = "#4a5560", more = [], use = ["col
     const button = (k, [v, d, e], inner = "", cls = "") => `<button type="button" class="${cls}" data-k="${k}" data-v="${esc(v)}" aria-pressed="${val(k) === v}" ${inner === null ? `aria-label="${esc(n ? e : d)}" title="${esc(n ? e : d)}"` : ""}>${inner === null ? "" : `${inner}${esc(n ? e : d)}`}</button>`;
     const shade = css(val("color")) || accent;
     const own = HEX.test(val("color")) && !COLORS.some(([c]) => c === val("color"));
-    dialog.innerHTML = `<div class="head"><h2>🎨 ${t("title")}</h2></div><div class="box"><p role="status">${t("hint")}</p>
+    dialog.innerHTML = `<div class="head"><h2>🎨 ${t("title")}</h2></div><div class="box"><p role="status">${pending?(n?"Saving…":"Gemmer…"):failed?t("failed"):t("hint")}</p>
+      <button type="button" data-retry ${failed?"":"hidden"}>${n?"Try again":"Prøv igen"}</button>
+      <button type="button" data-undo ${previous?"":"disabled"}>${n?"Undo last change":"Fortryd seneste ændring"}</button>
       <h3>${t("scope")}</h3><div class="pick"><button type="button" data-all="0" aria-pressed="${!everywhere}">${t("only").replace("{app}", APPS[app])}</button><button type="button" data-all="1" aria-pressed="${everywhere}">${t("all")}</button></div>
       ${more.map((m) => `<h3>${esc(m.label)}</h3><div class="pick">${m.options.map(([v, name]) => button(m.key, [v, name, name])).join("")}</div>`).join("")}
       ${use.includes("color") ? `<h3>${t("color")}</h3><div class="colors">${button("color", ["", ...TEXT.standard], null, "none")}${COLORS.map((c) => button("color", c, null).replace("<button", `<button style="background:${css(c[0])}"`)).join("")}
@@ -213,21 +250,28 @@ export function openLook(hass, app, { accent = "#4a5560", more = [], use = ["col
       ${use.includes("style") ? `<h3>${t("style")}</h3><div class="styles" style="--c:${shade}">${STYLES.map((s) => button("style", s, `<span class="mini ${s[0]}" aria-hidden="true"><i></i><i></i><i></i></span>`)).join("")}</div>` : ""}
       ${use.includes("tone") ? `<h3>${t("tone")}</h3><div class="pick">${TONES.filter(([v]) => tones.includes(v)).map((s, i) => button("tone", i || !base ? s : ["", ...TEXT.standard])).join("")}</div>` : ""}
       ${use.includes("size") ? `<h3>${t("size")}</h3><div class="pick">${SIZES.map((s) => button("size", s)).join("")}</div>` : ""}
+      <h3>${n?"Contrast":"Kontrast"}</h3><div class="pick">${button("contrast",["","Normal","Normal"])}${button("contrast",["high","Høj","High"])}</div>
+      <h3>${n?"Motion":"Bevægelse"}</h3><div class="pick">${button("motion",["","System","System"])}${button("motion",["reduce","Reduceret","Reduced"])}</div>
       <div class="end"><button type="button" data-reset>${t("reset")}</button><button type="button" class="go" data-done>${t("done")}</button></div></div>`;
     dialog.scrollTop = top;
     if (back) [...dialog.querySelectorAll("[data-k]")].find((b) => b.dataset.k === back[0] && b.dataset.v === back[1])?.focus();
   };
+  const allowClose=()=>!(pending||failed)||window.confirm(n?"Saving is not confirmed. Close anyway?":"Ændringen er ikke bekræftet gemt. Luk alligevel?");
+  dialog.addEventListener("cancel",e=>{ if(!allowClose()) e.preventDefault(); });
   dialog.addEventListener("click", (e) => {
-    if (e.target === dialog) return dialog.close();
+    if (e.target === dialog) return allowClose() && dialog.close();
     const b = e.target.closest("button");
     if (!b) return undefined;
     const d = b.dataset;
-    if ("done" in d) return dialog.close();
+    if ("done" in d) return allowClose() && dialog.close();
+    if ("retry" in d) { save(); draw(); return; }
+    if ("undo" in d && previous) { take(previous); previous=null; save(); draw(); return; }
     if ("reset" in d) {
       const next = { ...store };
       delete next[app];
       if (everywhere) for (const k of ["all", ...Object.keys(APPS)]) delete next[k];
       else if (Object.keys(next.all || {}).length) next[app] = Object.fromEntries(Object.keys(next.all).map((k) => [k, "app"]));
+      previous=store;
       take(next);
       save();
     } else if ("all" in d) everywhere = d.all === "1";

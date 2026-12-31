@@ -835,7 +835,7 @@ data:
 - **Billeder, I selv lægger på opskrifter,** bliver i Home Assistant (mappen `menumate/pictures`) og er med i
   sikkerhedskopien. Adressen er tilfældig og kan ikke gættes, men den, der får den, kan se billedet uden login.
 - **Delte opskrifter:** den, der har linket, kan se opskriften uden login i 7 dage. Linket er langt og tilfældigt.
-- **Til opskriftssider:** kun det link, du selv indsætter, bliver hentet.
+- **Til opskriftssider:** ved import hentes det link, du indsætter eller vælger. Se også websøgning nedenfor.
 - **Til eTilbudsavis:** din by/postnummer (eller Home Assistants koordinater), radius og
   navne på de varer, der søges tilbud på.
 - **Til REMA 1000:** ingenting om jer. Hele sortimentet hentes, og varerne findes lokalt.
@@ -947,3 +947,13 @@ Før gendannelse via fællesmenuen gemmes en særskilt, kontrolleret sikkerhedsk
 Køkkenpilot kombinerer vurderinger, planlagte rester, skønnede priser og tekstmatch mellem ingredienser og varer tæt på udløb. Kontrollér holdbarhed og allergener.
 
 Vælg **Vis først** eller **Skjul typen** i planlæggeren. Valg huskes lokalt pr. bruger og kan nulstilles. Forslag beregnes uden ekstern AI og sender ingen notifikationer.
+
+## Tilpas planlæggeren
+
+Åbn **Kom i gang → Prøv demo** for at øve dig med fiktive data. Luk demoen for at vende tilbage. **Begynder** samler de fleste afsnit, og **Ekspert** åbner alle. Tryk på ☆ ved et afsnit for at få en genvej. Stor tekst, høj kontrast og genveje huskes for din bruger i denne browser.
+
+## Opskriftsbog og websøgning
+
+Vælg **Tilpas opskriftsbog** for at skifte tema, kortstørrelse, stort billede og favoritfilter. I de tre nye temaer kan du ændre portioner og gemme noter og stjerner i browseren pr. bruger og opskriftsnavn. De følger ikke med ved omdøbning eller eksport. Vælg varer og bekræft overførsel til en skrivbar opgaveliste, fx Bring. Ens tekst på åbne varer springes over. Forskellige mængder tæller som forskellige varer.
+
+**Søg på danske madsider** sender først ved søgning dit søgeord til Gourministeriet, Mummum, Madmusen, Madens Verden og Madbanditten. Siderne kan se din servers IP-adresse. Resultater kan også være artikler. Hent et udkast uden AI fra sidens strukturerede data. Kontrollér kilde, mængder og allergener, og udfyld manglende felter før du gemmer.

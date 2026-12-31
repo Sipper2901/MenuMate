@@ -16,11 +16,24 @@ export function kitchen(dinners,items,today) {
   return {best:ranked[0],cheap:cheap.length>1?cheap[0]:null};
 }
 
+export function example(da) {
+  const t=(dk,en)=>da?dk:en;
+  const h={states:{},user:{id:"example"},config:{time_zone:"UTC"}};
+  const today="2028-04-03";
+
+  h.states.menu={attributes:{dinners:[
+    {date:today,dish:t("Tomatsuppe","Tomato soup"),minutes:25,estimated_cost:46,ingredients:["4 "+t("tomater","tomatoes")],verdict:"hit"},
+    {date:"2028-04-04",dish:t("Grøntsagstærte","Vegetable tart"),minutes:45,estimated_cost:68}]}};
+  h.states.pantry={attributes:{items:[{name:t("Tomat","Tomato"),expires:today}]}};
+  return {sample:true,_hass:h,_lang:()=>da?"da":"en",_ids:()=>({menu:"menu",pantry:"pantry"}),_todayIso:()=>today,
+    _addDay:d=>new Date(Date.parse(d)+86400000).toISOString().slice(0,10),_fmtPrice:n=>n.toFixed(2)+" kr."};
+}
+
 export function openPlanner(app) {
   const h=app._hass, ids=app._ids(), today=app._todayIso();
-  const {section,t,node,dialog,input,live,notes,button,advice}=panel(h,app._lang()==="da"?"Køkkenpilot":"Kitchen pilot",app._lang()==="da");
+  const {section,t,node,dialog,input,live,notes,button,advice}=panel(h,app._lang()==="da"?"Køkkenpilot":"Kitchen pilot",app._lang()==="da", {app:"MenuMate",sample:!!app.sample,start:["Lav en madplan og tilføj udløbsdatoer på lageret.","Create a meal plan and enter pantry expiry dates."],help:["Prøv et budget på 150 kr. Beløbet fordeles på de resterende middage.","Try a budget of 150 kr. It is split across the remaining dinners."],demo:danish=>openPlanner(example(danish))});
   const meals=(h.states[ids.menu]?.attributes.dinners||[]).filter(x=>x.date>=today&&!x.skipped && !x.cooked);
-  const box=section(t("Madbudget","Food budget"));
+  const box=section(t("Madbudget","Food budget"),"box");
   const budget=input(box,t("Budget for planen (kr.)","Plan budget (kr.)"),"","number");
   const spent=input(box,t("Allerede brugt (kr.)","Already spent (kr.)"),0,"number");
   live(box,()=>{
@@ -30,7 +43,7 @@ export function openPlanner(app) {
     const gap=total>left && left>=0 && known.length ? t(" · Kendte skøn overstiger resten med "," · Available estimates exceed remaining budget by ")+app._fmtPrice(total-left) : "";
     return left<0?t("Over budget · ","Over budget · ")+app._fmtPrice(-left): meals.length ? app._fmtPrice(left/meals.length)+t(" pr. resterende middag"," per remaining dinner")+gap:t("Ingen resterende middage.","No remaining dinners.");
   });
-  const day=section(t("Brug først","Use first"));
+  const day=section(t("Brug først","Use first"),"day");
   const soon=app._addDay(app._addDay(today));
   const items=(h.states[ids.pantry]?.attributes.items||[]).filter(x=>x.expires && x.expires<=soon).sort((a,b)=>a.expires.localeCompare(b.expires));
   const dinners=h.states[ids.menu]?.attributes.dinners||[];
@@ -49,18 +62,18 @@ export function openPlanner(app) {
   if(!items.length) node(day,"p",t("Ingen registrerede varer tæt på udløb.","No recorded items near expiry."));
   const dates=new Set(Object.values(h.states).filter(x=>x.entity_id?.startsWith("calendar.")).map(x=>x.attributes.start_time?.slice(0,10)));
   const quick=meals.filter(m=>m.minutes>0).sort((a,b)=>a.minutes-b.minutes)[0];
-  const busy=section(t("Næste aftale fra hver kalender","Next event from each calendar"));
+  const busy=section(t("Næste aftale fra hver kalender","Next event from each calendar"),"busy");
   const clashes=meals.filter(m=>dates.has(m.date));
   for(const m of clashes) node(busy,"p",m.date+" · "+m.dish+(quick && quick.minutes<m.minutes?t(" · Hurtigere valg · "," · Faster option · ")+quick.dish+" ("+quick.minutes+" min)":""));
   if(!clashes.length) node(busy,"p",t("Ingen sammenfald i planen.","No overlap with meals."));
-  const portions=section(t("Portioner spist pr. middag","Servings eaten per dinner"));
+  const portions=section(t("Portioner spist pr. middag","Servings eaten per dinner"),"portions");
   const amount=input(portions,t("Antal","Count"),1,"number");
   amount.min="0.1";
   const tip=node(portions,"output");
   notes(portions,t("Gem måling","Save sample"),"menu.portions",()=>amount.checkValidity() && amount.value,rows=>{
     tip.textContent=t("Forslag fra gennemsnittet · ","Based on average · ")+(portion(rows)??"–");
   });
-  const timers=section(t("Minuture · hold vinduet åbent","Timers · keep this dialog open"));
+  const timers=section(t("Minuture · hold vinduet åbent","Timers · keep this dialog open"),"timers");
   const name=input(timers,t("Navn","Name"));
   const minutes=input(timers,t("Minutter","Minutes"),5,"number");
   minutes.min="0.1";

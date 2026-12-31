@@ -182,7 +182,7 @@ from .const import (
     SERVICE_WEEKLY,
     SERVICE_WISHES,
 )
-from .cookbook_ha import PICTURE_DIR
+from .cookbook_ha import PICTURE_DIR, search_recipes
 from .engine.archive import KEEP_CHOICES
 from .engine.cookbook import DINNER, KINDS, MAX_PEOPLE
 from .engine.diet import Diet, Spice
@@ -391,6 +391,7 @@ IMPORT_RECIPE_SCHEMA = vol.All(
     vol.Schema(
         {
             vol.Exclusive("url", "from"): cv.string,
+            vol.Optional("structured_only"): cv.boolean,
             vol.Exclusive("image", "from"): vol.All(
                 cv.ensure_list, vol.Length(min=1, max=MAX_RECIPE_IMAGES), [vol.Any(cv.string, dict)]
             ),
@@ -976,7 +977,10 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         )
 
     async def get_recipes(call: ServiceCall) -> ServiceResponse:
-        return _manager(hass).cookbook()
+        manager = _manager(hass)
+        if query := call.data.get("search"):
+            return await search_recipes(hass, query)
+        return manager.cookbook()
 
     async def import_recipe(call: ServiceCall) -> ServiceResponse:
         images = [
@@ -984,7 +988,10 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             for x in call.data.get("image", [])
         ]
         return await _manager(hass).async_import_recipe(
-            url=call.data.get("url", ""), images=images or None, text=call.data.get("text", "")
+            url=call.data.get("url", ""),
+            images=images or None,
+            text=call.data.get("text", ""),
+            structured_only=call.data.get("structured_only", False),
         )
 
     async def share_recipe(call: ServiceCall) -> ServiceResponse:
@@ -1561,7 +1568,14 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             vol.Schema({vol.Required("date"): cv.date}),
             SupportsResponse.ONLY,
         ),
-        (SERVICE_GET_RECIPES, get_recipes, vol.Schema({}), SupportsResponse.ONLY),
+        (
+            SERVICE_GET_RECIPES,
+            get_recipes,
+            vol.Schema(
+                {vol.Optional("search"): vol.All(cv.string, str.strip, vol.Length(min=2, max=80))}
+            ),
+            SupportsResponse.ONLY,
+        ),
         (
             SERVICE_SHARE_RECIPE,
             share_recipe,

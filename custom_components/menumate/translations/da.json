@@ -1408,7 +1408,13 @@
     },
     "get_recipes": {
       "name": "Hent opskrifter",
-      "description": "Hele opskriftssamlingen med typer, mærker og et udkast, der venter."
+      "description": "Hele opskriftssamlingen med typer, mærker og et udkast, der venter.",
+      "fields": {
+        "search": {
+          "name": "Dansk websøgning",
+          "description": "Sender kun søgeordet til fem danske madblogs i stedet for at åbne samlingen."
+        }
+      }
     },
     "share_recipe": {
       "name": "Del en opskrift",
@@ -1445,6 +1451,10 @@
         "text": {
           "name": "Tekst",
           "description": "En opskrift som tekst, fx fra en besked."
+        },
+        "structured_only": {
+          "name": "Læs link uden AI",
+          "description": "Brug kun strukturerede data ved linkimport. Udfyld mangler selv."
         }
       }
     },

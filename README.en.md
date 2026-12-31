@@ -813,7 +813,7 @@ data:
 - **Pictures you add to recipes** stay in Home Assistant (the folder `menumate/pictures`) and are part of the
   backup. The address is random and cannot be guessed, but anyone who gets it can see the picture without logging in.
 - **Shared recipes:** anyone with the link can see the recipe without logging in for 7 days. The link is long and random.
-- **To recipe sites:** only the link you paste yourself is fetched.
+- **To recipe sites:** imports fetch the link you paste or select. See web search below.
 - **To eTilbudsavis:** your town or postcode (or Home Assistant's coordinates), the radius and
   the names of the ingredients being searched.
 - **To REMA 1000:** nothing about you. The whole range is fetched and searched locally.
@@ -926,3 +926,13 @@ Before a shared restore, a separate verified copy of current app data is saved i
 Kitchen pilot uses ratings, planned leftovers, estimated prices and text matches for near-expiry items. Verify dates and allergens.
 
 Choose **Show first** or **Hide category** in the planner. Preferences are stored locally per user and can be reset. Suggestions use no external AI and send no notifications.
+
+## Customize the planner
+
+Open **Get started → Try demo** to practice with fictional data. Close the demo to return. **Beginner** collapses most sections and **Expert** opens all of them. Use ☆ next to a section to add a shortcut. Large text, high contrast and shortcuts are remembered for your account in this browser.
+
+## Cookbook and web search
+
+Choose **Customize cookbook** for themes, card size, featured image and favorites. In the three new themes, adjust servings and save notes and ratings in this browser by account and recipe name. These do not follow renames or exports. Choose items and confirm transfer to a writable to-do list such as Bring. Matching open lines are skipped. Different quantities count as different items.
+
+**Search Danish recipe sites** sends your term only on search to Gourministeriet, Mummum, Madmusen, Madens Verden and Madbanditten. Sites can see your server IP. Results may include articles. Import a draft from structured data without AI. Check the source, quantities and allergens and fill in missing fields before saving.
